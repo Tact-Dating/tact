@@ -1,5 +1,12 @@
-import { Text as NativeText, type TextProps } from "react-native"
+import {
+  Text as NativeText,
+  Platform,
+  StyleSheet,
+  type TextProps,
+  type TextStyle,
+} from "react-native"
 import { useLanguage } from "../texts/useTexts.ts"
+import { roomAbove } from "./roomAbove.ts"
 import { colors, fonts } from "./theme.ts"
 
 const title = (fontSize: number) =>
@@ -36,7 +43,23 @@ export function Text({
     (language === "uk" || language === "ru") && {
       fontSize: base.fontSize * 0.9,
     }
-  return <NativeText {...props} style={[base, narrower, { color }, style]} />
+  const all = [base, narrower, { color }, style]
+  const isTight = Platform.OS === "ios" && base.fontFamily === fonts.title
+  return <NativeText {...props} style={isTight ? uncut(all) : all} />
+}
+
+const uncut = (style: TextProps["style"]): TextStyle => {
+  const flat = StyleSheet.flatten(style) ?? {}
+  const { fontSize = 0, lineHeight = 0, marginTop, marginBottom, paddingTop } = flat
+  const room = roomAbove(fontSize, lineHeight)
+  const plus = (value: TextStyle["margin"], more: number) =>
+    (typeof value === "number" ? value : 0) + more
+  return {
+    ...flat,
+    paddingTop: plus(paddingTop, room.padding),
+    marginTop: plus(marginTop, room.top),
+    marginBottom: plus(marginBottom, room.bottom),
+  }
 }
 
 /** Something went wrong. Screen readers say it as soon as it appears. */
