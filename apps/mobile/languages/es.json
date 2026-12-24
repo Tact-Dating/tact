@@ -1,6 +1,6 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Tact mira tu cara un momento para ver que eres una persona real. Esas imágenes nunca salen de tu teléfono. Si quieres, también graba un vídeo para tu perfil.",
+    "NSCameraUsageDescription": "Tact mira tu cara un momento para ver que eres una persona real. Esas imágenes nunca salen de tu teléfono. La cámara también sirve para hacer fotos en los chats y, si quieres, un vídeo para tu perfil.",
     "NSPhotoLibraryUsageDescription": "Tact muestra en tu perfil solo las fotos que tú elijas.",
     "NSLocationWhenInUseUsageDescription": "Tact usa tu ubicación solo para decir más o menos a qué distancia está la gente. Guarda un cuadrado de un kilómetro, nunca el lugar exacto.",
     "NSMicrophoneUsageDescription": "Tact graba sonido solo mientras grabas un vídeo para tu perfil."
