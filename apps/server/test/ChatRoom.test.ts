@@ -49,6 +49,7 @@ const startChat = Effect.gen(function* () {
   const alarmsLate = yield* Ref.make(false)
   const listDown = yield* Ref.make(false)
   const waitInAllChats = yield* Ref.make(0)
+  const countingTakes = yield* Ref.make(0)
   const scope = yield* Effect.scope
 
   const clearAlarm = Effect.gen(function* () {
@@ -88,7 +89,14 @@ const startChat = Effect.gen(function* () {
       ChatRoom.layer({ lifetime: CHAT_LIFETIME }).pipe(
         Layer.provide([
           Layer.succeed(ChatHost, host),
-          Layer.succeed(AllChats, { countMessage: () => Ref.get(waitInAllChats) }),
+          Layer.succeed(AllChats, {
+            countMessage: () =>
+              Effect.gen(function* () {
+                const time = yield* Ref.get(countingTakes)
+                if (time > 0) yield* Effect.sleep(time)
+                return yield* Ref.get(waitInAllChats)
+              }),
+          }),
           Layer.succeed(SqlClient.SqlClient, sql),
           Layer.succeed(ChatDirectory, {
             ...directory,
@@ -121,6 +129,7 @@ const startChat = Effect.gen(function* () {
     alarmsLate,
     listDown,
     waitInAllChats,
+    countingTakes,
     messagesFor,
     storedTables,
   }
@@ -208,6 +217,27 @@ describe("a chat", () => {
       yield* Ref.set(waitInAllChats, 0)
       yield* room.handle(ania.id, message)
       assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("keeps the order in which things were sent, also when counting is slow", () =>
+    Effect.gen(function* () {
+      const { room, events, countingTakes } = yield* startChat
+      yield* Ref.set(countingTakes, 1000)
+      const sent = yield* Effect.all(
+        [
+          room.handle(ania.id, say("Shall we keep this?")),
+          room.handle(ania.id, keep(true)),
+          room.handle(marek.id, keep(true)),
+        ],
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild)
+      yield* TestClock.adjust(1000)
+      yield* Fiber.join(sent)
+      assert.deepStrictEqual(
+        (yield* Ref.get(events)).map((event) => event._tag),
+        ["MessageAdded", "StatusChanged", "StatusChanged"],
+      )
     }).pipe(Effect.scoped),
   )
 

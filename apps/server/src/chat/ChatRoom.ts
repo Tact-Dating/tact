@@ -108,8 +108,8 @@ export class ChatRoom extends Context.Service<
         const host = yield* ChatHost
         const directory = yield* ChatDirectory
         const allChats = yield* AllChats
-        // Asking about the other chats takes a moment. Without this, a message
-        // could overtake the one before it.
+        // Asking about the other chats takes a moment. Without this, a message or
+        // a "keep" could overtake the message before it.
         const oneAtATime = yield* Semaphore.make(1)
 
         const createTables = Effect.gen(function* () {
@@ -225,7 +225,7 @@ export class ChatRoom extends Context.Service<
           command: Extract<ChatCommand, { _tag: "Send" }>,
         ) {
           yield* chatFor(userId)
-          yield* oneAtATime.withPermit(store(userId, command))
+          yield* store(userId, command)
           // A repeat of a stored message is announced again, because the phone
           // only repeats when it did not hear back.
           const rows = yield* sql`SELECT * FROM messages WHERE id = ${command.id}`.pipe(
@@ -237,6 +237,7 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        /** Returns the chat's id when this made both people keep it. */
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
           const chat = yield* chatFor(userId)
           // Once both agreed, the chat stays. Nobody can take that back alone.
@@ -258,7 +259,7 @@ export class ChatRoom extends Context.Service<
             _tag: "StatusChanged",
             status: { endsAt: kept ? null : chat.ends_at, keptBy: people },
           })
-          if (kept) yield* syncKept(chat.id)
+          if (kept) return chat.id
         })
 
         // The alarm stays set until the chat list knows, so a failure here is
@@ -291,8 +292,14 @@ export class ChatRoom extends Context.Service<
         return ChatRoom.of({
           open,
           enter,
-          handle: (userId, command) =>
-            command._tag === "Send" ? send(userId, command) : setKeep(userId, command.keep),
+          handle: Effect.fnUntraced(function* (userId, command) {
+            if (command._tag === "Send") {
+              return yield* oneAtATime.withPermit(send(userId, command))
+            }
+            const kept = yield* oneAtATime.withPermit(setKeep(userId, command.keep))
+            // Outside the queue, so a slow chat list doesn't hold up the messages.
+            if (kept !== undefined) yield* syncKept(kept)
+          }),
           onAlarm,
         })
       }),
