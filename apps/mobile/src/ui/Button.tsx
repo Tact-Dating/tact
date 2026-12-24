@@ -119,6 +119,7 @@ export function SmallButton({
       <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
         {label}
       </Text>
+      {waiting && <RunningLine radius={23} />}
     </Pressable>
   )
 }
