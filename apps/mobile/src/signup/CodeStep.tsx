@@ -12,7 +12,10 @@ const FillInCode: ComponentType<{
   ending: string
   on: Look
   onCode: (code: string) => void
-}> | null = __DEV__ ? require("../dev/FillInCode.tsx").FillInCode : null
+}> | null =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+    ? require("../dev/FillInCode.tsx").FillInCode
+    : null
 
 export function CodeStep({
   on,

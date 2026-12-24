@@ -30,6 +30,10 @@ This needs a Mac with Xcode and a free Apple account, not the paid membership. A
    "Personal Team" when asked. The first build takes a while.
 4. If the iPhone doesn't trust the app: Settings, General, VPN & Device Management, your account, Trust.
 
+`pnpm iphone` loads the code from the Mac each time, which is slow but shows changes at once. For a
+fast app that holds its own code, run `pnpm iphone:standalone`. It keeps the "Test" buttons and still
+needs `pnpm server` on the same Wi-Fi, but no bundler.
+
 If the build stops at signing ("No Accounts" or "No profiles"), sign in to Xcode, delete
 `apps/mobile/ios` and run `pnpm iphone` again. Expo asks Apple for a profile only in a new project.
 

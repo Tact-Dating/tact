@@ -5,6 +5,7 @@
   "scripts": {
     "start": "expo start --go",
     "iphone": "expo run:ios --device",
+    "iphone:standalone": "EXPO_PUBLIC_TEST_TOOLS=yes EXPO_PUBLIC_SERVER_URL=http://$(scutil --get LocalHostName).local:1337 expo run:ios --device --configuration Release",
     "android": "expo run:android --device",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

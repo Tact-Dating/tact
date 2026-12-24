@@ -10,9 +10,10 @@ import { SmallButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
 
-const AskForCheck: ComponentType | null = __DEV__
-  ? require("../dev/AskForCheck.tsx").AskForCheck
-  : null
+const AskForCheck: ComponentType | null =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+    ? require("../dev/AskForCheck.tsx").AskForCheck
+    : null
 
 const day = (at: number, language: Language) =>
   new Date(at).toLocaleDateString(language === "en" ? "en-GB" : language, {
