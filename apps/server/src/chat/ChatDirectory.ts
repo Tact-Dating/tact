@@ -8,6 +8,7 @@ import {
 } from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import type { NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
 
 export interface NewChat {
   readonly id: ChatId
@@ -24,7 +25,13 @@ export interface ListedChat extends ChatSummary {
 }
 
 /** What one of the two does, as if their phone had asked for it. */
-export type ChatStep = readonly [person: UserId, command: ChatCommand]
+export type ChatStep = readonly [
+  person: UserId,
+  step:
+    | ChatCommand
+    | { readonly _tag: "Photo"; readonly photo: NewChatPhoto }
+    | { readonly _tag: "Clip"; readonly clip: NewChatClip },
+]
 
 const ChatRow = Schema.Struct({
   id: ChatId,

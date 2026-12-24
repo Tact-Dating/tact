@@ -6,6 +6,9 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
   CHAT_SUBPROTOCOL,
+  type ChatEvent,
+  ChatEventJson,
+  ChatId,
   chatSocketPath,
   INBOX_PATH,
   type InboxEvent,
@@ -205,6 +208,8 @@ test(
           return [peer.name, unread, isNew, yourTurn, saidGoodbye, hoursLeft(endsAt)]
         })
         expect(states).toEqual([
+          // Opened with a diamond note, which waits for an answer.
+          ["Demo Hania", 1, true, true, false, 24],
           ["Demo Kinga", 2, true, true, false, 24],
           ["Demo Tomek", 0, false, true, false, 2.7],
           ["Demo Lena", 0, false, false, false, 24],
@@ -215,11 +220,39 @@ test(
         return { token, people, chats }
       }
       const { token, people, chats } = await review()
+      const filesOf = async (name: string) => {
+        const chat = chats.find(({ peer }) => peer.name === name) ?? expect.fail(name)
+        const socket = new WebSocket(
+          `${url?.replace("http", "ws")}${chatSocketPath(ChatId.make(chat.id))}`,
+          [CHAT_SUBPROTOCOL, token],
+        )
+        const opened = await new Promise<ChatEvent>((resolve) => {
+          socket.addEventListener("message", ({ data }) =>
+            resolve(Schema.decodeUnknownSync(ChatEventJson)(data)),
+          )
+        })
+        socket.close()
+        const messages = opened._tag === "Opened" ? opened.messages : []
+        return messages.flatMap(({ photo, clip }) => photo ?? clip ?? [])
+      }
+      const [photo] = await filesOf("Demo Adam")
+      const [voice] = await filesOf("Demo Lena")
+      expect(voice).toMatchObject({ kind: "voice", words: expect.stringContaining("talking dog") })
+      for (const [file, type] of [
+        [photo, "image/jpeg"],
+        [voice, "audio/mp4"],
+      ] as const) {
+        const loaded = await fetch(`${url}${file?.path}`)
+        expect(loaded.headers.get("content-type")).toBe(type)
+        expect((await loaded.arrayBuffer()).byteLength).toBeGreaterThan(10_000)
+      }
+      expect((await call("GetDiamonds", null, token)).balance).toBe(5)
+
       const { match } = await call("Like", { id: people[0].id }, token)
       expect(match.peer.name).toMatch(/^Demo /)
-      const [kinga, tomek] = chats.map(({ peer }) => peer.id)
-      await call("Block", { id: kinga }, token)
-      await call("Report", { id: tomek, reason: "fake", note: "" }, token)
+      const [one, another] = chats.map(({ peer }) => peer.id)
+      await call("Block", { id: one }, token)
+      await call("Report", { id: another, reason: "fake", note: "" }, token)
       expect(await call("ListBlocked", null, token)).toHaveLength(2)
       expect(await call("ListChats", null, token)).toHaveLength(chats.length - 1)
       await review()
