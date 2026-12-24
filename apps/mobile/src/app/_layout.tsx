@@ -6,7 +6,7 @@ import { Spectral_400Regular } from "@expo-google-fonts/spectral/400Regular"
 import { hasWithdrawn, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
 import { useFonts } from "expo-font"
-import { Stack } from "expo-router"
+import { DarkTheme, Stack, ThemeProvider } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import * as WebBrowser from "expo-web-browser"
 import { useCallback, useEffect, useRef } from "react"
@@ -15,12 +15,19 @@ import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
+import { SheetPlace } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 
 // In a browser the sign-in window comes back to this app, which then closes it.
 WebBrowser.maybeCompleteAuthSession()
+
+/** While a screen moves, the router shows this color around it. Its own is light gray. */
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: colors.ground, card: colors.ground },
+}
 
 const ORDER = ["signUp", "app"] as const
 
@@ -89,7 +96,11 @@ export default function Layout() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         <KeepSession />
-        <Screens />
+        <ThemeProvider value={theme}>
+          <SheetPlace>
+            <Screens />
+          </SheetPlace>
+        </ThemeProvider>
       </SafeAreaProvider>
     </RegistryProvider>
   )

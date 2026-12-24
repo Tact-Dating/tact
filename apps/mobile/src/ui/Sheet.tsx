@@ -1,53 +1,159 @@
-import type { ReactNode } from "react"
-import { Modal, Pressable, View } from "react-native"
+import {
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react"
+import {
+  Animated,
+  Easing,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useBack } from "../useBack.ts"
 import { LinkButton, MainButton } from "./Button.tsx"
 import { Problem, Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
+import { useReducedMotion } from "./useReducedMotion.ts"
+
+const UP = { duration: 380, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true }
+const DOWN = { duration: 240, easing: Easing.bezier(0.4, 0, 1, 1), useNativeDriver: true }
+
+interface SheetProps {
+  /** What a tap next to the sheet does, for screen readers. */
+  readonly close: string
+  readonly onClose: () => void
+  readonly children: ReactNode
+}
+interface Placed extends SheetProps {
+  readonly id: string
+  readonly leaving: boolean
+}
+
+const Place = createContext<Dispatch<SetStateAction<ReadonlyArray<Placed>>>>(() => undefined)
+
+/**
+ * Draws the sheets over the whole app. A sheet can slide down here although the
+ * screen that opened it has already taken it away, or is gone itself.
+ */
+export function SheetPlace({ children }: { children: ReactNode }) {
+  const [sheets, setSheets] = useState<ReadonlyArray<Placed>>([])
+  const takeAway = useCallback(
+    (gone: string) => setSheets((all) => all.filter(({ id }) => id !== gone)),
+    [],
+  )
+  return (
+    <Place.Provider value={setSheets}>
+      {children}
+      {sheets.map((sheet) => (
+        <SlidingSheet key={sheet.id} {...sheet} onGone={takeAway} />
+      ))}
+    </Place.Provider>
+  )
+}
 
 /**
  * What comes up from the bottom of the screen. Everything that does so stands on
  * this one, so that it looks the same. For a plain question with two answers there
  * is `Sheet`. It can't be pulled, so it has no handle.
+ *
+ * It lies under a `Modal`, so don't open one from inside a `Modal`.
  */
-export function BottomSheet({
+export function BottomSheet({ close, onClose, children }: SheetProps) {
+  const id = useId()
+  const setSheets = useContext(Place)
+  useLayoutEffect(() => {
+    const sheet = { id, close, onClose, children, leaving: false }
+    setSheets((all) =>
+      all.some((each) => each.id === id)
+        ? all.map((each) => (each.id === id ? sheet : each))
+        : [...all, sheet],
+    )
+  }, [setSheets, id, close, onClose, children])
+  useLayoutEffect(
+    () => () =>
+      setSheets((all) => all.map((each) => (each.id === id ? { ...each, leaving: true } : each))),
+    [setSheets, id],
+  )
+  return null
+}
+
+function SlidingSheet({
+  id,
   close,
   onClose,
+  leaving,
+  onGone,
   children,
-}: {
-  /** What a tap next to the sheet does, for screen readers. */
-  close: string
-  onClose: () => void
-  children: ReactNode
-}) {
+}: Placed & { onGone: (id: string) => void }) {
   const insets = useSafeAreaInsets()
+  const window = useWindowDimensions()
+  const fades = useReducedMotion()
+  const [progress] = useState(() => new Animated.Value(0))
+  // It starts below the screen, and moves once it is known how high it is.
+  const [height, setHeight] = useState<number | null>(null)
+  const ready = height !== null
+  useBack(leaving ? undefined : onClose)
+
+  useEffect(() => Keyboard.dismiss(), [])
+  useEffect(() => {
+    if (!ready || leaving) return
+    const animation = Animated.timing(progress, { toValue: 1, ...UP })
+    animation.start()
+    return () => animation.stop()
+  }, [ready, leaving, progress])
+  useEffect(() => {
+    if (!leaving) return
+    Animated.timing(progress, { toValue: 0, ...DOWN }).start(() => onGone(id))
+  }, [leaving, progress, onGone, id])
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [fades ? 0 : (height ?? window.height), 0],
+  })
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+    <View
+      pointerEvents={leaving ? "none" : "auto"}
+      accessibilityViewIsModal={!leaving}
+      style={[StyleSheet.absoluteFill, { justifyContent: "flex-end" }]}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <Pressable
           accessibilityLabel={close}
           onPress={onClose}
-          style={{ position: "absolute", inset: 0, backgroundColor: colors.shade }}
+          style={{ flex: 1, backgroundColor: colors.shade }}
         />
-        <View
-          accessibilityViewIsModal
-          style={{
-            width: "100%",
-            maxWidth: 480,
-            alignSelf: "center",
-            gap: 8,
-            paddingTop: 30,
-            paddingHorizontal: 24,
-            paddingBottom: insets.bottom + 16,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            backgroundColor: colors.sheet,
-          }}
-        >
-          {children}
-        </View>
-      </View>
-    </Modal>
+      </Animated.View>
+      <Animated.View
+        onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+        style={{
+          width: "100%",
+          maxWidth: 480,
+          alignSelf: "center",
+          gap: 8,
+          paddingTop: 30,
+          paddingHorizontal: 24,
+          paddingBottom: insets.bottom + 16,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          backgroundColor: colors.sheet,
+          opacity: fades ? progress : 1,
+          transform: [{ translateY }],
+        }}
+      >
+        {children}
+      </Animated.View>
+    </View>
   )
 }
 
