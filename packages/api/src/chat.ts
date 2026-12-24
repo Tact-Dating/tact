@@ -10,7 +10,7 @@ export type ChatId = typeof ChatId.Type
 export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
 export type MessageId = typeof MessageId.Type
 
-export const MAX_MESSAGE_LENGTH = 2000
+export const MAX_MESSAGE_LENGTH = 500
 
 export const MessageText = Schema.String.check(
   Schema.isPattern(/\S/),
