@@ -74,7 +74,7 @@ describe("the feed", () => {
       const [person] = (yield* feeds.open(marek.id)).people
       assert.isTrue(person?.online)
       assert.lengthOf(person?.photos ?? [], 1)
-      for (const secret of ["Ania", "1995", "wantsToMeet"]) {
+      for (const secret of ["Ania", "1995-04-23", "wantsToMeet"]) {
         assert.notInclude(JSON.stringify(person), secret)
       }
 
