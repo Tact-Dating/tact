@@ -127,6 +127,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
+- **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
+  their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
+  iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
 - **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
   bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it

@@ -3,6 +3,7 @@
     "NSCameraUsageDescription": "Tact schaut kurz auf dein Gesicht, um zu sehen, dass du ein echter Mensch bist. Diese Bilder verlassen dein Telefon nie. Die Kamera ist auch für Fotos in Chats da und für ein Video in deinem Profil, wenn du möchtest.",
     "NSPhotoLibraryUsageDescription": "Tact zeigt in deinem Profil nur die Fotos, die du auswählst.",
     "NSLocationWhenInUseUsageDescription": "Tact nutzt deinen Standort nur, um ungefähr zu zeigen, wie weit andere weg sind. Gespeichert wird ein Quadrat von etwa einem Kilometer, nie der genaue Ort.",
+    "NSSpeechRecognitionUsageDescription": "Tact schreibt auf, was du sagst, damit andere es lesen können. Das passiert auf deinem Handy.",
     "NSMicrophoneUsageDescription": "Tact nimmt nur Ton auf, während du ein Video für dein Profil filmst."
   }
 }
