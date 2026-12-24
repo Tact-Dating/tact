@@ -1,5 +1,5 @@
 import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
-import { hoursOrMinutes, timeLeft } from "../chat/timeLeft.ts"
+import { hoursOrMinutes, isOnHold, timeLeft } from "../chat/timeLeft.ts"
 import type { Texts } from "../texts/languages.ts"
 
 /** What the app knows about all chats without opening them. */
@@ -62,6 +62,7 @@ export const notListed = (chats: ReadonlyArray<ChatSummary>, { news }: Inbox) =>
 /** The line under the name. */
 export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) => {
   if (news?.saidGoodbye) return texts.chats.saidGoodbye
+  if (isOnHold(endsAt, now)) return texts.chats.paused
   if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : timeLeft(endsAt, now, texts)
   if (endsAt === null) return texts.chats.yourTurn
   return texts.chats.yourTurnFor(hoursOrMinutes(Math.max(endsAt - now, 1), texts))

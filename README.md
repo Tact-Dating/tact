@@ -50,6 +50,11 @@ If Apple says that the bundle id is taken, change `dating.tact.development` in `
 Apps built with a free account stop opening after 7 days. Run `pnpm iphone` again then. For an Android
 phone, install Android Studio, turn on USB debugging and run `pnpm android`.
 
+### The moderators' page
+
+With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. The key is
+`the-key-of-the-test-moderator-on-this-computer`. Report someone in the app, and the report waits there.
+
 ### A shorter chat
 
 To see a chat end without waiting a day:
@@ -68,12 +73,13 @@ pnpm format          # fixes formatting
 
 ## What is where
 
-| Folder         | What it holds                                                          |
-| -------------- | ---------------------------------------------------------------------- |
-| `packages/api` | Calls, chat messages and their types, shared by the app and the server |
-| `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
-| `apps/mobile`  | The Expo app                                                           |
-| `apps/site`    | The landing page: plain pages in six languages, no framework           |
+| Folder            | What it holds                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| `packages/api`    | Calls, chat messages and their types, shared by the app and the server |
+| `apps/server`     | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
+| `apps/mobile`     | The Expo app                                                           |
+| `apps/moderation` | The page where moderators read reports and decide                      |
+| `apps/site`       | The landing page: plain pages in six languages, no framework           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
 which is the only place that stores messages. Each person has three more: one only counts what they
@@ -126,9 +132,23 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Blocking** works in both directions and ends the chat without a goodbye. Whatever lets one person reach
   another must look at the `blocks` table, like the feed, likes and `ChatDirectory.standingOf` do. Nobody is
   told that they were blocked.
-- **Reporting** blocks too. `Reports.add` first copies the profile and the newest messages, because the chat is
-  deleted right after. Reports stay when either account is deleted, so nobody gets rid of one by leaving. They
-  hold random ids and a chosen name, no login. Never show anyone who reported them.
+- **Reporting** blocks too. `Reports.add` first copies the profile and the newest messages with their photos,
+  voices and videos, because the chat is deleted right after. The files are kept under the report's own id. Reports
+  stay when either account is deleted, so nobody gets rid of one by leaving. They hold random ids and a chosen
+  name, no login. Never show anyone who reported them.
+- **Moderators** work on a page of their own (`apps/moderation`), with a Worker of its own that passes calls and
+  pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
+  meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
+  `moderation_log`. Anything new they can do has to be written there too.
+- **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
+  can appeal once within six months, also with a closed account. Reporters hear whether we did something.
+- **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
+  is deleted when the time for an appeal is over, or 30 days after we said no. Whatever shows someone to
+  others must leave out `profiles.closed_by`.
+- **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
+- **What moderation keeps:** copies in a report for 90 days after the case and any appeal, decisions and the log
+  for three years. Sexual material with someone under 18 is locked: nobody sees it on the page, and nothing
+  deletes it, because the police may need it.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
@@ -261,6 +281,9 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                      |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                 |
+| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                |
+
+The deploy also puts the moderators' page online. Its address is in the same summary.
 
 The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
 resources, so never delete it.
@@ -275,19 +298,26 @@ a way to sign in is off, and only the secret is required.
 | `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out   |
 | `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                             |
 | `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
+| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 
+A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
+what the log shows. To replace a key or take one away, change the setting and deploy again.
+
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
 
+- Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
+  and a second sign-in step for each moderator. A key alone is not enough where real people are.
+- Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
 - Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
-  Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
+  Until then all of them stay hidden from others.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until

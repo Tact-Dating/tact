@@ -1,4 +1,4 @@
-import { Config } from "effect"
+import { Config, Redacted } from "effect"
 
 const list = (text: string) =>
   text
@@ -20,6 +20,8 @@ export const releaseConfig = Config.all({
   testNumbers: Config.Boolean("TACT_TEST_NUMBERS").pipe(Config.withDefault(false)),
   /** It looks at nothing, so this must stay off where real people are. */
   photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
+  /** "name:key" of each moderator, with commas. Without any, their page lets nobody in. */
+  moderatorKeys: Config.Redacted("TACT_MODERATOR_KEYS").pipe(Config.withDefault(Redacted.make(""))),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

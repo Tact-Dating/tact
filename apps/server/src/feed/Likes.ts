@@ -51,7 +51,7 @@ export class Likes extends Context.Service<
 
         const [other] = yield* sql`
           SELECT user_id, name FROM profiles
-          WHERE user_id = ${to} AND name IS NOT NULL AND seen_by <> 'nobody'
+          WHERE user_id = ${to} AND name IS NOT NULL AND seen_by <> 'nobody' AND closed_by IS NULL
             AND EXISTS (SELECT 1 FROM likes WHERE from_id = ${me.id} AND to_id = ${to})
             AND EXISTS (SELECT 1 FROM likes WHERE from_id = ${to} AND to_id = ${me.id})
             AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id

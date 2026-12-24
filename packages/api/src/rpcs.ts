@@ -17,12 +17,19 @@ import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
-import { UserId } from "./ids.ts"
+import { DecisionId, ReportId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
-import { BlockedPerson, ReportNote, ReportReason } from "./safety.ts"
+import {
+  AppealNote,
+  AppealReason,
+  BlockedPerson,
+  ReportNote,
+  ReportReason,
+  SafetyNews,
+} from "./safety.ts"
 import { Square } from "./square.ts"
 
 /** Calls that work without being signed in. */
@@ -72,6 +79,17 @@ class AccountRpcs extends RpcGroup.make(
   /** Adds a login. A new phone number replaces the old one. */
   Rpc.make("ConnectLogin", { payload: { proof: LoginProof }, error: AccountError }),
   Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
+
+  /** Asks for another look at a decision. Only the first time counts. */
+  Rpc.make("Appeal", {
+    payload: { id: DecisionId, reason: AppealReason, note: AppealNote },
+    success: Me,
+  }),
+  /** Decisions about the caller, and about whom they reported, until they are read. */
+  Rpc.make("GetSafetyNews", { success: SafetyNews }),
+  Rpc.make("ReadSafetyNews", {
+    payload: { decisions: Schema.Array(DecisionId), answers: Schema.Array(ReportId) },
+  }),
 ).middleware(AccountAuthentication) {}
 
 /**

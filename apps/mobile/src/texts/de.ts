@@ -361,6 +361,7 @@ export const de: Texts = {
     yourTurnFor: (wait) => `Du bist dran, noch ${wait}`,
     kept: "Ihr behaltet beide diesen Chat",
     saidGoodbye: "Hat sich verabschiedet",
+    paused: "Gerade angehalten",
   },
   tact: {
     about: "Nachrichten von der App",
@@ -424,6 +425,80 @@ export const de: Texts = {
     doneTitle: "Danke für deine Meldung",
     doneText: "Ein Mensch wird sie lesen. Ihr beide seht euch nicht mehr.",
     done: "Fertig",
+  },
+  decision: {
+    rules: {
+      threats: "Drohungen oder Beleidigungen",
+      sexual: "Unerwünschte sexuelle Inhalte",
+      fake: "Sich für jemand anderen ausgeben",
+      money: "Geld verlangen oder etwas verkaufen",
+      under18: "Jünger als 18 sein",
+      other: "Ein anderer Verstoß gegen die Regeln",
+    },
+    about: "Worum es ging",
+    note: "Von der Moderation",
+    byPerson: "Das hat ein Mensch entschieden, kein Computer.",
+    askAgain: "Noch einmal prüfen lassen",
+    tooLate: "Die Zeit, um eine neue Prüfung zu bitten, ist vorbei.",
+    waiting: {
+      title: "Wir schauen noch einmal",
+      text: "Ein Mensch liest, was du geschrieben hast. Die Antwort steht dann hier, meist nach drei Tagen, spätestens nach 14.",
+    },
+  },
+  closed: {
+    title: "Dein Konto ist geschlossen",
+    text: "Die Moderation hat dieses Konto geprüft und geschlossen.",
+    again: "Wenn du dich neu anmeldest, landest du wieder hier.",
+    finalTitle: "Es bleibt geschlossen",
+    finalText:
+      "Wir haben alles noch einmal geprüft und stimmen der ersten Entscheidung zu. Dieses Konto öffnen wir nicht wieder.",
+    gone: "Dein Profil ist weg von Tact, und niemand kann es sehen.",
+  },
+  appeal: {
+    title: "Was haben wir falsch gemacht?",
+    reasons: {
+      notMe: "Ich war das nicht",
+      joke: "Es war ein Witz",
+      revenge: "Jemand will sich an mir rächen",
+      other: "Etwas anderes",
+    },
+    note: "Möchtest du etwas hinzufügen?",
+    send: "Senden",
+    notNow: "Jetzt nicht",
+  },
+  safetyNews: {
+    gotIt: "Verstanden",
+    warning: {
+      title: "Das ist eine Verwarnung",
+      text: "Die Moderation hat eine Meldung über dich gelesen und einen Verstoß gegen die Regeln gefunden. Wenn das wieder passiert, können wir dein Konto schließen.",
+    },
+    warningStays: {
+      title: "Die Verwarnung bleibt",
+      text: "Wir haben alles noch einmal geprüft und stimmen der ersten Entscheidung zu.",
+    },
+    checkStays: {
+      title: "Wir brauchen den Gesichtscheck weiterhin",
+      text: "Wir haben alles noch einmal geprüft und stimmen der ersten Entscheidung zu. Bis du ihn bestehst, sieht dich niemand.",
+    },
+    wrong: {
+      title: "Wir lagen falsch",
+      text: "Wir haben alles noch einmal geprüft und sehen es anders als beim ersten Mal. Es tut uns leid. Das wird dir nicht angerechnet.",
+      back: "Dein Profil ist wieder da.",
+      action: "Zurück zu Tact",
+    },
+    photo: {
+      title: "Wir haben ein Foto oder dein Video entfernt",
+      text: "Die Moderation hat entschieden, dass es nicht auf Tact sein kann. Bei deinen Fotos kannst du um eine neue Prüfung bitten.",
+      action: "Meine Fotos ansehen",
+    },
+    answer: {
+      title: "Wir haben deine Meldung gelesen",
+      about: (name) => `Es ging um ${name}.`,
+      acted:
+        "Danke. Wir haben etwas unternommen. Was genau, bleibt zwischen uns und dieser Person.",
+      nothing:
+        "Danke. Wir haben keinen Verstoß gegen die Regeln gefunden. Ihr beide seht euch trotzdem nicht mehr.",
+    },
   },
   blocked: {
     title: "Blockierte Personen",
@@ -519,6 +594,9 @@ export const de: Texts = {
       "Unsere Moderation muss wissen, dass hinter diesem Konto ein echter Mensch steckt. Bis dahin sieht dich niemand und deine Chats sind geschlossen.",
     againMore:
       "Darum bitten wir, wenn bei einem Konto Zweifel aufkommen, zum Beispiel nach einer Meldung.",
+    mistake: "Ist das ein Irrtum?",
+    askModerator: "Jemand anderen aus der Moderation schauen lassen",
+    lookingAgain: "Wir schauen noch einmal. Du kannst den Check auch einfach machen.",
     privacy: "Ganz ohne Ausweis. Der Scan bleibt auf deinem Handy.",
     start: "Check starten",
     later: "Später, erst mal umsehen",

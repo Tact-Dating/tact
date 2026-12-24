@@ -9,7 +9,6 @@ import {
   ChatEventJson,
   type ChatPhotoRefusal,
   type ClipKind,
-  type Message,
   type MessageId,
   UserId,
 } from "@tact/api"
@@ -23,6 +22,7 @@ import {
   AllChats,
   ChatHost,
   ChatRoom,
+  type CopiedMessage,
   Inboxes,
   type NewChatClip,
   type NewChatPhoto,
@@ -43,7 +43,7 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
-    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<CopiedMessage>>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
       userId: UserId,

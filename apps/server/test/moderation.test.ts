@@ -1,0 +1,374 @@
+import { assert, describe, it } from "@effect/vitest"
+import { MessageId, PhotoId, type UserId } from "@tact/api"
+import { Context, Effect, Layer, Redacted, Ref } from "effect"
+import { SqlClient } from "effect/sql"
+import { TestClock } from "effect/testing"
+import { personOf } from "../src/accounts/Accounts.ts"
+import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { newDecisionId } from "../src/region.ts"
+import { readModerators } from "../src/safety/moderators.ts"
+import { phoneOf, reasonOf } from "./startAccounts.ts"
+import { startFeed } from "./startFeed.ts"
+import { testJpeg } from "./testJpeg.ts"
+import { longVideo } from "./testVideo.ts"
+
+/** Marek reported Ania. She has the second phone number. */
+const start = Effect.gen(function* () {
+  const all = yield* startFeed
+  const directory = Context.get(
+    yield* Layer.build(
+      ChatDirectory.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, all.sql))),
+    ),
+    ChatDirectory,
+  )
+  const { marek, moderation, photos, reports, seenIn } = all
+  const ania = yield* all.join("woman", ["man"])
+  yield* seenIn(marek.id)
+  yield* reports.add(marek.id, { about: ania.id, reason: "threats", note: "Help" })
+  const openCase = Effect.orDie(moderation.openCase("Ola", ania.id))
+  const decide = Effect.fnUntraced(function* (
+    measure: "warning" | "faceCheck" | "closed" | null,
+    id = newDecisionId(),
+  ) {
+    const ids = (yield* openCase).reports.map((report) => report.id)
+    const decision = { id, about: ania.id, rule: "threats", note: "Three messages" } as const
+    yield* moderation.decideCase("Ola", { ...decision, reports: ids, measure })
+    return id
+  })
+  const me = all.accounts.look(ania.id)
+  const load = (path: string, open: "open" | "openVideo" = "open") => {
+    const url = new URL(path, "http://tact")
+    return photos[open](PhotoId.make(url.pathname.split("/")[2] ?? ""), url.searchParams)
+  }
+  const did = Effect.map(moderation.log(null), (log) => log.map((each) => each.did))
+  return { ...all, ania, decide, did, directory, load, me, openCase }
+})
+
+describe("the queue and a case", () => {
+  it.effect("puts minors first, and opens only somebody who was reported", () =>
+    Effect.gen(function* () {
+      const { ania, join, load, marek, moderation, openCase, reports, seenIn, did } = yield* start
+      const young = yield* join("woman", ["man"])
+      yield* TestClock.adjust("1 minute")
+      yield* seenIn(marek.id)
+      yield* reports.add(marek.id, { about: young.id, reason: "under18", note: "" })
+      const { cases } = yield* moderation.queue
+      assert.deepStrictEqual(
+        cases.map((each) => [each.about, each.reasons, each.reports]),
+        [
+          [young.id, ["under18"], 1],
+          [ania.id, ["threats"], 1],
+        ],
+      )
+      const refused = yield* Effect.flip(moderation.openCase("Ola", marek.id))
+      assert.strictEqual(refused._tag, "NothingToDecide")
+
+      const { now, reports: found } = yield* openCase
+      assert.deepInclude(now, { closed: false, faceCheck: "passed" })
+      assert.notInclude(JSON.stringify(now), "wantsToMeet")
+      const copy = found[0]?.copy
+      assert.strictEqual(copy?.profile.name, "Ania")
+      assert.isNotNull(yield* load(copy?.files[0]?.path ?? ""))
+      assert.isNotNull(yield* load(now?.files[0]?.path ?? ""))
+      assert.deepStrictEqual(yield* did, ["openedCase"])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("shows the pictures of a chat after the chat and the account are gone", () =>
+    Effect.gen(function* () {
+      const { accounts, join, load, marek, moderation, photos, reports, said, seenIn } =
+        yield* start
+      const ola = yield* join("woman", ["man"])
+      yield* TestClock.adjust("1 minute")
+      yield* seenIn(marek.id)
+      const photo = {
+        state: "shown",
+        width: 1,
+        height: 1,
+        path: "/chats/x/photos/y?key=z",
+      } as const
+      const id = MessageId.make(crypto.randomUUID())
+      const clip = {
+        kind: "circle",
+        state: "shown",
+        seconds: 3,
+        bars: "",
+        words: null,
+        path: "/chats/x/clips/y?key=z",
+        length: 1_500_000,
+      } as const
+      const filmed = MessageId.make(crypto.randomUUID())
+      const each = { from: ola.id, text: "", sentAt: 1 }
+      yield* Ref.set(said, [
+        { ...each, id, seq: 1, photo, clip: null },
+        { ...each, id: filmed, seq: 2, photo: null, clip },
+      ])
+      yield* reports.add(marek.id, { about: ola.id, reason: "sexual", note: "" })
+      yield* accounts.deleteAccount(ola.id)
+      yield* photos.deleteFiles(ola.id)
+      const { now, reports: found } = yield* moderation.openCase("Ola", ola.id)
+      assert.isNull(now)
+      const copy = found[0]?.copy
+      assert.deepStrictEqual(yield* load(copy?.messages[0]?.photo?.path ?? ""), new Uint8Array([1]))
+      const circle = yield* load(copy?.messages[1]?.clip?.path ?? "", "openVideo")
+      assert.strictEqual(circle?.length, 1_500_000)
+      assert.isNotNull(yield* load(copy?.files[0]?.path ?? ""))
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a video in a report", () => {
+  it.effect("is a copy that stays after the account", () =>
+    Effect.gen(function* () {
+      const { accounts, join, load, marek, moderation, photos, reports, seenIn } = yield* start
+      const ola = yield* join("woman", ["man"])
+      yield* photos.addVideo(ola.id, PhotoId.make(crypto.randomUUID()), "aboutMe", longVideo())
+      yield* TestClock.adjust("1 minute")
+      yield* seenIn(marek.id)
+      yield* reports.add(marek.id, { about: ola.id, reason: "fake", note: "" })
+      yield* accounts.deleteAccount(ola.id)
+      yield* photos.deleteFiles(ola.id)
+      const { reports: found } = yield* moderation.openCase("Ola", ola.id)
+      const path = found[0]?.copy?.files.find((file) => file.isVideo)?.path ?? ""
+      const video = yield* load(path, "openVideo")
+      assert.isAbove(video && "length" in video ? video.length : 0, 1_000_000)
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a decision", () => {
+  it.effect("can be that nothing was wrong, and only the reporter hears of it", () =>
+    Effect.gen(function* () {
+      const { ania, decide, decisions, marek, me, moderation, openCase } = yield* start
+      yield* decide(null)
+      assert.deepStrictEqual(yield* decisions.newsFor(ania.id), { decisions: [], answers: [] })
+      assert.isNull((yield* me).decision)
+      const { answers } = yield* decisions.newsFor(marek.id)
+      assert.deepInclude(answers[0], { acted: false, name: null })
+      const ids = answers.map((answer) => answer.id)
+      yield* decisions.markRead(ania.id, [], ids)
+      assert.lengthOf((yield* decisions.newsFor(marek.id)).answers, 1)
+      yield* decisions.markRead(marek.id, [], ids)
+      assert.lengthOf((yield* decisions.newsFor(marek.id)).answers, 0)
+      assert.lengthOf((yield* moderation.queue).cases, 0)
+      assert.isNotNull((yield* openCase).reports[0]?.closedAt)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is made once, and never says who reported", () =>
+    Effect.gen(function* () {
+      const { ania, count, decide, decisions, marek } = yield* start
+      const id = yield* decide("warning")
+      yield* decide("warning", id)
+      const late = yield* Effect.flip(decide("closed"))
+      assert.strictEqual(late._tag, "NothingToDecide")
+      assert.strictEqual(yield* count("decisions"), 1)
+      const news = yield* decisions.newsFor(ania.id)
+      assert.deepInclude(news.decisions[0], { id, measure: "warning", appeal: "possible" })
+      assert.notInclude(JSON.stringify(news), marek.id)
+      assert.notInclude(JSON.stringify(news), "Ola")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("asks for a new face check, which stops the chats until it is passed", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, decide, directory, join, me, toldAbout } = yield* start
+      const other = yield* join("man", ["woman"])
+      const id = yield* decide("faceCheck")
+      const asked = yield* me
+      assert.strictEqual(asked.faceCheck.state, "neededAgain")
+      assert.deepInclude(asked.decision, { id, measure: "faceCheck" })
+      assert.deepStrictEqual(toldAbout.at(-1), [ania.id])
+      assert.strictEqual(yield* directory.standingOf([ania, other]), "stopped")
+      yield* accounts.passFaceCheck(asked, { _tag: "OnPhone" })
+      assert.isNull((yield* me).decision)
+      assert.strictEqual(yield* directory.standingOf([ania, other]), "open")
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a closed account", () => {
+  it.effect("is hidden, can only sign in to see why, and its logins open no other", () =>
+    Effect.gen(function* () {
+      const all = yield* start
+      const { accounts, ania, decide, directory, join, logins, me, phoneProof, seenIn } = all
+      const other = yield* join("man", ["woman"])
+      assert.include(yield* seenIn(other.id), ania.id)
+      const id = yield* decide("closed")
+      assert.notInclude(yield* seenIn(other.id), ania.id)
+      assert.strictEqual(yield* directory.standingOf([ania, other]), "gone")
+      const phone = phoneOf(2)
+      yield* TestClock.adjust("2 minutes")
+      const { me: again, token } = yield* all.signInWith(yield* phoneProof(phone))
+      assert.strictEqual(again.id, ania.id)
+      assert.deepInclude(again.decision, { id, measure: "closed", rule: "threats" })
+      const stopped = yield* Effect.flip(
+        Effect.flatMap(Effect.orDie(accounts.verify(token)), personOf),
+      )
+      assert.strictEqual(stopped._tag, "AccountClosed")
+
+      yield* accounts.deleteAccount((yield* me).id)
+      yield* TestClock.adjust("40 days")
+      const banned = Effect.flatMap(phoneProof(phone), (proof) =>
+        Effect.flatMap(logins.prove(proof), logins.checkFree),
+      )
+      assert.strictEqual(yield* reasonOf(banned), "banned")
+      yield* TestClock.adjust(`${3 * 366} days`)
+      yield* accounts.cleanUp
+      yield* banned
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("comes back when an appeal is right", () =>
+    Effect.gen(function* () {
+      const { ania, count, decide, decisions, me, moderation, join, seenIn } = yield* start
+      const other = yield* join("man", ["woman"])
+      const id = yield* decide("closed")
+      yield* decisions.appeal(other.id, id, "joke", "")
+      assert.lengthOf((yield* moderation.queue).appeals, 0)
+      yield* decisions.appeal(ania.id, id, "revenge", " He is angry ")
+      yield* decisions.appeal(ania.id, id, "joke", "Again")
+      assert.strictEqual((yield* me).decision?.appeal, "waiting")
+      const { appeals } = yield* moderation.queue
+      assert.deepInclude(appeals[0], { decision: id, decidedBy: "Ola", measure: "closed" })
+      const { decisions: past } = yield* moderation.openCase("Ewa", ania.id)
+      assert.deepInclude(past[0]?.appeal, { reason: "revenge", note: "He is angry" })
+
+      yield* decisions.markRead(ania.id, [id], [])
+      yield* moderation.decideAppeal("Ewa", id, true)
+      assert.isNull((yield* me).decision)
+      assert.include(yield* seenIn(other.id), ania.id)
+      assert.strictEqual(yield* count("banned_logins"), 0)
+      const news = yield* decisions.newsFor(ania.id)
+      assert.deepInclude(news.decisions[0], { id, appeal: "reversed" })
+      const twice = yield* Effect.flip(moderation.decideAppeal("Ewa", id, false))
+      assert.strictEqual(twice._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is deleted 30 days after a rejected appeal, or when it is too late for one", () =>
+    Effect.gen(function* () {
+      for (const appeals of [true, false]) {
+        const { ania, count, decide, decisions, me, moderation } = yield* start
+        const id = yield* decide("closed")
+        if (appeals) {
+          yield* decisions.appeal(ania.id, id, "notMe", "")
+          yield* moderation.decideAppeal("Ewa", id, false)
+          assert.strictEqual((yield* me).decision?.appeal, "rejected")
+        }
+        const before = yield* count("user")
+        yield* TestClock.adjust(appeals ? "29 days" : "182 days")
+        yield* moderation.cleanUp
+        assert.strictEqual(yield* count("user"), before)
+        yield* TestClock.adjust("2 days")
+        yield* moderation.cleanUp
+        assert.strictEqual(yield* count("user"), before - 1)
+        assert.isAbove(yield* count("banned_logins"), 0)
+      }
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("copies of reported content", () => {
+  it.effect("are deleted 90 days after the case, but not while an appeal waits", () =>
+    Effect.gen(function* () {
+      const { ania, decide, decisions, load, moderation, openCase, pictures } = yield* start
+      const id = yield* decide("warning")
+      const path = (yield* openCase).reports[0]?.copy?.files[0]?.path ?? ""
+      yield* TestClock.adjust("89 days")
+      yield* decisions.appeal(ania.id, id, "joke", "")
+      yield* TestClock.adjust("20 days")
+      yield* moderation.cleanUp
+      assert.isNotNull((yield* openCase).reports[0]?.copy)
+      yield* moderation.decideAppeal("Ewa", id, false)
+      yield* TestClock.adjust("91 days")
+      const before = pictures.size
+      yield* moderation.cleanUp
+      assert.isBelow(pictures.size, before)
+      assert.isNull((yield* openCase).reports[0]?.copy)
+      assert.isNull(yield* load(path))
+      yield* TestClock.adjust(`${3 * 366} days`)
+      yield* moderation.cleanUp
+      const nothing = yield* Effect.flip(moderation.openCase("Ola", ania.id))
+      assert.strictEqual(nothing._tag, "NothingToDecide")
+      assert.lengthOf(yield* moderation.log(null), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("are locked away for the authorities, and nothing deletes them", () =>
+    Effect.gen(function* () {
+      const { ania, count, load, me, moderation, openCase, sql, did } = yield* start
+      const before = yield* openCase
+      yield* moderation.lockMaterial("Ola", newDecisionId(), ania.id)
+      assert.strictEqual((yield* me).decision?.measure, "closed")
+      const after = yield* openCase
+      assert.deepInclude(after, { locked: true, now: null, reports: [] })
+      for (const file of [
+        ...(before.now?.files ?? []),
+        ...(before.reports[0]?.copy?.files ?? []),
+      ]) {
+        assert.isNull(yield* load(file.path))
+      }
+      assert.include(yield* did, "lockedMaterial")
+      yield* TestClock.adjust(`${4 * 366} days`)
+      yield* moderation.cleanUp
+      const kept = yield* sql`SELECT * FROM reports WHERE locked_at IS NOT NULL AND files <> '[]'`
+      assert.lengthOf(kept, 2)
+      assert.strictEqual(yield* count("reports"), 2)
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a photo that waits", () => {
+  it.effect("is decided by a person, who has to give a reason for refusing it", () =>
+    Effect.gen(function* () {
+      const { decisions, load, marek, moderation, photos, verdict } = yield* start
+      const id = PhotoId.make(crypto.randomUUID())
+      yield* Ref.set(verdict, "refused")
+      yield* photos.add(marek.id, id, testJpeg())
+      assert.lengthOf((yield* moderation.queue).photos, 0)
+      yield* photos.askPerson(marek.id, id)
+      assert.deepInclude((yield* moderation.queue).photos[0], { id, refusedBy: null })
+      const { about, file } = yield* moderation.openPhoto("Ola", id)
+      assert.strictEqual(about, marek.id)
+      assert.isNotNull(yield* load(file.path))
+      const decision = { id, decision: newDecisionId(), rule: "sexual", note: "" } as const
+      yield* moderation.decidePhoto("Ola", { ...decision, state: "refused" })
+      const news = yield* decisions.newsFor(marek.id)
+      assert.deepInclude(news.decisions[0], { measure: "photo", rule: "sexual" })
+      yield* photos.askPerson(marek.id, id)
+      assert.deepInclude((yield* moderation.queue).photos[0], { id, refusedBy: "Ola" })
+      yield* moderation.decidePhoto("Ewa", { ...decision, state: "blurred" })
+      const states = (yield* photos.listFor(marek.id, "others")).map((photo) => photo.state)
+      assert.deepStrictEqual(states, ["shown", "blurred"])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("of someone without a case is nobody's business once it is decided", () =>
+    Effect.gen(function* () {
+      const { marek, moderation, photos } = yield* start
+      const [photo] = yield* photos.listFor(marek.id as UserId, "owner")
+      const refused = yield* Effect.flip(moderation.openPhoto("Ola", photo?.id as PhotoId))
+      assert.strictEqual(refused._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("the keys of moderators", () => {
+  it.effect("are names with long keys, and a mistake doesn't repeat the key", () =>
+    Effect.gen(function* () {
+      const key = "k".repeat(32)
+      assert.deepStrictEqual(yield* readModerators(Redacted.make("")), [])
+      assert.deepStrictEqual(yield* readModerators(Redacted.make(` Ola:${key}, Ewa: ${key} `)), [
+        { name: "Ola", key },
+        { name: "Ewa", key },
+      ])
+      for (const wrong of [key, "Ola:secret", `Ola:${key}:x`]) {
+        const { message } = yield* Effect.flip(readModerators(Redacted.make(wrong)))
+        assert.include(message, "Entry 1")
+        assert.notInclude(message, "secret")
+        assert.notInclude(message, key)
+      }
+    }),
+  )
+})

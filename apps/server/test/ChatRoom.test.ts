@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
 import {
@@ -25,6 +25,7 @@ import {
   CLIP_PART,
   Inboxes,
   type NewChatClip,
+  STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
@@ -42,8 +43,10 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
 })
 const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
-const migration = ["0001_chats.sql", "0012_goodbyes.sql", "0013_blocks_and_reports.sql"]
-  .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
+const folder = new URL("../migrations/", import.meta.url)
+const migration = readdirSync(folder)
+  .sort()
+  .map((name) => readFileSync(new URL(name, folder), "utf8"))
   .join("\n")
 
 const directoryLayer = ChatDirectory.layer.pipe(
@@ -117,6 +120,7 @@ const startChat = Effect.gen(function* () {
         "clip_parts",
         "reads",
         "goodbye",
+        "stop",
         "told",
       ])
         yield* sql.unsafe(`DROP TABLE ${table}`)
@@ -622,6 +626,46 @@ describe("after 24 hours", () => {
 })
 
 describe("when one of the two can't chat", () => {
+  it.effect("time stands still for a face check, and the chat gets back what was left", () =>
+    Effect.gen(function* () {
+      const { room, directory, inboxes, standing, messagesFor } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust("20 hours")
+      yield* Ref.set(standing, "stopped")
+      yield* room.lookAgain
+      const before = inboxes.get(marek.id)
+      yield* TestClock.adjust("10 days")
+      yield* room.lookAgain
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      assert.deepStrictEqual(inboxes.get(marek.id), before)
+      assert.lengthOf(yield* directory.listFor(marek.id), 1)
+      yield* Ref.set(standing, "open")
+      yield* room.lookAgain
+      const endsAt = Duration.toMillis(Duration.days(10)) + Duration.toMillis(CHAT_LIFETIME)
+      assert.strictEqual((yield* directory.listFor(marek.id))[0]?.endsAt, endsAt)
+      assert.strictEqual(inboxes.get(marek.id)?.endsAt, endsAt)
+      yield* TestClock.adjust("3 hours")
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual((yield* Effect.flip(room.enter(marek.id)))._tag, "ChatNotFound")
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a face check that nobody passes ends the chat, and a kept chat stays", () =>
+    Effect.gen(function* () {
+      for (const kept of [true, false]) {
+        const { room, standing } = yield* startChat
+        for (const { id } of kept ? [ania, marek] : []) yield* room.handle(id, keep(true))
+        yield* Ref.set(standing, "stopped")
+        yield* room.lookAgain
+        yield* TestClock.adjust(STOPPED_AT_MOST)
+        if (kept) assert.deepInclude(yield* room.enter(marek.id), { _tag: "Opened" })
+        else assert.strictEqual((yield* Effect.flip(room.enter(marek.id)))._tag, "ChatNotFound")
+      }
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("nobody can write or keep it, the time goes on, and it can go on again", () =>
     Effect.gen(function* () {
       const { room, events, standing, messagesFor } = yield* startChat

@@ -124,7 +124,7 @@ export class Feeds extends Context.Service<
         }
         return sql`
           profiles.user_id <> ${id}
-          AND set_up_at IS NOT NULL AND sex IS NOT NULL
+          AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
           AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
           AND sex IN ${sql.in(viewer.wants_to_meet)}
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})

@@ -1,8 +1,12 @@
-import { ageOn, type ReportReason, type UserId } from "@tact/api"
+import { ageOn, PhotoId, type ReportId, type ReportReason, type UserId } from "@tact/api"
+import type { ProfileCopy } from "@tact/api/moderation"
 import { Clock, Context, Effect, Layer, Schema, Struct } from "effect"
 import { SqlClient } from "effect/sql"
+import type { CopiedMessage } from "../chat/ChatRoom.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { dayInCountry } from "../country.ts"
+import { PhotoFiles } from "../profiles/PhotoFiles.ts"
+import { Photos, type ProfileFile } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { newReportId } from "../region.ts"
 import { Blocks } from "./Blocks.ts"
@@ -17,6 +21,9 @@ export interface NewReport {
   readonly note: string
 }
 
+/** Stands for a moderator where the sender of a report would be. */
+const BY_MODERATOR = "moderator"
+
 /** What people tell us about others. */
 export class Reports extends Context.Service<
   Reports,
@@ -26,6 +33,10 @@ export class Reports extends Context.Service<
      * again, it changes nothing about a report that is still open.
      */
     readonly add: (me: UserId, report: NewReport) => Effect.Effect<void>
+    /** A moderator's own report. It has the whole profile, also what nobody else sees. */
+    readonly keepProfile: (about: UserId) => Effect.Effect<void>
+    /** The profile as it is now. Undefined for a deleted or unfinished account. */
+    readonly look: (about: UserId) => Effect.Effect<ProfileCopy | undefined>
   }
 >()("@tact/server/Reports") {
   static readonly layer = Layer.effect(
@@ -34,34 +45,95 @@ export class Reports extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const chatsOf = yield* ChatsOf
       const blocks = yield* Blocks
+      const photos = yield* Photos
+      const files = yield* PhotoFiles
+
+      const look = Effect.fn("Reports.look")(function* (about: UserId) {
+        const [row] = yield* sql`
+          SELECT * FROM profiles
+          WHERE user_id = ${about} AND name IS NOT NULL AND sex IS NOT NULL`.pipe(
+          Effect.flatMap(decodeProfiles),
+          Effect.orDie,
+        )
+        if (row === undefined) return undefined
+        return {
+          name: row.name,
+          age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
+          // Who they want to meet is nobody's business, and no case needs it.
+          details: Struct.pick(detailsOf(row), ["hereFor", "line"]),
+        }
+      })
+
+      /** The pictures are only an addition. Without one of them, the report still counts. */
+      const orWithout = (copying: Effect.Effect<void>) =>
+        Effect.catchCause(copying, (cause) =>
+          Effect.logError("A picture was not copied to a report", cause),
+        )
+
+      const copyFile = Effect.fnUntraced(function* (report: ReportId, message: CopiedMessage) {
+        if (message.photo === null && message.clip === null) return
+        // A message's id is as random as a photo's, so they never meet.
+        const id = PhotoId.make(message.id)
+        const jpeg = message.photo && (yield* chatsOf.loadPhoto(message.photo.path))
+        if (jpeg !== null) yield* files.put(report, id, jpeg)
+        const mp4 = message.clip && (yield* chatsOf.loadClip(message.clip))
+        if (mp4 !== null) yield* files.putVideo(report, id, mp4)
+      })
+
+      const store = Effect.fnUntraced(function* (
+        from: UserId | typeof BY_MODERATOR,
+        { about, reason, note }: NewReport,
+        profile: ProfileCopy,
+        messages: ReadonlyArray<CopiedMessage>,
+        shown: ReadonlyArray<ProfileFile>,
+      ) {
+        const id = newReportId()
+        const now = yield* Clock.currentTimeMillis
+        // The row comes first. Pictures without one would never be deleted.
+        const added = yield* sql`
+          INSERT INTO reports
+            (id, from_id, about_id, reason, note, reported_at, profile, messages, files)
+          VALUES (${id}, ${from}, ${about}, ${reason}, ${note.trim()}, ${now},
+            ${JSON.stringify(profile)}, ${JSON.stringify(messages)}, ${JSON.stringify(shown)})
+          ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
+        if (added.length === 0) return
+        const copying = photos.copyTo(id, about, shown)
+        yield* from === BY_MODERATOR
+          ? // This one is kept for the pictures. Without a row, the next try starts over.
+            Effect.onError(copying, () => Effect.orDie(sql`DELETE FROM reports WHERE id = ${id}`))
+          : orWithout(copying)
+        // The newest first, in case that there is no time for all. They can be large, so few at once.
+        yield* Effect.forEach(
+          messages.toReversed(),
+          (message) => orWithout(copyFile(id, message)),
+          {
+            concurrency: 2,
+            discard: true,
+          },
+        )
+      })
 
       return Reports.of({
-        add: Effect.fn("Reports.add")(function* (me, { about, reason, note }) {
+        look,
+        add: Effect.fn("Reports.add")(function* (me, report) {
+          const { about } = report
           if (!(yield* blocks.haveMet(me, about))) return
-          const [row] = yield* sql`
-            SELECT * FROM profiles
-            WHERE user_id = ${about} AND name IS NOT NULL AND sex IS NOT NULL`.pipe(
-            Effect.flatMap(decodeProfiles),
-            Effect.orDie,
-          )
-          if (row !== undefined) {
-            const now = yield* Clock.currentTimeMillis
-            const profile = {
-              name: row.name,
-              age: ageOn(dayInCountry(now), row.birth_date),
-              // Who they want to meet is nobody's business, and no case needs it.
-              details: Struct.omit(detailsOf(row), ["wantsToMeet", "showsSign"]),
-            }
+          const profile = yield* look(about)
+          if (profile !== undefined) {
             // Before blocking, which deletes the chat. If it can't be read, the whole
             // report fails, and the app asks to send it again.
             const messages = yield* chatsOf.copyBetween(me, about)
-            yield* sql`
-              INSERT INTO reports (id, from_id, about_id, reason, note, reported_at, profile, messages)
-              VALUES (${newReportId()}, ${me}, ${about}, ${reason}, ${note.trim()}, ${now},
-                ${JSON.stringify(profile)}, ${JSON.stringify(messages)})
-              ON CONFLICT DO NOTHING`.pipe(Effect.orDie)
+            const all = yield* photos.filesOf(about)
+            const shown = all.filter(({ state }) => state === "shown" || state === "blurred")
+            yield* store(me, report, profile, messages, shown)
           }
           yield* blocks.add(me, about)
+        }),
+        keepProfile: Effect.fn("Reports.keepProfile")(function* (about) {
+          const profile = yield* look(about)
+          if (profile === undefined) return
+          const report = { about, reason: "under18", note: "" } as const
+          yield* store(BY_MODERATOR, report, profile, [], yield* photos.filesOf(about))
         }),
       })
     }),

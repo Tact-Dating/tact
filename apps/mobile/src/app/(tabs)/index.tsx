@@ -33,7 +33,8 @@ import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
-import { sessionAtom } from "../../session.ts"
+import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
+import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
@@ -62,6 +63,8 @@ function People({ checked }: { checked: boolean }) {
   const tell = useAtomSet(notSavedAtom)
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   useOnReturn(refresh)
+  useNoticeClosed(result)
+  const askWhoIAm = useAtomSet(askWhoIAmAtom)
 
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [filtering, setFiltering] = useState(false)
@@ -110,7 +113,11 @@ function People({ checked }: { checked: boolean }) {
     }
     setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
     const error = Cause.squash(exit.cause)
-    if (error instanceof FaceCheckNeeded) return router.push("/face-check")
+    if (error instanceof FaceCheckNeeded) {
+      // A moderator may have asked for a new one.
+      askWhoIAm((times) => times + 1)
+      return router.push("/face-check")
+    }
     if (error instanceof LikeRefused) {
       return error.reason === "hidden"
         ? router.push("/who-sees-you")

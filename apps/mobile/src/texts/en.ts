@@ -1,4 +1,4 @@
-import type { GoodbyeLine, LoginKind, Provider, ReportReason } from "@tact/api"
+import type { AppealReason, GoodbyeLine, LoginKind, Provider, ReportReason } from "@tact/api"
 import type { Failure, Move } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
@@ -385,6 +385,7 @@ export const en = {
     yourTurnFor: (wait: string) => `Your turn, ${wait} left`,
     kept: "You both keep this chat",
     saidGoodbye: "Said goodbye",
+    paused: "On hold for now",
   },
   /** The chat where only the app writes. */
   tact: {
@@ -451,6 +452,80 @@ export const en = {
     doneTitle: "Thanks for telling us",
     doneText: "A person will read your report. The two of you won't see each other again.",
     done: "Done",
+  },
+  decision: {
+    /** What a decision was about, as the person it is about reads it. */
+    rules: {
+      threats: "Threats or insults",
+      sexual: "Unwanted sexual content",
+      fake: "Pretending to be someone else",
+      money: "Asking for money or selling something",
+      under18: "Being under 18",
+      other: "Breaking our rules in another way",
+    } satisfies Record<ReportReason, string>,
+    about: "What it was about",
+    note: "From the moderator",
+    byPerson: "A person decided this, not a computer.",
+    askAgain: "Ask for another look",
+    tooLate: "The time to ask for another look is over.",
+    waiting: {
+      title: "We will look again",
+      text: "A person will read what you wrote. We will write to you here, usually within three days and after 14 days at the latest.",
+    },
+  },
+  closed: {
+    title: "Your account is closed",
+    text: "A moderator checked it and closed this account.",
+    again: "Signing in again brings you back here.",
+    finalTitle: "It stays closed",
+    finalText:
+      "We looked at everything again and agree with the first decision. We won't reopen this account.",
+    gone: "Your profile is gone from Tact, and nobody can see it.",
+  },
+  appeal: {
+    title: "What did we get wrong?",
+    reasons: {
+      notMe: "It wasn't me",
+      joke: "It was a joke",
+      revenge: "Someone is getting back at me",
+      other: "Something else",
+    } satisfies Record<AppealReason, string>,
+    note: "Anything to add?",
+    send: "Send",
+    notNow: "Not now",
+  },
+  safetyNews: {
+    gotIt: "Got it",
+    warning: {
+      title: "This is a warning",
+      text: "A moderator read a report about you and found that you broke our rules. If it happens again, we can close your account.",
+    },
+    warningStays: {
+      title: "The warning stays",
+      text: "We looked at everything again and agree with the first decision.",
+    },
+    checkStays: {
+      title: "We still need the face check",
+      text: "We looked at everything again and agree with the first decision. Nobody sees you until you pass.",
+    },
+    wrong: {
+      title: "We got it wrong",
+      text: "We looked at everything again and disagree with our first decision. We are sorry. This stays off your record.",
+      back: "Your profile is back.",
+      action: "Back to Tact",
+    },
+    photo: {
+      title: "We took down a photo or your video",
+      text: "A moderator found that it can't be on Tact. You can ask for another look in your photos.",
+      action: "See my photos",
+    },
+    answer: {
+      title: "We read your report",
+      about: (name: string) => `Your report about ${name}.`,
+      acted: "Thank you. We did something about it. What it was stays between us and them.",
+      nothing:
+        "Thank you. We found nothing that breaks our rules. The two of you still won't see each other again.",
+    },
   },
   blocked: {
     title: "Blocked people",
@@ -542,6 +617,9 @@ export const en = {
     againWhy:
       "A moderator needs to know that a real person uses this account. Until you pass, nobody sees you and your chats are closed.",
     againMore: "We ask for this when something about an account raises doubts, such as a report.",
+    mistake: "Is this a mistake?",
+    askModerator: "Ask another moderator to look",
+    lookingAgain: "We are looking at it again. You can also just do the check.",
     privacy: "No ID needed. The scan stays on your phone.",
     start: "Start face check",
     later: "Later, let me look around",
