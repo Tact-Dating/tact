@@ -61,7 +61,7 @@ export function DistanceFilter({
           {asked && (
             <Animated.View aria-hidden={hasLocation} style={leaves}>
               <Text look="small" color={colors.quiet} style={{ textAlign: "right" }}>
-                {texts.location.title}
+                {texts.filters.usesLocation}
               </Text>
             </Animated.View>
           )}
@@ -97,7 +97,7 @@ export function DistanceFilter({
             style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
           >
             <SmallButton
-              label={texts.common.continue}
+              label={texts.filters.setDistance}
               waiting={waiting}
               onPress={() => void ask()}
             />

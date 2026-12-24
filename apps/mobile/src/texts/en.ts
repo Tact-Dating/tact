@@ -413,6 +413,9 @@ export const en = {
     distance: "Distance",
     anyDistance: "Any distance",
     upTo: (km: number) => `Up to ${km} km`,
+    /** On the button before the phone asks for the location. Apple refuses words like "Allow" or "Enable" there. */
+    setDistance: "Set distance",
+    usesLocation: "Uses your location",
     age: "Age",
     ages: (from: string, to: string) => `${from} to ${to}`,
     youngest: "Youngest age",

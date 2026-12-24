@@ -378,6 +378,8 @@ export const es: Texts = {
     distance: "Distancia",
     anyDistance: "Cualquier distancia",
     upTo: (km) => `Hasta ${km} km`,
+    setDistance: "Elegir distancia",
+    usesLocation: "Usa tu ubicación",
     age: "Edad",
     ages: (from, to) => `de ${from} a ${to}`,
     youngest: "Edad mínima",

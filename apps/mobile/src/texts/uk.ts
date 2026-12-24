@@ -374,6 +374,8 @@ export const uk: Texts = {
     distance: "Відстань",
     anyDistance: "Будь-яка відстань",
     upTo: (km) => `До ${km} км`,
+    setDistance: "Вибрати відстань",
+    usesLocation: "За твоїм місцеперебуванням",
     age: "Вік",
     ages: (from, to) => `від ${from} до ${to}`,
     youngest: "Найменший вік",
