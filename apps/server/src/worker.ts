@@ -18,10 +18,14 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { secret, google, apple, smsapiToken, smsapiSender } = yield* releaseConfig
+    const { secret, google, apple, testCode, smsapiToken, smsapiSender } = yield* releaseConfig
     const { database, fetch } = yield* makeFetch({ isReturnUrl: (url) => url === APP_RETURN_URL })
 
-    const settings = Layer.succeed(SignInSettings, { secret, clientIds: { google, apple } })
+    const settings = Layer.succeed(SignInSettings, {
+      secret,
+      clientIds: { google, apple },
+      testCode: Option.getOrUndefined(testCode),
+    })
     const texts = Option.match(smsapiToken, {
       onNone: () => TextMessages.none,
       onSome: (token) =>

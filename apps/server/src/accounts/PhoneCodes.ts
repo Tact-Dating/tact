@@ -1,6 +1,7 @@
-import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
+import { AccountError, CODE_LENGTH, isTestNumber, type Language, type PhoneNumber } from "@tact/api"
+import { Clock, Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import { SignInSettings } from "./Auth.ts"
 import { codeText } from "./codeText.ts"
 import { networkOf } from "./network.ts"
 import { Scrambler } from "./Scrambler.ts"
@@ -59,6 +60,7 @@ export class PhoneCodes extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const texts = yield* TextMessages
       const { scramble } = yield* Scrambler
+      const { testCode } = yield* SignInSettings
 
       /** How long until `request` is within all limits. 0 means it is now. */
       const waitFor = Effect.fnUntraced(function* (request: {
@@ -94,7 +96,10 @@ export class PhoneCodes extends Context.Service<
           const now = yield* Clock.currentTimeMillis
           const phone = yield* scramble("phone", number)
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
-          const code = newCode()
+          // A test number has a fixed code and gets no text. Its limits stay, so
+          // that nobody can try all codes.
+          const fixed = isTestNumber(number) && testCode ? Redacted.value(testCode) : undefined
+          const code = fixed ?? newCode()
           yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${now - Duration.toMillis(KEEP_FOR)}`
 
           // Counted first and checked after. The other way round, many requests at
@@ -111,6 +116,7 @@ export class PhoneCodes extends Context.Service<
             yield* forget
             return yield* failure("tooManyCodes", retryAfter)
           }
+          if (fixed !== undefined) return
           yield* texts
             .send(number, codeText[language](code))
             .pipe(

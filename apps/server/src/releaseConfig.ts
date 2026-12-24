@@ -1,4 +1,5 @@
-import { Config } from "effect"
+import { PhoneCode } from "@tact/api"
+import { Config, Schema } from "effect"
 
 const list = (text: string) =>
   text
@@ -16,6 +17,8 @@ export const releaseConfig = Config.all({
   secret: Config.Redacted("TACT_AUTH_SECRET"),
   google: clientIds("TACT_GOOGLE_CLIENT_ID"),
   apple: clientIds("TACT_APPLE_CLIENT_IDS"),
+  /** Without it, nobody can sign in with a test number. */
+  testCode: Config.option(Config.schema(Schema.Redacted(PhoneCode), "TACT_TEST_CODE")),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

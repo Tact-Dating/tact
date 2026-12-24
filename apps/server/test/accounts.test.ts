@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ADULT_AGE, Language } from "@tact/api"
-import { Duration, Effect, Ref } from "effect"
+import { ADULT_AGE, Language, PhoneNumber } from "@tact/api"
+import { Duration, Effect, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { personOf } from "../src/accounts/Accounts.ts"
 import { codeText } from "../src/accounts/codeText.ts"
@@ -34,6 +34,35 @@ describe("signing in", () => {
         created_at: (yield* now) - 60_000,
       })
       assert.deepInclude((yield* sql`SELECT * FROM consents`)[0], { about: "terms", version: 1 })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a test number has a fixed code, gets no text and keeps its limits", () =>
+    Effect.gen(function* () {
+      const testNumber = PhoneNumber.make("+48100000009")
+      const { accounts, codes, texts } = yield* startAccounts({
+        clientIds: { google: [], apple: [] },
+        testCode: Redacted.make("482915"),
+      })
+      const signIn = (phone: PhoneNumber) =>
+        accounts.signIn({ _tag: "Phone", phone, code: "482915" })
+      assert.strictEqual(yield* reasonOf(signIn(testNumber)), "codeExpired")
+      yield* codes.send(testNumber, "en", undefined)
+      assert.strictEqual((yield* signIn(testNumber)).me.next, "birthDate")
+      assert.lengthOf(yield* Ref.get(texts), 0)
+      assert.strictEqual(yield* reasonOf(codes.send(testNumber, "en", undefined)), "tooManyCodes")
+      // The next number up is like any other.
+      const other = PhoneNumber.make("+48100000010")
+      yield* codes.send(other, "en", undefined)
+      assert.lengthOf(yield* Ref.get(texts), 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("without a test code, a test number is like any other", () =>
+    Effect.gen(function* () {
+      const { codes, texts } = yield* startAccounts()
+      yield* codes.send(PhoneNumber.make("+48100000000"), "en", undefined)
+      assert.lengthOf(yield* Ref.get(texts), 1)
     }).pipe(Effect.scoped),
   )
 

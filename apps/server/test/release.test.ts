@@ -11,12 +11,14 @@ import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
 import { phoneOf, providerProof } from "./startAccounts.ts"
 
-// The rest is left out, so Google, Apple and texts are all off.
+// Google, Apple and texts are left out, so those are all off.
 vitestBeforeAll(() => {
   process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
+  process.env.TACT_TEST_CODE = "482915"
 })
 vitestAfterAll(() => {
   delete process.env.TACT_AUTH_SECRET
+  delete process.env.TACT_TEST_CODE
 })
 
 // The server that gets deployed, run on this computer.
@@ -86,6 +88,26 @@ test(
         socket.addEventListener("error", () => resolve("refused"))
       })
       expect(outcome).toBe("refused")
+    })
+  }),
+)
+
+test(
+  "the released server lets a test number in, with the test code only",
+  Effect.gen(function* () {
+    const { url } = yield* stack
+    yield* Effect.promise(async () => {
+      const call = (tag: string, payload: unknown) =>
+        fetch(`${url}/rpc`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
+        }).then((response) => response.text())
+      const phone = "+48100000003"
+      const signIn = (code: string) => call("SignIn", { proof: { _tag: "Phone", phone, code } })
+      expect(await call("SendCode", { phone, language: "pl" })).toContain("Success")
+      expect(await signIn("482916")).toContain("wrongCode")
+      expect(await signIn("482915")).toContain("birthDate")
     })
   }),
 )
