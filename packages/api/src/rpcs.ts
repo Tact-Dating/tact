@@ -14,12 +14,16 @@ import {
 import { AccountAuthentication, Authentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
+import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
   /** Texts a code to a number. It says nothing about whether the number has an account. */
-  Rpc.make("SendCode", { payload: { phone: PhoneNumber }, error: AccountError }),
+  Rpc.make("SendCode", {
+    payload: { phone: PhoneNumber, language: Language },
+    error: AccountError,
+  }),
   /** Opens the account of this login, or a new one. */
   Rpc.make("SignIn", { payload: { proof: LoginProof }, success: SignedIn, error: AccountError }),
 ) {}
@@ -39,7 +43,7 @@ class AccountRpcs extends RpcGroup.make(
 
   Rpc.make("ListLogins", { success: Schema.Array(Login) }),
   /** Texts a code to the account's own number, to confirm a change. */
-  Rpc.make("SendOwnCode", { error: AccountError }),
+  Rpc.make("SendOwnCode", { payload: { language: Language }, error: AccountError }),
   /** Every change below needs this first. It is good for one change. */
   Rpc.make("ConfirmItsMe", { payload: { proof: OwnProof }, error: AccountError }),
   /** Adds a login. A new phone number replaces the old one. */

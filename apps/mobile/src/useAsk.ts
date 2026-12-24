@@ -1,10 +1,12 @@
 import { useState } from "react"
+import { useTexts } from "./texts/useTexts.ts"
 
 /**
  * For a button that asks the server something. While it waits it can't be
  * pressed again, and afterwards `problem` says in words what went wrong.
  */
 export const useAsk = () => {
+  const texts = useTexts()
   const [waiting, setWaiting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const ask = async (work: () => Promise<string | null>) => {
@@ -13,7 +15,7 @@ export const useAsk = () => {
     setProblem(null)
     const outcome = await work().catch((error: unknown) => {
       console.warn(error)
-      return "Something went wrong. Try again."
+      return texts.problems.unknown
     })
     setProblem(outcome)
     setWaiting(false)

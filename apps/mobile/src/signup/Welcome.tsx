@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Image, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -8,6 +9,7 @@ import { colors } from "../ui/theme.ts"
 const ART = { width: 390, height: 380 }
 
 export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: () => void }) {
+  const texts = useTexts()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   // The picture takes the room that the words leave. On the smallest phones that
@@ -43,31 +45,65 @@ export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: ()
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
           {scale > 0.4 && (
-            <Image
-              source={require("../../assets/welcome.png")}
+            // Out of the flow, so that it never changes the room it is measured by.
+            <View
               accessible={false}
-              // Out of the flow, so that it never changes the room it is measured by.
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
               style={{
                 position: "absolute",
                 width: ART.width * scale,
                 height: ART.height * scale,
               }}
-            />
+            >
+              <Image
+                source={require("../../assets/welcome.png")}
+                style={{ width: "100%", height: "100%" }}
+              />
+              <Note scale={scale} />
+            </View>
           )}
         </View>
         <Text look={width < 360 ? "big" : "huge"} accessibilityRole="header">
-          Less ghosting. More actual dates.
+          {texts.welcome.title}
         </Text>
         <Text look="lead" style={{ marginTop: 16, marginBottom: 20 }}>
-          Agree on a date and your chat stays open. Not a match? You say goodbye.
+          {texts.welcome.text}
         </Text>
-        <MainButton label="Get started" onPress={onStart} />
-        <LinkButton
-          label="I already have an account"
-          onPress={onKnown}
-          style={{ alignSelf: "center" }}
-        />
+        <MainButton label={texts.welcome.start} onPress={onStart} />
+        <LinkButton label={texts.welcome.known} onPress={onKnown} style={{ alignSelf: "center" }} />
       </View>
+    </View>
+  )
+}
+
+/** The words on the empty paper note in the picture. */
+function Note({ scale }: { scale: number }) {
+  const { note } = useTexts().welcome
+  const line = { fontSize: 24 * scale, lineHeight: 27 * scale, letterSpacing: 0 }
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: 38 * scale,
+        top: 267 * scale,
+        width: 150 * scale,
+        transform: [{ rotate: "-4deg" }],
+      }}
+    >
+      <Text
+        look="strong"
+        allowFontScaling={false}
+        style={{ fontSize: 14 * scale, lineHeight: 18 * scale }}
+      >
+        {note.title}
+      </Text>
+      <Text look="title" allowFontScaling={false} style={line}>
+        {note.what}
+      </Text>
+      <Text look="title" allowFontScaling={false} style={line}>
+        {note.when}
+      </Text>
     </View>
   )
 }

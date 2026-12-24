@@ -1,6 +1,7 @@
 import {
   AccountError,
   type AccountProblem,
+  type Language,
   type Login,
   LoginKind,
   type LoginProof,
@@ -58,6 +59,7 @@ export class Logins extends Context.Service<
     readonly list: (userId: UserId) => Effect.Effect<ReadonlyArray<Login>>
     readonly sendOwnCode: (
       userId: UserId,
+      language: Language,
       address: string | undefined,
     ) => Effect.Effect<void, AccountError>
     readonly confirm: (me: Me, proof: OwnProof) => Effect.Effect<void, AccountError>
@@ -252,10 +254,12 @@ export class Logins extends Context.Service<
         add,
         list: (userId) =>
           loginsOf(userId).pipe(
-            Effect.map((logins) => logins.map(({ kind, label }) => ({ kind, label }))),
+            Effect.map((logins) =>
+              logins.map(({ kind, label }) => ({ kind, label: label || null })),
+            ),
           ),
-        sendOwnCode: (userId, address) =>
-          Effect.flatMap(ownPhone(userId), (phone) => codes.send(phone, address)),
+        sendOwnCode: (userId, language, address) =>
+          Effect.flatMap(ownPhone(userId), (phone) => codes.send(phone, language, address)),
         confirm,
         connect,
         disconnect,

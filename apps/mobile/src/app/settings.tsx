@@ -6,24 +6,33 @@ import { Pressable } from "react-native"
 import { listLogins } from "../account/changes.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
+import { languageNames } from "../texts/languages.ts"
+import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
 
 export default function Settings() {
   const router = useRouter()
+  const texts = useTexts()
+  const picked = useAtomValue(pickedLanguageAtom)
   const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
   const signOut = useAtomSet(TactApi.mutation("SignOut"))
   const setSession = useAtomSet(sessionAtom)
   return (
-    <SettingsScreen title="Settings">
+    <SettingsScreen title={texts.settings.title}>
       <Row
-        title="How you sign in"
-        value={listLogins(logins) || " "}
+        title={texts.logins.title}
+        value={listLogins(logins, texts) || " "}
         onPress={() => router.push("/logins")}
       />
       <Row
-        title="Sign out"
+        title={texts.language.title}
+        value={picked === null ? texts.language.asPhone : languageNames[picked]}
+        onPress={() => router.push("/language")}
+      />
+      <Row
+        title={texts.settings.signOut}
         onPress={() => {
           router.dismissAll()
           signOut({ payload: undefined })

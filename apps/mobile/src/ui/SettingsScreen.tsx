@@ -2,6 +2,7 @@ import { useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
 import { Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
@@ -15,6 +16,7 @@ export function SettingsScreen({
   footer?: ReactNode
   children: ReactNode
 }) {
+  const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   return (
@@ -31,7 +33,7 @@ export function SettingsScreen({
       }}
     >
       <BackButton
-        label="Back"
+        label={texts.common.back}
         onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       />
       <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>

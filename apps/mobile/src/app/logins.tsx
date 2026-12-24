@@ -16,13 +16,14 @@ import {
   confirmingLogin,
   doneText,
   explain,
-  loginNames,
+  loginName,
   questionFor,
 } from "../account/changes.ts"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { LOGINS_KEY, loginsAtom, TactApi } from "../api.ts"
 import { CodeStep } from "../signup/CodeStep.tsx"
 import { NumberStep } from "../signup/NumberStep.tsx"
+import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
@@ -43,6 +44,8 @@ type Step =
 const LIST: Step = { at: "list" }
 
 export default function Logins() {
+  const texts = useTexts()
+  const language = useLanguage()
   const result = useAtomValue(loginsAtom)
   const refresh = useAtomRefresh(loginsAtom)
   const logins = AsyncResult.getOrElse(result, (): ReadonlyArray<Login> => [])
@@ -66,27 +69,27 @@ export default function Logins() {
     setStep({ at: "ask", change })
   }
   const finish = (change: Change) => {
-    setDone(doneText(change))
+    setDone(doneText(change, texts))
     setStep(LIST)
   }
 
   const confirmed = async (change: Change, proof: OwnProof) => {
     const exit = await confirm({ payload: { proof } })
-    if (exit._tag === "Failure") return problemOf(exit)
+    if (exit._tag === "Failure") return problemOf(exit, texts)
     if (change.what !== "disconnect") {
       setStep({ at: change.kind === "phone" ? "newNumber" : "newProvider", change })
       return null
     }
     const cut = await disconnect({ payload: { kind: change.kind }, reactivityKeys: [LOGINS_KEY] })
     if (cut._tag === "Success") finish(change)
-    return problemOf(cut)
+    return problemOf(cut, texts)
   }
   const add = async (change: Change, proof: LoginProof) => {
     const exit = await connect({ payload: { proof }, reactivityKeys: [LOGINS_KEY] })
     if (exit._tag === "Success") finish(change)
     const failure = failureOf(exit)
     const isTaken = failure !== null && failure !== "other" && failure.reason === "taken"
-    if (!isTaken || change.kind !== "phone") return problemOf(exit)
+    if (!isTaken || change.kind !== "phone") return problemOf(exit, texts)
     setStep({ at: "taken", change })
     return null
   }
@@ -99,9 +102,9 @@ export default function Logins() {
       <CodeStep
         key="own"
         on="light"
-        to={own?.label ?? "your phone"}
+        to={own?.label ?? texts.logins.yourPhone}
         onBack={stop}
-        onAgain={async () => problemOf(await sendOwnCode({ payload: undefined }))}
+        onAgain={async () => problemOf(await sendOwnCode({ payload: { language } }), texts)}
         onDone={(code) => confirmed(step.change, { _tag: "OwnPhone", code })}
       />
     )
@@ -110,12 +113,12 @@ export default function Logins() {
     return (
       <NumberStep
         on="light"
-        title="Your new number"
+        title={texts.number.newTitle}
         onBack={stop}
         onDone={async (phone) => {
-          const exit = await sendCode({ payload: { phone } })
+          const exit = await sendCode({ payload: { phone, language } })
           if (exit._tag === "Success") setStep({ at: "newCode", change: step.change, phone })
-          return problemOf(exit)
+          return problemOf(exit, texts)
         }}
       />
     )
@@ -128,7 +131,7 @@ export default function Logins() {
         on="light"
         to={phone}
         onBack={() => setStep({ at: "newNumber", change })}
-        onAgain={async () => problemOf(await sendCode({ payload: { phone } }))}
+        onAgain={async () => problemOf(await sendCode({ payload: { phone, language } }), texts)}
         onDone={(code) => add(change, { _tag: "Phone", phone, code })}
       />
     )
@@ -142,11 +145,11 @@ export default function Logins() {
   const change = step.at === "list" ? null : step.change
   const confirming = change && confirmingLogin(logins, change)
   return (
-    <SettingsScreen title="How you sign in" footer={done !== null && <Done text={done} />}>
+    <SettingsScreen title={texts.logins.title} footer={done !== null && <Done text={done} />}>
       {AsyncResult.isFailure(result) && logins.length === 0 ? (
         <View style={{ alignItems: "flex-start" }}>
-          <Text color={colors.soft}>Can't reach Tact right now.</Text>
-          <LinkButton label="Try again" onPress={refresh} style={{ marginLeft: -8 }} />
+          <Text color={colors.soft}>{texts.common.unreachable}</Text>
+          <LinkButton label={texts.common.tryAgain} onPress={refresh} style={{ marginLeft: -8 }} />
         </View>
       ) : (
         logins.length > 0 && (
@@ -155,9 +158,7 @@ export default function Logins() {
               <LoginRow key={kind} kind={kind} logins={logins} onChange={start} />
             ))}
             <Text color={colors.soft} style={{ marginTop: 18 }}>
-              {logins.length > 1
-                ? "Only you see this. It never shows on your profile."
-                : "This is your only way in. Connect another one, so you don't lose your account if you lose this one."}
+              {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
             </Text>
           </>
         )
@@ -165,28 +166,28 @@ export default function Logins() {
 
       {step.at === "ask" && change && confirming && (
         <Sheet
-          title={questionFor(change)}
+          title={questionFor(change, texts)}
           action={
             confirming.kind === "phone"
-              ? "Send code"
-              : `Confirm with ${loginNames[confirming.kind]}`
+              ? texts.number.send
+              : texts.logins.confirmWith(confirming.kind)
           }
-          keep={change.what === "connect" ? "Not now" : "Keep it as it is"}
+          keep={change.what === "connect" ? texts.logins.notNow : texts.logins.keepIt}
           waiting={waiting}
           problem={problem}
           onClose={stop}
           onAction={() =>
             ask(async () => {
               if (confirming.kind === "phone") {
-                const exit = await sendOwnCode({ payload: undefined })
+                const exit = await sendOwnCode({ payload: { language } })
                 if (exit._tag === "Success") setStep({ at: "ownCode", change })
-                return problemOf(exit)
+                return problemOf(exit, texts)
               }
               const proof = await askProvider(confirming.kind)
               return proof === null ? null : confirmed(change, proof)
             })
           }
-          text={explain(change, confirming)}
+          text={explain(change, confirming, texts)}
         />
       )}
       {step.at === "newProvider" && change && change.kind !== "phone" && (
@@ -219,17 +220,17 @@ function NewProvider({
   onAction: (provider: Provider) => void
   onClose: () => void
 }) {
-  const name = loginNames[provider]
+  const texts = useTexts()
   return (
     <Sheet
-      title="Thanks, it's you"
-      action={`Continue with ${name}`}
-      keep="Not now"
+      title={texts.logins.itsYou}
+      action={texts.signIn.with(provider)}
+      keep={texts.logins.notNow}
       waiting={sheet.waiting}
       problem={sheet.problem}
       onClose={sheet.onClose}
       onAction={() => onAction(provider)}
-      text={`Now sign in to ${name} with the account you want to connect.`}
+      text={texts.logins.nowTheNewOne(provider)}
     />
   )
 }
@@ -243,11 +244,12 @@ function LoginRow({
   logins: ReadonlyArray<Login>
   onChange: (change: Change) => void
 }) {
+  const texts = useTexts()
   const login = logins.find((each) => each.kind === kind)
   // Without its key a provider can't be connected in this build.
   const canConnect = kind === "phone" || providers.some((provider) => provider === kind)
   if (login === undefined && !canConnect) return null
-  const name = loginNames[kind]
+  const name = loginName(kind, texts)
   return (
     <View
       style={{
@@ -263,28 +265,28 @@ function LoginRow({
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fonts.strong }}>{name}</Text>
         <Text look="small" color={colors.soft}>
-          {login?.label ?? "Not connected"}
+          {login ? (login.label ?? texts.logins.hiddenEmail) : texts.logins.notConnected}
         </Text>
       </View>
       {login === undefined ? (
         <LinkButton
-          label="Connect"
-          accessibilityLabel={`Connect ${name}`}
+          label={texts.logins.connect}
+          accessibilityLabel={`${texts.logins.connect}: ${name}`}
           onPress={() => onChange({ kind, what: "connect" })}
         />
       ) : (
         <>
           {kind === "phone" && (
             <LinkButton
-              label="Change"
-              accessibilityLabel="Change your number"
+              label={texts.logins.change}
+              accessibilityLabel={texts.logins.changeNumber}
               onPress={() => onChange({ kind, what: "replace" })}
             />
           )}
           {logins.length > 1 && (
             <LinkButton
-              label="Disconnect"
-              accessibilityLabel={`Disconnect ${name}`}
+              label={texts.logins.disconnect}
+              accessibilityLabel={`${texts.logins.disconnect}: ${name}`}
               onPress={() => onChange({ kind, what: "disconnect" })}
             />
           )}
@@ -309,20 +311,24 @@ function Done({ text }: { text: string }) {
 }
 
 function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void }) {
+  const texts = useTexts()
   return (
     <Screen>
       <View style={{ gap: 14, marginTop: 40 }}>
         <Text look="big" accessibilityRole="header">
-          This number is on another account
+          {texts.logins.takenTitle}
         </Text>
         <Text look="lead" color={colors.soft}>
-          One number opens one account. If the other account is yours, sign out here and sign in
-          with this number.
+          {texts.logins.takenText}
         </Text>
       </View>
       <View style={{ gap: 6 }}>
-        <MainButton label="Use another number" onPress={onOther} />
-        <LinkButton label="Leave it as it was" onPress={onLeave} style={{ alignSelf: "center" }} />
+        <MainButton label={texts.logins.otherNumber} onPress={onOther} />
+        <LinkButton
+          label={texts.logins.leaveIt}
+          onPress={onLeave}
+          style={{ alignSelf: "center" }}
+        />
       </View>
     </Screen>
   )

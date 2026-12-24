@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   type ViewStyle,
 } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
 import { Text } from "../ui/Text.tsx"
 import { colors, night } from "../ui/theme.ts"
 
@@ -30,9 +31,10 @@ export function Wheel({
   start: number
   onChange: (row: number) => void
 }) {
+  const texts = useTexts()
   const [middle, setMiddle] = useState(start)
-  // "September" has to fit between the other two wheels.
-  const big = useWindowDimensions().width < 360 ? 23 : 32
+  // "Septiembre" has to fit between the other two wheels.
+  const big = useWindowDimensions().width < 360 ? 21 : 32
   const list = useRef<ScrollViewInstance>(null)
   const all = [name, ...rows]
 
@@ -64,7 +66,7 @@ export function Wheel({
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={name}
-      accessibilityValue={{ text: middle === 0 ? "Not chosen" : all[middle] }}
+      accessibilityValue={{ text: middle === 0 ? texts.born.notChosen : all[middle] }}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={({ nativeEvent }) =>
         turnTo(middle + (nativeEvent.actionName === "increment" ? 1 : -1))

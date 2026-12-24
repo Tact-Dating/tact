@@ -16,7 +16,9 @@ import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 
-const migration = readFileSync(new URL("../migrations/0002_accounts.sql", import.meta.url), "utf8")
+const migrations = ["0002_accounts", "0004_consent_language"].map((name) =>
+  readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"),
+)
 
 /** A number that differs for each `n`. */
 export const phoneOf = (n: number) => PhoneNumber.make(`+48${500_000_000 + n}`)
@@ -62,7 +64,7 @@ export const startAccounts = (
       Effect.sync(() => new DatabaseSync(filename)),
       (open) => Effect.sync(() => open.close()),
     )
-    database.exec(migration)
+    for (const migration of migrations) database.exec(migration)
 
     const texts = yield* Ref.make<ReadonlyArray<{ to: PhoneNumber; text: string }>>([])
     const textsDown = yield* Ref.make(false)
@@ -92,7 +94,7 @@ export const startAccounts = (
 
     const lastCode = Effect.map(Ref.get(texts), (all) => /\d{6}/.exec(all.at(-1)?.text ?? "")?.[0])
     const phoneProof = Effect.fnUntraced(function* (phone: PhoneNumber) {
-      yield* codes.send(phone, undefined)
+      yield* codes.send(phone, "en", undefined)
       return { _tag: "Phone", phone, code: (yield* lastCode) ?? "" } satisfies LoginProof
     })
     const signInWith = (proof: LoginProof) =>
