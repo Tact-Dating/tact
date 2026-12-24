@@ -109,6 +109,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   (`Photos.listFor(id, "others")`), and revealing ones are blurred by the app. Before a row in
   `photos` is deleted, its picture is noted in `photo_files_to_delete`. It is deleted at once, or by the
   hourly clean-up if that fails.
+- **The video:** one, optional, up to 30 seconds. It is a row in `photos` with the kind `video`, so the check,
+  removing and deleting are the same. The phone films up to a minute and `apps/mobile/modules/video-cut`, our own
+  small native part, writes a new file with only what was kept. Never send the film itself. The server empties
+  places and titles (`apps/server/src/profiles/mp4.ts`), stores it in parts and sends any range, which iPhones
+  need. In a browser, development asks for an MP4 file instead of the camera, and cuts nothing. Chromium from
+  Playwright plays VP9, not H.264.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
@@ -189,7 +195,7 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
-Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every one through.
+Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
@@ -223,7 +229,7 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
-- Write the real check of photos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
-  Until then every photo stays hidden from others, and "Ask a person" waits for the moderators' page.
+- Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
+  Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.

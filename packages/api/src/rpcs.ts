@@ -73,7 +73,10 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
 ).middleware(AccountAuthentication) {}
 
-/** Calls about the own profile. Photos are added in another way, see photo.ts. */
+/**
+ * Calls about the own profile. Photos and the video are added in another way, see
+ * photo.ts and video.ts. After that, the calls about photos are for the video too.
+ */
 class ProfileRpcs extends RpcGroup.make(
   Rpc.make("GetMyProfile", { success: MyProfile }),
   Rpc.make("SaveProfile", { payload: { change: ProfileChange }, success: MyProfile }),

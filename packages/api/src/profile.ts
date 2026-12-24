@@ -3,6 +3,7 @@ import { Sex, WantsToMeet } from "./account.ts"
 import { hidesContact } from "./name.ts"
 import { Photo } from "./photo.ts"
 import { Sign } from "./sign.ts"
+import { Video } from "./video.ts"
 
 /** The color behind someone's line and the last page of their profile. */
 export const Look = Schema.Literals(["burgundy", "plum", "night", "forest", "amber", "smoke"])
@@ -118,6 +119,7 @@ export const MyProfile = Schema.Struct({
   details: ProfileDetails,
   /** In the order they are shown. The first is the main one. */
   photos: Schema.Array(Photo),
+  video: Schema.NullOr(Video),
   age: Schema.Int,
   sign: Sign,
 })

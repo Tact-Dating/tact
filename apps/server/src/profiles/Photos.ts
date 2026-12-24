@@ -1,20 +1,24 @@
 import {
   MAX_PHOTO_BYTES,
   MAX_PHOTOS,
+  MAX_VIDEO_BYTES,
   PHOTOS_A_DAY,
   type Photo,
   PhotoId,
   type PhotoRefusal,
   PhotoState,
   UserId,
+  Video,
+  type VideoTopic,
 } from "@tact/api"
-import { Clock, Context, Data, Duration, Effect, Layer, Schema } from "effect"
+import { Clock, Context, Data, Duration, Effect, Layer, Schema, Stream, Struct } from "effect"
 import { SqlClient } from "effect/sql"
 import { Scrambler } from "../accounts/Scrambler.ts"
 import { dayInCountry } from "../country.ts"
 import { cleanJpeg } from "./jpeg.ts"
+import { cleanMp4 } from "./mp4.ts"
 import { PhotoCheck } from "./PhotoCheck.ts"
-import { PhotoFiles } from "./PhotoFiles.ts"
+import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
 
 /** Below this, a photo looks bad on every phone. */
 const SHORTEST_SIDE = 320
@@ -35,12 +39,25 @@ const decodePhotos = Schema.decodeUnknownEffect(
 const decodeOwned = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState, user_id: UserId })),
 )
+const VideoRow = Schema.Struct({
+  ...Struct.omit(Video.fields, ["path"]),
+  user_id: UserId,
+  length: Schema.Int,
+})
+const decodeVideos = Schema.decodeUnknownEffect(Schema.Array(VideoRow))
 const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeToDelete = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ photo_id: PhotoId, user_id: UserId })),
 )
 
-/** Photos on profiles: which ones there are, and who may load them. */
+/** A video that someone may load. */
+export interface OpenVideo {
+  readonly length: number
+  /** Both ends are part of it. */
+  readonly read: (first: number, last: number) => Stream.Stream<Uint8Array>
+}
+
+/** Photos and videos on profiles: which ones there are, and who may load them. */
 export class Photos extends Context.Service<
   Photos,
   {
@@ -49,6 +66,13 @@ export class Photos extends Context.Service<
       id: PhotoId,
       jpeg: Uint8Array,
     ) => Effect.Effect<Photo, PhotoNotAdded>
+    /** Takes the place of the last video. */
+    readonly addVideo: (
+      owner: UserId,
+      id: PhotoId,
+      topic: VideoTopic,
+      mp4: Uint8Array,
+    ) => Effect.Effect<Video, PhotoNotAdded>
     readonly remove: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     readonly makeMain: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** Wants a person to look at a refused photo. */
@@ -60,8 +84,14 @@ export class Photos extends Context.Service<
     readonly listForAll: (
       owners: ReadonlyArray<UserId>,
     ) => Effect.Effect<ReadonlyMap<UserId, ReadonlyArray<Photo>>>
+    readonly videoFor: (owner: UserId, viewer: Viewer) => Effect.Effect<Video | null>
+    /** What others may see of several people. */
+    readonly videosForAll: (
+      owners: ReadonlyArray<UserId>,
+    ) => Effect.Effect<ReadonlyMap<UserId, Video>>
     /** What a `path` from here leads to, or null when it is too old or made up. */
     readonly open: (id: PhotoId, query: URLSearchParams) => Effect.Effect<Uint8Array | null>
+    readonly openVideo: (id: PhotoId, query: URLSearchParams) => Effect.Effect<OpenVideo | null>
     /** Deletes the pictures whose photos are gone. Of one person, or of everyone. */
     readonly deleteFiles: (owner: UserId | "everyone") => Effect.Effect<void>
   }
@@ -77,21 +107,28 @@ export class Photos extends Context.Service<
       const keyOf = (id: PhotoId, viewer: string, until: string) =>
         scrambler.scramble("photo", `${id}:${viewer}:${until}`)
 
-      const withPath = Effect.fnUntraced(function* (
-        photo: Pick<Photo, "id" | "state">,
+      const pathTo = Effect.fnUntraced(function* (
+        kind: "photos" | "videos",
+        id: PhotoId,
         viewer: Viewer,
       ) {
         // The same all day, so that phones don't load a photo again and again.
         const today = Math.floor((yield* Clock.currentTimeMillis) / DAY)
         const until = String((today + 2) * DAY)
-        const key = yield* keyOf(photo.id, viewer, until)
+        const key = yield* keyOf(id, viewer, until)
         const query = new URLSearchParams({ for: viewer, until, key })
-        return { ...photo, path: `/photos/${photo.id}?${query}` } satisfies Photo
+        return `/${kind}/${id}?${query}`
       })
+      const withPath = (photo: Pick<Photo, "id" | "state">, viewer: Viewer) =>
+        Effect.map(pathTo("photos", photo.id, viewer), (path): Photo => ({ ...photo, path }))
+      const videoOf = (
+        { user_id: _, length: __, ...video }: typeof VideoRow.Type,
+        viewer: Viewer,
+      ) => Effect.map(pathTo("videos", video.id, viewer), (path): Video => ({ ...video, path }))
 
       const listFor = Effect.fn("Photos.listFor")(function* (owner: UserId, viewer: Viewer) {
         const rows = yield* sql`
-          SELECT id, state FROM photos WHERE user_id = ${owner}
+          SELECT id, state FROM photos WHERE user_id = ${owner} AND kind = 'photo'
             ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
           ORDER BY place`.pipe(Effect.flatMap(decodePhotos), Effect.orDie)
         return yield* Effect.forEach(rows, (photo) => withPath(photo, viewer))
@@ -102,7 +139,7 @@ export class Photos extends Context.Service<
         const rows = yield* sql`
           SELECT id, state, user_id FROM photos
           WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
-            AND state IN ('shown', 'blurred')
+            AND kind = 'photo' AND state IN ('shown', 'blurred')
           ORDER BY place`.pipe(Effect.flatMap(decodeOwned), Effect.orDie)
         const signed = yield* Effect.forEach(rows, ({ id, state, user_id }) =>
           Effect.map(withPath({ id, state }, "others"), (photo) => ({ photo, user_id })),
@@ -113,6 +150,29 @@ export class Photos extends Context.Service<
             all.map(({ photo }) => photo),
           ]),
         )
+      })
+
+      // While a new video is on its way, there are two.
+      const videoFor = Effect.fn("Photos.videoFor")(function* (owner: UserId, viewer: Viewer) {
+        const [row] = yield* sql`
+          SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video'
+            ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
+          ORDER BY added_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
+        return row === undefined ? null : yield* videoOf(row, viewer)
+      })
+
+      const videosForAll = Effect.fn("Photos.videosForAll")(function* (
+        owners: ReadonlyArray<UserId>,
+      ) {
+        const rows = yield* sql`
+          SELECT * FROM photos
+          WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
+            AND kind = 'video' AND state IN ('shown', 'blurred')
+          ORDER BY added_at`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
+        const signed = yield* Effect.forEach(rows, (row) =>
+          Effect.map(videoOf(row, "others"), (video) => [row.user_id, video] as const),
+        )
+        return new Map(signed)
       })
 
       const deleteFiles = Effect.fn("Photos.deleteFiles")(function* (owner: UserId | "everyone") {
@@ -163,11 +223,31 @@ export class Photos extends Context.Service<
       })
 
       const stateOf = (owner: UserId, id: PhotoId) =>
-        sql`SELECT id, state FROM photos WHERE ${isMine(owner, id)}`.pipe(
+        sql`SELECT id, state FROM photos WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(
           Effect.flatMap(decodePhotos),
           Effect.map(([photo]) => photo),
           Effect.orDie,
         )
+
+      /** Stores a file whose row is there already, and says what the check thinks of it. */
+      const keep = Effect.fnUntraced(function* (
+        owner: UserId,
+        id: PhotoId,
+        store: Effect.Effect<void>,
+        look: Effect.Effect<PhotoState>,
+      ) {
+        yield* store.pipe(Effect.onError(() => remove(owner, id)))
+        const state = yield* look
+        const kept = yield* sql`
+          UPDATE photos SET state = ${state} WHERE ${isMine(owner, id)} AND state = 'checking'
+          RETURNING id`.pipe(Effect.orDie)
+        // Removed while it was still on its way, maybe together with the account.
+        if (kept.length === 0) {
+          yield* files.remove(owner, [id])
+          return yield* new PhotoNotAdded({ reason: "noRoom" })
+        }
+        return state
+      })
 
       const add = Effect.fn("Photos.add")(function* (owner: UserId, id: PhotoId, jpeg: Uint8Array) {
         if (jpeg.length > MAX_PHOTO_BYTES) return yield* new PhotoNotAdded({ reason: "unreadable" })
@@ -183,37 +263,88 @@ export class Photos extends Context.Service<
         yield* sql`
           INSERT INTO photos (id, user_id, place, state, added_at)
           SELECT ${id}, ${owner}, COALESCE(MAX(place), 0) + 1, 'checking', ${now}
-          FROM photos WHERE user_id = ${owner} HAVING COUNT(*) < ${MAX_PHOTOS}
+          FROM photos WHERE user_id = ${owner} AND kind = 'photo' HAVING COUNT(*) < ${MAX_PHOTOS}
           ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
         const added = yield* stateOf(owner, id)
         if (added === undefined) return yield* new PhotoNotAdded({ reason: "noRoom" })
         // Sent again after a lost answer. A checked photo can't be swapped for another.
         if (added.state !== "checking") return yield* withPath(added, "owner")
 
-        yield* files.put(owner, id, clean.bytes).pipe(Effect.onError(() => remove(owner, id)))
-        const state = yield* check.look(clean.bytes)
+        const state = yield* keep(
+          owner,
+          id,
+          files.put(owner, id, clean.bytes),
+          check.look(clean.bytes),
+        )
+        return yield* withPath({ id, state }, "owner")
+      })
+
+      const addVideo = Effect.fn("Photos.addVideo")(function* (
+        owner: UserId,
+        id: PhotoId,
+        topic: VideoTopic,
+        mp4: Uint8Array,
+      ) {
+        const clean = mp4.length > MAX_VIDEO_BYTES ? null : cleanMp4(mp4)
+        if (clean === null) return yield* new PhotoNotAdded({ reason: "unreadable" })
+        if (!(yield* countToday(owner))) return yield* new PhotoNotAdded({ reason: "tooManyToday" })
+        const { bytes, seconds } = clean
+        const now = yield* Clock.currentTimeMillis
         yield* sql`
-          UPDATE photos SET state = ${state} WHERE ${isMine(owner, id)} AND state = 'checking'`.pipe(
+          INSERT INTO photos (id, user_id, kind, place, state, added_at, topic, seconds, length)
+          VALUES (${id}, ${owner}, 'video', 0, 'checking', ${now}, ${topic}, ${seconds}, ${bytes.length})
+          ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
+        const video = sql`
+          SELECT * FROM photos WHERE ${isMine(owner, id)} AND kind = 'video'`.pipe(
+          Effect.flatMap(decodeVideos),
+          Effect.map(([row]) => row),
           Effect.orDie,
         )
-        // Removed while it was still on its way, maybe together with the account.
-        if ((yield* stateOf(owner, id)) === undefined) {
-          yield* files.remove(owner, [id])
-          return yield* new PhotoNotAdded({ reason: "noRoom" })
-        }
-        return yield* withPath({ id, state }, "owner")
+        const added = yield* video
+        if (added === undefined) return yield* new PhotoNotAdded({ reason: "noRoom" })
+        if (added.state !== "checking") return yield* videoOf(added, "owner")
+
+        const state = yield* keep(owner, id, files.putVideo(owner, id, bytes), check.watch(bytes))
+        const others = yield* sql`
+          SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video' AND id <> ${id}
+            AND added_at <= ${now}`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
+        yield* Effect.forEach(others, (other) => remove(owner, other.id), { discard: true })
+        return yield* videoOf({ ...added, state }, "owner")
+      })
+
+      /** Who owns what a `path` leads to, or undefined when it is not to be loaded. */
+      const ownerFor = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
+        const [viewer, until, key] = ["for", "until", "key"].map((name) => query.get(name) ?? "")
+        const now = yield* Clock.currentTimeMillis
+        if (viewer === undefined || until === undefined || !(Number(until) > now)) return undefined
+        if ((yield* keyOf(id, viewer, until)) !== key) return undefined
+        // A path can be older than a refusal or a withdrawn consent.
+        const [owner] = yield* sql`
+          SELECT user_id FROM photos WHERE id = ${id}
+            ${
+              viewer === "owner"
+                ? sql``
+                : sql`AND state IN ('shown', 'blurred') AND EXISTS (SELECT 1 FROM consents
+                    WHERE consents.user_id = photos.user_id AND about = 'matching'
+                      AND withdrawn_at IS NULL)`
+            }`.pipe(Effect.flatMap(decodeOwners), Effect.orDie)
+        return owner?.user_id
       })
 
       return Photos.of({
         add,
+        addVideo,
+        videoFor,
+        videosForAll,
         remove,
         listFor,
         listForAll,
         deleteFiles,
         makeMain: Effect.fn("Photos.makeMain")(function* (owner, id) {
           yield* sql`
-            UPDATE photos SET place = (SELECT MIN(place) FROM photos WHERE user_id = ${owner}) - 1
-            WHERE ${isMine(owner, id)}`.pipe(Effect.orDie)
+            UPDATE photos SET place = 
+              (SELECT MIN(place) FROM photos WHERE user_id = ${owner} AND kind = 'photo') - 1
+            WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(Effect.orDie)
         }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`
@@ -224,21 +355,32 @@ export class Photos extends Context.Service<
           yield* sql`UPDATE photos SET state = ${state} WHERE id = ${id}`.pipe(Effect.orDie)
         }),
         open: Effect.fn("Photos.open")(function* (id, query) {
-          const [viewer, until, key] = ["for", "until", "key"].map((name) => query.get(name) ?? "")
-          const now = yield* Clock.currentTimeMillis
-          if (viewer === undefined || until === undefined || !(Number(until) > now)) return null
-          if ((yield* keyOf(id, viewer, until)) !== key) return null
-          // A path can be older than a refusal or a withdrawn consent.
-          const [owner] = yield* sql`
-            SELECT user_id FROM photos WHERE id = ${id}
-              ${
-                viewer === "owner"
-                  ? sql``
-                  : sql`AND state IN ('shown', 'blurred') AND EXISTS (SELECT 1 FROM consents
-                      WHERE consents.user_id = photos.user_id AND about = 'matching'
-                        AND withdrawn_at IS NULL)`
-              }`.pipe(Effect.flatMap(decodeOwners), Effect.orDie)
-          return owner === undefined ? null : yield* files.get(owner.user_id, id)
+          const owner = yield* ownerFor(id, query)
+          return owner === undefined ? null : yield* files.get(owner, id)
+        }),
+        openVideo: Effect.fn("Photos.openVideo")(function* (id, query) {
+          const owner = yield* ownerFor(id, query)
+          const [video] = yield* sql`
+            SELECT * FROM photos WHERE id = ${id} AND kind = 'video'`.pipe(
+            Effect.flatMap(decodeVideos),
+            Effect.orDie,
+          )
+          if (owner === undefined || video === undefined) return null
+          return {
+            length: video.length,
+            read: (first, last) =>
+              Stream.range(Math.floor(first / VIDEO_PART), Math.floor(last / VIDEO_PART)).pipe(
+                Stream.mapEffect((part) =>
+                  Effect.map(files.getVideoPart(owner, id, part), (bytes) => {
+                    const start = part * VIDEO_PART
+                    return (bytes ?? new Uint8Array()).subarray(
+                      Math.max(0, first - start),
+                      last - start + 1,
+                    )
+                  }),
+                ),
+              ),
+          }
         }),
       })
     }),

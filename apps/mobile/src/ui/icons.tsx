@@ -116,6 +116,24 @@ export const Heart = ({ color }: { color: string }) => (
     <Path d={HEART} fill={color} />
   </Svg>
 )
+export const Camera = () => (
+  <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" color={colors.gold} width={1.6} />
+)
+export const SoundOff = () => (
+  <Line d="M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5" width={1.6} />
+)
+export const SoundOn = () => (
+  <Line
+    d="M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 C18 10.5 18 13.5 16.5 15 M19 6.5 C22 9.5 22 14.5 19 17.5"
+    width={1.6}
+  />
+)
+export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.onWhite} width={2.6} />
+export const Play = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24">
+    <Path d="M8 5 L19 12 L8 19 Z" fill={colors.onWhite} />
+  </Svg>
+)
 export const Pin = () => (
   <Line
     d="M12 21 C7 15 5.5 12.5 5.5 9.5 a6.5 6.5 0 0 1 13 0 C18.5 12.5 17 15 12 21 Z M12 7 a2.5 2.5 0 1 0 0.01 0 Z"

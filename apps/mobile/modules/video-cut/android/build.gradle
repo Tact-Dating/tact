@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dating.tact.videocut'
+version = '1.0.0'
+
+android {
+  namespace "dating.tact.videocut"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The same version as in expo-video. Different ones don't work together.
+  def media3 = "1.9.1"
+  implementation "androidx.media3:media3-common:$media3"
+  implementation "androidx.media3:media3-effect:$media3"
+  implementation "androidx.media3:media3-transformer:$media3"
+}

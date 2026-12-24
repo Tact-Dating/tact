@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "dating.tact.development",
       "infoPlist": {
-        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. The pictures never leave your phone."
+        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. It also films a video for your profile, if you want one.",
+        "NSMicrophoneUsageDescription": "Tact records sound only while you film a video for your profile."
       },
       "icon": {
         "light": "./assets/icon.png",
@@ -26,8 +27,7 @@
         "monochromeImage": "./assets/icon-android-one-color.png",
         "backgroundColor": "#5C1522"
       },
-      "permissions": ["android.permission.CAMERA"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
     },
     "locales": {
       "pl": "./languages/pl.json",
@@ -64,7 +64,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Tact shows only the photos you pick on your profile.",
-          "microphonePermission": false
+          "microphonePermission": "Tact records sound only while you film a video for your profile."
         }
       ],
       [
@@ -75,6 +75,7 @@
           "locationAlwaysAndWhenInUsePermission": false
         }
       ],
+      ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
       "./plugins/appleSignIn.js"
     ],
     "experiments": {

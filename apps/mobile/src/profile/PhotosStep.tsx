@@ -14,6 +14,8 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { MakeVideo } from "../video/MakeVideo.tsx"
+import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
@@ -33,7 +35,7 @@ const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
 export function PhotosStep({
-  profile: { photos },
+  profile: { photos, video },
   progress,
   onBack,
   onDone,
@@ -44,13 +46,16 @@ export function PhotosStep({
   const refresh = useAtomRefresh(profileAtom)
   const [sending, setSending] = useState<ReadonlyArray<Pending>>([])
   const [opened, setOpened] = useState<PhotoId | null>(null)
+  const [filming, setFilming] = useState(false)
+  const [askingVideo, setAskingVideo] = useState(false)
   const adding = useAsk()
   const going = useAsk()
   const change = usePhotoChanges()
 
   // Until the profile is loaded again, a photo is in both lists.
   const pending = sending.filter(({ id }) => !photos.some((photo) => photo.id === id))
-  const refused = photos.findIndex(({ state }) => state === "refused")
+  const refusedAt = photos.findIndex(({ state }) => state === "refused")
+  const refused = photos[refusedAt] ?? (video?.state === "refused" ? video : undefined)
 
   const add = () =>
     adding.ask(async () => {
@@ -109,7 +114,11 @@ export function PhotosStep({
           <View style={{ flex: 1 }}>{cellAt(2)}</View>
         </View>
       </View>
-      {photos[refused] && (
+      <VideoRow
+        video={video}
+        onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
+      />
+      {refused && (
         <View
           style={{
             gap: 8,
@@ -120,7 +129,7 @@ export function PhotosStep({
           }}
         >
           <Text look="step" style={{ fontSize: 24, lineHeight: 28 }}>
-            {texts.photos.refusedTitle(refused + 1)}
+            {refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)}
           </Text>
           <Text color={colors.soft} style={{ marginBottom: 10 }}>
             {texts.photos.refusedText}
@@ -129,15 +138,26 @@ export function PhotosStep({
           <SecondButton
             label={texts.photos.askPerson}
             disabled={change.waiting}
-            onPress={() => photos[refused] && change.askPerson(photos[refused].id)}
+            onPress={() => change.askPerson(refused.id)}
           />
           <MainButton
             label={texts.photos.remove}
             disabled={change.waiting}
-            onPress={() => photos[refused] && change.remove(photos[refused].id)}
+            onPress={() => change.remove(refused.id)}
           />
         </View>
       )}
+      {video && askingVideo && (
+        <VideoSheet
+          id={video.id}
+          onAgain={() => {
+            setAskingVideo(false)
+            setFilming(true)
+          }}
+          onClose={() => setAskingVideo(false)}
+        />
+      )}
+      {filming && <MakeVideo onClose={() => setFilming(false)} />}
       {shown && <PhotoSheet photo={shown} photos={photos} onClose={() => setOpened(null)} />}
     </StepScreen>
   )
@@ -195,6 +215,32 @@ function PhotoSheet({
       />
       {DecidePhoto && <DecidePhoto id={photo.id} />}
       <LinkButton label={texts.photos.keep} onPress={onClose} style={{ alignSelf: "center" }} />
+    </BottomSheet>
+  )
+}
+
+function VideoSheet({
+  id,
+  onAgain,
+  onClose,
+}: {
+  id: PhotoId
+  onAgain: () => void
+  onClose: () => void
+}) {
+  const texts = useTexts()
+  const { waiting, problem, remove } = usePhotoChanges()
+  return (
+    <BottomSheet close={texts.video.keep} onClose={onClose}>
+      <Problem text={problem} />
+      <MainButton label={texts.video.again} disabled={waiting} onPress={onAgain} />
+      <SecondButton
+        label={texts.photos.remove}
+        disabled={waiting}
+        onPress={() => remove(id, onClose)}
+      />
+      {DecidePhoto && <DecidePhoto id={id} />}
+      <LinkButton label={texts.video.keep} onPress={onClose} style={{ alignSelf: "center" }} />
     </BottomSheet>
   )
 }
