@@ -8,6 +8,7 @@ import {
   type Filters,
   kilometersBetween,
   LIKES_STAY,
+  MAX_BADGES,
   ONLINE_FOR,
   SeenBy,
   type Square,
@@ -19,6 +20,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
+import { Badges } from "../profiles/Badges.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { bornBetween } from "./bornBetween.ts"
@@ -84,6 +86,7 @@ export class Feeds extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
+      const badges = yield* Badges
 
       const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
         const now = yield* Clock.currentTimeMillis
@@ -128,7 +131,7 @@ export class Feeds extends Context.Service<
         }
         return sql`
           profiles.user_id <> ${id}
-          AND set_up_at IS NOT NULL AND sex IS NOT NULL
+          AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
           AND demo = ${viewer.demo}
           AND (last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)} OR demo = 1)
           AND sex IN ${sql.in(viewer.wants_to_meet)}
@@ -204,9 +207,10 @@ export class Feeds extends Context.Service<
         const theirIds = visible.map((each) => each.user_id)
         const theirPhotos = yield* photos.listForAll(theirIds)
         const theirVideos = yield* photos.videosForAll(theirIds)
+        const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
         const here = squareIn(viewer)
         const people = rows.map((each): FeedPerson => {
-          const { wantsToMeet: _, showsSign, ...details } = detailsOf(each)
+          const { wantsToMeet: _, showsSign, hiddenBadges, ...details } = detailsOf(each)
           const there = squareIn(each)
           return {
             id: each.user_id,
@@ -215,6 +219,9 @@ export class Feeds extends Context.Service<
             distance: here && there ? kilometersBetween(here, there) : null,
             details,
             sign: showsSign ? signOf(each.birth_date) : null,
+            badges: (theirBadges.get(each.user_id) ?? [])
+              .filter((badge) => !hiddenBadges.includes(badge))
+              .slice(0, MAX_BADGES),
             photos: theirPhotos.get(each.user_id) ?? [],
             video: theirVideos.get(each.user_id) ?? null,
             hidesPhotos: each.seen_by === "withoutPhotos",

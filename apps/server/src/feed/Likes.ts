@@ -65,7 +65,7 @@ export class Likes extends Context.Service<
       const reachable = Effect.fnUntraced(function* (me: Person, to: UserId) {
         const [other] = yield* sql`
           SELECT user_id AS id, name FROM profiles
-          WHERE user_id = ${to} AND name IS NOT NULL AND seen_by <> 'nobody'
+          WHERE user_id = ${to} AND name IS NOT NULL AND seen_by <> 'nobody' AND closed_by IS NULL
             AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
               AND about = 'matching' AND withdrawn_at IS NULL)
             AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id

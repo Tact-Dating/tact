@@ -1,9 +1,12 @@
-import type { PhotoId, UserId } from "@tact/api"
+import type { PhotoId, ReportId, UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Layer } from "effect"
 
 /** A row in a Durable Object can hold two million bytes. */
 export const VIDEO_PART = 1_000_000
+
+/** Whose pictures they are. A report has its own copies, which outlive the account. */
+export type FileOwner = UserId | ReportId
 
 /**
  * Where the pictures are. Only this and TactPhotos would change to keep them
@@ -12,20 +15,20 @@ export const VIDEO_PART = 1_000_000
 export class PhotoFiles extends Context.Service<
   PhotoFiles,
   {
-    readonly put: (owner: UserId, id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void>
-    readonly get: (owner: UserId, id: PhotoId) => Effect.Effect<Uint8Array | null>
-    readonly putVideo: (owner: UserId, id: PhotoId, mp4: Uint8Array) => Effect.Effect<void>
+    readonly put: (owner: FileOwner, id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void>
+    readonly get: (owner: FileOwner, id: PhotoId) => Effect.Effect<Uint8Array | null>
+    readonly putVideo: (owner: FileOwner, id: PhotoId, mp4: Uint8Array) => Effect.Effect<void>
     /** A video is stored in parts of VIDEO_PART bytes. The last one is shorter. */
     readonly getVideoPart: (
-      owner: UserId,
+      owner: FileOwner,
       id: PhotoId,
       part: number,
     ) => Effect.Effect<Uint8Array | null>
-    readonly remove: (owner: UserId, ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
+    readonly remove: (owner: FileOwner, ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
   }
 >()("@tact/server/PhotoFiles") {
   static readonly layer = <E>(
-    of: (owner: UserId) => {
+    of: (owner: FileOwner) => {
       readonly put: (id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void, E, RuntimeContext>
       readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
       readonly putVideoPart: (

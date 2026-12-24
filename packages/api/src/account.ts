@@ -4,6 +4,7 @@ import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { nameProblem } from "./name.ts"
 import { PhoneCode, PhoneNumber } from "./phone.ts"
+import { Decision } from "./safety.ts"
 
 export const Provider = Schema.Literals(["google", "apple"])
 export type Provider = typeof Provider.Type
@@ -117,12 +118,20 @@ export const Me = Schema.Struct({
    * A phone that signed in before there were profiles has nothing about it.
    */
   hasProfile: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /**
+   * What a moderator decided, as long as it holds: that the account is closed, or that a
+   * new face check is needed. Null for everyone else.
+   */
+  decision: Schema.NullOr(Decision).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Me = typeof Me.Type
 
 /** They can only use the settings until they agree again. */
 export const hasWithdrawn = ({ consent }: Pick<Me, "consent">) =>
   consent !== null && consent.withdrawnAt !== null
+
+/** A moderator closed the account. */
+export const isClosed = ({ decision }: Pick<Me, "decision">) => decision?.measure === "closed"
 
 export const SignedIn = Schema.Struct({ token: Schema.String, me: Me })
 export type SignedIn = typeof SignedIn.Type

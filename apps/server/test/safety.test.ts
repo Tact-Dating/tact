@@ -172,11 +172,11 @@ describe("reporting", () => {
         clip: null,
         sentAt: 1,
       }
-      yield* Ref.set(said, [message])
+      yield* Ref.set(said, { messages: [message], dates: [] })
       const report = { about: ania.id, reason: "money", note: " Twice " } as const
       yield* reports.add(marek.id, report)
       // The phone did not hear back. The chat is gone by now.
-      yield* Ref.set(said, [])
+      yield* Ref.set(said, { messages: [], dates: [] })
       yield* reports.add(marek.id, report)
       assert.lengthOf(yield* blocks.list(marek.id), 1)
 

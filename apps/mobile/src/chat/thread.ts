@@ -3,6 +3,9 @@ import type {
   ChatPhotoRefusal,
   ChatStatus,
   ClipKind,
+  DateId,
+  DateOutcome,
+  DateRefusal,
   GoodbyeLine,
   Message,
   MessageId,
@@ -56,6 +59,10 @@ export interface Thread {
   readonly goodbye: GoodbyeLine | null
   /** The own last line, sent again until the chat is over. */
   readonly leaving: GoodbyeLine | null
+  /** How the last date went for this person. The other one is never told. */
+  readonly outcome: DateOutcome | null
+  /** Why the server didn't take the last date that was asked for here. */
+  readonly refused: { readonly id: DateId; readonly reason: DateRefusal } | null
 }
 
 export const emptyThread: Thread = {
@@ -68,6 +75,8 @@ export const emptyThread: Thread = {
   limitedUntil: null,
   goodbye: null,
   leaving: null,
+  outcome: null,
+  refused: null,
 }
 
 const merge = (known: ReadonlyArray<Message>, arrived: ReadonlyArray<Message>) => {
@@ -94,6 +103,7 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
           me: event.me,
           peer: event.peer,
           status: event.status,
+          outcome: event.outcome,
           limitedUntil: null,
         },
         event.messages,
@@ -104,7 +114,15 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
     case "SendRefused":
       return { ...thread, limitedUntil: thread.limitedUntil ?? now + event.retryAfter }
     case "StatusChanged":
-      return { ...thread, status: event.status }
+      return {
+        ...thread,
+        status: event.status,
+        outcome: event.status.date?.id === thread.status?.date?.id ? thread.outcome : null,
+      }
+    case "DateRefused":
+      return { ...thread, refused: { id: event.id, reason: event.reason } }
+    case "OutcomeSaved":
+      return event.id === thread.status?.date?.id ? { ...thread, outcome: event.outcome } : thread
     case "SaidGoodbye":
       return { ...emptyThread, phase: "goodbye", peer: event.peer, goodbye: event.line }
     // The chat is deleted for both people, so the phone forgets it too. Only a

@@ -35,6 +35,7 @@ export default function TactRoute() {
       <ScrollView contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
         <Bubble>{texts.tact.welcome(name ?? "")}</Bubble>
         <Bubble>{texts.tact.howChats}</Bubble>
+        <Bubble>{texts.tact.howDates}</Bubble>
         <Bubble>{texts.tact.howGoodbye}</Bubble>
         {faceCheck.state !== "passed" && (
           <>
