@@ -21,7 +21,7 @@ import { PhotoCheck } from "./PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
 
 /** Below this, a photo looks bad on every phone. */
-const SHORTEST_SIDE = 320
+export const SHORTEST_SIDE = 320
 
 const DAY = Duration.toMillis(Duration.days(1))
 

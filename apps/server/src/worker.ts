@@ -49,13 +49,8 @@ export default Cloudflare.Worker(
       Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
       Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([
-        ChatDirectory.layer,
-        photoFiles,
-        photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none,
-        settings,
-        texts,
-      ]),
+      Layer.provide([ChatDirectory.layer, photoFiles, settings, texts]),
+      Layer.provideMerge(photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)

@@ -9,7 +9,7 @@
     "android": "expo run:android --device",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|DecideMyPhoto|leave the circle' dist"
+    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|DecideMyPhoto|leave the circle|F6E7CB' dist"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.2",
