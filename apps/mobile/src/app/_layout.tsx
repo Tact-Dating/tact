@@ -14,9 +14,11 @@ import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
+import { KeepLoaded } from "../KeepLoaded.tsx"
 import { sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
 import { NotSaved } from "../ui/NotSaved.tsx"
+import { forgetPictures } from "../ui/PhotoView.tsx"
 import { SheetPlace } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
@@ -43,14 +45,17 @@ function Screens() {
   return (
     <Slides order={ORDER} at={signedUp ? "app" : "signUp"}>
       {signedUp ? (
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.ground },
-            // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
-            animation: Platform.OS === "android" ? "ios_from_right" : "default",
-          }}
-        />
+        <>
+          <KeepLoaded />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.ground },
+              // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
+              animation: Platform.OS === "android" ? "ios_from_right" : "default",
+            }}
+          />
+        </>
       ) : (
         <SignUp />
       )}
@@ -82,6 +87,14 @@ function KeepSession() {
     void check()
   }, [check])
   useOnReturn(check)
+
+  // Whoever uses this phone next must not find the photos that this person saw.
+  const wasSignedIn = useRef(false)
+  const signedIn = session !== null
+  useEffect(() => {
+    if (wasSignedIn.current && !signedIn) forgetPictures()
+    wasSignedIn.current = signedIn
+  }, [signedIn])
   return null
 }
 

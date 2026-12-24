@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import type { ChatSummary } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useRouter } from "expo-router"
@@ -12,10 +12,13 @@ import { countOf, lineOf, listChats, needsYou, notListed } from "../../inbox/new
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton } from "../../ui/Button.tsx"
+import { TextBar } from "../../ui/Loading.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
 import { TactPicture } from "../../ui/TactPicture.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors } from "../../ui/theme.ts"
+import { WhileLoading } from "../../ui/WhileLoading.tsx"
+import { useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
@@ -23,6 +26,8 @@ const StartTestChat: ComponentType | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
     ? require("../../dev/StartTestChat.tsx").StartTestChat
     : null
+
+const NONE: ReadonlyArray<ChatSummary> = []
 
 export default function ChatsTab() {
   const session = useAtomValue(sessionAtom)
@@ -36,7 +41,8 @@ function Chats() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const result = useAtomValue(chatsAtom)
-  const refresh = useAtomRefresh(chatsAtom)
+  const loaded = useLoaded(chatsAtom)
+  const refresh = loaded.again
   const now = useNow()
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   useOnReturn(refresh)
@@ -44,7 +50,7 @@ function Chats() {
   const inbox = useAtomValue(inboxAtom)
   const welcomeRead = useAtomValue(welcomeReadAtom)
 
-  const chats = AsyncResult.getOrElse(result, (): ReadonlyArray<ChatSummary> => [])
+  const chats = loaded.value ?? NONE
   // A match can open a chat while this screen is there.
   const missing = AsyncResult.isSuccess(result) ? notListed(chats, inbox).join() : ""
   useEffect(() => {
@@ -52,7 +58,7 @@ function Chats() {
   }, [missing, refresh])
 
   const open = listChats(chats, inbox, now)
-  const failed = AsyncResult.isFailure(result)
+  const lost = loaded.value !== undefined && AsyncResult.isFailure(result)
   const tactCount = welcomeRead ? 0 : 1
   const openTact = () => router.push("/tact")
 
@@ -78,24 +84,31 @@ function Chats() {
           />
         )}
         ListHeaderComponent={
-          failed ? (
+          // The list from before still stands under this.
+          lost ? (
             <View style={{ alignItems: "flex-start" }}>
               <Text color={colors.quiet}>{texts.common.unreachable}</Text>
               <LinkButton
                 label={texts.common.tryAgain}
-                onPress={refresh}
+                onPress={loaded.again}
                 style={{ marginLeft: -8 }}
               />
             </View>
           ) : undefined
         }
         ListEmptyComponent={
-          AsyncResult.isSuccess(result) && !failed ? (
+          loaded.value !== undefined ? (
             <OnlyTact count={tactCount} onPress={openTact} />
-          ) : undefined
+          ) : (
+            <WhileLoading loaded={loaded}>
+              {[0, 1, 2].map((at) => (
+                <PlaceOfChat key={at} at={at} />
+              ))}
+            </WhileLoading>
+          )
         }
         ListFooterComponent={
-          open.length > 0 || failed ? (
+          open.length > 0 || loaded.value === undefined ? (
             <ChatRow
               picture={<TactPicture size={68} />}
               name="Tact"
@@ -115,6 +128,17 @@ function Chats() {
     </View>
   )
 }
+
+/** Where a chat will be in the list. */
+const PlaceOfChat = ({ at }: { at: number }) => (
+  <View style={{ minHeight: 96, flexDirection: "row", alignItems: "center", gap: 16 }}>
+    <Portrait loading size={68} after={at * 300} />
+    <View style={{ flex: 1, gap: 12 }}>
+      <TextBar width={[112, 86, 128][at] ?? 100} height={16} after={at * 150} />
+      <TextBar width={[176, 204, 150][at] ?? 170} height={12} after={at * 150 + 100} />
+    </View>
+  </View>
+)
 
 /** Large while it is the only chat, so that the first look at this screen is not an empty one. */
 function OnlyTact({ count, onPress }: { count: number; onPress: () => void }) {

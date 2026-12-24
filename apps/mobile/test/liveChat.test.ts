@@ -288,7 +288,7 @@ it.effect("shows a photo until the server has it, and then deletes it from the p
         seq: 1,
         from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
         text: "",
-        photo: { state: "shown", width: 1200, height: 1600, path: "/photo" },
+        photo: { state: "shown", width: 1200, height: 1600, path: "/photo", blur: null },
         clip: null,
         sentAt: 1,
       },
@@ -345,6 +345,7 @@ it.effect("sends what was said in a voice message once it is written down", () =
         text: "",
         photo: null,
         clip: {
+          blur: null,
           kind: "voice",
           state: "shown",
           seconds: 4,
@@ -385,7 +386,15 @@ it.effect("does not write down a round video", () =>
         from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
         text: "",
         photo: null,
-        clip: { kind: "circle", state: "shown", seconds: 4, bars: "", words: null, path: "/clip" },
+        clip: {
+          kind: "circle",
+          state: "shown",
+          seconds: 4,
+          bars: "",
+          words: null,
+          path: "/clip",
+          blur: null,
+        },
         sentAt: 1,
       },
     })

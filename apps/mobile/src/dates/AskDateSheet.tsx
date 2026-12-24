@@ -170,7 +170,8 @@ export function AskDateSheet({
       <Problem text={reason === null || reason === "taken" ? null : texts.dates.problems[reason]} />
       <MainButton
         label={texts.dates.ask(thread.peer?.name ?? "")}
-        disabled={waiting || startsAt <= now}
+        disabled={startsAt <= now}
+        waiting={waiting && texts.loading.sending}
         onPress={() =>
           setSent({
             _tag: "AskForDate",

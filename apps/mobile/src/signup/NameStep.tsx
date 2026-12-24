@@ -67,7 +67,8 @@ export function NameStep({
       </View>
       <MainButton
         label={texts.common.continue}
-        disabled={wrong !== null || waiting}
+        disabled={wrong !== null}
+        waiting={waiting && texts.loading.saving}
         onPress={save}
       />
     </Screen>

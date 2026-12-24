@@ -1,5 +1,3 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { profileAtom } from "../../api.ts"
 import { AttractsStep } from "../../profile/AttractsStep.tsx"
@@ -11,6 +9,7 @@ import { PhotosStep } from "../../profile/PhotosStep.tsx"
 import type { StepProps } from "../../profile/steps.ts"
 import { useChangeProfile } from "../../profile/useProfile.ts"
 import { WhoPart } from "../../profile/WhoPart.tsx"
+import { useLoaded } from "../../useLoaded.ts"
 
 const parts = {
   photos: PhotosStep,
@@ -25,13 +24,12 @@ const parts = {
 export default function EditPart() {
   const router = useRouter()
   const { part } = useLocalSearchParams<{ part: keyof typeof parts }>()
-  const result = useAtomValue(profileAtom)
-  const refresh = useAtomRefresh(profileAtom)
+  const loaded = useLoaded(profileAtom)
   const changeProfile = useChangeProfile()
   const back = () => (router.canGoBack() ? router.back() : router.replace("/edit"))
   if (!Object.hasOwn(parts, part)) return <Redirect href="/edit" />
-  if (!AsyncResult.isSuccess(result)) {
-    return <NotLoaded failed={AsyncResult.isFailure(result)} onBack={back} onAgain={refresh} />
+  if (loaded.value === undefined) {
+    return <NotLoaded loaded={loaded} photos={part === "photos"} onBack={back} />
   }
   const onDone: StepProps["onDone"] = async (change) => {
     if (Object.keys(change).length > 0) changeProfile(change)
@@ -39,5 +37,5 @@ export default function EditPart() {
     return null
   }
   const Part = parts[part]
-  return <Part profile={result.value} onBack={back} onDone={onDone} />
+  return <Part profile={loaded.value} onBack={back} onDone={onDone} />
 }

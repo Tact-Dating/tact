@@ -90,7 +90,8 @@ function Report({ id }: { id: UserId }) {
         <Problem text={problem} />
         <MainButton
           label={texts.report.send}
-          disabled={reason === null || waiting}
+          disabled={reason === null}
+          waiting={waiting && texts.loading.sending}
           onPress={async () => {
             if (reason !== null && (await report(id, reason, note))) setSent(true)
           }}

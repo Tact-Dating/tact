@@ -47,7 +47,7 @@ export function SafetySheet({
         <Way
           label={texts.safety.block}
           hint={inChat ? texts.safety.blockHint : texts.safety.personBlockHint}
-          disabled={waiting}
+          waiting={waiting && texts.loading.moment}
           onPress={onBlock}
         />
         <Way
@@ -71,7 +71,8 @@ function Way({
   label: string
   hint: string
   danger?: boolean
-  disabled: boolean
+  disabled?: boolean
+  waiting?: string | false
   onPress: () => void
 }) {
   return (

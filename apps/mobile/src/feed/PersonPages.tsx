@@ -1,6 +1,6 @@
 import type { FeedPerson, Photo, Taste } from "@tact/api"
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react"
-import { Image, Pressable, StyleSheet, View } from "react-native"
+import { Pressable, StyleSheet, View } from "react-native"
 import Animated, {
   Extrapolation,
   interpolate,
@@ -9,10 +9,10 @@ import Animated, {
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
 import { tasteDrawings } from "../profile/drawings.ts"
-import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
 import { Diamond, DotsButton, Eye, FilterButton, Heart } from "../ui/icons.tsx"
+import { PhotoView } from "../ui/PhotoView.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -168,7 +168,7 @@ export const PersonPages = memo(function PersonPages({
         {main ? (
           <>
             <Animated.View style={[StyleSheet.absoluteFill, !copy && still]}>
-              <Picture photo={main} hidden={isHidden(main)} />
+              <PhotoView photo={main} hidden={isHidden(main)} priority={active ? "high" : "low"} />
             </Animated.View>
             <Shade edge="bottom" height={430} />
           </>
@@ -211,7 +211,13 @@ export const PersonPages = memo(function PersonPages({
         {photos.map((photo, at) => (
           <Page key={photo.id} width={width} hidden={page !== at + 1}>
             {/* The photo of the first page still shows here. */}
-            {at > 0 && <Picture photo={photo} hidden={isHidden(photo)} />}
+            {at > 0 && (
+              <PhotoView
+                photo={photo}
+                hidden={isHidden(photo)}
+                priority={active ? "normal" : "low"}
+              />
+            )}
             <Shade edge="bottom" height={190} />
             <PhotoButton
               label={texts.photos.one(at + 1)}
@@ -382,21 +388,6 @@ function Page({
       style={{ width, height: "100%" }}
     >
       {children}
-    </View>
-  )
-}
-
-function Picture({ photo, hidden }: { photo: Photo; hidden: boolean }) {
-  return (
-    <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-      <Image
-        accessible={false}
-        source={{ uri: `${SERVER_URL}${photo.path}` }}
-        resizeMode="cover"
-        blurRadius={hidden ? 30 : 0}
-        // Blurring leaves a lighter edge, which goes outside of the screen.
-        style={{ position: "absolute", inset: hidden ? -40 : 0 }}
-      />
     </View>
   )
 }

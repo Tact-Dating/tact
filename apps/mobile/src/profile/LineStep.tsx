@@ -21,7 +21,8 @@ export function LineStep({ profile: { details }, progress, onBack, onDone }: Ste
       title={texts.line.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting || wrong !== null}
+      disabled={wrong !== null}
+      waiting={waiting}
       problem={wrong === null ? problem : texts.line[wrong]}
       onAction={() => ask(() => onDone({ look, line }))}
     >

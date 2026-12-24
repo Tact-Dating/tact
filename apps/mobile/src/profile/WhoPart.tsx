@@ -45,7 +45,8 @@ export function WhoPart({ profile: { details }, onBack, onDone }: StepProps) {
     <StepScreen
       title={texts.who.title}
       onBack={onBack}
-      disabled={waiting || wrong !== null || wantsToMeet.length === 0}
+      disabled={wrong !== null || wantsToMeet.length === 0}
+      waiting={waiting}
       problem={note ?? problem}
       onAction={() => ask(save)}
       above={

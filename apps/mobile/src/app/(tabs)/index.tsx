@@ -14,8 +14,9 @@ import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { useCallback, useMemo, useRef, useState } from "react"
-import { ActivityIndicator, View } from "react-native"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { StyleSheet, View } from "react-native"
+import Animated, { FadeIn } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { notSavedAtom } from "../../ahead.ts"
 import {
@@ -30,6 +31,7 @@ import {
   TactApi,
 } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
 import { mergeFeed } from "../../feed/mergeFeed.ts"
@@ -42,9 +44,14 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { loadAhead } from "../../ui/PhotoView.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
 import { colors } from "../../ui/theme.ts"
+import { useLinger } from "../../useLinger.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
+
+/** How long the first people take to come through the drawing, in milliseconds. */
+const APPEAR = 400
 
 /** How much of the last person stays above the end of the feed. */
 const LAST_PART = 0.43
@@ -105,6 +112,14 @@ function People({ checked }: { checked: boolean }) {
     inFront.current = id
     setFront(id)
   }, [])
+  // The people next to this one are drawn already, with all their photos.
+  useEffect(() => {
+    const at = people?.findIndex(({ id }) => id === front) ?? -1
+    if (at === -1) return
+    loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
+  }, [people, front])
+  const isLoading = useLinger(people === null, APPEAR)
+
   const focused = useIsFocused()
   const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
   const covered = !focused || isAsking
@@ -207,63 +222,63 @@ function People({ checked }: { checked: boolean }) {
         setSize({ width: layout.width, height: Math.round(layout.height) })
       }
     >
+      {isLoading && height > 0 && (
+        <View style={StyleSheet.absoluteFill}>
+          <LoadingFeed
+            width={width}
+            height={height}
+            failed={people === null && AsyncResult.isFailure(result) && !result.waiting}
+            onAgain={refresh}
+            onFilters={newest && openFilters}
+          />
+        </View>
+      )}
       {people !== null && height > 0 && (
-        <PeopleRow
-          // The pages are made for one size.
-          key={`${width} ${height}`}
-          ref={row}
-          people={people}
-          height={height}
-          endHeight={endHeight}
-          start={front}
-          onFront={onFront}
-          renderPerson={(person, moves) => (
-            <PersonPages
-              person={person}
-              ownTastes={ownTastes}
-              width={width}
-              height={height}
-              inset={insets.top}
-              liked={liked.has(person.id)}
-              active={!covered && person.id === front}
-              {...moves}
-              onLike={pressLike}
-              onDiamond={pressDiamond}
-              onFilters={openFilters}
-              onSafety={setLeaving}
-              note={
-                person === people[0] &&
-                location.invites && (
-                  <LocationInvitation
-                    top={insets.top + 60}
-                    onContinue={() => void location.ask()}
-                  />
-                )
-              }
-            />
-          )}
-          end={
-            <End
-              height={endHeight}
-              empty={isEmpty}
-              onFirst={() => row.current?.toFirst()}
-              onFilters={openFilters}
-            />
-          }
-        />
-      )}
-      {people === null && !AsyncResult.isFailure(result) && (
-        <View style={{ flex: 1, justifyContent: "center" }}>
-          <ActivityIndicator color={colors.quiet} />
-        </View>
-      )}
-      {people === null && AsyncResult.isFailure(result) && (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
-          <Text color={colors.quiet} style={{ textAlign: "center" }}>
-            {texts.common.unreachable}
-          </Text>
-          <LinkButton label={texts.common.tryAgain} onPress={refresh} />
-        </View>
+        <Animated.View entering={FadeIn.duration(APPEAR)} style={{ flex: 1 }}>
+          <PeopleRow
+            // The pages are made for one size.
+            key={`${width} ${height}`}
+            ref={row}
+            people={people}
+            height={height}
+            endHeight={endHeight}
+            start={front}
+            onFront={onFront}
+            renderPerson={(person, moves) => (
+              <PersonPages
+                person={person}
+                ownTastes={ownTastes}
+                width={width}
+                height={height}
+                inset={insets.top}
+                liked={liked.has(person.id)}
+                active={!covered && person.id === front}
+                {...moves}
+                onLike={pressLike}
+                onDiamond={pressDiamond}
+                onFilters={openFilters}
+                onSafety={setLeaving}
+                note={
+                  person === people[0] &&
+                  location.invites && (
+                    <LocationInvitation
+                      top={insets.top + 60}
+                      onContinue={() => void location.ask()}
+                    />
+                  )
+                }
+              />
+            )}
+            end={
+              <End
+                height={endHeight}
+                empty={isEmpty}
+                onFirst={() => row.current?.toFirst()}
+                onFilters={openFilters}
+              />
+            }
+          />
+        </Animated.View>
       )}
       {problem !== null && (
         <View

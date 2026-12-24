@@ -1,19 +1,20 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import type { Me, MyProfile } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
-import { Image, ScrollView, View } from "react-native"
+import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { diamondsAtom, profileAtom } from "../../api.ts"
-import { SERVER_URL } from "../../server.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
-import { LinkButton, SmallButton } from "../../ui/Button.tsx"
+import { SmallButton } from "../../ui/Button.tsx"
 import { CogButton } from "../../ui/icons.tsx"
-import { Portrait } from "../../ui/Portrait.tsx"
+import { TextBar } from "../../ui/Loading.tsx"
+import { OvalPhoto } from "../../ui/OvalPhoto.tsx"
 import { Row } from "../../ui/Row.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors } from "../../ui/theme.ts"
+import { WhileLoading } from "../../ui/WhileLoading.tsx"
+import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
 /** The own profile. */
@@ -22,10 +23,9 @@ export default function You() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const session = useAtomValue(sessionAtom)
-  const result = useAtomValue(profileAtom)
-  const refresh = useAtomRefresh(profileAtom)
+  const loaded = useLoaded(profileAtom)
   // A photo can be through its check by now.
-  useOnReturn(refresh)
+  useOnReturn(loaded.again)
   if (session === null) return null
   return (
     <ScrollView
@@ -43,58 +43,30 @@ export default function You() {
       <View style={{ alignItems: "flex-end" }}>
         <CogButton label={texts.settings.title} onPress={() => router.push("/settings")} />
       </View>
-      {AsyncResult.isSuccess(result) ? (
-        <Profile me={session.me} profile={result.value} />
+      {loaded.failed ? (
+        <WhileLoading loaded={loaded} />
       ) : (
-        AsyncResult.isFailure(result) && (
-          <View style={{ alignItems: "flex-start" }}>
-            <Text color={colors.quiet}>{texts.common.unreachable}</Text>
-            <LinkButton
-              label={texts.common.tryAgain}
-              onPress={refresh}
-              style={{ marginLeft: -8 }}
-            />
-          </View>
-        )
+        <Profile me={session.me} loaded={loaded} />
       )}
     </ScrollView>
   )
 }
 
-function Profile({ me, profile }: { me: Me; profile: MyProfile }) {
+/** The name is known already, and so is everything that can be pressed. */
+function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const texts = useTexts()
   const router = useRouter()
-  const { details, photos, age } = profile
-  const diamonds = useAtomValue(diamondsAtom)
-  const main = photos[0]
+  const profile = loaded.value
+  const { details, photos, age } = profile ?? {}
+  const { value: diamonds, failed } = useLoaded(diamondsAtom)
   const about = [
     me.name,
-    age,
-    ...(details.height === null ? [] : [texts.basics.centimeters(details.height)]),
+    ...(age === undefined ? [] : [age]),
+    ...(details?.height == null ? [] : [texts.basics.centimeters(details.height)]),
   ]
   return (
     <>
-      <View
-        style={{
-          alignSelf: "center",
-          marginTop: 4,
-          padding: 6,
-          borderWidth: 2,
-          borderColor: colors.ring,
-          borderRadius: main ? "50%" : 100,
-        }}
-      >
-        {main ? (
-          <Image
-            source={{ uri: `${SERVER_URL}${main.path}` }}
-            accessibilityLabel={texts.photos.main}
-            resizeMode="cover"
-            style={{ width: 176, height: 224, borderRadius: "50%" }}
-          />
-        ) : (
-          <Portrait size={176} />
-        )}
-      </View>
+      <OvalPhoto photo={photos?.[0]} loading={profile === undefined} label={texts.photos.main} />
       <Text
         look="label"
         color={colors.soft}
@@ -102,7 +74,17 @@ function Profile({ me, profile }: { me: Me; profile: MyProfile }) {
       >
         {about.join(", ")}
       </Text>
-      {details.line !== "" && (
+      {details === undefined && (
+        <View style={{ marginTop: 12 }}>
+          <WhileLoading loaded={loaded}>
+            <View style={{ alignItems: "center", gap: 14, paddingVertical: 8 }}>
+              <TextBar width={250} height={18} />
+              <TextBar width={170} height={18} after={150} />
+            </View>
+          </WhileLoading>
+        </View>
+      )}
+      {details !== undefined && details.line !== "" && (
         <Text
           look="step"
           style={{ marginTop: 12, fontSize: 28, lineHeight: 34, textAlign: "center" }}
@@ -111,13 +93,15 @@ function Profile({ me, profile }: { me: Me; profile: MyProfile }) {
         </Text>
       )}
       <View style={{ flex: 1, minHeight: 24 }} />
-      <Unseen me={me} profile={profile} />
+      {profile !== undefined && <Unseen me={me} profile={profile} />}
       <Row title={texts.you.edit} onPress={() => router.push("/edit")} />
       <Row
         title={texts.diamonds.title}
         end={
-          AsyncResult.isSuccess(diamonds) && (
-            <Text color={colors.soft}>{texts.diamonds.left(diamonds.value.balance)}</Text>
+          diamonds !== undefined ? (
+            <Text color={colors.soft}>{texts.diamonds.left(diamonds.balance)}</Text>
+          ) : (
+            !failed && <TextBar width={64} />
           )
         }
         onPress={() => router.push("/diamonds")}

@@ -1,6 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { hasWithdrawn, type Login } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
+import { hasWithdrawn } from "@tact/api"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { listLogins } from "../account/changes.ts"
@@ -15,12 +14,13 @@ import { languageNames } from "../texts/languages.ts"
 import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
 import { Row } from "../ui/Row.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
+import { useLoaded } from "../useLoaded.ts"
 
 export default function Settings() {
   const router = useRouter()
   const texts = useTexts()
   const picked = useAtomValue(pickedLanguageAtom)
-  const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
+  const { value: logins, failed } = useLoaded(loginsAtom, { fresh: true })
   const signOut = useAtomSet(TactApi.mutation("SignOut"))
   const session = useAtomValue(sessionAtom)
   const leave = useLeave()
@@ -30,7 +30,8 @@ export default function Settings() {
     <SettingsScreen title={texts.settings.title}>
       <Row
         title={texts.logins.title}
-        value={listLogins(logins, texts) || " "}
+        loading={logins === undefined && !failed}
+        value={listLogins(logins ?? [], texts) || " "}
         onPress={() => router.push("/logins")}
       />
       <FaceCheckRow />
@@ -58,7 +59,7 @@ export default function Settings() {
         value={texts.deleting.short}
         onPress={() => setDeleting(true)}
       />
-      {deleting && <DeleteAccount logins={logins} onClose={() => setDeleting(false)} />}
+      {deleting && <DeleteAccount logins={logins ?? []} onClose={() => setDeleting(false)} />}
     </SettingsScreen>
   )
 }
