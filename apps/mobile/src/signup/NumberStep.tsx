@@ -7,6 +7,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { fonts, type Look, looks } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { formatPhone, retypePhone } from "./phoneFormat.ts"
 
 export function NumberStep({
   on,
@@ -44,9 +45,10 @@ export function NumberStep({
           accessibilityLabel={texts.number.label}
           value={typed}
           onChangeText={(next) => {
-            setTyped(next.replace(/[^+\d ]/g, ""))
+            setTyped((before) => retypePhone(before, next))
             forget()
           }}
+          onBlur={() => setTyped(formatPhone)}
           autoFocus
           keyboardType="phone-pad"
           autoComplete="tel"
