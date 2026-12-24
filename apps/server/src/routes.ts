@@ -129,6 +129,8 @@ export const TactHandlers = TactRpcs.toLayer(
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
       SetFilters: ({ filters }) =>
         Effect.flatMap(CurrentUser, (me) => feeds.setFilters(me.id, filters)),
+      SetSquare: ({ square }) =>
+        Effect.flatMap(CurrentUser, (me) => feeds.setSquare(me.id, square)),
       GetSeenBy: () => Effect.flatMap(CurrentUser, (me) => feeds.seenBy(me.id)),
       SetSeenBy: ({ seenBy }) =>
         Effect.flatMap(CurrentUser, (me) => Effect.as(feeds.setSeenBy(me.id, seenBy), seenBy)),

@@ -252,6 +252,7 @@ export const en = {
   feed: {
     title: "People",
     online: "online",
+    away: (km: number) => `${km} km away`,
     photosLater: "Photos after a match",
     /** On the first photo, about something that both picked. */
     both: {
@@ -302,11 +303,19 @@ export const en = {
     title: "Who shows up",
     open: "Filters",
     close: "Close the filters",
+    distance: "Distance",
+    anyDistance: "Any distance",
+    upTo: (km: number) => `Up to ${km} km`,
     age: "Age",
     ages: (from: string, to: string) => `${from} to ${to}`,
     youngest: "Youngest age",
     oldest: "Oldest age",
     show: "Show people",
+  },
+  /** Before the phone asks for the location. */
+  location: {
+    title: "See how far away people are",
+    text: "Your phone will ask for your location.",
   },
   seenBy: {
     title: "Who sees you",

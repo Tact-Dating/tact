@@ -1,0 +1,67 @@
+import { useAtomSet } from "@effect/atom-react"
+import { type Square, squareOf } from "@tact/api"
+import * as Location from "expo-location"
+import { useFocusEffect } from "expo-router"
+import { useCallback, useRef, useState } from "react"
+import { Linking } from "react-native"
+import { FEED_KEY, TactApi } from "../api.ts"
+import { useOnReturn } from "../useOnReturn.ts"
+
+/** Null when the phone doesn't know either. The exact place never leaves this function. */
+const findSquare = async (): Promise<Square | null> => {
+  try {
+    const known = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })
+    const { coords } =
+      known ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }))
+    return squareOf(coords.latitude, coords.longitude)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Keeps the server up to date about roughly where someone is, only while the feed
+ * is open. `hasLocation` is what the server knows, or null before it answered.
+ */
+export const useLocation = (hasLocation: boolean | null) => {
+  const send = useAtomSet(TactApi.mutation("SetSquare"), { mode: "promiseExit" })
+  const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null)
+  const sent = useRef<Square | null>(null)
+
+  const use = useCallback(
+    async (now: Location.LocationPermissionResponse) => {
+      setPermission(now)
+      if (!now.granted) {
+        // They took it back in the phone's settings.
+        if (hasLocation) await send({ payload: { square: null }, reactivityKeys: [FEED_KEY] })
+        sent.current = null
+        return
+      }
+      const square = await findSquare()
+      if (square === null) return
+      const { north, east } = sent.current ?? {}
+      if (hasLocation && square.north === north && square.east === east) return
+      const exit = await send({ payload: { square }, reactivityKeys: [FEED_KEY] })
+      if (exit._tag === "Success") sent.current = square
+    },
+    [hasLocation, send],
+  )
+
+  const look = useCallback(() => {
+    if (hasLocation === null) return
+    void Location.getForegroundPermissionsAsync().then(use, () => undefined)
+  }, [hasLocation, use])
+  useFocusEffect(look)
+  useOnReturn(look)
+
+  /** Opens the phone's own question, or its settings once it doesn't ask any more. */
+  const ask = useCallback(async () => {
+    const now = await Location.getForegroundPermissionsAsync().catch(() => null)
+    if (now === null) return
+    if (now.granted || now.canAskAgain) {
+      await use(now.granted ? now : await Location.requestForegroundPermissionsAsync())
+    } else await Linking.openSettings()
+  }, [use])
+
+  return { ask, invites: hasLocation === false && permission?.status === "undetermined" }
+}

@@ -4,11 +4,15 @@ import {
   FEED_SIZE,
   type Feed,
   type FeedPerson,
+  FILTER_DISTANCE,
   type Filters,
+  kilometersBetween,
   LIKES_STAY,
   ONLINE_FOR,
   SeenBy,
+  type Square,
   signOf,
+  squareSize,
   UserId,
   WantsToMeet,
 } from "@tact/api"
@@ -21,7 +25,22 @@ import { bornBetween } from "./bornBetween.ts"
 
 const DAY = Duration.toMillis(Duration.days(1))
 
+/** Where someone is, in a row of `profiles`. */
+const Place = {
+  square_north: Schema.NullOr(Schema.Int),
+  square_east: Schema.NullOr(Schema.Int),
+}
+const squareIn = (row: {
+  readonly square_north: number | null
+  readonly square_east: number | null
+}): Square | null =>
+  row.square_north === null || row.square_east === null
+    ? null
+    : { north: row.square_north, east: row.square_east }
+
 const Viewer = Schema.Struct({
+  ...Place,
+  max_distance: Schema.Int,
   sex: Schema.String,
   wants_to_meet: Schema.fromJsonString(WantsToMeet),
   min_age: Schema.Int,
@@ -32,6 +51,7 @@ const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
 
 const PersonRow = Schema.Struct({
   ...DetailsRow.fields,
+  ...Place,
   user_id: UserId,
   seen_by: SeenBy,
   last_active_at: Schema.Int,
@@ -46,6 +66,8 @@ export class Feeds extends Context.Service<
     /** The people of today. Fills the places of those who left with others. */
     readonly open: (id: UserId) => Effect.Effect<Feed>
     readonly setFilters: (id: UserId, filters: Filters) => Effect.Effect<void>
+    /** Keeps only the last place, or none. */
+    readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
     readonly seenBy: (id: UserId) => Effect.Effect<SeenBy>
     readonly setSeenBy: (id: UserId, seenBy: SeenBy) => Effect.Effect<void>
     /** Notes that they are using the app. */
@@ -71,7 +93,8 @@ export class Feeds extends Context.Service<
 
       const viewerOf = (id: UserId) =>
         sql`
-          SELECT sex, wants_to_meet, min_age, max_age, seen_by
+          SELECT sex, wants_to_meet, min_age, max_age, seen_by,
+            max_distance, square_north, square_east
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>
@@ -88,6 +111,17 @@ export class Feeds extends Context.Service<
        */
       const mayBeShown = (id: UserId, viewer: typeof Viewer.Type, now: number) => {
         const born = bornBetween(dayInCountry(now), viewer.min_age, viewer.max_age)
+        const here = squareIn(viewer)
+        const near = () => {
+          if (here === null || viewer.max_distance >= FILTER_DISTANCE.max) return sql``
+          // The database can't be relied on for more than plain sums. For so few
+          // kilometers it is enough to treat the earth as flat.
+          const size = squareSize(here)
+          const north = sql`((square_north - ${here.north}) * ${size.north})`
+          const east = sql`((square_east - ${here.east}) * ${size.east})`
+          return sql`AND square_north IS NOT NULL AND square_east IS NOT NULL
+            AND ${north} * ${north} + ${east} * ${east} < ${(viewer.max_distance + 0.5) ** 2}`
+        }
         return sql`
           profiles.user_id <> ${id}
           AND set_up_at IS NOT NULL AND sex IS NOT NULL
@@ -101,6 +135,7 @@ export class Feeds extends Context.Service<
           AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
             AND passed_at IS NOT NULL AND asked_again_at IS NULL)
           AND seen_by <> 'nobody'
+          ${near()}
           AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id
             AND state IN ('shown', 'blurred'))
           AND NOT EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = profiles.user_id)
@@ -157,12 +192,15 @@ export class Feeds extends Context.Service<
         )
         const visible = rows.filter((each) => each.seen_by === "everyone")
         const theirPhotos = yield* photos.listForAll(visible.map((each) => each.user_id))
+        const here = squareIn(viewer)
         const people = rows.map((each): FeedPerson => {
           const { wantsToMeet: _, showsSign, ...details } = detailsOf(each)
+          const there = squareIn(each)
           return {
             id: each.user_id,
             age: ageOn(dayInCountry(now), each.birth_date),
             online: each.last_active_at > now - Duration.toMillis(ONLINE_FOR),
+            distance: here && there ? kilometersBetween(here, there) : null,
             details,
             sign: showsSign ? signOf(each.birth_date) : null,
             photos: theirPhotos.get(each.user_id) ?? [],
@@ -170,16 +208,24 @@ export class Feeds extends Context.Service<
           }
         })
         const { min_age: minAge, max_age: maxAge, wants_to_meet: wantsToMeet } = viewer
-        return { people, filters: { minAge, maxAge, wantsToMeet } }
+        const filters = { minAge, maxAge, maxDistance: viewer.max_distance, wantsToMeet }
+        return { people, filters, hasLocation: here !== null }
       })
 
       return Feeds.of({
         open,
         wasHere,
-        setFilters: Effect.fn("Feeds.setFilters")(function* (id, { minAge, maxAge, wantsToMeet }) {
+        setFilters: Effect.fn("Feeds.setFilters")(function* (id, filters) {
           yield* sql`
-            UPDATE profiles SET min_age = ${minAge}, max_age = ${maxAge},
-              wants_to_meet = ${JSON.stringify(wantsToMeet)}
+            UPDATE profiles SET min_age = ${filters.minAge}, max_age = ${filters.maxAge},
+              max_distance = ${filters.maxDistance},
+              wants_to_meet = ${JSON.stringify(filters.wantsToMeet)}
+            WHERE user_id = ${id}`.pipe(Effect.orDie)
+        }),
+        setSquare: Effect.fn("Feeds.setSquare")(function* (id, square) {
+          yield* sql`
+            UPDATE profiles SET square_north = ${square?.north ?? null},
+              square_east = ${square?.east ?? null}
             WHERE user_id = ${id}`.pipe(Effect.orDie)
         }),
         seenBy: (id) => Effect.map(viewerOf(id), (viewer) => viewer.seen_by),
@@ -193,6 +239,10 @@ export class Feeds extends Context.Service<
           yield* sql`DELETE FROM likes WHERE liked_at <= ${old}`
           yield* sql`DELETE FROM matches WHERE matched_at <= ${old}`
           yield* sql`DELETE FROM feed WHERE added_at <= ${old}`
+          // Nobody is shown after so long, so there is no reason to know where they were.
+          yield* sql`
+            UPDATE profiles SET square_north = NULL, square_east = NULL
+            WHERE square_north IS NOT NULL AND COALESCE(last_active_at, 0) <= ${old}`
         }).pipe(Effect.orDie, Effect.withSpan("Feeds.cleanUp")),
       })
     }),

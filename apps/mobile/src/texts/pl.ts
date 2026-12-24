@@ -246,6 +246,7 @@ export const pl: Texts = {
   feed: {
     title: "Ludzie",
     online: "online",
+    away: (km) => `${km} km stąd`,
     photosLater: "Zdjęcia po dopasowaniu",
     both: ofEach(tastes, (taste) => `Łączy was: ${inside(taste)}`),
     hereFor: {
@@ -279,11 +280,18 @@ export const pl: Texts = {
     title: "Kogo pokazać",
     open: "Filtry",
     close: "Zamknij filtry",
+    distance: "Odległość",
+    anyDistance: "Dowolna odległość",
+    upTo: (km) => `Do ${km} km`,
     age: "Wiek",
     ages: (from, to) => `${from} do ${to}`,
     youngest: "Najniższy wiek",
     oldest: "Najwyższy wiek",
     show: "Pokaż ludzi",
+  },
+  location: {
+    title: "Zobacz, jak daleko są inni",
+    text: "Telefon zapyta o twoją lokalizację.",
   },
   seenBy: {
     title: "Kto cię widzi",

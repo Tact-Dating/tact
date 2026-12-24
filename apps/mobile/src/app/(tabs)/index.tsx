@@ -15,9 +15,11 @@ import { FlatList, Platform, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { CHATS_KEY, feedAtom, profileAtom, TactApi } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
 import { mergeFeed } from "../../feed/mergeFeed.ts"
 import { PersonPages } from "../../feed/PersonPages.tsx"
+import { useLocation } from "../../feed/useLocation.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -59,6 +61,7 @@ function People({ checked }: { checked: boolean }) {
     setPeople(mergeFeed(people ?? [], answer.people, liked))
   }
 
+  const location = useLocation(newest?.hasLocation ?? null)
   const list = useRef<FlatList<FeedPerson>>(null)
   const { width, height } = size
   const goTo = (at: number, animated: boolean) =>
@@ -127,18 +130,23 @@ function People({ checked }: { checked: boolean }) {
           ref={list}
           data={people}
           keyExtractor={(person) => person.id}
-          extraData={[liked, ownTastes]}
-          renderItem={({ item }) => (
-            <PersonPages
-              person={item}
-              ownTastes={ownTastes}
-              width={width}
-              height={height}
-              inset={insets.top}
-              liked={liked.has(item.id)}
-              onLike={pressLike}
-              onFilters={openFilters}
-            />
+          extraData={[liked, ownTastes, location.invites]}
+          renderItem={({ item, index }) => (
+            <View>
+              <PersonPages
+                person={item}
+                ownTastes={ownTastes}
+                width={width}
+                height={height}
+                inset={insets.top}
+                liked={liked.has(item.id)}
+                onLike={pressLike}
+                onFilters={openFilters}
+              />
+              {index === 0 && location.invites && (
+                <LocationInvitation top={insets.top + 60} onContinue={() => void location.ask()} />
+              )}
+            </View>
           )}
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           initialNumToRender={2}
@@ -202,6 +210,8 @@ function People({ checked }: { checked: boolean }) {
       {filtering && newest !== null && (
         <FilterSheet
           filters={newest.filters}
+          hasLocation={newest.hasLocation}
+          onLocation={() => void location.ask()}
           onClose={() => setFiltering(false)}
           onSaved={() => {
             setFiltering(false)

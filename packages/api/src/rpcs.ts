@@ -22,6 +22,7 @@ import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
+import { Square } from "./square.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -92,6 +93,8 @@ class ChatRpcs extends RpcGroup.make(
 class FeedRpcs extends RpcGroup.make(
   Rpc.make("GetFeed", { success: Feed }),
   Rpc.make("SetFilters", { payload: { filters: Filters } }),
+  /** Null once they no longer share their location. */
+  Rpc.make("SetSquare", { payload: { square: Schema.NullOr(Square) } }),
   Rpc.make("GetSeenBy", { success: SeenBy }),
   Rpc.make("SetSeenBy", { payload: { seenBy: SeenBy }, success: SeenBy }),
 ).middleware(Authentication) {}

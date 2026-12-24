@@ -2,11 +2,13 @@ import { assert, describe, it } from "@effect/vitest"
 import {
   FEED_SIZE,
   type Filters,
+  kilometersBetween,
   LIKES_STAY,
   MATCHING_CONSENT,
   PhotoId,
   type SeenBy,
   type Sex,
+  squareOf,
   type UserId,
 } from "@tact/api"
 import { Effect } from "effect"
@@ -120,14 +122,79 @@ describe("the feed", () => {
         Effect.andThen(feeds.setFilters(marek.id, filters), seenIn(marek.id))
       const everyone = ["woman", "non-binary"] as const
       const { id } = older
-      assert.deepStrictEqual(yield* filter({ minAge: 40, maxAge: 60, wantsToMeet: everyone }), [id])
-      assert.deepStrictEqual(yield* filter({ minAge: 25, maxAge: 59, wantsToMeet: everyone }), [
-        person.id,
-      ])
+      assert.deepStrictEqual(
+        yield* filter({ minAge: 40, maxAge: 60, maxDistance: 50, wantsToMeet: everyone }),
+        [id],
+      )
+      assert.deepStrictEqual(
+        yield* filter({ minAge: 25, maxAge: 59, maxDistance: 50, wantsToMeet: everyone }),
+        [person.id],
+      )
 
       yield* feeds.setSeenBy(person.id, "withoutPhotos")
       const [shown] = (yield* feeds.open(marek.id)).people
       assert.deepInclude(shown, { photos: [], hidesPhotos: true })
+    }),
+  )
+})
+
+describe("distance", () => {
+  const warsaw = squareOf(52.2297, 21.0122)
+
+  it("is counted between squares, in whole kilometers", () => {
+    assert.deepStrictEqual(warsaw, { north: 5222, east: 1400 })
+    assert.strictEqual(kilometersBetween(warsaw, warsaw), 1)
+    // To Krakow. Both ways are the same.
+    const krakow = squareOf(50.0647, 19.945)
+    assert.approximately(kilometersBetween(warsaw, krakow), 252, 2)
+    assert.strictEqual(kilometersBetween(krakow, warsaw), kilometersBetween(warsaw, krakow))
+    assert.deepStrictEqual(squareOf(-0.001, -0.001), { north: -1, east: -1 })
+  })
+
+  it.effect("shows and filters by it, and never says where someone is", () =>
+    Effect.gen(function* () {
+      const { feeds, join, seenIn, marek, sql } = yield* start
+      const near = yield* join("woman", ["man"])
+      const far = yield* join("woman", ["man"])
+      const unknown = yield* join("woman", ["man"])
+      yield* feeds.setSquare(near.id, squareOf(52.2297 + 0.05, 21.0122))
+      yield* feeds.setSquare(far.id, squareOf(52.2297, 21.0122 + 0.3))
+      const distances = Effect.map(feeds.open(marek.id), ({ people }) =>
+        Object.fromEntries(people.map(({ id, distance }) => [id, distance])),
+      )
+      const filter = (maxDistance: number) =>
+        feeds.setFilters(marek.id, { minAge: 18, maxAge: 60, maxDistance, wantsToMeet: ["woman"] })
+
+      // Without an own location there is nothing to compare with.
+      yield* filter(6)
+      assert.deepStrictEqual(yield* distances, {
+        [near.id]: null,
+        [far.id]: null,
+        [unknown.id]: null,
+      })
+      yield* feeds.setSquare(marek.id, warsaw)
+      assert.deepStrictEqual(yield* distances, { [near.id]: 6 })
+      yield* filter(19)
+      assert.deepStrictEqual(yield* seenIn(marek.id), [near.id])
+      yield* filter(20)
+      assert.sameMembers(yield* seenIn(marek.id), [near.id, far.id])
+      yield* filter(50)
+      assert.deepStrictEqual(yield* distances, {
+        [near.id]: 6,
+        [far.id]: 20,
+        [unknown.id]: null,
+      })
+      const feed = yield* feeds.open(marek.id)
+      assert.isTrue(feed.hasLocation)
+      assert.notInclude(JSON.stringify(feed), "square")
+
+      yield* feeds.setSquare(marek.id, null)
+      assert.isFalse((yield* feeds.open(marek.id)).hasLocation)
+      // Forgotten for people who stopped coming.
+      yield* TestClock.adjust(LIKES_STAY)
+      yield* feeds.cleanUp
+      const left = yield* sql`SELECT 1 FROM profiles WHERE square_north IS NOT NULL`
+      assert.lengthOf(left, 0)
     }),
   )
 })

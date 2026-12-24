@@ -161,7 +161,7 @@ test(
     live.socket.close()
 
     yield* ola.client.SetFilters({
-      filters: { minAge: 18, maxAge: 20, wantsToMeet: ["man"] },
+      filters: { minAge: 18, maxAge: 20, maxDistance: 50, wantsToMeet: ["man"] },
     })
     expect((yield* ola.client.GetFeed()).filters.maxAge).toBe(20)
     expect(yield* ola.client.SetSeenBy({ seenBy: "nobody" })).toBe("nobody")
