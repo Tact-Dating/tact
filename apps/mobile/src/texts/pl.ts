@@ -407,6 +407,29 @@ export const pl: Texts = {
     send: "Wyślij",
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
   },
+  chatPhoto: {
+    take: "Zrób zdjęcie",
+    turn: "Obróć aparat",
+    close: "Zamknij aparat",
+    look: "Zobacz, zanim wyślesz",
+    again: "Zrób inne",
+    notAllowed: "Zezwól na aparat w ustawieniach telefonu.",
+    yours: "Twoje zdjęcie",
+    theirs: "Zdjęcie",
+    closePhoto: "Zamknij zdjęcie",
+    checking: "Sprawdzamy to zdjęcie",
+    drop: "Usuń",
+    problems: {
+      unreadable: "To zdjęcie się nie udało. Zrób inne.",
+      tooSmall: "To zdjęcie się nie udało. Zrób inne.",
+      tooManyToday: "Dużo zdjęć jak na jeden dzień. Spróbuj jutro.",
+      refused:
+        "Wygląda na to, że pokazuje seks lub nagość. Nie pokazujemy ani jednego, ani drugiego.",
+      notNow: "Teraz nie można wysłać tego zdjęcia.",
+      gone: "Ten czat się skończył.",
+      unreachable: "Nie wysłano.",
+    },
+  },
   settings: {
     title: "Ustawienia",
     signOut: "Wyloguj się",
@@ -440,7 +463,7 @@ export const pl: Texts = {
     failures: {
       notSeen: {
         title: "Słabo cię widać",
-        hint: "Może jest za ciemno. Stań przodem do okna albo lampy i trzymaj całą twarz w kółku.",
+        hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {

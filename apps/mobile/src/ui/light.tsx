@@ -46,7 +46,7 @@ export const useBrightScreen = (on: boolean) => {
   }, [on])
 }
 
-/** Stands on the camera picture. */
+/** Stands on the camera picture, or in the corner of a screen. */
 export function LightButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   const texts = useTexts()
   return (
@@ -63,6 +63,9 @@ export function LightButton({ on, onPress }: { on: boolean; onPress: () => void 
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
+        // Shows where it is on any background, also on the bright screen itself.
+        borderWidth: 1,
+        borderColor: on ? colors.onWhite : colors.fieldLine,
         borderRadius: 22,
         backgroundColor: on ? colors.white : colors.label,
         opacity: pressed ? 0.7 : 1,

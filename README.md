@@ -13,6 +13,7 @@ You need Node 24 (see `.nvmrc`) and pnpm. Nothing needs a Cloudflare account.
 pnpm install
 pnpm server   # the server, on http://localhost:1337
 pnpm app      # the app, in a second terminal
+pnpm site     # the landing page, on http://localhost:4321, needs neither
 ```
 
 Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign up in one window and
@@ -72,6 +73,7 @@ pnpm format          # fixes formatting
 | `packages/api` | Calls, chat messages and their types, shared by the app and the server |
 | `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
 | `apps/mobile`  | The Expo app                                                           |
+| `apps/site`    | The landing page: plain pages in six languages, no framework           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
 which is the only place that stores messages. Each person has three more: one only counts what they
@@ -125,8 +127,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
-- **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
-  bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
+- **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
+  their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
+  iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
+  (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
+  camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.
@@ -142,6 +148,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `matches` keeps two hearts at the same moment from opening two chats.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
+- **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
+  it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
+  chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
@@ -200,6 +209,20 @@ GitHub builds the app for Android after every merge to `main` that changes it, a
 change its native parts. `.github/workflows/android.yml` also opens it once on an emulator. The file is
 under Actions, in the run, as `tact-android`. It uses the test server, runs on 64-bit phones, and is signed
 with the key every new Expo project has, so it can't go to a store.
+
+## The landing page
+
+`pnpm --filter @tact/site build` writes the pages to `apps/site/dist`. Polish is at `/`, every other language in
+its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
+
+- **Texts:** `apps/site/src/texts`, one file per language, with the same rules as in the app. Words on the drawn
+  phones are the app's own where it has them, so change both.
+- **Nothing from others:** no cookies, no visitor counting, and the fonts come with the page. The headers in
+  `apps/site/src/build.ts` make browsers refuse anything else.
+- **Pictures:** only our own drawings. No photos whose owner we don't know, and no made-up people.
+- **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
+- **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
+  languages, and shared links get a picture.
 
 ## The test server
 
@@ -261,3 +284,6 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
+- Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
+  the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
+  on the day of a date, blocking and reporting.

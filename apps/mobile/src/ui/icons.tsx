@@ -78,9 +78,10 @@ const Line = ({
 interface IconButtonProps {
   readonly label: string
   readonly onPress: () => void
+  readonly color?: string
 }
 
-function IconButton({ path, label, onPress }: IconButtonProps & { path: string }) {
+function IconButton({ path, label, onPress, color }: IconButtonProps & { path: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,7 +95,7 @@ function IconButton({ path, label, onPress }: IconButtonProps & { path: string }
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} />
+      <Line d={path} {...(color && { color })} />
     </Pressable>
   )
 }
@@ -106,6 +107,34 @@ export const CogButton = (props: IconButtonProps) => <IconButton {...props} path
 
 export const FilterButton = (props: IconButtonProps) => (
   <IconButton {...props} path="M4 8 H20 M4 16 H20 M9 5.5 V10.5 M15 13.5 V18.5" />
+)
+
+interface OnPictureProps extends IconButtonProps {
+  readonly icon: keyof typeof ON_PICTURE
+}
+const ON_PICTURE = {
+  close: "M6 6L18 18M18 6L6 18",
+  turn: "M4 11A8 8 0 0 1 18.500 7.500M19 3.500V8H14.500M20 13A8 8 0 0 1 5.500 16.500M5 20.500V16H9.500",
+} as const
+
+/** Round and dark, so that it can be seen on any picture. */
+export const PictureButton = ({ icon, label, onPress }: OnPictureProps) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    onPress={onPress}
+    style={({ pressed }) => ({
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.label,
+      opacity: pressed ? 0.6 : 1,
+    })}
+  >
+    <Line d={ON_PICTURE[icon]} width={1.7} />
+  </Pressable>
 )
 
 const HEART =
@@ -201,6 +230,12 @@ const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 
 export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
+export const PhotoCamera = () => (
+  <Line
+    d="M3 7.500H7.500L9 5H15L16.500 7.500H21V19H3ZM12 9.300a3.700 3.700 0 1 0 0.010 0Z"
+    width={1.7}
+  />
+)
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )

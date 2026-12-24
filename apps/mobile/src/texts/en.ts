@@ -434,6 +434,29 @@ export const en = {
     send: "Send",
     paused: "This chat is paused. You can't write right now.",
   },
+  /** Photos in a chat. */
+  chatPhoto: {
+    take: "Take a photo",
+    turn: "Turn the camera round",
+    close: "Close the camera",
+    look: "Look before you send",
+    again: "Take another",
+    notAllowed: "Allow the camera in your phone's settings.",
+    yours: "Your photo",
+    theirs: "A photo",
+    closePhoto: "Close the photo",
+    checking: "This photo is being checked",
+    drop: "Delete",
+    problems: {
+      unreadable: "This photo didn't work. Take another one.",
+      tooSmall: "This photo didn't work. Take another one.",
+      tooManyToday: "That's a lot of photos for one day. Try again tomorrow.",
+      refused: "It looks like it shows sex or nudity. We don't show either.",
+      notNow: "This photo can't go out right now.",
+      gone: "This chat is over.",
+      unreachable: "Not sent.",
+    },
+  },
   settings: {
     title: "Settings",
     signOut: "Sign out",
@@ -464,7 +487,7 @@ export const en = {
     failures: {
       notSeen: {
         title: "We couldn't see you well",
-        hint: "It may be too dark. Face a window or a lamp, and keep your whole face in the circle.",
+        hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {

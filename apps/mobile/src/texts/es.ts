@@ -410,6 +410,28 @@ export const es: Texts = {
     send: "Enviar",
     paused: "Este chat está en pausa. Ahora no puedes escribir.",
   },
+  chatPhoto: {
+    take: "Hacer una foto",
+    turn: "Girar la cámara",
+    close: "Cerrar la cámara",
+    look: "Mírala antes de enviarla",
+    again: "Hacer otra",
+    notAllowed: "Permite la cámara en los ajustes del teléfono.",
+    yours: "Tu foto",
+    theirs: "Una foto",
+    closePhoto: "Cerrar la foto",
+    checking: "Estamos revisando esta foto",
+    drop: "Borrar",
+    problems: {
+      unreadable: "Esta foto no ha salido bien. Haz otra.",
+      tooSmall: "Esta foto no ha salido bien. Haz otra.",
+      tooManyToday: "Son muchas fotos para un día. Inténtalo mañana.",
+      refused: "Parece que muestra sexo o desnudez. No mostramos ninguna de las dos cosas.",
+      notNow: "Ahora no se puede enviar esta foto.",
+      gone: "Este chat ha terminado.",
+      unreachable: "No enviada.",
+    },
+  },
   settings: {
     title: "Ajustes",
     signOut: "Cerrar sesión",
@@ -443,7 +465,7 @@ export const es: Texts = {
     failures: {
       notSeen: {
         title: "No te vemos bien",
-        hint: "Quizá está muy oscuro. Ponte de cara a una ventana o una lámpara, con toda la cara en el círculo.",
+        hint: "Quizá está muy oscuro. Enciende «Luz» o ponte de cara a una ventana, con toda la cara en el círculo.",
       },
       notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
       noMove: {

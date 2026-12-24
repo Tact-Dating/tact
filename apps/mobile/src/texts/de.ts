@@ -410,6 +410,28 @@ export const de: Texts = {
     send: "Senden",
     paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
   },
+  chatPhoto: {
+    take: "Foto aufnehmen",
+    turn: "Kamera drehen",
+    close: "Kamera schließen",
+    look: "Schau vor dem Senden",
+    again: "Neu aufnehmen",
+    notAllowed: "Erlaube die Kamera in den Einstellungen deines Telefons.",
+    yours: "Dein Foto",
+    theirs: "Ein Foto",
+    closePhoto: "Foto schließen",
+    checking: "Dieses Foto wird geprüft",
+    drop: "Löschen",
+    problems: {
+      unreadable: "Dieses Foto hat nicht geklappt. Nimm ein neues auf.",
+      tooSmall: "Dieses Foto hat nicht geklappt. Nimm ein neues auf.",
+      tooManyToday: "Das sind viele Fotos für einen Tag. Versuch es morgen wieder.",
+      refused: "Es scheint Sex oder Nacktheit zu zeigen. Beides zeigen wir nicht.",
+      notNow: "Dieses Foto kann gerade nicht gesendet werden.",
+      gone: "Dieser Chat ist vorbei.",
+      unreachable: "Nicht gesendet.",
+    },
+  },
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
@@ -444,7 +466,7 @@ export const de: Texts = {
     failures: {
       notSeen: {
         title: "Wir sehen dich nicht gut",
-        hint: "Vielleicht ist es zu dunkel. Dreh dich zu einem Fenster oder einer Lampe und halt das ganze Gesicht im Kreis.",
+        hint: "Vielleicht ist es zu dunkel. Schalte „Licht“ ein oder dreh dich zum Fenster und halt das ganze Gesicht im Kreis.",
       },
       notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
       noMove: {
