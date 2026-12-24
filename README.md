@@ -60,6 +60,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and chat id. The country (`PL`) is stored with each account and decides which rules apply.
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
+- **Deleting an account** removes it from the database in one step and ends its chats for both people.
+  Two things stay: its logins, scrambled, for 30 days so they can't open another account, and proof of
+  what the person agreed to, for 3 years. Anything new that is stored about a person has to go with
+  the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
+- **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
+  again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
+  about sex and who to meet are deleted. Whatever shows someone to others must leave out people whose
+  consent is withdrawn.
+- **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
+  time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
@@ -96,9 +106,19 @@ After every merge to `main`, once the checks pass, GitHub puts the server online
 The address is in the summary of that run, under Actions, and stays the same. To use it in an app,
 build the app with `EXPO_PUBLIC_SERVER_URL` set to it.
 
-It is the released server, without test code. Until texts, Google and Apple are set up, the way in is
-a test number: +48 100 000 000 to 009, each its own person. They get no text, and all have the same
-code, `TACT_TEST_CODE`. The usual limits apply, so a number can sign in five times a day.
+It is the released server, without the development test calls. Until texts, Google and Apple are set
+up, the way in is a test number: +48 100 000 000 to 009, each its own person. They get no text. The code
+is the last digit of the number, four zeros, and what should happen. For +48 100 000 007:
+
+| Code     | What happens                                      |
+| -------- | ------------------------------------------------- |
+| `700001` | Signs in                                          |
+| `700002` | The account is banned                             |
+| `700003` | The number was disconnected and rests for 30 days |
+| `700004` | The code is too old                               |
+| Others   | The code is wrong                                 |
+
+Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
@@ -107,7 +127,6 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                      |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                 |
-| `TACT_TEST_CODE`        | Six digits. Whoever knows them can use the test accounts                  |
 
 The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
 resources, so never delete it.
@@ -122,7 +141,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_AUTH_SECRET`      | 32 or more random characters. Never change it: that signs everyone out |
 | `TACT_GOOGLE_CLIENT_ID` | A "Web application" client from Google Cloud                           |
 | `TACT_APPLE_CLIENT_IDS` | The app's bundle id and the Services ID, with a comma between them     |
-| `TACT_TEST_CODE`        | Optional. Six digits that let store reviewers in with a test number    |
+| `TACT_TEST_NUMBERS`     | Optional. "yes" lets test numbers in. Never where real people are      |
 | `TACT_SMSAPI_TOKEN`     | A token from SMSAPI that may send texts                                |
 | `TACT_SMSAPI_SENDER`    | Optional. A sender name that SMSAPI approved                           |
 

@@ -1,0 +1,70 @@
+import type { ChatId, UserId } from "@tact/api"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
+import { type Cause, Context, Effect, Layer } from "effect"
+import { ChatDirectory } from "./ChatDirectory.ts"
+
+/** Cloudflare allows six connections at the same time. */
+const AT_ONCE = { concurrency: 5, discard: true } as const
+
+/** Tells someone's chats that something about the account has changed. */
+export class ChatsOf extends Context.Service<
+  ChatsOf,
+  {
+    /** After withdrawing the consent or giving it again. */
+    readonly lookAgain: (userId: UserId) => Effect.Effect<void>
+    /** After deleting the account: ends every chat, for both people. */
+    readonly leave: (userId: UserId) => Effect.Effect<void>
+    /** Ends the chats of deleted accounts that could not be reached at the time. */
+    readonly endLeftBehind: Effect.Effect<void>
+  }
+>()("@tact/server/ChatsOf") {
+  static readonly layer = <E1, E2>(objects: {
+    readonly lookAgain: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
+    readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
+  }) =>
+    Layer.effect(
+      ChatsOf,
+      Effect.gen(function* () {
+        const directory = yield* ChatDirectory
+        const runtime = yield* Effect.context<RuntimeContext>()
+
+        /**
+         * The change itself is already made. One chat that can't be reached must not
+         * turn it into an error: it finds out when someone opens it.
+         */
+        const tell = <E>(work: Effect.Effect<void, E, RuntimeContext>) =>
+          work.pipe(
+            Effect.timeout("5 seconds"),
+            Effect.sandbox,
+            Effect.retry({ times: 2 }),
+            Effect.as(true),
+            Effect.catch((cause: Cause.Cause<unknown>) =>
+              Effect.as(Effect.logError("A chat was not told", cause), false),
+            ),
+            Effect.provideContext(runtime),
+          )
+
+        const lookAgain = Effect.fn("ChatsOf.lookAgain")(function* (userId: UserId) {
+          const ids = yield* directory.idsFor(userId)
+          yield* Effect.forEach(ids, (id) => tell(objects.lookAgain(id)), AT_ONCE)
+        })
+
+        return ChatsOf.of({
+          lookAgain,
+          leave: Effect.fn("ChatsOf.leave")(function* (userId) {
+            yield* lookAgain(userId)
+            yield* tell(objects.forget(userId))
+          }),
+          endLeftBehind: Effect.gen(function* () {
+            const ids = yield* directory.leftBehind
+            const end = (id: ChatId) =>
+              Effect.gen(function* () {
+                // A chat takes itself off the list. This is for one that never opened.
+                if (yield* tell(objects.lookAgain(id))) yield* directory.remove(id)
+              })
+            yield* Effect.forEach(ids, end, AT_ONCE)
+          }).pipe(Effect.withSpan("ChatsOf.endLeftBehind")),
+        })
+      }),
+    )
+}

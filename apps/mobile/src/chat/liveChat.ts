@@ -52,7 +52,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const writer = yield* socket.writer
 
     const sendPending = Effect.gen(function* () {
-      const { pending } = yield* SubscriptionRef.get(thread)
+      const { pending, status } = yield* SubscriptionRef.get(thread)
+      if (status?.paused) return
       yield* Queue.offerAll(
         outgoing,
         pending.map((message) => ({ _tag: "Send" as const, ...message })),
@@ -72,6 +73,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
             yield* Ref.set(failedAttempts, 0)
             yield* sendPending
           }
+          if (event._tag === "StatusChanged" && before.status?.paused) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
           if (event._tag === "SendRefused" && before.limitedUntil === null) {
             yield* Effect.sleep(event.retryAfter).pipe(
@@ -90,8 +92,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     }).pipe(Effect.forever)
 
     const unanswered = SubscriptionRef.get(thread).pipe(
-      Effect.map(({ limitedUntil, pending }) =>
-        limitedUntil === null ? pending[0]?.id : undefined,
+      Effect.map(({ limitedUntil, pending, status }) =>
+        limitedUntil === null && !status?.paused ? pending[0]?.id : undefined,
       ),
     )
     const noticeSilence = Effect.gen(function* () {

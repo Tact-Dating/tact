@@ -5,7 +5,7 @@ import { type ChatCommand, type ChatEvent, ChatId, MessageId, type Person, UserI
 import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
-import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { ChatDirectory, type Standing } from "../src/chat/ChatDirectory.ts"
 import { AllChats, CHAT_LIFETIME, ChatHost, ChatRoom } from "../src/chat/ChatRoom.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
@@ -48,6 +48,7 @@ const startChat = Effect.gen(function* () {
   const alarm = yield* Ref.make<Fiber.Fiber<void> | undefined>(undefined)
   const alarmsLate = yield* Ref.make(false)
   const listDown = yield* Ref.make(false)
+  const standing = yield* Ref.make<Standing>("open")
   const waitInAllChats = yield* Ref.make(0)
   const countingTakes = yield* Ref.make(0)
   const scope = yield* Effect.scope
@@ -102,6 +103,11 @@ const startChat = Effect.gen(function* () {
             ...directory,
             keep: (id) => whenListUp(directory.keep(id)),
             remove: (id) => whenListUp(directory.remove(id)),
+            standingOf: () =>
+              Effect.gen(function* () {
+                if (yield* Ref.get(listDown)) return yield* Effect.die("chat list is down")
+                return yield* Ref.get(standing)
+              }),
           }),
         ]),
       ),
@@ -128,6 +134,7 @@ const startChat = Effect.gen(function* () {
     events,
     alarmsLate,
     listDown,
+    standing,
     waitInAllChats,
     countingTakes,
     messagesFor,
@@ -300,7 +307,7 @@ describe("after 24 hours", () => {
       yield* room.handle(marek.id, keep(true))
       assert.deepStrictEqual((yield* Ref.get(events)).at(-1), {
         _tag: "StatusChanged",
-        status: { endsAt: null, keptBy: [ania.id, marek.id] },
+        status: { endsAt: null, keptBy: [ania.id, marek.id], paused: false },
       })
       yield* room.handle(ania.id, keep(false))
 
@@ -320,6 +327,69 @@ describe("after 24 hours", () => {
       yield* Effect.flip(room.handle(ania.id, say("Hi")))
       yield* Effect.flip(room.handle(marek.id, keep(true)))
       assert.deepStrictEqual(yield* directory.listFor(ania.id), [])
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("when one of the two can't chat", () => {
+  it.effect("nobody can write or keep it, the time goes on, and it can go on again", () =>
+    Effect.gen(function* () {
+      const { room, events, standing, messagesFor } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* Ref.set(standing, "paused")
+      yield* room.lookAgain
+      yield* room.lookAgain
+      const paused = { endsAt: Duration.toMillis(CHAT_LIFETIME), keptBy: [], paused: true }
+      assert.deepStrictEqual((yield* Ref.get(events)).slice(1), [
+        { _tag: "StatusChanged", status: paused },
+      ])
+      const waiting = say("Are you there?")
+      yield* room.handle(marek.id, waiting)
+      yield* room.handle(marek.id, keep(true))
+      assert.deepInclude(yield* room.enter(marek.id), { status: paused })
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+
+      yield* Ref.set(standing, "open")
+      yield* room.lookAgain
+      yield* room.handle(marek.id, waiting)
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi", "Are you there?"])
+
+      yield* Ref.set(standing, "paused")
+      yield* room.lookAgain
+      yield* TestClock.adjust("24 hours")
+      yield* Effect.flip(room.enter(marek.id))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("opening the chat notices a change that nobody told it about", () =>
+    Effect.gen(function* () {
+      const { room, standing, listDown } = yield* startChat
+      yield* Ref.set(standing, "paused")
+      assert.nestedPropertyVal(yield* room.enter(marek.id), "status.paused", true)
+      yield* Ref.set(standing, "open")
+      yield* Ref.set(listDown, true)
+      assert.nestedPropertyVal(yield* room.enter(marek.id), "status.paused", true)
+      yield* Ref.set(listDown, false)
+      assert.nestedPropertyVal(yield* room.enter(marek.id), "status.paused", false)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a deleted account ends the chat for both, also a kept one", () =>
+    Effect.gen(function* () {
+      const { room, directory, events, standing, storedTables } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      yield* Ref.set(standing, "gone")
+      yield* room.lookAgain
+      assert.deepStrictEqual((yield* Ref.get(events)).at(-1), { _tag: "Ended" })
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+      assert.strictEqual(yield* storedTables, 0)
+      yield* Effect.flip(room.enter(marek.id))
+      // Neither being told twice nor the leftover alarm does any harm.
+      yield* room.lookAgain
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual(yield* storedTables, 0)
     }).pipe(Effect.scoped),
   )
 })

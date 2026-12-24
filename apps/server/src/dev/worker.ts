@@ -12,7 +12,7 @@ import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
 import { newChatId } from "../region.ts"
-import { makeFetch, TactHandlers } from "../routes.ts"
+import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
 
@@ -49,7 +49,7 @@ export default Cloudflare.Worker(
   },
   Effect.gen(function* () {
     // Expo and browsers each have their own address to return to.
-    const { chats, database, fetch } = yield* makeFetch({ isReturnUrl: () => true })
+    const { chats, chatsOf, database, fetch } = yield* makeFetch({ isReturnUrl: () => true })
 
     const testHandlers = TestRpcs.toLayer(
       Effect.gen(function* () {
@@ -57,7 +57,9 @@ export default Cloudflare.Worker(
         const othersThan = (me: Person) =>
           sql`SELECT user_id AS id, name FROM profiles
               WHERE birth_date IS NOT NULL AND name IS NOT NULL AND sex IS NOT NULL
-                AND user_id <> ${me.id}
+                AND user_id <> ${me.id} AND EXISTS (SELECT 1 FROM consents
+                  WHERE consents.user_id = profiles.user_id AND about = 'matching'
+                    AND withdrawn_at IS NULL)
               ORDER BY created_at DESC LIMIT 50`.pipe(Effect.flatMap(decodePeople), Effect.orDie)
         return {
           ReadTestText: ({ ending }) =>
@@ -82,10 +84,11 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(accountsLayer),
+      Layer.provideMerge(Layer.merge(accountsLayer, chatsOf)),
       Layer.provide([ChatDirectory.layer, testSettings, testTexts]),
       Layer.provide(database),
     )
+    yield* cleanUpEveryHour(services)
     const rpc = Effect.flatten(RpcServer.toHttpEffect(DevRpcs))
     const withTestProvider = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
@@ -104,6 +107,6 @@ export default Cloudflare.Worker(
         ),
       ),
     ),
-    Effect.provide(Cloudflare.D1.QueryDatabaseBinding),
+    Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
   ),
 )

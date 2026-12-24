@@ -14,11 +14,11 @@ import { phoneOf, providerProof } from "./startAccounts.ts"
 // Google, Apple and texts are left out, so those are all off.
 vitestBeforeAll(() => {
   process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
-  process.env.TACT_TEST_CODE = "482915"
+  process.env.TACT_TEST_NUMBERS = "yes"
 })
 vitestAfterAll(() => {
   delete process.env.TACT_AUTH_SECRET
-  delete process.env.TACT_TEST_CODE
+  delete process.env.TACT_TEST_NUMBERS
 })
 
 // The server that gets deployed, run on this computer.
@@ -93,7 +93,7 @@ test(
 )
 
 test(
-  "the released server lets a test number in, with the test code only",
+  "the released server lets test numbers in when they are switched on",
   Effect.gen(function* () {
     const { url } = yield* stack
     yield* Effect.promise(async () => {
@@ -106,8 +106,8 @@ test(
       const phone = "+48100000003"
       const signIn = (code: string) => call("SignIn", { proof: { _tag: "Phone", phone, code } })
       expect(await call("SendCode", { phone, language: "pl" })).toContain("Success")
-      expect(await signIn("482916")).toContain("wrongCode")
-      expect(await signIn("482915")).toContain("birthDate")
+      expect(await signIn("300002")).toContain("banned")
+      expect(await signIn("300001")).toContain("birthDate")
     })
   }),
 )

@@ -20,11 +20,8 @@ export class SignInSettings extends Context.Service<
     readonly secret: Redacted.Redacted<string>
     /** Which apps a token may be made for. Without any, that provider is off. */
     readonly clientIds: { readonly [provider in Provider]: ReadonlyArray<string> }
-    /**
-     * The code for every number that `isTestNumber` knows. Without it, those
-     * numbers are treated like all others.
-     */
-    readonly testCode?: Redacted.Redacted<string> | undefined
+    /** Lets the numbers in testNumbers.ts in without a text. */
+    readonly testNumbers?: boolean
     /** Development only: checks the stand-in's tokens instead of the real ones. */
     readonly isTestToken?: (provider: Provider, token: string, nonce: string) => boolean
   }
@@ -76,7 +73,6 @@ export class Auth extends Context.Service<
       proof: ProviderProof,
     ) => Effect.Effect<ProviderLogin | null | "unavailable">
     readonly createUser: Effect.Effect<UserId>
-    readonly deleteUser: (id: UserId) => Effect.Effect<void>
     /** Returns the token for the phone. The database alone is not enough to make one. */
     readonly openSession: (userId: UserId) => Effect.Effect<string>
     readonly readSession: (
@@ -185,7 +181,6 @@ export class Auth extends Context.Service<
           )
           return UserId.make(user.id)
         }),
-        deleteUser: (id) => Effect.promise(() => context.internalAdapter.deleteUser(id)),
 
         openSession: (userId) =>
           Effect.promise(async () => {

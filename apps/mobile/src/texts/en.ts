@@ -20,6 +20,7 @@ export const en = {
   time: {
     minutes: (n: number) => `${n} min`,
     hours: (n: number) => `${n} h`,
+    date: (day: number, month: string, year: number) => `${day} ${month} ${year}`,
   },
   problems: {
     unreachable: "Can't reach Tact right now. Try again in a moment.",
@@ -31,12 +32,13 @@ export const en = {
     notVerified: "That login could not be confirmed. Try again.",
     unavailable: "This way to sign in isn't working right now. Try another one.",
     resting: (days: number) =>
-      `This was disconnected from another account. It can be used again in ${days} ${oneOrMore(days, "day", "days")}.`,
+      `This login was on another account until recently. It can be used again in ${days} ${oneOrMore(days, "day", "days")}.`,
     taken:
       "This login is on another account. If that account is yours, sign out here and sign in with it.",
     otherWay: "You already have an account with this email. Sign in the way you did before.",
     confirmFirst: "That took too long. Please start again.",
     lastWay: "This is your only way in, so it stays.",
+    banned: "This account is banned for breaking our rules.",
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {
@@ -136,10 +138,43 @@ export const en = {
     tooMany: (wait: string) => `Too many messages. You can send more in ${wait}.`,
     message: "Message",
     send: "Send",
+    paused: "This chat is paused. You can't write right now.",
   },
   settings: {
     title: "Settings",
     signOut: "Sign out",
+  },
+  consent: {
+    title: "Your consent",
+    isGiven: "Matching you with people",
+    isWithdrawn: "Withdrawn. Your profile is hidden.",
+    /** `day` is one of the dates in `time`. */
+    given: (day: string) =>
+      `You agreed on ${day}. If you withdraw it, your profile is hidden, and your feed and chats stop at once.`,
+    withdraw: "Withdraw my consent",
+    withdrawnTitle: "You withdrew it",
+    withdrawn: (day: string) =>
+      `Your profile is hidden, and your feed and chats have stopped. If you don't agree again by ${day}, we delete your answers about your sex and who you want to meet.`,
+    answersDeleted:
+      "Your profile is hidden, and your feed and chats have stopped. We deleted your answers about your sex and who you want to meet, so we'll ask you again.",
+    agree: "I agree again",
+    answer: "Answer again",
+  },
+  /** Shown instead of the feed and chats after withdrawing the consent. */
+  hidden: {
+    title: "Your profile is hidden",
+    text: "You withdrew your consent to matching. Your feed and chats stop until you agree again.",
+    action: "See what I agreed to",
+  },
+  deleting: {
+    title: "Delete my account",
+    short: "Your profile and chats go for good.",
+    question: "Delete your account?",
+    text: "Your profile and chats are deleted for good, also for the people you chat with. You can't open a new account with the same login for 30 days.",
+    apple:
+      "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
+    keep: "Keep my account",
+    action: "Delete for good",
   },
   language: {
     title: "Language",

@@ -1,5 +1,4 @@
-import { PhoneCode } from "@tact/api"
-import { Config, Schema } from "effect"
+import { Config } from "effect"
 
 const list = (text: string) =>
   text
@@ -17,8 +16,8 @@ export const releaseConfig = Config.all({
   secret: Config.Redacted("TACT_AUTH_SECRET"),
   google: clientIds("TACT_GOOGLE_CLIENT_ID"),
   apple: clientIds("TACT_APPLE_CLIENT_IDS"),
-  /** Without it, nobody can sign in with a test number. */
-  testCode: Config.option(Config.schema(Schema.Redacted(PhoneCode), "TACT_TEST_CODE")),
+  /** Their codes are easy to guess, so this must stay off where real people are. */
+  testNumbers: Config.Boolean("TACT_TEST_NUMBERS").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

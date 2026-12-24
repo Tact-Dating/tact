@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { ADULT_AGE, Language, PhoneNumber } from "@tact/api"
-import { Duration, Effect, Redacted, Ref } from "effect"
+import { Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { personOf } from "../src/accounts/Accounts.ts"
 import { codeText } from "../src/accounts/codeText.ts"
@@ -23,7 +23,12 @@ describe("signing in", () => {
       const { signInWith, phoneProof, count, sql, now } = yield* startAccounts()
       const first = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.match(first.userId, /^eu_[0-9a-f-]{36}$/)
-      assert.deepStrictEqual(first.me, { id: first.userId, name: null, next: "birthDate" })
+      assert.deepStrictEqual(first.me, {
+        id: first.userId,
+        name: null,
+        next: "birthDate",
+        consent: null,
+      })
       yield* TestClock.adjust("1 minute")
       const second = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.strictEqual(second.userId, first.userId)
@@ -37,32 +42,53 @@ describe("signing in", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("a test number has a fixed code, gets no text and keeps its limits", () =>
+  it.effect("a test number needs no text, and its code decides what happens", () =>
     Effect.gen(function* () {
-      const testNumber = PhoneNumber.make("+48100000009")
-      const { accounts, codes, texts } = yield* startAccounts({
+      const { accounts, codes, count, signInWith, texts } = yield* startAccounts({
         clientIds: { google: [], apple: [] },
-        testCode: Redacted.make("482915"),
+        testNumbers: true,
       })
-      const signIn = (phone: PhoneNumber) =>
-        accounts.signIn({ _tag: "Phone", phone, code: "482915" })
-      assert.strictEqual(yield* reasonOf(signIn(testNumber)), "codeExpired")
-      yield* codes.send(testNumber, "en", undefined)
-      assert.strictEqual((yield* signIn(testNumber)).me.next, "birthDate")
+      const proof = (last: number, code: string) =>
+        ({
+          _tag: "Phone",
+          phone: PhoneNumber.make(`+4810000000${last}`),
+          code,
+        }) as const
+      const reason = (last: number, code: string) => reasonOf(accounts.signIn(proof(last, code)))
+
+      // No limit: testers sign in again and again.
+      for (let n = 0; n < 10; n++) yield* codes.send(proof(7, "").phone, "en", undefined)
       assert.lengthOf(yield* Ref.get(texts), 0)
-      assert.strictEqual(yield* reasonOf(codes.send(testNumber, "en", undefined)), "tooManyCodes")
+      assert.strictEqual(yield* reason(7, "700002"), "banned")
+      assert.strictEqual(yield* reason(7, "700003"), "resting")
+      assert.strictEqual(yield* reason(7, "700004"), "codeExpired")
+      for (const code of ["700000", "700005", "800001", "710001"]) {
+        assert.strictEqual(yield* reason(7, code), "wrongCode", code)
+      }
+      assert.strictEqual(yield* count("user"), 0)
+
+      const seven = yield* signInWith(proof(7, "700001"))
+      assert.strictEqual((yield* signInWith(proof(7, "700001"))).userId, seven.userId)
+      assert.notStrictEqual((yield* signInWith(proof(0, "000001"))).userId, seven.userId)
+
+      // A deleted test account can be opened again right away.
+      yield* accounts.deleteAccount(seven.userId)
+      assert.notStrictEqual((yield* signInWith(proof(7, "700001"))).userId, seven.userId)
+
       // The next number up is like any other.
-      const other = PhoneNumber.make("+48100000010")
-      yield* codes.send(other, "en", undefined)
+      yield* codes.send(PhoneNumber.make("+48100000010"), "en", undefined)
       assert.lengthOf(yield* Ref.get(texts), 1)
     }).pipe(Effect.scoped),
   )
 
-  it.effect("without a test code, a test number is like any other", () =>
+  it.effect("test numbers are like any other until they are switched on", () =>
     Effect.gen(function* () {
-      const { codes, texts } = yield* startAccounts()
-      yield* codes.send(PhoneNumber.make("+48100000000"), "en", undefined)
+      const { accounts, codes, texts } = yield* startAccounts()
+      const phone = PhoneNumber.make("+48100000001")
+      yield* codes.send(phone, "en", undefined)
       assert.lengthOf(yield* Ref.get(texts), 1)
+      const signIn = accounts.signIn({ _tag: "Phone", phone, code: "100001" })
+      assert.strictEqual(yield* reasonOf(signIn), "wrongCode")
     }).pipe(Effect.scoped),
   )
 

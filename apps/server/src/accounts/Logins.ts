@@ -11,10 +11,11 @@ import {
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { Auth } from "./Auth.ts"
+import { Auth, SignInSettings } from "./Auth.ts"
 import { emailLabel, phoneLabel } from "./labels.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
 import { Scrambler } from "./Scrambler.ts"
+import { isTestNumber } from "./testNumbers.ts"
 
 /** Agreed with Bohdan. Without it, disconnecting would be a way to a second profile. */
 export const RELEASED_LOGIN_RESTS = Duration.days(30)
@@ -33,7 +34,12 @@ export interface ProvenLogin {
 const refuse = (reason: AccountProblem, retryAfter: number | null = null) =>
   Effect.fail(new AccountError({ reason, retryAfter }))
 
-const LoginRow = Schema.Struct({ kind: LoginKind, id: Schema.String, label: Schema.String })
+const LoginRow = Schema.Struct({
+  kind: LoginKind,
+  id: Schema.String,
+  label: Schema.String,
+  emailHash: Schema.NullOr(Schema.String),
+})
 const decodeLogins = Schema.decodeUnknownEffect(Schema.Array(LoginRow))
 const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ userId: UserId })))
 const decodeUntil = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ until: Schema.Int })))
@@ -65,6 +71,10 @@ export class Logins extends Context.Service<
     readonly confirm: (me: Me, proof: OwnProof) => Effect.Effect<void, AccountError>
     readonly connect: (me: Me, proof: LoginProof) => Effect.Effect<void, AccountError>
     readonly disconnect: (me: Me, kind: LoginKind) => Effect.Effect<void, AccountError>
+    /** For an account that is about to be deleted: none of its logins opens a new one. */
+    readonly restAll: (userId: UserId) => Effect.Effect<void>
+    /** Forgets the logins that have rested long enough. */
+    readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/Logins") {
   static readonly layer = Layer.effect(
@@ -73,6 +83,7 @@ export class Logins extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const auth = yield* Auth
       const codes = yield* PhoneCodes
+      const { testNumbers } = yield* SignInSettings
       const { scramble } = yield* Scrambler
 
       const prove = Effect.fn("Logins.prove")(function* (proof: LoginProof) {
@@ -101,7 +112,7 @@ export class Logins extends Context.Service<
         )
 
       const loginsOf = (userId: UserId) =>
-        sql`SELECT "providerId" AS kind, "accountId" AS id, "label" FROM "account"
+        sql`SELECT "providerId" AS kind, "accountId" AS id, "label", "emailHash" FROM "account"
             WHERE "userId" = ${userId}`.pipe(
           Effect.flatMap(decodeLogins),
           Effect.map((logins) =>
@@ -113,13 +124,20 @@ export class Logins extends Context.Service<
       const released = (login: { readonly kind: LoginKind; readonly id: string }) =>
         scramble("login", `${login.kind}:${login.id}`)
 
+      /** The email of a deleted account rests too. It would open one at another provider. */
+      const releasedEmail = (emailHash: string) => `email:${emailHash}`
+
       /** A disconnected login rests for everyone but the person it came from. */
       const checkRested = Effect.fnUntraced(function* (login: ProvenLogin, userId: UserId | null) {
+        // There are only ten, so testers can use one again after deleting its account.
+        if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
+          return
         const now = yield* Clock.currentTimeMillis
         const [rest] = yield* sql`
           SELECT until FROM released_logins
-          WHERE login = ${yield* released(login)} AND until > ${now}
-            AND user_id <> ${userId ?? ""}`.pipe(Effect.flatMap(decodeUntil), Effect.orDie)
+          WHERE login IN (${yield* released(login)}, ${releasedEmail(login.emailHash ?? "")})
+            AND until > ${now} AND user_id <> ${userId ?? ""}
+          ORDER BY until DESC LIMIT 1`.pipe(Effect.flatMap(decodeUntil), Effect.orDie)
         if (rest !== undefined) return yield* refuse("resting", rest.until - now)
       })
 
@@ -145,18 +163,27 @@ export class Logins extends Context.Service<
         return added.length > 0
       })
 
-      const release = Effect.fnUntraced(function* (
-        userId: UserId,
-        login: { readonly kind: LoginKind; readonly id: string },
-      ) {
+      const rest = Effect.fnUntraced(function* (userId: UserId, login: string) {
         const now = yield* Clock.currentTimeMillis
         const until = now + Duration.toMillis(RELEASED_LOGIN_RESTS)
-        yield* sql`DELETE FROM released_logins WHERE until <= ${now}`
         yield* sql`
           INSERT INTO released_logins (login, user_id, until)
-          VALUES (${yield* released(login)}, ${userId}, ${until})
+          VALUES (${login}, ${userId}, ${until})
           ON CONFLICT (login) DO UPDATE SET user_id = excluded.user_id, until = excluded.until`
       }, Effect.orDie)
+      const release = (userId: UserId, login: { readonly kind: LoginKind; readonly id: string }) =>
+        Effect.flatMap(released(login), (key) => rest(userId, key))
+
+      const restAll = Effect.fn("Logins.restAll")(function* (userId: UserId) {
+        for (const login of yield* loginsOf(userId)) {
+          yield* release(userId, login)
+          if (login.emailHash !== null) yield* rest(userId, releasedEmail(login.emailHash))
+        }
+      })
+
+      const cleanUp = Effect.gen(function* () {
+        yield* sql`DELETE FROM released_logins WHERE until <= ${yield* Clock.currentTimeMillis}`
+      }).pipe(Effect.orDie)
 
       const endRest = (login: { readonly kind: LoginKind; readonly id: string }) =>
         released(login).pipe(
@@ -263,6 +290,8 @@ export class Logins extends Context.Service<
         confirm,
         connect,
         disconnect,
+        restAll,
+        cleanUp,
       })
     }),
   )

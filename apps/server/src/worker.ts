@@ -10,7 +10,7 @@ import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
 import { releaseConfig } from "./releaseConfig.ts"
-import { makeFetch, TactHandlers } from "./routes.ts"
+import { cleanUpEveryHour, makeFetch, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
@@ -18,13 +18,15 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { secret, google, apple, testCode, smsapiToken, smsapiSender } = yield* releaseConfig
-    const { database, fetch } = yield* makeFetch({ isReturnUrl: (url) => url === APP_RETURN_URL })
+    const { secret, google, apple, testNumbers, smsapiToken, smsapiSender } = yield* releaseConfig
+    const { chatsOf, database, fetch } = yield* makeFetch({
+      isReturnUrl: (url) => url === APP_RETURN_URL,
+    })
 
     const settings = Layer.succeed(SignInSettings, {
       secret,
       clientIds: { google, apple },
-      testCode: Option.getOrUndefined(testCode),
+      testNumbers,
     })
     const texts = Option.match(smsapiToken, {
       onNone: () => TextMessages.none,
@@ -38,16 +40,17 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(accountsLayer),
+      Layer.provideMerge(Layer.merge(accountsLayer, chatsOf)),
       Layer.provide([ChatDirectory.layer, settings, texts]),
       Layer.provide(database),
     )
+    yield* cleanUpEveryHour(services)
     // The RPC server is built for each request. One shared between requests would
     // stay broken if the request that started it was cancelled.
     const rpc = Effect.flatten(RpcServer.toHttpEffect(TactRpcs))
     return { fetch: fetch(rpc).pipe(Effect.provide(services)) }
   }).pipe(
     Effect.provide(tactChat(CHAT_LIFETIME)),
-    Effect.provide(Cloudflare.D1.QueryDatabaseBinding),
+    Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
   ),
 )

@@ -15,6 +15,7 @@ export const de: Texts = {
   time: {
     minutes: (n) => `${n} Min.`,
     hours: (n) => `${n} Std.`,
+    date: (day, month, year) => `${day}. ${month} ${year}`,
   },
   problems: {
     unreachable: "Tact ist gerade nicht erreichbar. Versuch es gleich noch mal.",
@@ -25,12 +26,13 @@ export const de: Texts = {
     notVerified: "Diese Anmeldung ließ sich nicht bestätigen. Versuch es noch mal.",
     unavailable: "Diese Anmeldung funktioniert gerade nicht. Nimm eine andere.",
     resting: (days) =>
-      `Diese Anmeldung wurde von einem anderen Konto getrennt. Sie geht wieder in ${days} ${oneOrMore(days, "Tag", "Tagen")}.`,
+      `Diese Anmeldung gehörte bis vor Kurzem zu einem anderen Konto. Sie geht wieder in ${days} ${oneOrMore(days, "Tag", "Tagen")}.`,
     taken:
       "Diese Anmeldung gehört zu einem anderen Konto. Wenn es deins ist, melde dich hier ab und dort an.",
     otherWay: "Mit dieser E-Mail gibt es schon ein Konto. Melde dich so an wie beim letzten Mal.",
     confirmFirst: "Das hat zu lange gedauert. Fang bitte noch mal an.",
     lastWay: "Das ist deine einzige Anmeldung, deshalb bleibt sie.",
+    banned: "Dieses Konto ist gesperrt, weil es gegen unsere Regeln verstoßen hat.",
     tooYoung: "Tact ist ab 18.",
   },
   welcome: {
@@ -129,10 +131,41 @@ export const de: Texts = {
     tooMany: (wait) => `Zu viele Nachrichten. In ${wait} kannst du wieder schreiben.`,
     message: "Nachricht",
     send: "Senden",
+    paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
   },
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
+  },
+  consent: {
+    title: "Deine Einwilligung",
+    isGiven: "Dich mit Menschen zusammenbringen",
+    isWithdrawn: "Widerrufen. Dein Profil ist verborgen.",
+    given: (day) =>
+      `Du hast am ${day} eingewilligt. Wenn du das widerrufst, verbergen wir sofort dein Profil, und Feed und Chats stoppen.`,
+    withdraw: "Einwilligung widerrufen",
+    withdrawnTitle: "Du hast widerrufen",
+    withdrawn: (day) =>
+      `Dein Profil ist verborgen, Feed und Chats sind gestoppt. Wenn du bis zum ${day} nicht wieder einwilligst, löschen wir deine Antworten zu deinem Geschlecht und dazu, wen du kennenlernen möchtest.`,
+    answersDeleted:
+      "Dein Profil ist verborgen, Feed und Chats sind gestoppt. Deine Antworten zu deinem Geschlecht und dazu, wen du kennenlernen möchtest, haben wir gelöscht. Deshalb fragen wir dich noch mal.",
+    agree: "Ich willige wieder ein",
+    answer: "Noch mal antworten",
+  },
+  hidden: {
+    title: "Dein Profil ist verborgen",
+    text: "Du hast deine Einwilligung widerrufen. Feed und Chats gehen weiter, sobald du wieder einwilligst.",
+    action: "Einwilligung ansehen",
+  },
+  deleting: {
+    title: "Mein Konto löschen",
+    short: "Profil und Chats sind dann für immer weg.",
+    question: "Konto löschen?",
+    text: "Dein Profil und deine Chats werden für immer gelöscht, auch bei den Leuten, mit denen du schreibst. Mit derselben Anmeldung kannst du 30 Tage lang kein neues Konto eröffnen.",
+    apple:
+      "Um Tact auch aus deinem Apple Account zu entfernen, such in deinen Apple-Einstellungen nach „Mit Apple anmelden“.",
+    keep: "Konto behalten",
+    action: "Für immer löschen",
   },
   language: {
     title: "Sprache",

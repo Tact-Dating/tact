@@ -1,11 +1,12 @@
-import { AccountError, CODE_LENGTH, isTestNumber, type Language, type PhoneNumber } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
+import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
+import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { SignInSettings } from "./Auth.ts"
 import { codeText } from "./codeText.ts"
 import { networkOf } from "./network.ts"
 import { Scrambler } from "./Scrambler.ts"
 import { TextMessages } from "./TextMessages.ts"
+import { checkTestCode, isTestNumber } from "./testNumbers.ts"
 
 /** Ours to change. A text costs 0.17 zł, so a full day costs about 43 zł before tax. */
 export const CODE_LIMITS = [
@@ -52,6 +53,8 @@ export class PhoneCodes extends Context.Service<
     ) => Effect.Effect<void, AccountError>
     /** Succeeds once for each code. */
     readonly check: (phone: PhoneNumber, code: string) => Effect.Effect<void, AccountError>
+    /** Deletes the codes that no limit counts anymore. */
+    readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/PhoneCodes") {
   static readonly layer = Layer.effect(
@@ -60,7 +63,8 @@ export class PhoneCodes extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const texts = yield* TextMessages
       const { scramble } = yield* Scrambler
-      const { testCode } = yield* SignInSettings
+      const { testNumbers } = yield* SignInSettings
+      const isTest = (phone: PhoneNumber) => testNumbers === true && isTestNumber(phone)
 
       /** How long until `request` is within all limits. 0 means it is now. */
       const waitFor = Effect.fnUntraced(function* (request: {
@@ -96,12 +100,7 @@ export class PhoneCodes extends Context.Service<
           const now = yield* Clock.currentTimeMillis
           const phone = yield* scramble("phone", number)
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
-          // A test number has a fixed code and gets no text. Its limits stay, so
-          // that nobody can try all codes.
-          const fixed = isTestNumber(number) && testCode ? Redacted.value(testCode) : undefined
-          const code = fixed ?? newCode()
-          yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${now - Duration.toMillis(KEEP_FOR)}`
-
+          const code = newCode()
           // Counted first and checked after. The other way round, many requests at
           // the same moment would all find room.
           const [row] = yield* sql`
@@ -116,7 +115,6 @@ export class PhoneCodes extends Context.Service<
             yield* forget
             return yield* failure("tooManyCodes", retryAfter)
           }
-          if (fixed !== undefined) return
           yield* texts
             .send(number, codeText[language](code))
             .pipe(
@@ -154,7 +152,18 @@ export class PhoneCodes extends Context.Service<
         Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
       )
 
-      return PhoneCodes.of({ send, check })
+      const cleanUp = Effect.gen(function* () {
+        const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(KEEP_FOR)
+        yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${before}`
+      }).pipe(Effect.orDie)
+
+      return PhoneCodes.of({
+        // Test numbers get no text, so nothing about them is stored or limited.
+        send: (phone, language, address) =>
+          isTest(phone) ? Effect.void : send(phone, language, address),
+        check: (phone, code) => (isTest(phone) ? checkTestCode(phone, code) : check(phone, code)),
+        cleanUp,
+      })
     }),
   )
 }
