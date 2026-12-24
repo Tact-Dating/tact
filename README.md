@@ -13,6 +13,7 @@ You need Node 24 (see `.nvmrc`) and pnpm. Nothing needs a Cloudflare account.
 pnpm install
 pnpm server   # the server, on http://localhost:1337
 pnpm app      # the app, in a second terminal
+pnpm site     # the landing page, on http://localhost:4321, needs neither
 ```
 
 Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign up in one window and
@@ -72,6 +73,7 @@ pnpm format          # fixes formatting
 | `packages/api` | Calls, chat messages and their types, shared by the app and the server |
 | `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
 | `apps/mobile`  | The Expo app                                                           |
+| `apps/site`    | The landing page: plain pages in six languages, no framework           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
 which is the only place that stores messages. Each person has three more: one only counts what they
@@ -194,6 +196,20 @@ people can pick another language in the settings. English is used when we don't 
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
+## The landing page
+
+`pnpm --filter @tact/site build` writes the pages to `apps/site/dist`. Polish is at `/`, every other language in
+its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
+
+- **Texts:** `apps/site/src/texts`, one file per language, with the same rules as in the app. Words on the drawn
+  phones are the app's own where it has them, so change both.
+- **Nothing from others:** no cookies, no visitor counting, and the fonts come with the page. The headers in
+  `apps/site/src/build.ts` make browsers refuse anything else.
+- **Pictures:** only our own drawings. No photos whose owner we don't know, and no made-up people.
+- **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
+- **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
+  languages, and shared links get a picture.
+
 ## The test server
 
 After every merge to `main`, once the checks pass, GitHub puts the server online as the stage `test`.
@@ -254,3 +270,6 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
+- Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
+  the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
+  on the day of a date, blocking and reporting.
