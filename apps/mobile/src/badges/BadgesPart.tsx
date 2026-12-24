@@ -19,6 +19,7 @@ export function BadgesPart({ profile: { details, badges }, onBack, onDone }: Ste
     <StepScreen
       title={texts.badges.yours}
       onBack={onBack}
+      disabled={false}
       waiting={waiting}
       problem={problem}
       onAction={() =>
