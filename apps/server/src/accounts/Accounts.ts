@@ -37,6 +37,7 @@ const ProfileRow = Schema.Struct({
   sex: Schema.NullOr(Schema.String),
   passed_at: Schema.NullOr(Schema.Int),
   asked_again_at: Schema.NullOr(Schema.Int),
+  set_up_at: Schema.NullOr(Schema.Int),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
@@ -63,6 +64,8 @@ export class Accounts extends Context.Service<
     readonly signOut: (token: string) => Effect.Effect<void>
     /** Turns the token a phone sends into the account it belongs to. */
     readonly verify: (token: string) => Effect.Effect<Account, Unauthorized>
+    /** The account as it is now. */
+    readonly look: (id: UserId) => Effect.Effect<Me>
     readonly setBirthDate: (me: Me, birthDate: string) => Effect.Effect<Me, AccountError>
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
@@ -87,7 +90,8 @@ export class Accounts extends Context.Service<
 
       const profileOf = (id: UserId) =>
         sql`
-          SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at
+          SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at,
+            set_up_at
           FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
           LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
@@ -103,7 +107,8 @@ export class Accounts extends Context.Service<
         const { name, given_at: givenAt, withdrawn_at: withdrawnAt } = profile
         const consent = givenAt === null ? null : { givenAt, withdrawnAt }
         const faceCheck = faceCheckOf(profile)
-        return { id, name, next: nextStep(profile), consent, faceCheck } satisfies Me
+        const hasProfile = profile.set_up_at !== null
+        return { id, name, next: nextStep(profile), consent, faceCheck, hasProfile } satisfies Me
       })
 
       const agreeTo = Effect.fnUntraced(function* (
@@ -123,7 +128,14 @@ export class Accounts extends Context.Service<
       // One statement, so an account is never half deleted. The logins, sessions
       // and profile go with it.
       const deleteUser = (id: UserId) =>
-        sql`DELETE FROM "user" WHERE "id" = ${id}`.pipe(Effect.asVoid, Effect.orDie)
+        // The photos go with the user, so their pictures are noted first. See Photos.deleteFiles.
+        sql`
+          INSERT OR IGNORE INTO photo_files_to_delete (photo_id, user_id)
+          SELECT id, user_id FROM photos WHERE user_id = ${id}`.pipe(
+          Effect.andThen(sql`DELETE FROM "user" WHERE "id" = ${id}`),
+          Effect.asVoid,
+          Effect.orDie,
+        )
 
       const deleteAccount = Effect.fn("Accounts.deleteAccount")(function* (id: UserId) {
         yield* logins.restAll(id)
@@ -139,7 +151,7 @@ export class Accounts extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const before = now - Duration.toMillis(WITHDRAWN_ANSWERS_STAY)
         yield* sql`
-          UPDATE profiles SET sex = NULL, wants_to_meet = NULL
+          UPDATE profiles SET sex = NULL, wants_to_meet = NULL, tastes = '[]'
           WHERE sex IS NOT NULL ${who === "everyone" ? sql`` : sql`AND user_id = ${who}`}
             AND NOT EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
               AND about = 'matching' AND (withdrawn_at IS NULL OR withdrawn_at > ${before}))`
@@ -203,6 +215,7 @@ export class Accounts extends Context.Service<
           if (session === null) return yield* new Unauthorized()
           return { me: yield* read(session.userId), sessionId: session.id }
         }),
+        look: read,
         setBirthDate,
         setName: Effect.fn("Accounts.setName")(function* (me, name) {
           yield* sql`UPDATE profiles SET name = ${name} WHERE user_id = ${me.id}`.pipe(Effect.orDie)

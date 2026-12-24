@@ -1,0 +1,234 @@
+import { assert, describe, it } from "@effect/vitest"
+import { MATCHING_CONSENT, MAX_PHOTOS, PHOTOS_A_DAY, PhotoId, type PhotoRefusal } from "@tact/api"
+import { Effect, Ref } from "effect"
+import { TestClock } from "effect/testing"
+import { cleanJpeg } from "../src/profiles/jpeg.ts"
+import { phoneOf, startAccounts } from "./startAccounts.ts"
+import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
+
+const newPhotoId = () => PhotoId.make(crypto.randomUUID())
+const textOf = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1")
+
+const start = Effect.gen(function* () {
+  const all = yield* startAccounts()
+  const { accounts, photos, signInWith, phoneProof } = all
+  const signUp = Effect.fnUntraced(function* (n: number) {
+    const { me } = yield* signInWith(yield* phoneProof(phoneOf(n)))
+    yield* accounts.setBirthDate(me, "1995-04-23")
+    yield* accounts.setName(me, "Ania")
+    const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
+    return yield* accounts.setMatching(me, { sex: "woman", wantsToMeet: ["man"], consent })
+  })
+  const load = (path: string) => {
+    const url = new URL(path, "http://tact")
+    return photos.open(PhotoId.make(url.pathname.split("/")[2] ?? ""), url.searchParams)
+  }
+  const refusal = (n: Parameters<typeof photos.add>) =>
+    Effect.map(Effect.flip(photos.add(...n)), ({ reason }): PhotoRefusal => reason)
+  return { ...all, signUp, load, refusal, ania: yield* signUp(1) }
+})
+
+describe("cleaning a photo", () => {
+  it("takes out the place and whatever follows the picture, and keeps the colors", () => {
+    const clean = cleanJpeg(testJpeg(1200, 1600, [...Buffer.from("a hidden video")]))
+    assert.deepInclude(clean, { width: 1200, height: 1600 })
+    const text = textOf(clean?.bytes ?? new Uint8Array())
+    assert.include(text, "ICC_PROFILE")
+    for (const gone of [SECRET_PLACE, "Exif", "MPF", "video"]) assert.notInclude(text, gone)
+    assert.isTrue(text.endsWith("\x01\x02\xff\x00\x03\xff\xd0\x04\xff\xd9"))
+    // Cleaning again changes nothing.
+    assert.deepStrictEqual(cleanJpeg(clean?.bytes ?? new Uint8Array()), clean)
+  })
+
+  it("refuses everything that is no complete JPEG", () => {
+    const whole = testJpeg()
+    assert.isNull(cleanJpeg(new Uint8Array()))
+    assert.isNull(cleanJpeg(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])))
+    for (let length = 0; length < whole.length; length++) {
+      assert.isNull(cleanJpeg(whole.slice(0, length)), `cut at ${length}`)
+    }
+  })
+})
+
+describe("photos", () => {
+  it.effect("three at most, the first is the main one until another takes over", () =>
+    Effect.gen(function* () {
+      const { photos, profiles, ania, refusal } = yield* start
+      const ids = Array.from({ length: MAX_PHOTOS }, newPhotoId)
+      for (const id of ids) yield* photos.add(ania.id, id, testJpeg())
+      assert.strictEqual(yield* refusal([ania.id, newPhotoId(), testJpeg()]), "noRoom")
+      const order = Effect.map(profiles.mine(ania.id), (mine) => mine.photos.map(({ id }) => id))
+      assert.deepStrictEqual(yield* order, ids)
+
+      const [first, second, third] = ids as [PhotoId, PhotoId, PhotoId]
+      yield* photos.makeMain(ania.id, third)
+      assert.deepStrictEqual(yield* order, [third, first, second])
+      yield* photos.remove(ania.id, first)
+      const added = yield* photos.add(ania.id, newPhotoId(), testJpeg())
+      assert.deepStrictEqual(yield* order, [third, second, added.id])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("the same photo sent twice is one photo, and nobody can take over its id", () =>
+    Effect.gen(function* () {
+      const { photos, pictures, ania, signUp, refusal, count } = yield* start
+      const id = newPhotoId()
+      yield* photos.add(ania.id, id, testJpeg())
+      const before = pictures.get(id)
+      yield* photos.add(ania.id, id, testJpeg(800, 800))
+      assert.strictEqual(yield* count("photos"), 1)
+      assert.strictEqual(pictures.get(id), before)
+
+      const other = yield* signUp(2)
+      assert.strictEqual(yield* refusal([other.id, id, testJpeg()]), "noRoom")
+      yield* photos.remove(other.id, id)
+      yield* photos.makeMain(other.id, id)
+      assert.strictEqual(yield* count("photos"), 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("refuses small ones, broken ones, and too many on one day", () =>
+    Effect.gen(function* () {
+      const { photos, ania, refusal, count } = yield* start
+      assert.strictEqual(yield* refusal([ania.id, newPhotoId(), testJpeg(200, 900)]), "tooSmall")
+      const broken = testJpeg().slice(0, 60)
+      assert.strictEqual(yield* refusal([ania.id, newPhotoId(), broken]), "unreadable")
+      for (let n = 0; n < PHOTOS_A_DAY; n++) {
+        const { id } = yield* photos.add(ania.id, newPhotoId(), testJpeg())
+        yield* photos.remove(ania.id, id)
+      }
+      assert.strictEqual(yield* refusal([ania.id, newPhotoId(), testJpeg()]), "tooManyToday")
+      assert.strictEqual(yield* count("photos"), 0)
+      yield* TestClock.adjust("1 day")
+      yield* photos.add(ania.id, newPhotoId(), testJpeg())
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("others see only what passed the check, the owner sees all", () =>
+    Effect.gen(function* () {
+      const { photos, ania, verdict, load } = yield* start
+      const id = newPhotoId()
+      yield* Ref.set(verdict, "checking")
+      yield* photos.add(ania.id, id, testJpeg())
+      const states = (viewer: "owner" | "others") =>
+        Effect.map(photos.listFor(ania.id, viewer), (all) => all.map(({ state }) => state))
+      assert.deepStrictEqual(yield* states("others"), [])
+      yield* photos.askPerson(ania.id, id)
+      assert.deepStrictEqual(yield* states("owner"), ["checking"])
+
+      yield* photos.decide(id, "blurred")
+      assert.deepStrictEqual(yield* states("others"), ["blurred"])
+      const [shown] = yield* photos.listFor(ania.id, "others")
+      assert.isNotNull(yield* load(shown?.path ?? ""))
+
+      // Refused later: the address that others already have stops working.
+      yield* photos.decide(id, "refused")
+      assert.isNull(yield* load(shown?.path ?? ""))
+      const [own] = yield* photos.listFor(ania.id, "owner")
+      assert.isNotNull(yield* load(own?.path ?? ""))
+      yield* photos.askPerson(ania.id, id)
+      assert.deepStrictEqual(yield* states("owner"), ["asked"])
+      assert.deepStrictEqual(yield* states("others"), [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("an address can't be made up or changed, and ends after two days", () =>
+    Effect.gen(function* () {
+      const { photos, ania, load } = yield* start
+      yield* photos.add(ania.id, newPhotoId(), testJpeg())
+      const [photo] = yield* photos.listFor(ania.id, "others")
+      const path = photo?.path ?? ""
+      assert.notInclude(textOf((yield* load(path)) ?? new Uint8Array()), SECRET_PLACE)
+      assert.isNull(yield* load(path.replace("for=others", "for=owner")))
+      assert.isNull(yield* load(path.replace(/until=\d/, "until=9")))
+      assert.isNull(yield* load(path.replace(/key=.*/, "")))
+      assert.isNull(yield* load(path.replace(photo?.id ?? "", newPhotoId())))
+      yield* TestClock.adjust("2 days")
+      assert.isNull(yield* load(path))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("the pictures go with the photo and with the account, also after a failure", () =>
+    Effect.gen(function* () {
+      const { accounts, photos, ania, pictures, picturesDown, count } = yield* start
+      const [first, second] = [newPhotoId(), newPhotoId()]
+      yield* photos.add(ania.id, first, testJpeg())
+      yield* photos.add(ania.id, second, testJpeg())
+      yield* photos.remove(ania.id, first)
+      assert.deepStrictEqual([...pictures.keys()], [second])
+
+      yield* Ref.set(picturesDown, true)
+      yield* accounts.deleteAccount(ania.id)
+      yield* photos.deleteFiles(ania.id)
+      assert.strictEqual(yield* count("photos"), 0)
+      assert.strictEqual(pictures.size, 1)
+      yield* Ref.set(picturesDown, false)
+      yield* photos.deleteFiles("everyone")
+      assert.strictEqual(pictures.size, 0)
+      assert.strictEqual(yield* count("photo_files_to_delete"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a photo whose picture could not be stored is not on the profile", () =>
+    Effect.gen(function* () {
+      const { photos, ania, picturesDown, count } = yield* start
+      yield* Ref.set(picturesDown, true)
+      yield* Effect.exit(photos.add(ania.id, newPhotoId(), testJpeg()))
+      assert.strictEqual(yield* count("photos"), 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("the profile", () => {
+  it.effect("starts empty and changes only what is sent", () =>
+    Effect.gen(function* () {
+      const { profiles, ania } = yield* start
+      const empty = yield* profiles.mine(ania.id)
+      assert.deepInclude(empty, { photos: [], sign: "taurus" })
+      assert.deepStrictEqual(empty.details, {
+        sex: "woman",
+        wantsToMeet: ["man"],
+        look: "burgundy",
+        line: "",
+        tastes: [],
+        hereFor: null,
+        languages: [],
+        drinking: null,
+        height: null,
+        showsSign: false,
+      })
+      yield* profiles.save(ania.id, { line: "Tea?", tastes: ["humor", "kisses"], height: 172 })
+      yield* profiles.save(ania.id, { showsSign: true, languages: ["pl", "ka"] })
+      const { details } = yield* profiles.save(ania.id, {
+        height: null,
+        wantsToMeet: ["man", "woman"],
+      })
+      assert.deepStrictEqual(details, {
+        ...empty.details,
+        wantsToMeet: ["man", "woman"],
+        line: "Tea?",
+        tastes: ["humor", "kisses"],
+        languages: ["pl", "ka"],
+        showsSign: true,
+      })
+      yield* profiles.save(ania.id, {})
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is finished with one photo and a reason to be here", () =>
+    Effect.gen(function* () {
+      const { accounts, profiles, photos, ania, verdict } = yield* start
+      const missing = Effect.map(Effect.flip(profiles.finish(ania.id)), (error) => error.missing)
+      assert.strictEqual(yield* missing, "photo")
+      yield* Ref.set(verdict, "refused")
+      const refused = yield* photos.add(ania.id, newPhotoId(), testJpeg())
+      assert.strictEqual(yield* missing, "photo")
+      yield* photos.decide(refused.id, "shown")
+      assert.strictEqual(yield* missing, "hereFor")
+      yield* profiles.save(ania.id, { hereFor: "longTerm" })
+      assert.isFalse((yield* accounts.look(ania.id)).hasProfile)
+      yield* profiles.finish(ania.id)
+      assert.isTrue((yield* accounts.look(ania.id)).hasProfile)
+    }).pipe(Effect.scoped),
+  )
+})

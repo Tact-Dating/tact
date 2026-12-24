@@ -24,6 +24,13 @@ export const CHATS_KEY = "chats"
 
 export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys: [CHATS_KEY] })
 
+export const PROFILE_KEY = "profile"
+
+/** The own profile. The server lets nobody see it who has withdrawn their consent. */
+export const profileAtom = TactApi.query("GetMyProfile", undefined, {
+  reactivityKeys: [PROFILE_KEY],
+})
+
 export const LOGINS_KEY = "logins"
 
 export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })

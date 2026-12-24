@@ -9,7 +9,8 @@ import { Scrambler } from "./Scrambler.ts"
 export const accountsLayer = Accounts.layer.pipe(
   Layer.provideMerge(Logins.layer),
   Layer.provideMerge(Layer.merge(Auth.layer, PhoneCodes.layer)),
-  Layer.provide(
+  // Profiles use it too, to sign the addresses of photos.
+  Layer.provideMerge(
     Layer.unwrap(Effect.map(SignInSettings, (settings) => Scrambler.layer(settings.secret))),
   ),
 )

@@ -1,0 +1,124 @@
+import { Schema, Struct } from "effect"
+import { Sex, WantsToMeet } from "./account.ts"
+import { hidesContact } from "./name.ts"
+import { Photo } from "./photo.ts"
+import { Sign } from "./sign.ts"
+
+/** The color behind someone's line and the last page of their profile. */
+export const Look = Schema.Literals(["burgundy", "plum", "night", "forest", "amber", "smoke"])
+export type Look = typeof Look.Type
+
+export const HereFor = Schema.Literals([
+  "date",
+  "longTerm",
+  "casual",
+  "friends",
+  "talking",
+  "letsSee",
+])
+export type HereFor = typeof HereFor.Type
+
+/** What can attract someone. The hot ones wait behind a button of their own. */
+export const CALM_TASTES = [
+  "conversation",
+  "humor",
+  "curiosity",
+  "music",
+  "voice",
+  "dancing",
+] as const
+export const HOT_TASTES = [
+  "singing",
+  "hands",
+  "neighbors",
+  "breakfast",
+  "kisses",
+  "teasing",
+  "leading",
+  "following",
+] as const
+export const Taste = Schema.Literals([...CALM_TASTES, ...HOT_TASTES])
+export type Taste = typeof Taste.Type
+
+export const Drinking = Schema.Literals(["never", "sometimes", "often"])
+export type Drinking = typeof Drinking.Type
+
+/**
+ * Languages people can say they speak, not the ones of the app. The first six are
+ * offered at once. The rest are in the order of their own names.
+ */
+export const SpokenLanguage = Schema.Literals([
+  ...["pl", "en", "uk", "ru", "de", "es"],
+  ...["be", "cs", "da", "et", "el", "fr", "hr", "it", "lv", "lt", "hu", "nl", "no", "pt"],
+  ...["ro", "sk", "sl", "fi", "sv", "vi", "tr", "bg", "ka", "he", "ar", "hi", "zh", "ja", "ko"],
+] as const)
+export type SpokenLanguage = typeof SpokenLanguage.Type
+
+export const COMMON_LANGUAGES = 6
+export const MAX_LANGUAGES = 8
+
+export const HEIGHT = { min: 140, max: 210 } as const
+
+export const MAX_LINE_LENGTH = 120
+
+export type LineProblem = "length" | "contact"
+
+/** What keeps someone's line off their profile. An empty one is fine. */
+export const lineProblem = (line: string): LineProblem | null => {
+  if (line !== line.trim() || [...line].length > MAX_LINE_LENGTH) return "length"
+  // The box grows with the text, but a column of single letters would fill the screen.
+  if (line.split("\n").length > 5) return "length"
+  return hidesContact(line) ? "contact" : null
+}
+
+export const Line = Schema.String.check(
+  Schema.makeFilter((line: string) => lineProblem(line) === null || "Line not allowed"),
+)
+
+/** Each only once. */
+const several = <S extends Schema.Schema<string>>(each: S, max: number) =>
+  Schema.Array(each).check(
+    Schema.isMaxLength(max),
+    Schema.makeFilter(
+      (all: ReadonlyArray<string>) => new Set(all).size === all.length || "Repeated",
+    ),
+  )
+
+/** What people say about themselves, besides photos. Null means not answered. */
+export const ProfileDetails = Schema.Struct({
+  sex: Sex,
+  wantsToMeet: WantsToMeet,
+  look: Look,
+  line: Line,
+  tastes: several(Taste, Taste.literals.length),
+  hereFor: Schema.NullOr(HereFor),
+  languages: several(SpokenLanguage, MAX_LANGUAGES),
+  drinking: Schema.NullOr(Drinking),
+  /** In centimeters. */
+  height: Schema.NullOr(
+    Schema.Int.check(Schema.isBetween({ minimum: HEIGHT.min, maximum: HEIGHT.max })),
+  ),
+  /** The sign narrows down the birthday, so people see it only when this is on. */
+  showsSign: Schema.Boolean,
+})
+export type ProfileDetails = typeof ProfileDetails.Type
+
+/** Only what someone changed. */
+export const ProfileChange = ProfileDetails.mapFields(Struct.map(Schema.optionalKey))
+export type ProfileChange = typeof ProfileChange.Type
+
+/** Something that others need to see is still missing. */
+export class ProfileUnfinished extends Schema.TaggedError<ProfileUnfinished>()(
+  "ProfileUnfinished",
+  { missing: Schema.Literals(["photo", "hereFor"]) },
+) {}
+
+/** The own profile, also with what others don't see. */
+export const MyProfile = Schema.Struct({
+  details: ProfileDetails,
+  /** In the order they are shown. The first is the main one. */
+  photos: Schema.Array(Photo),
+  age: Schema.Int,
+  sign: Sign,
+})
+export type MyProfile = typeof MyProfile.Type

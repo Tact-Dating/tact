@@ -28,7 +28,9 @@ function Screens() {
   const session = useAtomValue(sessionAtom)
   // After withdrawing the consent an answer can be missing too. That is not
   // sign-up: they still need the settings, for example to delete the account.
-  const signedUp = session !== null && (session.me.next === null || hasWithdrawn(session.me))
+  const signedUp =
+    session !== null &&
+    ((session.me.next === null && session.me.hasProfile) || hasWithdrawn(session.me))
   return (
     <Slides order={ORDER} at={signedUp ? "app" : "signUp"}>
       {signedUp ? (

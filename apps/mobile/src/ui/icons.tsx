@@ -104,6 +104,17 @@ export const BackButton = (props: IconButtonProps) => (
 )
 export const CogButton = (props: IconButtonProps) => <IconButton {...props} path={COG} />
 
+const TABS = {
+  chats: "M4 5 H20 V16 H11 L7 20 V16 H4 Z",
+  you: "M12 4 a4 4 0 1 0 0.01 0 Z M4 21 C5 15 19 15 20 21",
+} as const
+
+export const TabIcon = ({ tab, focused }: { tab: keyof typeof TABS; focused: boolean }) => (
+  <Line d={TABS[tab]} color={focused ? colors.text : colors.faint} size={26} width={1.6} />
+)
+
+export const Plus = () => <Line d="M12 5V19M5 12H19" color={colors.quiet} width={1.6} />
+
 /** Leads to another screen. */
 export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
 export const Shield = () => (

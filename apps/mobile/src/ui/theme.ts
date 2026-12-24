@@ -1,3 +1,5 @@
+import type { Look } from "@tact/api"
+
 /** Every screen is dark. What a color stands for is part of the design, so use it only for that. */
 export const colors = {
   /** Behind everything. */
@@ -29,6 +31,13 @@ export const colors = {
   /** Something needs the person, went wrong or can't be undone. */
   rose: "#E58A9C",
 
+  /** Behind a note that something about the profile needs the person. */
+  notice: "#33191F",
+  /** Around the own photo. */
+  ring: "#F3D9D2",
+  /** The part of a slider that is used. */
+  slider: "#C24A66",
+
   /** What can still be picked or filled in. */
   field: "#1D1D20",
   fieldLine: "#77716E",
@@ -39,7 +48,19 @@ export const colors = {
   /** An outlined button. A photo behind it shows through a little. */
   outlined: "rgba(38,36,37,0.72)",
   shade: "rgba(5,5,6,0.72)",
+  /** Behind a few words that stand on a photo. */
+  label: "rgba(28,24,24,0.86)",
 } as const
+
+/** The colors people can choose for their own words. Used nowhere else. */
+export const lookColors: Record<Look, string> = {
+  burgundy: "#6E1A2D",
+  plum: "#4B2A5C",
+  night: "#1F3A5C",
+  forest: "#22493A",
+  amber: "#7A4A1C",
+  smoke: "#4A474A",
+}
 
 /** Both have Polish and Cyrillic letters. */
 export const fonts = {

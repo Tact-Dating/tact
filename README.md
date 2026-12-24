@@ -1,6 +1,7 @@
 # Tact
 
-A dating app for iOS and Android. So far people can sign up, pass the face check, choose how they sign in, and chat live.
+A dating app for iOS and Android. So far people can sign up, fill in their
+profile with photos, pass the face check, choose how they sign in, and chat live.
 A chat deletes itself after 24 hours unless both people keep it.
 
 ## Run it
@@ -63,12 +64,17 @@ pnpm format          # fixes formatting
 | Folder         | What it holds                                                          |
 | -------------- | ---------------------------------------------------------------------- |
 | `packages/api` | Calls, chat messages and their types, shared by the app and the server |
-| `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats          |
+| `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
 | `apps/mobile`  | The Expo app                                                           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
 which is the only place that stores messages. Each person has a second kind of Durable Object that
-only counts what they send, for the limits over all their chats.
+only counts what they send, for the limits over all their chats, and a third that holds their photos.
+
+The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
+an address with a key in it that works for a day or two. Which photos there are is in the database.
+`apps/server/src/profiles/PhotoFiles.ts` is the one place to change if they should move to Cloudflare's
+R2, which needs a payment card.
 
 Better Auth keeps users and sessions and checks what Google and Apple say. None of its web calls are
 public: `apps/server/src/accounts` decides who may open an account, and sends and checks phone codes.
@@ -91,8 +97,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
-  about sex and who to meet are deleted. Whatever shows someone to others must leave out people whose
-  consent is withdrawn.
+  about sex, who to meet and what attracts them are deleted. Whatever shows someone to others must leave out people whose
+  consent is withdrawn, or who have not finished their profile (`profiles.set_up_at`).
+- **Photos:** three at most, set in `packages/api/src/photo.ts`. The server takes out everything that
+  isn't the picture, like the place where it was taken. Others get only those that passed the check
+  (`Photos.listFor(id, "others")`), and revealing ones are blurred by the app. Before a row in
+  `photos` is deleted, its picture is noted in `photo_files_to_delete`. It is deleted at once, or by the
+  hourly clean-up if that fails.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
@@ -118,6 +129,7 @@ The app is dark, with burgundy for what is selected and white for the main butto
   `MainButton`, `Row`, `Field` and `Sheet`, are next to it. Screens use these instead of colors of their own.
 - **Fonts:** Spectral for titles and Onest for everything else. Both have Polish and Cyrillic letters.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+- **Drawings** next to an answer are two sets of lines, cream and gold, in `apps/mobile/src/profile/drawings.ts`.
 - **People without a photo** get the line drawing in `Portrait`, never a made-up photo.
 
 ## Texts and languages
@@ -159,6 +171,8 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 
 Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
 
+Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every one through.
+
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
 | Secret                  | What it is                                                                |
@@ -175,14 +189,15 @@ resources, so never delete it.
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
 a way to sign in is off, and only the secret is required.
 
-| Setting                 | What it is                                                             |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `TACT_AUTH_SECRET`      | 32 or more random characters. Never change it: that signs everyone out |
-| `TACT_GOOGLE_CLIENT_ID` | A "Web application" client from Google Cloud                           |
-| `TACT_APPLE_CLIENT_IDS` | The app's bundle id and the Services ID, with a comma between them     |
-| `TACT_TEST_NUMBERS`     | Optional. "yes" lets test numbers in. Never where real people are      |
-| `TACT_SMSAPI_TOKEN`     | A token from SMSAPI that may send texts                                |
-| `TACT_SMSAPI_SENDER`    | Optional. A sender name that SMSAPI approved                           |
+| Setting                     | What it is                                                               |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out   |
+| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                             |
+| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
+| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
+| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
+| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
@@ -190,5 +205,7 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
+- Write the real check of photos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
+  Until then every photo stays hidden from others, and "Ask a person" waits for the moderators' page.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.

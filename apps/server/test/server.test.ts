@@ -13,7 +13,10 @@ import {
   MESSAGE_LIMITS,
   MessageId,
   type PhoneNumber,
+  Photo,
+  PhotoId,
   PROVIDER_RETURN_PATH,
+  photoUploadPath,
   REQUESTS_A_MINUTE,
 } from "@tact/api"
 import { DevRpcs, TEST_PROVIDER_PATH } from "@tact/api/dev"
@@ -25,6 +28,7 @@ import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from
 import { newChatId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf, providerProof } from "./startAccounts.ts"
+import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
 // there, so these chats end after a few seconds instead of 24 hours.
@@ -478,4 +482,57 @@ test(
     })
   }).pipe(Effect.scoped),
   60_000,
+)
+
+test(
+  "a photo is stored, shown without its place, and gone with the account",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const { token, client } = yield* signUp(url, "Ania")
+    // As large as phones send them, to see that it fits through everything.
+    const pictureOf = (size: number) => {
+      const small = testJpeg()
+      const cut = small.length - 2
+      return Uint8Array.from([...small.slice(0, cut), ...Array(size).fill(7), 0xff, 0xd9])
+    }
+    const send = (body: Uint8Array<ArrayBuffer>, id: string = randomUUID(), as = token) =>
+      Effect.promise(() =>
+        fetch(`${url}${photoUploadPath(id)}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${as}` },
+          body,
+        }),
+      )
+    const response = yield* send(pictureOf(900_000))
+    expect(response.status).toBe(200)
+    const photo = Schema.decodeUnknownSync(Photo)(yield* Effect.promise(() => response.json()))
+    expect(photo.state).toBe("shown")
+
+    const load = Effect.promise(async () => {
+      const loaded = await fetch(`${url}${photo.path}`)
+      return {
+        status: loaded.status,
+        type: loaded.headers.get("content-type"),
+        body: Buffer.from(await loaded.arrayBuffer()),
+      }
+    })
+    const loaded = yield* load
+    expect(loaded).toMatchObject({ status: 200, type: "image/jpeg" })
+    expect(loaded.body.length).toBeGreaterThan(900_000)
+    expect(loaded.body.includes(SECRET_PLACE)).toBe(false)
+
+    const small = yield* send(testJpeg(100, 100))
+    expect(small.status).toBe(422)
+    expect(yield* Effect.promise(() => small.json())).toEqual({ reason: "tooSmall" })
+    expect((yield* send(testJpeg(), randomUUID(), "made-up")).status).toBe(401)
+    expect((yield* send(pictureOf(1_600_000))).status).toBe(413)
+    expect((yield* send(testJpeg(), "no-id")).status).toBe(404)
+
+    yield* client.SaveProfile({ change: { hereFor: "date", line: "Tea or coffee?" } })
+    expect(yield* client.FinishProfile()).toMatchObject({ hasProfile: true })
+    const refused = yield* client.DecideMyPhoto({ id: PhotoId.make(photo.id), state: "refused" })
+    expect(refused).toMatchObject({ photos: [{ state: "refused" }] })
+    yield* client.DeleteAccount()
+    expect((yield* load).status).toBe(404)
+  }).pipe(Effect.scoped),
 )
