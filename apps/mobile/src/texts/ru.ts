@@ -377,7 +377,7 @@ export const ru: Texts = {
     anyDistance: "Любое расстояние",
     upTo: (km) => `До ${km} км`,
     setDistance: "Выбрать расстояние",
-    usesLocation: "По твоему местоположению",
+    usesLocation: "По геопозиции",
     age: "Возраст",
     ages: (from, to) => `от ${from} до ${to}`,
     youngest: "Наименьший возраст",
