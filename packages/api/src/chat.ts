@@ -1,0 +1,77 @@
+import { Schema } from "effect"
+
+export const UserId = Schema.String.pipe(Schema.brand("UserId"))
+export type UserId = typeof UserId.Type
+
+export const ChatId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("ChatId"))
+export type ChatId = typeof ChatId.Type
+
+/** Made by the phone, so a message sent twice after a lost connection is stored once. */
+export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
+export type MessageId = typeof MessageId.Type
+
+export const MAX_MESSAGE_LENGTH = 2000
+
+export const MessageText = Schema.String.check(
+  Schema.isPattern(/\S/),
+  Schema.isMaxLength(MAX_MESSAGE_LENGTH),
+)
+
+export const Person = Schema.Struct({ id: UserId, name: Schema.String })
+export type Person = typeof Person.Type
+
+export const Message = Schema.Struct({
+  id: MessageId,
+  /** Position in the chat. The phone sorts by it and drops repeats. */
+  seq: Schema.Int,
+  from: UserId,
+  text: Schema.String,
+  sentAt: Schema.Int,
+})
+export type Message = typeof Message.Type
+
+/** Times are milliseconds since 1970. `endsAt` is null once both people keep the chat. */
+export const ChatStatus = Schema.Struct({
+  endsAt: Schema.NullOr(Schema.Int),
+  keptBy: Schema.Array(UserId),
+})
+export type ChatStatus = typeof ChatStatus.Type
+
+export const ChatSummary = Schema.Struct({
+  id: ChatId,
+  peer: Person,
+  endsAt: Schema.NullOr(Schema.Int),
+})
+export type ChatSummary = typeof ChatSummary.Type
+
+/** What the phone sends over a chat's WebSocket. */
+export const ChatCommand = Schema.Union([
+  Schema.TaggedStruct("Send", { id: MessageId, text: MessageText }),
+  Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
+])
+export type ChatCommand = typeof ChatCommand.Type
+
+/** What the server sends over a chat's WebSocket. */
+export const ChatEvent = Schema.Union([
+  Schema.TaggedStruct("Opened", {
+    me: UserId,
+    peer: Person,
+    status: ChatStatus,
+    messages: Schema.Array(Message),
+  }),
+  Schema.TaggedStruct("MessageAdded", { message: Message }),
+  Schema.TaggedStruct("StatusChanged", { status: ChatStatus }),
+  Schema.TaggedStruct("Ended", {}),
+])
+export type ChatEvent = typeof ChatEvent.Type
+
+export const ChatCommandJson = Schema.fromJsonString(ChatCommand)
+export const ChatEventJson = Schema.fromJsonString(ChatEvent)
+
+/** Close codes from the range that WebSocket leaves to applications. */
+export const ChatClose = {
+  /** The chat is over. Do not reconnect. */
+  ended: 4000,
+  /** The phone sent something the server can't read. */
+  badCommand: 4001,
+} as const

@@ -1,0 +1,254 @@
+import { readFileSync } from "node:fs"
+import { SqliteClient } from "@effect/sql-sqlite-node"
+import { assert, describe, it } from "@effect/vitest"
+import { type ChatCommand, type ChatEvent, ChatId, MessageId, type Person, UserId } from "@tact/api"
+import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
+import { SqlClient } from "effect/sql"
+import { TestClock } from "effect/testing"
+import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { CHAT_LIFETIME, ChatHost, ChatRoom } from "../src/chat/ChatRoom.ts"
+
+const ania: Person = { id: UserId.make("ania"), name: "Ania" }
+const marek: Person = { id: UserId.make("marek"), name: "Marek" }
+const stranger = UserId.make("stranger")
+const chat = {
+  id: ChatId.make("0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+  people: [ania, marek],
+} as const
+
+const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
+  _tag: "Send",
+  id: MessageId.make(id),
+  text,
+})
+const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
+
+const migration = readFileSync(new URL("../migrations/0001_chats.sql", import.meta.url), "utf8")
+
+const directoryLayer = ChatDirectory.layer.pipe(
+  Layer.provide(
+    Layer.effectDiscard(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        for (const statement of migration.split(";").filter((part) => part.trim())) {
+          yield* sql.unsafe(statement)
+        }
+      }),
+    ),
+  ),
+  Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })),
+)
+
+/** A chat in memory. Its alarm runs on the test clock, so tests can skip hours. */
+const startChat = Effect.gen(function* () {
+  const directory = Context.get(yield* Layer.build(directoryLayer), ChatDirectory)
+  const storage = yield* Layer.build(SqliteClient.layer({ filename: ":memory:" }))
+  const sql = Context.get(storage, SqlClient.SqlClient)
+  const events = yield* Ref.make<ReadonlyArray<ChatEvent>>([])
+  const alarm = yield* Ref.make<Fiber.Fiber<void> | undefined>(undefined)
+  const alarmsLate = yield* Ref.make(false)
+  const listDown = yield* Ref.make(false)
+  const scope = yield* Effect.scope
+
+  const clearAlarm = Effect.gen(function* () {
+    const running = yield* Ref.getAndSet(alarm, undefined)
+    if (running) yield* Fiber.interrupt(running)
+  })
+  const whenListUp = (update: Effect.Effect<void>) =>
+    Effect.gen(function* () {
+      if (yield* Ref.get(listDown)) return yield* Effect.die("chat list is down")
+      yield* update
+    })
+
+  const host = ChatHost.of({
+    setAlarm: (at) =>
+      Effect.gen(function* () {
+        const previous = yield* Ref.get(alarm)
+        const next = yield* Effect.gen(function* () {
+          const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
+          yield* Effect.sleep(at - now)
+          // From here on this alarm has fired, so a new one must not stop it.
+          yield* Ref.set(alarm, undefined)
+          if (!(yield* Ref.get(alarmsLate))) yield* room.onAlarm
+        }).pipe(Effect.forkIn(scope))
+        yield* Ref.set(alarm, next)
+        if (previous) yield* Fiber.interrupt(previous)
+      }),
+    clearAlarm,
+    broadcast: (event) => Ref.update(events, (all) => [...all, event]),
+    disconnect: Ref.update(events, (all) => [...all, { _tag: "Ended" as const }]),
+    wipe: Effect.gen(function* () {
+      for (const table of ["chat", "keeps", "messages"]) yield* sql.unsafe(`DROP TABLE ${table}`)
+    }).pipe(Effect.orDie),
+  })
+
+  const room: ChatRoom["Service"] = Context.get(
+    yield* Layer.build(
+      ChatRoom.layer({ lifetime: CHAT_LIFETIME }).pipe(
+        Layer.provide([
+          Layer.succeed(ChatHost, host),
+          Layer.succeed(SqlClient.SqlClient, sql),
+          Layer.succeed(ChatDirectory, {
+            ...directory,
+            keep: (id) => whenListUp(directory.keep(id)),
+            remove: (id) => whenListUp(directory.remove(id)),
+          }),
+        ]),
+      ),
+    ),
+    ChatRoom,
+  )
+  yield* room.open(chat)
+
+  const messagesFor = (userId: UserId) =>
+    room
+      .enter(userId)
+      .pipe(
+        Effect.map((event) =>
+          event._tag === "Opened" ? event.messages.map((message) => message.text) : [],
+        ),
+      )
+  const storedTables =
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`.pipe(
+      Effect.map((rows) => rows.length),
+    )
+  return { room, directory, events, alarmsLate, listDown, messagesFor, storedTables }
+})
+
+describe("a chat", () => {
+  it.effect("shows both people the same messages in order", () =>
+    Effect.gen(function* () {
+      const { room, events, messagesFor } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(marek.id, say("Hello"))
+      assert.deepStrictEqual(yield* messagesFor(ania.id), ["Hi", "Hello"])
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi", "Hello"])
+      assert.deepStrictEqual(
+        (yield* Ref.get(events)).map((event) => event._tag),
+        ["MessageAdded", "MessageAdded"],
+      )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("stores a message once when the phone sends it twice", () =>
+    Effect.gen(function* () {
+      const { room, events, messagesFor } = yield* startChat
+      const message = say("Hi", "6f7a3c1e-58c8-4f0e-8a5b-2f6f0a3a7c11")
+      yield* room.handle(ania.id, message)
+      yield* room.handle(ania.id, message)
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      const [first, second] = yield* Ref.get(events)
+      assert.deepStrictEqual(first, second)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets nobody else in", () =>
+    Effect.gen(function* () {
+      const { room, messagesFor } = yield* startChat
+      assert.strictEqual((yield* Effect.flip(room.enter(stranger)))._tag, "ChatNotFound")
+      yield* Effect.flip(room.handle(stranger, say("Hi")))
+      yield* Effect.flip(room.handle(stranger, keep(true)))
+      assert.deepStrictEqual(yield* messagesFor(ania.id), [])
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("after 24 hours", () => {
+  it.effect("the chat deletes itself for both people", () =>
+    Effect.gen(function* () {
+      const { room, directory, events, messagesFor, storedTables } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+
+      yield* TestClock.adjust(Duration.subtract(CHAT_LIFETIME, Duration.minutes(1)))
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      assert.strictEqual((yield* directory.listFor(ania.id)).length, 1)
+
+      yield* TestClock.adjust("1 minute")
+      yield* Effect.flip(room.enter(ania.id))
+      yield* Effect.flip(room.enter(marek.id))
+      assert.deepStrictEqual((yield* Ref.get(events)).at(-1), { _tag: "Ended" })
+      assert.deepStrictEqual(yield* directory.listFor(ania.id), [])
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("the chat still ends when only one person wants to keep it", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      yield* room.handle(ania.id, keep(true))
+      yield* TestClock.adjust("24 hours")
+      yield* Effect.flip(room.enter(ania.id))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("the chat still ends when someone changed their mind before the other agreed", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(ania.id, keep(false))
+      yield* room.handle(marek.id, keep(true))
+      yield* TestClock.adjust("24 hours")
+      yield* Effect.flip(room.enter(ania.id))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("the chat stays when both agreed, and one person can't undo that", () =>
+    Effect.gen(function* () {
+      const { room, directory, events, messagesFor } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      assert.deepStrictEqual((yield* Ref.get(events)).at(-1), {
+        _tag: "StatusChanged",
+        status: { endsAt: null, keptBy: [ania.id, marek.id] },
+      })
+      yield* room.handle(ania.id, keep(false))
+
+      yield* TestClock.adjust("365 days")
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      assert.strictEqual((yield* directory.listFor(ania.id))[0]?.endsAt, null)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("nobody can read, write or keep the chat while its alarm is late", () =>
+    Effect.gen(function* () {
+      const { room, directory, alarmsLate } = yield* startChat
+      yield* Ref.set(alarmsLate, true)
+      yield* room.handle(ania.id, keep(true))
+      yield* TestClock.adjust("24 hours")
+      yield* Effect.flip(room.enter(ania.id))
+      yield* Effect.flip(room.handle(ania.id, say("Hi")))
+      yield* Effect.flip(room.handle(marek.id, keep(true)))
+      assert.deepStrictEqual(yield* directory.listFor(ania.id), [])
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("when the chat list can't be reached", () => {
+  it.effect("deleting is tried again until it works", () =>
+    Effect.gen(function* () {
+      const { listDown, storedTables } = yield* startChat
+      yield* Ref.set(listDown, true)
+      yield* TestClock.adjust("25 hours")
+      assert.isAbove(yield* storedTables, 0)
+      yield* Ref.set(listDown, false)
+      yield* TestClock.adjust("1 minute")
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a kept chat comes back to the list", () =>
+    Effect.gen(function* () {
+      const { room, directory, listDown } = yield* startChat
+      yield* Ref.set(listDown, true)
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      yield* TestClock.adjust("24 hours")
+      yield* Ref.set(listDown, false)
+      yield* TestClock.adjust("1 minute")
+      assert.strictEqual((yield* directory.listFor(ania.id))[0]?.endsAt, null)
+      yield* room.enter(ania.id)
+    }).pipe(Effect.scoped),
+  )
+})

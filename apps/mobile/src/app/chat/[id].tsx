@@ -1,0 +1,192 @@
+import { useAtomValue } from "@effect/atom-react"
+import { ChatId, MAX_MESSAGE_LENGTH } from "@tact/api"
+import { Effect, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
+import { useCallback, useState } from "react"
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
+import { keeping, type Thread } from "../../chat/thread.ts"
+import { timeLeft } from "../../chat/timeLeft.ts"
+import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { Text } from "../../ui/Text.tsx"
+import { colors, fonts } from "../../ui/theme.ts"
+import { useNow } from "../../useNow.ts"
+import { useOnReturn } from "../../useOnReturn.ts"
+
+const isChatId = Schema.is(ChatId)
+
+export default function ChatRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  return isChatId(id) ? <Chat id={id} /> : <Redirect href="/" />
+}
+
+function Chat({ id }: { id: ChatId }) {
+  const insets = useSafeAreaInsets()
+  const router = useRouter()
+  const now = useNow()
+  const thread = useAtomValue(threadAtom(id))
+  const connected = useAtomValue(liveChatAtom(id))
+  const live = AsyncResult.isSuccess(connected) ? connected.value : null
+  useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"))
+
+  if (thread.phase === "ended") {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
+        <Text look="title">This chat is gone</Text>
+        <Text color={colors.soft}>It was deleted for both of you.</Text>
+        <MainButton label="Back to chats" onPress={goBack} style={{ marginTop: 10 }} />
+      </View>
+    )
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1, paddingTop: insets.top }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", padding: 12, gap: 8 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to chats"
+          onPress={goBack}
+          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+        >
+          <Text style={{ fontSize: 32, lineHeight: 36 }}>‹</Text>
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text look="strong" accessibilityRole="header">
+            {thread.peer?.name ?? " "}
+          </Text>
+          <Text look="small" color={colors.soft}>
+            {thread.phase === "connecting"
+              ? "Connecting"
+              : timeLeft(thread.status?.endsAt ?? null, now)}
+          </Text>
+        </View>
+      </View>
+      <Messages thread={thread} />
+      <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
+        <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        <Composer onSend={(text) => live && Effect.runFork(live.send(text))} />
+      </View>
+    </KeyboardAvoidingView>
+  )
+}
+
+function Messages({ thread }: { thread: Thread }) {
+  const newestFirst = [
+    ...thread.pending.map(({ id, text }) => ({ id, text, mine: true, sent: false })).reverse(),
+    ...thread.messages
+      .map(({ id, text, from }) => ({
+        id,
+        text,
+        mine: from === thread.me,
+        sent: true,
+      }))
+      .reverse(),
+  ]
+  return (
+    <FlatList
+      inverted
+      data={newestFirst}
+      keyExtractor={(message) => message.id}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
+      renderItem={({ item }) => (
+        <View
+          style={{
+            alignSelf: item.mine ? "flex-end" : "flex-start",
+            maxWidth: "78%",
+            paddingVertical: 12,
+            paddingHorizontal: 16,
+            borderRadius: 20,
+            backgroundColor: item.mine ? colors.ink : colors.sand,
+            opacity: item.sent ? 1 : 0.55,
+          }}
+        >
+          <Text color={item.mine ? colors.white : colors.ink}>{item.text}</Text>
+        </View>
+      )}
+    />
+  )
+}
+
+function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => void }) {
+  if (thread.phase !== "open") return <View style={{ minHeight: 44 }} />
+  const who = keeping(thread)
+  if (who === "both") return <View style={{ minHeight: 44 }} />
+  const label = {
+    nobody: "Keep this chat",
+    me: "Asked to keep it. Undo",
+    them: `${thread.peer?.name} wants to keep this chat. Keep it`,
+  }[who]
+  return (
+    <LinkButton
+      label={label}
+      onPress={() => onKeep(who !== "me")}
+      style={{ alignSelf: "center" }}
+    />
+  )
+}
+
+function Composer({ onSend }: { onSend: (text: string) => void }) {
+  const [draft, setDraft] = useState("")
+  const text = draft.trim()
+  const send = () => {
+    if (!text) return
+    onSend(text)
+    setDraft("")
+  }
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+      <TextInput
+        accessibilityLabel="Message"
+        placeholder="Message"
+        placeholderTextColor={colors.soft}
+        value={draft}
+        onChangeText={setDraft}
+        maxLength={MAX_MESSAGE_LENGTH}
+        // In a browser Enter only sends from a one-line field.
+        multiline={Platform.OS !== "web"}
+        submitBehavior="submit"
+        returnKeyType="send"
+        onSubmitEditing={send}
+        style={{
+          flex: 1,
+          minHeight: 48,
+          maxHeight: 140,
+          paddingHorizontal: 18,
+          paddingVertical: 12,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 24,
+          fontFamily: fonts.text,
+          fontSize: 16,
+          color: colors.ink,
+        }}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Send"
+        disabled={!text}
+        onPress={send}
+        style={({ pressed }) => ({
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.ink,
+          opacity: text ? (pressed ? 0.7 : 1) : 0.35,
+        })}
+      >
+        <Text color={colors.white} style={{ fontSize: 22, lineHeight: 26 }}>
+          ↑
+        </Text>
+      </Pressable>
+    </View>
+  )
+}

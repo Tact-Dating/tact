@@ -1,0 +1,114 @@
+import { assert, it } from "@effect/vitest"
+import {
+  type ChatCommand,
+  ChatCommandJson,
+  type ChatEvent,
+  ChatEventJson,
+  ChatId,
+  UserId,
+} from "@tact/api"
+import { Effect, Layer, Schema, SubscriptionRef } from "effect"
+import * as Socket from "effect/socket/Socket"
+import { TestClock } from "effect/testing"
+import { connectChat } from "../src/chat/liveChat.ts"
+
+class FakeSocket extends EventTarget {
+  readyState = 0
+  readonly commands: Array<ChatCommand> = []
+
+  accept() {
+    this.readyState = 1
+    this.dispatchEvent(new Event("open"))
+  }
+  deliver(event: ChatEvent) {
+    const data = Schema.encodeSync(ChatEventJson)(event)
+    this.dispatchEvent(new MessageEvent("message", { data }))
+  }
+  send(data: string) {
+    this.commands.push(Schema.decodeUnknownSync(ChatCommandJson)(data))
+  }
+  close(code = 1000) {
+    if (this.readyState === 3) return
+    this.readyState = 3
+    this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }))
+  }
+}
+
+const opened: ChatEvent = {
+  _tag: "Opened",
+  me: UserId.make("ania"),
+  peer: { id: UserId.make("marek"), name: "Marek" },
+  status: { endsAt: 1000, keptBy: [] },
+  messages: [],
+}
+
+const settle = TestClock.adjust(1)
+
+const start = Effect.gen(function* () {
+  const sockets: Array<FakeSocket> = []
+  const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
+    const socket = new FakeSocket()
+    sockets.push(socket)
+    return socket as unknown as WebSocket
+  })
+  const live = yield* connectChat({
+    serverUrl: "ws://server",
+    chatId: ChatId.make("0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+    token: "token",
+    newId: () => crypto.randomUUID(),
+  }).pipe(Effect.provide(webSockets))
+  yield* settle
+  const open = Effect.gen(function* () {
+    const socket = sockets.at(-1) as FakeSocket
+    socket.accept()
+    yield* settle
+    socket.deliver(opened)
+    yield* settle
+    return socket
+  })
+  const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
+  return { live, sockets, open, phase }
+})
+
+it.effect("sends an unconfirmed message again after the connection drops", () =>
+  Effect.gen(function* () {
+    const { live, open, phase } = yield* start
+    const first = yield* open
+    yield* live.send("Hi")
+    yield* settle
+    assert.strictEqual(first.commands.length, 1)
+
+    first.close(1006)
+    yield* settle
+    assert.strictEqual(yield* phase, "connecting")
+    yield* live.send("Still there?")
+    yield* TestClock.adjust("1 second")
+    const second = yield* open
+    assert.deepStrictEqual(
+      second.commands.map((command) => command._tag === "Send" && command.text),
+      ["Hi", "Still there?"],
+    )
+    assert.deepStrictEqual(second.commands[0], first.commands[0])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("reconnects when a message gets no answer", () =>
+  Effect.gen(function* () {
+    const { live, sockets, open } = yield* start
+    yield* open
+    yield* live.send("Hi")
+    yield* TestClock.adjust("25 seconds")
+    assert.isAbove(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("stops for good when the chat ends", () =>
+  Effect.gen(function* () {
+    const { sockets, open, phase } = yield* start
+    const socket = yield* open
+    socket.deliver({ _tag: "Ended" })
+    yield* TestClock.adjust("1 hour")
+    assert.strictEqual(yield* phase, "ended")
+    assert.strictEqual(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)

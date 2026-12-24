@@ -1,0 +1,62 @@
+import { MessageId, UserId } from "@tact/api"
+import { describe, expect, it } from "vitest"
+import { disconnected, emptyThread, keeping, receive, write } from "../src/chat/thread.ts"
+import { timeLeft } from "../src/chat/timeLeft.ts"
+
+const me = UserId.make("ania")
+const them = UserId.make("marek")
+const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-00000000000${n}`)
+const message = (seq: number, from = them) => ({
+  id: uuid(seq),
+  seq,
+  from,
+  text: `Message ${seq}`,
+  sentAt: seq,
+})
+const status = { endsAt: 1000, keptBy: [] }
+const opened = (...messages: Array<ReturnType<typeof message>>) =>
+  ({ _tag: "Opened", me, peer: { id: them, name: "Marek" }, status, messages }) as const
+
+describe("a chat on the phone", () => {
+  it("keeps messages in order and shows each once", () => {
+    let thread = receive(emptyThread, opened(message(1)))
+    thread = receive(thread, { _tag: "MessageAdded", message: message(3) })
+    thread = receive(thread, { _tag: "MessageAdded", message: message(2) })
+    thread = receive(thread, { _tag: "MessageAdded", message: message(3) })
+    expect(thread.messages.map((each) => each.seq)).toEqual([1, 2, 3])
+  })
+
+  it("holds an own message as pending until the server confirms it", () => {
+    let thread = write(receive(emptyThread, opened()), { id: uuid(1), text: "Hi" })
+    thread = receive(disconnected(thread), opened())
+    expect(thread.pending).toHaveLength(1)
+    thread = receive(thread, opened(message(1, me)))
+    expect(thread.pending).toHaveLength(0)
+    expect(thread.messages).toHaveLength(1)
+  })
+
+  it("forgets everything when the chat ends, and stays ended", () => {
+    const ended = receive(receive(emptyThread, opened(message(1))), { _tag: "Ended" })
+    expect(ended.messages).toEqual([])
+    expect(disconnected(ended).phase).toBe("ended")
+    expect(write(ended, { id: uuid(2), text: "Hi" }).pending).toEqual([])
+  })
+
+  it("knows who asked to keep the chat", () => {
+    expect(keeping({ me, status })).toBe("nobody")
+    expect(keeping({ me, status: { ...status, keptBy: [me] } })).toBe("me")
+    expect(keeping({ me, status: { ...status, keptBy: [them] } })).toBe("them")
+    expect(keeping({ me, status: { endsAt: null, keptBy: [me, them] } })).toBe("both")
+  })
+})
+
+it("says how long a chat has left", () => {
+  const hour = 3_600_000
+  expect(timeLeft(24 * hour, 0)).toBe("Disappears in 24 h")
+  expect(timeLeft(hour + 1, 0)).toBe("Disappears in 2 h")
+  expect(timeLeft(hour, 0)).toBe("Disappears in 1 h")
+  expect(timeLeft(hour - 60_000, 0)).toBe("Disappears in 59 min")
+  expect(timeLeft(1, 0)).toBe("Disappears in 1 min")
+  expect(timeLeft(0, 0)).toBe("Disappearing now")
+  expect(timeLeft(null, 0)).toBe("No time limit")
+})
