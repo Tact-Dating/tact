@@ -1,5 +1,11 @@
 import type { ReactNode } from "react"
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native"
+import {
+  ActivityIndicator,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native"
 import { Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 
@@ -69,10 +75,16 @@ export const SecondButton = (props: ButtonProps & { icon?: ReactNode; danger?: b
 )
 
 /** An action that belongs to one line of a list. */
-export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
+export function SmallButton({
+  label,
+  waiting = false,
+  ...props
+}: Omit<ButtonProps, "style"> & { waiting?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy: waiting, disabled: waiting }}
+      disabled={waiting}
       {...props}
       style={({ pressed }) => ({
         minHeight: 44,
@@ -84,9 +96,11 @@ export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
         opacity: pressedOpacity(pressed),
       })}
     >
-      <Text look="strong" color={colors.onWhite} style={{ fontSize: 15 }}>
+      {/* The words stay underneath, so that it keeps its width. */}
+      <Text look="strong" color={colors.onWhite} style={{ fontSize: 15, opacity: waiting ? 0 : 1 }}>
         {label}
       </Text>
+      {waiting && <ActivityIndicator color={colors.onWhite} style={{ position: "absolute" }} />}
     </Pressable>
   )
 }
