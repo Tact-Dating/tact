@@ -81,7 +81,13 @@ interface IconButtonProps {
   readonly color?: string
 }
 
-function IconButton({ path, label, onPress, color }: IconButtonProps & { path: string }) {
+function IconButton({
+  path,
+  width,
+  label,
+  onPress,
+  color,
+}: IconButtonProps & { path: string; width?: number }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -95,7 +101,7 @@ function IconButton({ path, label, onPress, color }: IconButtonProps & { path: s
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} {...(color && { color })} />
+      <Line d={path} {...(width !== undefined && { width })} {...(color && { color })} />
     </Pressable>
   )
 }
@@ -144,6 +150,36 @@ export const Heart = ({ color }: { color: string }) => (
   <Svg width={28} height={28} viewBox="0 0 24 24">
     <Path d={HEART} fill={color} />
   </Svg>
+)
+const DIAMOND = "M7 4 H17 L21 9 L12 20 L3 9 Z M3 9 H21 M9 9 L12 20 L15 9"
+
+export const Diamond = ({ color = colors.gold, size = 27 }: { color?: string; size?: number }) => (
+  <Line d={DIAMOND} color={color} size={size} width={1.7} />
+)
+
+/** Diamonds that lie over each other, so each one hides a part of the one before. */
+export const DiamondPile = ({ count }: { count: number }) => (
+  <View style={{ flexDirection: "row", width: 92 }}>
+    {Array.from({ length: count }, (_, at) => (
+      <Svg
+        // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
+        key={at}
+        width={36}
+        height={36}
+        viewBox="0 0 24 24"
+        style={{ marginLeft: at === 0 ? 0 : -13 }}
+      >
+        <Path
+          d={DIAMOND}
+          fill={colors.bubble}
+          stroke={colors.gold}
+          strokeWidth={1.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    ))}
+  </View>
 )
 export const Camera = () => (
   <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" color={colors.gold} width={1.6} />
@@ -235,6 +271,9 @@ const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 
 export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
+export const DotsButton = (props: IconButtonProps) => (
+  <IconButton {...props} path="M5 12h0.010M12 12h0.010M19 12h0.010" width={3} />
+)
 export const PhotoCamera = () => (
   <Line
     d="M3 7.500H7.500L9 5H15L16.500 7.500H21V19H3ZM12 9.300a3.700 3.700 0 1 0 0.010 0Z"

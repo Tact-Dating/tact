@@ -218,6 +218,8 @@ export class DemoAccount extends Context.Service<
           yield* sql`DELETE FROM matches WHERE person_a = ${id} OR person_b = ${id}`
           yield* sql`DELETE FROM likes WHERE from_id = ${id} OR to_id = ${id}`
           yield* sql`DELETE FROM feed WHERE user_id = ${id}`
+          // Reviewers try blocking. Without this the next one would miss that person's chat.
+          yield* sql`DELETE FROM blocks WHERE user_id = ${id} OR blocked_id = ${id}`
           yield* sql`
             INSERT INTO likes (from_id, to_id, liked_at)
             SELECT value->>'id', ${id}, ${now} FROM ${eachOf(LIKING.map(({ id }) => ({ id })))}`

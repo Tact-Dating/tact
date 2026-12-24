@@ -2,8 +2,8 @@
 
 A dating app for iOS and Android. So far people can sign up, fill in their
 profile with photos, pass the face check, choose how they sign in, look through a
-feed, like each other and chat live. A chat deletes itself after 24 hours unless
-both people keep it.
+feed, like each other, write without a match for a diamond, and chat live. A chat
+deletes itself after 24 hours unless both people keep it.
 
 ## Run it
 
@@ -26,7 +26,8 @@ a heart for them is a match. After three days they are gone from the feed until 
 again also makes them write first in every chat where nobody has said anything.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
-marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
+marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
+the shop cost nothing.
 
 ### With the real face check, on your own iPhone
 
@@ -105,8 +106,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Two things stay: its logins, scrambled, for 30 days so they can't open another account, and proof of
-  what the person agreed to, for 3 years. Anything new that is stored about a person has to go with
+  Three things stay: its logins, scrambled, for 30 days so they can't open another account, proof of
+  what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
@@ -123,6 +124,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   places and titles (`apps/server/src/profiles/mp4.ts`), stores it in parts and sends any range, which iPhones
   need. In a browser, development asks for an MP4 file instead of the camera, and cuts nothing. Chromium from
   Playwright plays VP9, not H.264.
+- **Blocking** works in both directions and ends the chat without a goodbye. Whatever lets one person reach
+  another must look at the `blocks` table, like the feed, likes and `ChatDirectory.standingOf` do. Nobody is
+  told that they were blocked.
+- **Reporting** blocks too. `Reports.add` first copies the profile and the newest messages, because the chat is
+  deleted right after. Reports stay when either account is deleted, so nobody gets rid of one by leaving. They
+  hold random ids and a chosen name, no login. Never show anyone who reported them.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
@@ -146,6 +153,15 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Names** are not in the feed. The first time someone sees one is a match.
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
+- **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
+  every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
+  made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
+  are left while someone writes a note, only on their own profile.
+- **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
+  Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
+  the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
+  something, the sender can't send anything else in that chat (`canAdd`), and this has to hold for every new
+  kind of message. Photos that someone hides stay hidden from the sender until then too.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
@@ -250,6 +266,7 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through.
+`TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
@@ -272,7 +289,7 @@ them in this repository, because it is public. Without the secret this way in is
 
 Every sign-in with it puts the account back to how a reviewer should find it (`apps/server/src/demo`): a
 finished profile with a passed face check, people to like, four of whom answer with a match, and one chat in
-each state. Whoever tests the app at the same moment sees their chats start over too. Deleting the account is
+each state. Blocks are taken back. Whoever tests the app at the same moment sees their chats start over too. Deleting the account is
 fine, the next sign-in makes a new one.
 
 - **Kept apart:** `profiles.demo` is 1 for this account and everyone it meets. The feed shows them only to
@@ -296,6 +313,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 
@@ -307,6 +325,10 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
 - Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
   Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
+- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
+  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
+  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
+  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until

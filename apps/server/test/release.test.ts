@@ -151,7 +151,7 @@ test(
         expect(picture.headers.get("content-type")).toBe("image/jpeg")
         expect((await picture.arrayBuffer()).byteLength).toBeGreaterThan(10_000)
 
-        const chats: ReadonlyArray<{ id: string; peer: { name: string } }> = await call(
+        const chats: ReadonlyArray<{ id: string; peer: { id: string; name: string } }> = await call(
           "ListChats",
           null,
           token,
@@ -182,11 +182,16 @@ test(
           ["Demo Adam", 0, false, false, false, null],
           ["Demo Iga", 0, false, false, true, 24],
         ])
-        return { token, people }
+        return { token, people, chats }
       }
-      const { token, people } = await review()
+      const { token, people, chats } = await review()
       const { match } = await call("Like", { id: people[0].id }, token)
       expect(match.peer.name).toMatch(/^Demo /)
+      const [kinga, tomek] = chats.map(({ peer }) => peer.id)
+      await call("Block", { id: kinga }, token)
+      await call("Report", { id: tomek, reason: "fake", note: "" }, token)
+      expect(await call("ListBlocked", null, token)).toHaveLength(2)
+      expect(await call("ListChats", null, token)).toHaveLength(chats.length - 1)
       await review()
     })
   }),

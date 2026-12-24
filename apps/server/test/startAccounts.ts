@@ -7,8 +7,10 @@ import {
   type AccountError,
   type ChatId,
   type LoginProof,
+  type Message,
   PhoneNumber,
   type PhotoId,
+  type UserId,
 } from "@tact/api"
 import { Clock, Context, Effect, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
@@ -23,6 +25,8 @@ import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { Purse } from "../src/diamonds/Purse.ts"
+import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
@@ -30,6 +34,9 @@ import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
+import { Blocks } from "../src/safety/Blocks.ts"
+import { safetyLayer } from "../src/safety/layer.ts"
+import { Reports } from "../src/safety/Reports.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -69,21 +76,28 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
+    const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
+    const said = yield* Ref.make<ReadonlyArray<Message>>([])
     const services = yield* Layer.build(
-      Layer.mergeAll(Feeds.layer, Likes.layer, DemoAccount.layer).pipe(
-        Layer.provideMerge(profilesLayer),
+      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
+        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
+                if (yield* Ref.get(chatsDown))
+                  return yield* Effect.die("The chats are out of reach")
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
             play: (id, steps) => Effect.sync(() => void played.set(id, steps)),
             endAll: () => Effect.sync(() => opened.clear()),
-            lookAgain: () => Effect.void,
+            lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
+            copyBetween: () => Ref.get(said),
             leave: () => Effect.void,
             endLeftBehind: Effect.void,
           }),
@@ -146,6 +160,8 @@ export const startAccounts = (
       )
     return {
       accounts,
+      chatsDown,
+      blocks: Context.get(services, Blocks),
       codes,
       count,
       demo: Context.get(services, DemoAccount),
@@ -157,7 +173,11 @@ export const startAccounts = (
       phoneProof,
       played,
       photos: Context.get(services, Photos),
+      purse: Context.get(services, Purse),
       profiles: Context.get(services, Profiles),
+      reports: Context.get(services, Reports),
+      said,
+      toldAbout,
       pictures,
       picturesDown,
       verdict,

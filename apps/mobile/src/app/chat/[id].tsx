@@ -15,9 +15,11 @@ import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -51,6 +53,8 @@ function Chat({ id }: { id: ChatId }) {
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const { block, ...asking } = useLeaving()
   const [taking, setTaking] = useState(false)
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
@@ -68,6 +72,8 @@ function Chat({ id }: { id: ChatId }) {
     if (hasLeft) router.dismissTo("/chats")
   }, [hasLeft, router])
   if (hasLeft) return null
+  // The chat ends a moment before the server says that they are blocked.
+  if (thread.phase === "ended" && choosing) return null
 
   if (thread.phase === "goodbye" && thread.goodbye !== null) {
     return (
@@ -79,6 +85,7 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
@@ -105,7 +112,7 @@ function Chat({ id }: { id: ChatId }) {
           }
           end={
             thread.peer !== null && (
-              <ShieldButton label={texts.lastCall.goodbye} onPress={() => setLeaving(true)} />
+              <ShieldButton label={texts.safety.open} onPress={() => setChoosing(true)} />
             )
           }
           onBack={goBack}
@@ -124,13 +131,13 @@ function Chat({ id }: { id: ChatId }) {
             }}
           />
         )}
-        {thread.status?.paused ? (
+        {quiet !== null ? (
           <Text
             color={colors.soft}
             accessibilityLiveRegion="polite"
             style={{ textAlign: "center", paddingVertical: 14 }}
           >
-            {texts.chat.paused}
+            {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
@@ -145,11 +152,29 @@ function Chat({ id }: { id: ChatId }) {
               recorder.begin(kind, free)
             },
           }}
-          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
+          blocked={thread.limitedUntil !== null || quiet !== null}
           onSend={(text) => live && Effect.runFork(live.send(text))}
           onPhoto={() => setTaking(true)}
         />
       </View>
+      {choosing && thread.peer !== null && (
+        <SafetySheet
+          {...asking}
+          chatWith={thread.peer.name}
+          onGoodbye={() => {
+            setChoosing(false)
+            setLeaving(true)
+          }}
+          onBlock={async () => {
+            if (thread.peer && (await block(thread.peer.id))) router.dismissTo("/chats")
+          }}
+          onReport={() => {
+            setChoosing(false)
+            router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {taking && (
         <TakePhoto
           onSend={(photo) => live && Effect.runFork(live.sendFile(photo))}

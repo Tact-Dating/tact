@@ -316,6 +316,27 @@ export const de: Texts = {
     toFirst: "Zurück zur ersten Person",
     changeFilters: "Filter ändern",
   },
+  diamonds: {
+    title: "Diamanten",
+    left: (n) => `${n}, mehr kaufen`,
+    open: "Einen Diamanten schicken",
+    noteTitle: "Direkt in den\u00a0Chat",
+    noteText:
+      "Ganz ohne Match. Deine Nachricht kommt sofort an. Weiterschreiben kannst du, sobald eine Antwort da ist.",
+    note: "Deine Nachricht",
+    send: "Senden",
+    buyMore: "Diamanten kaufen",
+    notNow: "Nicht jetzt",
+    notPossible: "Du kannst dieser Person gerade nicht schreiben. Deinen Diamanten hast du noch.",
+    notSent:
+      "Vielleicht kam die Nachricht nicht an. Versuch es noch mal, das kostet keinen weiteren Diamanten.",
+    shopTitle: "Ohne Warten",
+    shopText: "Mit einem Diamanten landet deine Nachricht direkt im Chat.",
+    pack: (n) => `${n} ${oneOrMore(n, "Diamant", "Diamanten")}`,
+    buy: "Kaufen",
+    testPrices: "Testpreise. Es wird nichts abgebucht.",
+    closed: "Diamanten gibt es noch nicht zu kaufen.",
+  },
   match: {
     title: "Du gefällst auch",
     text: (name) => `Das ist ${name}. Ihr habt 24 Stunden zum Reden, dann verschwindet der Chat.`,
@@ -367,7 +388,7 @@ export const de: Texts = {
     first: "Willkommen. So funktionieren Chats.",
     welcome: (name) => `Willkommen bei Tact, ${name}.`,
     howChats:
-      "Ein Chat öffnet sich, wenn ihr euch beide mögt. Er dauert 24 Stunden, außer ihr behaltet ihn beide.",
+      "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Er dauert 24 Stunden, außer ihr behaltet ihn beide.",
     howGoodbye:
       "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
     faceCheck:
@@ -394,6 +415,45 @@ export const de: Texts = {
     gotText: "Der Chat ist für euch beide gelöscht.",
     toPeople: "Zurück zu Leuten in der Nähe",
   },
+  safety: {
+    open: "Sicherheit",
+    more: "Blockieren oder melden",
+    title: "Du kannst jederzeit gehen",
+    text: (name) => `${name} bekommt einen Satz von dir, dann ist der Chat weg.`,
+    wrong: "Hat sich etwas falsch angefühlt?",
+    block: "Blockieren",
+    blockHint: "Ohne Abschied. Die Person sieht dich nicht mehr.",
+    report: "Melden",
+    reportHint: "Blockiert die Person und schickt uns eine Kopie des Chats.",
+    personTitle: "Möchtest du diese Person nicht sehen?",
+    personBlockHint: "Ihr seht euch nicht mehr.",
+    personReportHint: "Blockiert die Person und schickt uns eine Kopie des Profils.",
+  },
+  report: {
+    title: "Was ist passiert?",
+    text: "Wir bekommen eine Kopie des Profils und eures Chats, falls es einen gab. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    reasons: {
+      threats: "Drohungen oder Beleidigungen",
+      sexual: "Unerwünschte sexuelle Inhalte",
+      fake: "Gibt sich für jemand anderen aus",
+      money: "Will Geld oder verkauft etwas",
+      under18: "Wirkt jünger als 18",
+      other: "Etwas anderes",
+    },
+    note: "Möchtest du etwas hinzufügen?",
+    send: "Melden und blockieren",
+    doneTitle: "Danke für deine Meldung",
+    doneText: "Ein Mensch wird sie lesen. Ihr beide seht euch nicht mehr.",
+    done: "Fertig",
+  },
+  blocked: {
+    title: "Blockierte Personen",
+    nobody: "Niemand",
+    count: (n) => `${n} ${oneOrMore(n, "Person", "Personen")}`,
+    unblock: "Freigeben",
+    unblockWho: (who) => `Freigeben: ${who}`,
+    footer: "Diese Personen sehen dich nicht, und du siehst sie nicht.",
+  },
   chat: {
     back: "Zurück zu den Chats",
     connecting: "Verbinden",
@@ -409,6 +469,7 @@ export const de: Texts = {
     message: "Nachricht",
     send: "Senden",
     paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
+    waits: (name) => `Du kannst weiterschreiben, sobald ${name} antwortet.`,
   },
   chatPhoto: {
     take: "Foto aufnehmen",
@@ -561,6 +622,7 @@ export const de: Texts = {
     short: "Profil und Chats sind dann für immer weg.",
     question: "Konto löschen?",
     text: "Dein Profil und deine Chats werden für immer gelöscht, auch bei den Leuten, mit denen du schreibst. Mit derselben Anmeldung kannst du 30 Tage lang kein neues Konto eröffnen.",
+    diamonds: "Auch deine übrigen Diamanten sind dann weg.",
     apple:
       "Um Tact auch aus deinem Apple Account zu entfernen, such in deinen Apple-Einstellungen nach „Mit Apple anmelden“.",
     keep: "Konto behalten",

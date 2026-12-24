@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
   MATCHING_CONSENT,
+  MessageId,
   nameProblem,
   PhoneNumber,
   PhotoId,
@@ -142,11 +143,40 @@ describe("the demo account", () => {
     }),
   )
 
+  it.effect("can't reach real people with diamonds, blocks or reports, or be reached", () =>
+    Effect.gen(function* () {
+      const { blocks, count, likes, purse, realPerson, reports, review, seenIn } = yield* start
+      const ania = { id: yield* realPerson, name: "Ania" }
+      const me = yield* review
+      yield* seenIn(ania.id)
+      yield* seenIn(me.id)
+      const demoPerson = LIKING[0]?.id as UserId
+      for (const [from, to] of [
+        [ania, demoPerson],
+        [ania, me.id],
+        [me, ania.id],
+      ] as const) {
+        const purchase = { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds5" } as const
+        const { balance } = yield* purse.buy(from.id, purchase)
+        const note = { id: MessageId.make(crypto.randomUUID()), text: "Hello" }
+        const refused = yield* Effect.flip(likes.sendNote(from, to, note))
+        assert.strictEqual(refused.reason, "notPossible")
+        assert.strictEqual((yield* purse.look(from.id)).balance, balance)
+        yield* blocks.add(from.id, to)
+        yield* reports.add(from.id, { about: to, reason: "fake", note: "" })
+      }
+      assert.strictEqual(yield* count("blocks"), 0)
+      assert.strictEqual(yield* count("reports"), 0)
+    }),
+  )
+
   it.effect("is as before after the next sign-in, whatever a reviewer did", () =>
     Effect.gen(function* () {
-      const { accounts, count, feeds, likes, opened, photos, review, seenIn } = yield* start
+      const { accounts, blocks, count, feeds, likes, opened, photos, review, seenIn } = yield* start
       const me = yield* review
       const feed = yield* seenIn(me.id)
+      yield* blocks.add(me.id, feed[0] as UserId)
+      assert.lengthOf(yield* blocks.list(me.id), 1)
       for (const id of feed) yield* likes.like(me, id)
       yield* accounts.setName(yield* accounts.look(me.id), "Someone")
       yield* feeds.setSeenBy(me.id, "nobody")
@@ -160,6 +190,7 @@ describe("the demo account", () => {
       assert.isNull(now.consent?.withdrawnAt)
       assert.lengthOf(yield* photos.listFor(me.id, "others"), 1)
       assert.sameMembers(yield* seenIn(me.id), feed)
+      assert.lengthOf(yield* blocks.list(me.id), 0)
       assert.lengthOf([...opened], DEMO_CHATS.length)
       assert.strictEqual(yield* count("profiles"), DEMO_PEOPLE.length + 1)
       assert.strictEqual(yield* count("photos"), DEMO_PEOPLE.length + 1)

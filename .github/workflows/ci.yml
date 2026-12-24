@@ -59,3 +59,4 @@ jobs:
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
           TACT_TEST_NUMBERS: "yes"
           TACT_PHOTO_CHECK_STAND_IN: "yes"
+          TACT_PURCHASE_STAND_IN: "yes"
