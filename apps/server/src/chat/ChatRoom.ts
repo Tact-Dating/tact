@@ -63,6 +63,7 @@ const ChatRow = Schema.Struct({
   people: Schema.fromJsonString(Schema.Tuple([Person, Person])),
   id: ChatId,
   ends_at: Schema.NullOr(Schema.Int),
+  paused: Schema.BooleanFromBit,
 })
 
 const MessageRow = Schema.Struct({
@@ -97,6 +98,11 @@ export class ChatRoom extends Context.Service<
       userId: UserId,
       command: ChatCommand,
     ) => Effect.Effect<void, ChatNotFound | TooManyMessages>
+    /**
+     * Looks up whether both people can still chat. The chat stops while one of them
+     * can't, and ends when one of the accounts is deleted.
+     */
+    readonly lookAgain: Effect.Effect<void>
     readonly onAlarm: Effect.Effect<void>
   }
 >()("@tact/server/ChatRoom") {
@@ -114,7 +120,8 @@ export class ChatRoom extends Context.Service<
 
         const createTables = Effect.gen(function* () {
           yield* sql`CREATE TABLE IF NOT EXISTS chat (
-            id TEXT PRIMARY KEY, people TEXT NOT NULL, ends_at INTEGER)`
+            id TEXT PRIMARY KEY, people TEXT NOT NULL, ends_at INTEGER,
+            paused INTEGER NOT NULL DEFAULT 0)`
           yield* sql`CREATE TABLE IF NOT EXISTS keeps (person TEXT PRIMARY KEY)`
           // `nth` counts each person's own messages. It makes checking a limit one
           // lookup, however long the chat gets.
@@ -130,7 +137,7 @@ export class ChatRoom extends Context.Service<
           const tables =
             yield* sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat'`
           if (tables.length === 0) return Option.none()
-          const [chat] = yield* sql`SELECT id, people, ends_at FROM chat`.pipe(
+          const [chat] = yield* sql`SELECT id, people, ends_at, paused FROM chat`.pipe(
             Effect.flatMap(decodeChats),
           )
           return Option.fromUndefinedOr(chat)
@@ -166,21 +173,56 @@ export class ChatRoom extends Context.Service<
           return { endsAt }
         })
 
+        const statusOf = (chat: Pick<typeof ChatRow.Type, "ends_at" | "paused">) =>
+          keptBy.pipe(
+            Effect.map(
+              (people): ChatStatus => ({
+                endsAt: chat.ends_at,
+                keptBy: people,
+                paused: chat.paused,
+              }),
+            ),
+            Effect.orDie,
+          )
+        const announce = (chat: Pick<typeof ChatRow.Type, "ends_at" | "paused">) =>
+          Effect.flatMap(statusOf(chat), (status) =>
+            host.broadcast({ _tag: "StatusChanged", status }),
+          )
+
+        const lookAgain = Effect.gen(function* () {
+          const chat = Option.getOrUndefined(yield* stored)
+          if (chat === undefined) return
+          const standing = yield* directory.standingOf(chat.people)
+          if (standing === "gone") {
+            const now = yield* Clock.currentTimeMillis
+            // From here on it is a chat whose time is up. The alarm is for the case
+            // that this object stops halfway.
+            yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
+            yield* sql`UPDATE chat SET ends_at = ${now}`.pipe(Effect.orDie)
+            return yield* onAlarm
+          }
+          const paused = standing === "paused"
+          if (paused === chat.paused) return
+          yield* sql`UPDATE chat SET paused = ${paused ? 1 : 0}`.pipe(Effect.orDie)
+          yield* announce({ ...chat, paused })
+        }).pipe(oneAtATime.withPermit, Effect.withSpan("ChatRoom.lookAgain"))
+
         const enter = Effect.fn("ChatRoom.enter")(function* (userId: UserId) {
+          yield* chatFor(userId)
+          // Also repairs a chat that was not told about a change.
+          yield* lookAgain.pipe(
+            Effect.catchCause((cause) => Effect.logError("Could not look up both people", cause)),
+          )
           const chat = yield* chatFor(userId)
           const messages = yield* sql`
             SELECT * FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN})
             ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
           const [a, b] = chat.people
-          const status: ChatStatus = {
-            endsAt: chat.ends_at,
-            keptBy: yield* keptBy.pipe(Effect.orDie),
-          }
           return {
             _tag: "Opened" as const,
             me: userId,
             peer: a.id === userId ? b : a,
-            status,
+            status: yield* statusOf(chat),
             messages: messages.map(toMessage),
           }
         })
@@ -224,7 +266,9 @@ export class ChatRoom extends Context.Service<
           userId: UserId,
           command: Extract<ChatCommand, { _tag: "Send" }>,
         ) {
-          yield* chatFor(userId)
+          const chat = yield* chatFor(userId)
+          // The phone keeps the message and sends it again when the chat goes on.
+          if (chat.paused) return yield* announce(chat)
           yield* store(userId, command)
           // A repeat of a stored message is announced again, because the phone
           // only repeats when it did not hear back.
@@ -242,6 +286,7 @@ export class ChatRoom extends Context.Service<
           const chat = yield* chatFor(userId)
           // Once both agreed, the chat stays. Nobody can take that back alone.
           if (chat.ends_at === null) return
+          if (chat.paused) return yield* announce(chat)
           const people = yield* sql
             .withTransaction(
               Effect.gen(function* () {
@@ -255,10 +300,7 @@ export class ChatRoom extends Context.Service<
             )
             .pipe(Effect.orDie)
           const kept = people.length === chat.people.length
-          yield* host.broadcast({
-            _tag: "StatusChanged",
-            status: { endsAt: kept ? null : chat.ends_at, keptBy: people },
-          })
+          yield* announce({ ...chat, ends_at: kept ? null : chat.ends_at })
           if (kept) return chat.id
         })
 
@@ -300,6 +342,7 @@ export class ChatRoom extends Context.Service<
             // Outside the queue, so a slow chat list doesn't hold up the messages.
             if (kept !== undefined) yield* syncKept(kept)
           }),
+          lookAgain,
           onAlarm,
         })
       }),

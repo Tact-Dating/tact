@@ -16,6 +16,14 @@ const ChatRow = Schema.Struct({
   ends_at: Schema.NullOr(Schema.Int),
 })
 
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ChatId })))
+const decodeAgreeing = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: UserId, agrees: Schema.BooleanFromBit })),
+)
+
+/** Whether two people can chat. "gone" means that one of the accounts is deleted. */
+export type Standing = "open" | "paused" | "gone"
+
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 
 /** The list of chats in D1, so a person can find theirs. Holds no messages. */
@@ -26,6 +34,10 @@ export class ChatDirectory extends Context.Service<
     readonly keep: (id: ChatId) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
     readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ChatSummary>>
+    readonly idsFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
+    readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
+    /** Chats that are still listed although one of the accounts is deleted. */
+    readonly leftBehind: Effect.Effect<ReadonlyArray<ChatId>>
   }
 >()("@tact/server/ChatDirectory") {
   static readonly layer = Layer.effect(
@@ -60,6 +72,34 @@ export class ChatDirectory extends Context.Service<
             endsAt: row.ends_at,
           }))
         }),
+
+        idsFor: (userId) =>
+          sql`SELECT id FROM chats WHERE person_a = ${userId} OR person_b = ${userId}`.pipe(
+            Effect.flatMap(decodeIds),
+            Effect.map((rows) => rows.map((row) => row.id)),
+            Effect.orDie,
+          ),
+
+        standingOf: Effect.fn("ChatDirectory.standingOf")(function* ([a, b]) {
+          const people = yield* sql`
+            SELECT user_id AS id, EXISTS (SELECT 1 FROM consents
+              WHERE consents.user_id = profiles.user_id AND about = 'matching'
+                AND withdrawn_at IS NULL) AS agrees
+            FROM profiles WHERE user_id IN (${a.id}, ${b.id})`.pipe(
+            Effect.flatMap(decodeAgreeing),
+            Effect.orDie,
+          )
+          if (people.length < 2) return "gone"
+          return people.every((person) => person.agrees) ? "open" : "paused"
+        }),
+
+        leftBehind: sql`
+          SELECT id FROM chats WHERE person_a NOT IN (SELECT "id" FROM "user")
+            OR person_b NOT IN (SELECT "id" FROM "user") LIMIT 200`.pipe(
+          Effect.flatMap(decodeIds),
+          Effect.map((rows) => rows.map((row) => row.id)),
+          Effect.orDie,
+        ),
       })
     }),
   )

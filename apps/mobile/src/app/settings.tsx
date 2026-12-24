@@ -1,9 +1,12 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { Login } from "@tact/api"
+import { hasWithdrawn, type Login } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
+import { useState } from "react"
 import { Pressable } from "react-native"
 import { listLogins } from "../account/changes.ts"
+import { DeleteAccount } from "../account/DeleteAccount.tsx"
+import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { sessionAtom } from "../session.ts"
@@ -19,7 +22,10 @@ export default function Settings() {
   const picked = useAtomValue(pickedLanguageAtom)
   const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
   const signOut = useAtomSet(TactApi.mutation("SignOut"))
-  const setSession = useAtomSet(sessionAtom)
+  const session = useAtomValue(sessionAtom)
+  const leave = useLeave()
+  const [deleting, setDeleting] = useState(false)
+  const withdrawn = session !== null && hasWithdrawn(session.me)
   return (
     <SettingsScreen title={texts.settings.title}>
       <Row
@@ -29,6 +35,11 @@ export default function Settings() {
       />
       <FaceCheckRow />
       <Row
+        title={texts.consent.title}
+        value={withdrawn ? texts.consent.isWithdrawn : texts.consent.isGiven}
+        onPress={() => router.push("/consent")}
+      />
+      <Row
         title={texts.language.title}
         value={picked === null ? texts.language.asPhone : languageNames[picked]}
         onPress={() => router.push("/language")}
@@ -36,12 +47,16 @@ export default function Settings() {
       <Row
         title={texts.settings.signOut}
         onPress={() => {
-          router.dismissAll()
           signOut({ payload: undefined })
-          // The router moves a moment later, and needs its screens until then.
-          setTimeout(() => setSession(null))
+          leave()
         }}
       />
+      <Row
+        title={texts.deleting.title}
+        value={texts.deleting.short}
+        onPress={() => setDeleting(true)}
+      />
+      {deleting && <DeleteAccount logins={logins} onClose={() => setDeleting(false)} />}
     </SettingsScreen>
   )
 }

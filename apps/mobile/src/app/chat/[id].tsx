@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ChatId, MAX_MESSAGE_LENGTH } from "@tact/api"
+import { ChatId, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
@@ -21,10 +21,10 @@ const isChatId = Schema.is(ChatId)
 
 export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const faceCheck = useAtomValue(sessionAtom)?.me.faceCheck
-  if (!isChatId(id)) return <Redirect href="/" />
+  const session = useAtomValue(sessionAtom)
+  if (session === null || hasWithdrawn(session.me) || !isChatId(id)) return <Redirect href="/" />
   // The server refuses the connection, so there is nothing to show.
-  return faceCheck?.state === "passed" ? <Chat id={id} /> : <Closed />
+  return session.me.faceCheck.state === "passed" ? <Chat id={id} /> : <Closed />
 }
 
 function Chat({ id }: { id: ChatId }) {
@@ -76,10 +76,20 @@ function Chat({ id }: { id: ChatId }) {
       </View>
       <Messages thread={thread} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-        <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        {thread.status?.paused ? (
+          <Text
+            color={colors.soft}
+            accessibilityLiveRegion="polite"
+            style={{ textAlign: "center", paddingVertical: 14 }}
+          >
+            {texts.chat.paused}
+          </Text>
+        ) : (
+          <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        )}
         {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
-          blocked={thread.limitedUntil !== null}
+          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
           onSend={(text) => live && Effect.runFork(live.send(text))}
         />
       </View>

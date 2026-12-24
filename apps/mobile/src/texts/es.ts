@@ -16,6 +16,7 @@ export const es: Texts = {
   time: {
     minutes: (n) => `${n} min`,
     hours: (n) => `${n} h`,
+    date: (day, month, year) => `${day} de ${month} de ${year}`,
   },
   problems: {
     unreachable: "Ahora no podemos conectar con Tact. Prueba en un momento.",
@@ -26,7 +27,7 @@ export const es: Texts = {
     notVerified: "No hemos podido confirmar ese acceso. Inténtalo otra vez.",
     unavailable: "Esta forma de entrar no funciona ahora. Prueba con otra.",
     resting: (days) =>
-      `Esta forma de entrar se desconectó de otra cuenta. Volverá a funcionar en ${days} ${oneOrMore(days, "día", "días")}.`,
+      `Esta forma de entrar era de otra cuenta hasta hace poco. Volverá a funcionar en ${days} ${oneOrMore(days, "día", "días")}.`,
     taken:
       "Esta forma de entrar es de otra cuenta. Si esa cuenta es tuya, cierra sesión aquí y entra en ella.",
     otherWay: "Ya tienes una cuenta con este correo. Entra como la otra vez.",
@@ -129,6 +130,7 @@ export const es: Texts = {
     tooMany: (wait) => `Demasiados mensajes. Podrás enviar más en ${wait}.`,
     message: "Mensaje",
     send: "Enviar",
+    paused: "Este chat está en pausa. Ahora no puedes escribir.",
   },
   settings: {
     title: "Ajustes",
@@ -197,6 +199,36 @@ export const es: Texts = {
       title: "Este chat está cerrado por ahora",
       hint: "Haz la prueba facial para volver a abrirlo.",
     },
+  },
+  consent: {
+    title: "Tu consentimiento",
+    isGiven: "Ponerte en contacto con otras personas",
+    isWithdrawn: "Retirado. Tu perfil está oculto.",
+    given: (day) =>
+      `Aceptaste el ${day}. Si lo retiras, ocultamos tu perfil al momento y ya no podrás explorar perfiles ni usar tus chats.`,
+    withdraw: "Retirar mi consentimiento",
+    withdrawnTitle: "Consentimiento retirado",
+    withdrawn: (day) =>
+      `Tu perfil está oculto y no puedes explorar perfiles ni usar tus chats. Si no vuelves a aceptar antes del ${day}, borraremos tus respuestas sobre tu sexo y a quién quieres conocer.`,
+    answersDeleted:
+      "Tu perfil está oculto y no puedes explorar perfiles ni usar tus chats. Hemos borrado tus respuestas sobre tu sexo y a quién quieres conocer, así que te preguntaremos otra vez.",
+    agree: "Vuelvo a aceptar",
+    answer: "Responder otra vez",
+  },
+  hidden: {
+    title: "Tu perfil está oculto",
+    text: "Has retirado tu consentimiento. Podrás explorar perfiles y usar tus chats cuando vuelvas a aceptar.",
+    action: "Ver lo que acepté",
+  },
+  deleting: {
+    title: "Eliminar mi cuenta",
+    short: "Tu perfil y tus chats se borran para siempre.",
+    question: "¿Eliminar tu cuenta?",
+    text: "Tu perfil y tus chats se borran para siempre, también para las personas con las que chateas. No podrás abrir otra cuenta con el mismo acceso durante 30 días.",
+    apple:
+      "Para quitar Tact también de tu cuenta de Apple, busca «Iniciar sesión con Apple» en los ajustes de Apple.",
+    keep: "Conservar mi cuenta",
+    action: "Eliminar para siempre",
   },
   language: {
     title: "Idioma",

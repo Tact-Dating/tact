@@ -86,8 +86,14 @@ export function WayButton({ label, icon, ...props }: ButtonProps & { icon: React
   )
 }
 
-/** A quiet action, underlined like in the prototype. */
-export function LinkButton({ label, style, on = "light", ...props }: ButtonProps) {
+/** A quiet action, underlined like in the prototype. Red when it can't be undone. */
+export function LinkButton({
+  label,
+  style,
+  on = "light",
+  danger = false,
+  ...props
+}: ButtonProps & { danger?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -103,7 +109,7 @@ export function LinkButton({ label, style, on = "light", ...props }: ButtonProps
       ]}
     >
       <Text
-        color={looks[on].text}
+        color={danger ? colors.danger : looks[on].text}
         style={{ fontFamily: fonts.strong, fontSize: 15, textDecorationLine: "underline" }}
       >
         {label}

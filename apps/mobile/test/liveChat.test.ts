@@ -38,7 +38,7 @@ const opened: ChatEvent = {
   _tag: "Opened",
   me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
-  status: { endsAt: 1000, keptBy: [] },
+  status: { endsAt: 1000, keptBy: [], paused: false },
   messages: [],
 }
 
@@ -125,6 +125,23 @@ it.effect("keeps a refused message and sends it when the limit is over", () =>
     assert.deepStrictEqual(socket.commands.slice(2), socket.commands.slice(0, 2))
     // Waiting for the limit is not a lost connection.
     assert.strictEqual(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("holds a message back while the chat is paused", () =>
+  Effect.gen(function* () {
+    const { live, sockets, open } = yield* start
+    const socket = yield* open
+    const status = { endsAt: 1000, keptBy: [], paused: true }
+    yield* live.send("Hi")
+    socket.deliver({ _tag: "StatusChanged", status })
+    yield* TestClock.adjust("1 hour")
+    // Waiting is not a lost connection.
+    assert.strictEqual(sockets.length, 1)
+    assert.strictEqual(socket.commands.length, 1)
+    socket.deliver({ _tag: "StatusChanged", status: { ...status, paused: false } })
+    yield* settle
+    assert.deepStrictEqual(socket.commands[1], socket.commands[0])
   }).pipe(Effect.scoped),
 )
 

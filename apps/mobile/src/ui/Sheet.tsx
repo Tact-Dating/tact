@@ -14,6 +14,7 @@ export function Sheet({
   onAction,
   onClose,
   text,
+  danger = false,
 }: {
   title: string
   action: string
@@ -24,6 +25,8 @@ export function Sheet({
   onAction: () => void
   onClose: () => void
   text: string
+  /** The action can't be undone, so staying is the main button. */
+  danger?: boolean
 }) {
   const insets = useSafeAreaInsets()
   return (
@@ -56,8 +59,23 @@ export function Sheet({
             {text}
           </Text>
           <Problem text={problem} />
-          <MainButton label={action} disabled={waiting} onPress={onAction} />
-          <LinkButton label={keep} onPress={onClose} style={{ alignSelf: "center" }} />
+          {danger ? (
+            <>
+              <MainButton label={keep} disabled={waiting} onPress={onClose} />
+              <LinkButton
+                danger
+                label={action}
+                disabled={waiting}
+                onPress={onAction}
+                style={{ alignSelf: "center" }}
+              />
+            </>
+          ) : (
+            <>
+              <MainButton label={action} disabled={waiting} onPress={onAction} />
+              <LinkButton label={keep} onPress={onClose} style={{ alignSelf: "center" }} />
+            </>
+          )}
         </View>
       </View>
     </Modal>

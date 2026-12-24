@@ -12,6 +12,7 @@ export const pl: Texts = {
   time: {
     minutes: (n) => `${n} min`,
     hours: (n) => `${n} godz.`,
+    date: (day, month, year) => `${day} ${month} ${year}`,
   },
   problems: {
     unreachable: "Nie możemy teraz połączyć się z Tact. Spróbuj za chwilę.",
@@ -22,7 +23,7 @@ export const pl: Texts = {
     notVerified: "Nie udało się potwierdzić tego logowania. Spróbuj ponownie.",
     unavailable: "Ten sposób logowania teraz nie działa. Wybierz inny.",
     resting: (days) =>
-      `Ten sposób logowania odłączono od innego konta. Zadziała znowu za ${days} ${polishForm(days, "dzień", "dni", "dni")}.`,
+      `Ten sposób logowania był do niedawna na innym koncie. Zadziała znowu za ${days} ${polishForm(days, "dzień", "dni", "dni")}.`,
     taken:
       "Ten sposób logowania należy do innego konta. Jeśli to twoje konto, wyloguj się tutaj i zaloguj na tamto.",
     otherWay: "Masz już konto z tym adresem e-mail. Zaloguj się tak jak wcześniej.",
@@ -126,6 +127,7 @@ export const pl: Texts = {
     tooMany: (wait) => `Za dużo wiadomości. Za ${wait} napiszesz więcej.`,
     message: "Wiadomość",
     send: "Wyślij",
+    paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
   },
   settings: {
     title: "Ustawienia",
@@ -194,6 +196,36 @@ export const pl: Texts = {
       title: "Ten czat jest na razie zamknięty",
       hint: "Zrób test twarzy, żeby go otworzyć.",
     },
+  },
+  consent: {
+    title: "Twoja zgoda",
+    isGiven: "Dopasowywanie cię do innych osób",
+    isWithdrawn: "Wycofana. Twój profil jest ukryty.",
+    given: (day) =>
+      `Zgoda z dnia ${day}. Jeśli ją wycofasz, od razu ukryjemy twój profil, a przeglądanie profili i czaty przestaną działać.`,
+    withdraw: "Wycofaj zgodę",
+    withdrawnTitle: "Zgoda wycofana",
+    withdrawn: (day) =>
+      `Twój profil jest ukryty, a przeglądanie profili i czaty nie działają. Jeśli nie zgodzisz się ponownie do ${day}, usuniemy twoje odpowiedzi o płci i o tym, kogo chcesz poznać.`,
+    answersDeleted:
+      "Twój profil jest ukryty, a przeglądanie profili i czaty nie działają. Usunęliśmy twoje odpowiedzi o płci i o tym, kogo chcesz poznać, więc zapytamy jeszcze raz.",
+    agree: "Zgadzam się ponownie",
+    answer: "Odpowiedz jeszcze raz",
+  },
+  hidden: {
+    title: "Twój profil jest ukryty",
+    text: "Twoja zgoda na dopasowywanie jest wycofana. Przeglądanie profili i czaty wrócą, gdy znowu się zgodzisz.",
+    action: "Zobacz treść zgody",
+  },
+  deleting: {
+    title: "Usuń moje konto",
+    short: "Profil i czaty znikną na zawsze.",
+    question: "Usunąć konto?",
+    text: "Twój profil i czaty znikną na zawsze, także u osób, z którymi piszesz. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
+    apple:
+      "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
+    keep: "Zostaw moje konto",
+    action: "Usuń na zawsze",
   },
   language: {
     title: "Język",

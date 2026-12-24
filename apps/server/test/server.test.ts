@@ -23,6 +23,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { newChatId } from "../src/region.ts"
+import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf, providerProof } from "./startAccounts.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
@@ -340,6 +341,80 @@ test(
     })
   }).pipe(Effect.scoped),
   60_000,
+)
+
+test(
+  "withdrawing the consent stops the chats, and agreeing again goes on",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    const b = yield* Effect.promise(() => connect(url, chat.id, marek.token))
+    yield* ania.client.WithdrawConsent()
+    expect((yield* Effect.flip(ania.client.ListChats()))._tag).toBe("ConsentWithdrawn")
+    expect((yield* marek.client.ListTestPeople()).map((each) => each.id)).not.toContain(ania.id)
+    yield* Effect.promise(async () => {
+      await expect(connect(url, chat.id, ania.token)).rejects.toThrow()
+      await b.next("StatusChanged")
+      expect(b.events.at(-1)).toMatchObject({ status: { paused: true } })
+    })
+    const back = yield* ania.client.AgreeAgain({ consent: { version: 1, language: "en" } })
+    expect(back.consent?.withdrawnAt).toBeNull()
+    yield* Effect.promise(async () => {
+      await expect.poll(() => b.events.at(-1)).toMatchObject({ status: { paused: false } })
+      b.socket.close()
+    })
+    expect((yield* ania.client.ListChats()).map((each) => each.id)).toContain(chat.id)
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "deleting the account ends its chats for both, and the login rests",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const proof = () => providerProof("google", "leaving@example.com")
+    const stranger = yield* clientFor(url, "")
+    const { token } = yield* stranger.SignIn({ proof: yield* proof() })
+    const ania = yield* clientFor(url, token)
+    yield* ania.SetBirthDate({ birthDate: "1995-04-23" })
+    yield* ania.SetName({ name: "Ania" })
+    yield* ania.SetMatching({
+      matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "en" } },
+    })
+    yield* ania.PassFaceCheck({ result: { _tag: "OnPhone" } })
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.StartTestChat({ with: marek.id })
+    const b = yield* Effect.promise(() => connect(url, chat.id, marek.token))
+    // A kept chat has no end of its own, so only the deletion can end it.
+    const a = yield* Effect.promise(() => connect(url, chat.id, token))
+    a.send({ _tag: "Keep", keep: true })
+    b.send({ _tag: "Keep", keep: true })
+    yield* Effect.promise(() =>
+      expect.poll(() => b.events.at(-1)).toMatchObject({ status: { endsAt: null } }),
+    )
+
+    yield* ania.DeleteAccount()
+    yield* Effect.promise(() => b.next("Ended"))
+    expect((yield* Effect.flip(ania.GetMe()))._tag).toBe("Unauthorized")
+    expect((yield* marek.client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+    const refused = yield* Effect.flip(stranger.SignIn({ proof: yield* proof() }))
+    expect(refused).toMatchObject({ reason: "resting" })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "the hourly clean-up runs",
+  Effect.gen(function* () {
+    const { url } = yield* stack
+    yield* Effect.promise(async () => {
+      const cron = encodeURIComponent(CLEAN_UP_AT)
+      const response = await fetch(`${url}/cdn-cgi/handler/scheduled?cron=${cron}`)
+      expect(response.status).toBe(200)
+    })
+  }),
 )
 
 test(

@@ -1,13 +1,15 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import type { ChatSummary } from "@tact/api"
+import { type ChatSummary, hasWithdrawn } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useRouter } from "expo-router"
 import type { ComponentType } from "react"
 import { useCallback } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { Hidden } from "../account/Hidden.tsx"
 import { chatsAtom } from "../api.ts"
 import { timeLeft } from "../chat/timeLeft.ts"
+import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { CogButton } from "../ui/icons.tsx"
@@ -23,7 +25,12 @@ const StartTestChat: ComponentType | null =
 
 const cardColors = [colors.coral, colors.lilac, colors.sky, colors.sun]
 
-export default function Chats() {
+export default function Home() {
+  const session = useAtomValue(sessionAtom)
+  return session !== null && hasWithdrawn(session.me) ? <Hidden /> : <Chats />
+}
+
+function Chats() {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()

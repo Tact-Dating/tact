@@ -51,6 +51,8 @@ export class PhoneCodes extends Context.Service<
     ) => Effect.Effect<void, AccountError>
     /** Succeeds once for each code. */
     readonly check: (phone: PhoneNumber, code: string) => Effect.Effect<void, AccountError>
+    /** Deletes the codes that no limit counts anymore. */
+    readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/PhoneCodes") {
   static readonly layer = Layer.effect(
@@ -95,8 +97,6 @@ export class PhoneCodes extends Context.Service<
           const phone = yield* scramble("phone", number)
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
           const code = newCode()
-          yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${now - Duration.toMillis(KEEP_FOR)}`
-
           // Counted first and checked after. The other way round, many requests at
           // the same moment would all find room.
           const [row] = yield* sql`
@@ -148,7 +148,12 @@ export class PhoneCodes extends Context.Service<
         Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
       )
 
-      return PhoneCodes.of({ send, check })
+      const cleanUp = Effect.gen(function* () {
+        const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(KEEP_FOR)
+        yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${before}`
+      }).pipe(Effect.orDie)
+
+      return PhoneCodes.of({ send, check, cleanUp })
     }),
   )
 }

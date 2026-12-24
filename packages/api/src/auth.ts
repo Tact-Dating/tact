@@ -11,6 +11,12 @@ export class SignUpUnfinished extends Schema.TaggedError<SignUpUnfinished>()(
   {},
 ) {}
 
+/** They finished sign-up, but took back the consent that Tact needs to work. */
+export class ConsentWithdrawn extends Schema.TaggedError<ConsentWithdrawn>()(
+  "ConsentWithdrawn",
+  {},
+) {}
+
 export interface Account {
   readonly me: Me
   readonly sessionId: string
@@ -26,13 +32,15 @@ export class AccountAuthentication extends RpcMiddleware.Service<
   { provides: CurrentAccount }
 >()("@tact/api/AccountAuthentication", { error: Unauthorized }) {}
 
-/** The signed-in person making the request. They have finished sign-up. */
+/** The signed-in person making the request. They finished sign-up and agree to matching. */
 export class CurrentUser extends Context.Service<CurrentUser, Person>()("@tact/api/CurrentUser") {}
 
 export class Authentication extends RpcMiddleware.Service<
   Authentication,
   { provides: CurrentUser }
->()("@tact/api/Authentication", { error: Schema.Union([Unauthorized, SignUpUnfinished]) }) {}
+>()("@tact/api/Authentication", {
+  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn]),
+}) {}
 
 /** This person has to pass the face check first, see faceCheck.ts. */
 export class FaceCheckNeeded extends Schema.TaggedError<FaceCheckNeeded>()("FaceCheckNeeded", {}) {}
@@ -42,7 +50,7 @@ export class CheckedAuthentication extends RpcMiddleware.Service<
   CheckedAuthentication,
   { provides: CurrentUser }
 >()("@tact/api/CheckedAuthentication", {
-  error: Schema.Union([Unauthorized, SignUpUnfinished, FaceCheckNeeded]),
+  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn, FaceCheckNeeded]),
 }) {}
 
 /**

@@ -2,6 +2,7 @@ import { Language, MATCHING_CONSENT } from "@tact/api"
 import { assert, describe, it } from "vitest"
 import { accountProblem } from "../src/account/problems.ts"
 import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
+import { dayText } from "../src/texts/dayText.ts"
 import { pickLanguage, type Texts, textsOf } from "../src/texts/languages.ts"
 import { oneOrMore, polishForm, slavicForm } from "../src/texts/plural.ts"
 
@@ -13,6 +14,7 @@ const allTexts = (texts: Texts) => {
   const visit = (value: unknown, path: string) => {
     if (typeof value === "string") found.push([path, value])
     else if (typeof value === "function") {
+      if (path === "time.date") return found.push([path, value(24, "May", 2026)])
       const isWait = /tooManyCodes|endsIn|tooMany/.test(path)
       if (isWait) {
         found.push([`${path} minutes`, value(texts.time.minutes(5))])
@@ -89,4 +91,12 @@ it("puts times into sentences", () => {
     typeof accountProblem
   >[0]
   assert.include(accountProblem(resting, textsOf.uk), "через 22 дні.")
+})
+
+it("writes dates in words", () => {
+  const day = new Date(2027, 0, 23).getTime()
+  assert.strictEqual(dayText(day, textsOf.en), "23 January 2027")
+  assert.strictEqual(dayText(day, textsOf.uk), "23 січня 2027")
+  assert.strictEqual(dayText(day, textsOf.de), "23. Januar 2027")
+  assert.strictEqual(dayText(day, textsOf.es), "23 de enero de 2027")
 })

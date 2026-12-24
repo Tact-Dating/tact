@@ -16,10 +16,10 @@ import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 
-const migrationsFolder = new URL("../migrations/", import.meta.url)
-const migrations = readdirSync(migrationsFolder)
+const folder = new URL("../migrations/", import.meta.url)
+const migrations = readdirSync(folder)
   .sort()
-  .map((file) => readFileSync(new URL(file, migrationsFolder), "utf8"))
+  .map((file) => readFileSync(new URL(file, folder), "utf8"))
 
 /** A number that differs for each `n`. */
 export const phoneOf = (n: number) => PhoneNumber.make(`+48${500_000_000 + n}`)

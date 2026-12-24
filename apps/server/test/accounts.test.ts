@@ -27,6 +27,7 @@ describe("signing in", () => {
         id: first.userId,
         name: null,
         next: "birthDate",
+        consent: null,
         faceCheck: { state: "notDone", passedAt: null },
       })
       yield* TestClock.adjust("1 minute")
