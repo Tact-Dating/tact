@@ -7,8 +7,8 @@ import { AppState } from "react-native"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
 import { forgetFile } from "../video/sendVideo.ts"
-import { uploadChatPhoto } from "./chatPhoto.ts"
 import { connectChat } from "./liveChat.ts"
+import { sendChatFile } from "./sendChatFile.ts"
 import { emptyThread } from "./thread.ts"
 
 /** The connection to one chat. It lives for as long as a screen uses it. */
@@ -21,8 +21,10 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       token,
       newId: Crypto.randomUUID,
       isVisible: () => AppState.currentState === "active",
-      uploadPhoto: (id, photo) => uploadChatPhoto(chatId, id, photo, token),
-      forgetPhoto: ({ uri }) => forgetFile(uri),
+      uploadFile: (id, file) => sendChatFile(chatId, id, file, token),
+      // Phones don't write down speech yet.
+      wordsIn: async () => null,
+      forgetFile: ({ uri }) => forgetFile(uri),
     }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal))
   }),
 )

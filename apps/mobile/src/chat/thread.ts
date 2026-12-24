@@ -2,6 +2,7 @@ import type {
   ChatEvent,
   ChatPhotoRefusal,
   ChatStatus,
+  ClipKind,
   GoodbyeLine,
   Message,
   MessageId,
@@ -11,23 +12,32 @@ import type {
 
 /** A photo that is still on the phone. */
 export interface LocalPhoto {
+  readonly kind: "photo"
   readonly uri: string
   readonly width: number
   readonly height: number
 }
 
-export type PhotoTrouble = ChatPhotoRefusal | "unreachable"
-
-export interface PendingPhoto extends LocalPhoto {
-  /** Why it is not there yet, or null while it is on its way. */
-  readonly trouble: PhotoTrouble | null
+/** A voice message or a round video that is still on the phone. */
+export interface LocalClip {
+  readonly kind: ClipKind
+  readonly uri: string
+  readonly seconds: number
+  /** Like in the message that it becomes. */
+  readonly bars: string
 }
+
+export type LocalFile = LocalPhoto | LocalClip
+
+export type FileTrouble = ChatPhotoRefusal | "unreachable"
 
 export interface PendingMessage {
   readonly id: MessageId
   readonly text: string
-  /** Photos go to the server another way, and only a tap sends them again. */
-  readonly photo: PendingPhoto | null
+  /** Files go to the server another way, and only a tap sends them again. */
+  readonly file: LocalFile | null
+  /** Why the file is not there yet, or null while it is on its way. */
+  readonly trouble: FileTrouble | null
 }
 
 /** What one phone knows about a chat. */
@@ -110,14 +120,10 @@ const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
 
-/** Notes how sending a photo is going. */
-export const photoTrouble = (thread: Thread, id: MessageId, trouble: PhotoTrouble | null) => ({
+/** Notes how sending a file is going. */
+export const fileTrouble = (thread: Thread, id: MessageId, trouble: FileTrouble | null) => ({
   ...thread,
-  pending: thread.pending.map((message) =>
-    message.id === id && message.photo !== null
-      ? { ...message, photo: { ...message.photo, trouble } }
-      : message,
-  ),
+  pending: thread.pending.map((message) => (message.id === id ? { ...message, trouble } : message)),
 })
 
 /** Gives up on a message that never reached the server. */
@@ -127,7 +133,7 @@ export const drop = (thread: Thread, id: MessageId): Thread => ({
 })
 
 /** What goes out over the connection to the chat. */
-export const pendingTexts = ({ pending }: Thread) => pending.filter(({ photo }) => photo === null)
+export const pendingTexts = ({ pending }: Thread) => pending.filter(({ file }) => file === null)
 
 export const limitOver = (thread: Thread): Thread => ({ ...thread, limitedUntil: null })
 
@@ -136,6 +142,10 @@ export const disconnected = (thread: Thread): Thread =>
 
 export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
   isOver(thread) ? thread : { ...thread, leaving: line }
+
+/** Own clips that the other person can't read yet. */
+export const withoutWords = ({ me, messages }: Thread) =>
+  messages.filter(({ from, clip }) => from === me && clip !== null && clip.words === null)
 
 /** The number of the newest message, or 0. */
 export const lastSeq = ({ messages }: Thread) => messages.at(-1)?.seq ?? 0

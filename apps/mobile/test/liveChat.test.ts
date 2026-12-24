@@ -58,10 +58,11 @@ const start = Effect.gen(function* () {
     return socket as unknown as WebSocket
   })
   const screen = { visible: true }
-  const photos = {
+  const files = {
     answer: null as ChatPhotoRefusal | null | "no network",
     sent: [] as Array<MessageId>,
     forgotten: [] as Array<string>,
+    words: null as string | null,
   }
   const live = yield* connectChat({
     serverUrl: "ws://server",
@@ -69,12 +70,13 @@ const start = Effect.gen(function* () {
     token: "token",
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
-    uploadPhoto: async (id) => {
-      if (photos.answer === "no network") throw new Error("No network")
-      photos.sent.push(id)
-      return photos.answer
+    uploadFile: async (id) => {
+      if (files.answer === "no network") throw new Error("No network")
+      files.sent.push(id)
+      return files.answer
     },
-    forgetPhoto: ({ uri }) => photos.forgotten.push(uri),
+    wordsIn: async () => files.words,
+    forgetFile: ({ uri }) => files.forgotten.push(uri),
   }).pipe(Effect.provide(webSockets))
   yield* settle
   const open = Effect.gen(function* () {
@@ -86,7 +88,7 @@ const start = Effect.gen(function* () {
     return socket
   })
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
-  return { live, sockets, open, phase, screen, photos }
+  return { live, sockets, open, phase, screen, files }
 })
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
@@ -183,6 +185,7 @@ const theirs = (seq: number): ChatEvent => ({
     from: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
     text: "Hi",
     photo: null,
+    clip: null,
     sentAt: seq,
   },
 })
@@ -238,21 +241,21 @@ it.effect("shows a goodbye also after the chat is gone", () =>
   }).pipe(Effect.scoped),
 )
 
-const picture = { uri: "file://evening.jpg", width: 1200, height: 1600 }
+const picture = { kind: "photo", uri: "file://evening.jpg", width: 1200, height: 1600 } as const
 
 it.effect("shows a photo until the server has it, and then deletes it from the phone", () =>
   Effect.gen(function* () {
-    const { live, sockets, open, photos } = yield* start
+    const { live, sockets, open, files } = yield* start
     const socket = yield* open
-    yield* Effect.forkChild(live.sendPhoto(picture))
+    yield* Effect.forkChild(live.sendFile(picture))
     yield* TestClock.adjust("1 minute")
     // It goes another way than texts, and waiting for it is no lost connection.
     assert.deepStrictEqual(socket.commands, [])
     assert.strictEqual(sockets.length, 1)
     const [waiting] = (yield* SubscriptionRef.get(live.thread)).pending
     if (waiting === undefined) return assert.fail("The photo is not shown")
-    assert.deepStrictEqual(waiting.photo, { ...picture, trouble: null })
-    assert.deepStrictEqual(photos, { answer: null, sent: [waiting.id], forgotten: [] })
+    assert.deepInclude(waiting, { file: picture, trouble: null })
+    assert.deepInclude(files, { sent: [waiting.id], forgotten: [] })
 
     socket.deliver({
       _tag: "MessageAdded",
@@ -262,6 +265,7 @@ it.effect("shows a photo until the server has it, and then deletes it from the p
         from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
         text: "",
         photo: { state: "shown", width: 1200, height: 1600, path: "/photo" },
+        clip: null,
         sentAt: 1,
       },
     })
@@ -269,27 +273,73 @@ it.effect("shows a photo until the server has it, and then deletes it from the p
     const thread = yield* SubscriptionRef.get(live.thread)
     assert.strictEqual(thread.pending.length, 0)
     assert.strictEqual(thread.messages[0]?.photo?.path, "/photo")
-    assert.deepStrictEqual(photos.forgotten, [picture.uri])
+    assert.deepStrictEqual(files.forgotten, [picture.uri])
   }).pipe(Effect.scoped),
 )
 
 it.effect("says why a photo was not sent, and tries again only when asked", () =>
   Effect.gen(function* () {
-    const { live, open, photos } = yield* start
+    const { live, open, files } = yield* start
     yield* open
     const waiting = Effect.map(SubscriptionRef.get(live.thread), ({ pending }) => pending[0])
-    photos.answer = "no network"
-    yield* live.sendPhoto(picture)
+    files.answer = "no network"
+    yield* live.sendFile(picture)
     const lost = yield* waiting
-    assert.strictEqual(lost?.photo?.trouble, "unreachable")
+    assert.strictEqual(lost?.trouble, "unreachable")
     if (lost === undefined) return assert.fail("The photo is gone")
 
-    photos.answer = "refused"
-    yield* live.retryPhoto(lost.id)
-    assert.deepStrictEqual(photos.sent, [lost.id])
-    assert.strictEqual((yield* waiting)?.photo?.trouble, "refused")
-    yield* live.dropPhoto(lost.id)
+    files.answer = "refused"
+    yield* live.retryFile(lost.id)
+    assert.deepStrictEqual(files.sent, [lost.id])
+    assert.strictEqual((yield* waiting)?.trouble, "refused")
+    yield* live.dropFile(lost.id)
     assert.isUndefined(yield* waiting)
-    assert.deepStrictEqual(photos.forgotten, [picture.uri])
+    assert.deepStrictEqual(files.forgotten, [picture.uri])
+  }).pipe(Effect.scoped),
+)
+
+const voice = { kind: "voice", uri: "file://voice.m4a", seconds: 4, bars: "0384" } as const
+
+it.effect("sends what was said in a voice message once it is written down", () =>
+  Effect.gen(function* () {
+    const { live, open, files } = yield* start
+    const first = yield* open
+    files.words = "See you there"
+    yield* Effect.forkChild(live.sendFile(voice))
+    yield* settle
+    const [waiting] = (yield* SubscriptionRef.get(live.thread)).pending
+    if (waiting === undefined) return assert.fail("The voice message is not shown")
+    // The server can't take the words before it has shown the message.
+    assert.deepStrictEqual(first.commands, [])
+
+    first.deliver({
+      _tag: "MessageAdded",
+      message: {
+        id: waiting.id,
+        seq: 1,
+        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        text: "",
+        photo: null,
+        clip: {
+          kind: "voice",
+          state: "shown",
+          seconds: 4,
+          bars: "0384",
+          words: null,
+          path: "/clip",
+        },
+        sentAt: 1,
+      },
+    })
+    yield* settle
+    const command = { _tag: "Words", id: waiting.id, words: "See you there" } as const
+    assert.deepStrictEqual(first.commands, [command])
+    assert.deepStrictEqual(files.forgotten, [voice.uri])
+
+    // They got lost on the way.
+    first.close(1006)
+    yield* TestClock.adjust("1 second")
+    const second = yield* open
+    assert.deepStrictEqual(second.commands, [command])
   }).pipe(Effect.scoped),
 )
