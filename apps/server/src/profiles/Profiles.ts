@@ -68,6 +68,7 @@ export class Profiles extends Context.Service<
         return {
           details: detailsOf(row),
           photos: yield* photos.listFor(id, "owner"),
+          video: yield* photos.videoFor(id, "owner"),
           age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
           sign: signOf(row.birth_date),
         } satisfies MyProfile

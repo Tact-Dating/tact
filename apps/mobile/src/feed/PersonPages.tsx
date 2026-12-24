@@ -21,6 +21,7 @@ import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookColors } from "../ui/theme.ts"
 import { Details } from "./Details.tsx"
+import { PersonVideo } from "./PersonVideo.tsx"
 
 /** What stays free on the right, for the heart. */
 const HEART_ROOM = 58 + 14
@@ -33,14 +34,18 @@ interface PersonPagesProps {
   /** The phone's own bar above. */
   readonly inset: number
   readonly liked: boolean
+  /** On the screen, with nothing over them. */
+  readonly active: boolean
   readonly onLike: (person: FeedPerson) => void
   readonly onFilters: () => void
+  /** Lies on the first page only, so that it hides nothing about the person. */
+  readonly note?: ReactNode
 }
 
 /**
  * One person fills the screen. Moving sideways goes through their pages in a
- * circle: the words on the first photo, the same photo alone, the other photos and
- * the details.
+ * circle: the words on the first photo, the same photo alone, the other photos, the
+ * video and the details.
  */
 export const PersonPages = memo(function PersonPages({
   person,
@@ -49,16 +54,18 @@ export const PersonPages = memo(function PersonPages({
   height,
   inset,
   liked,
+  active,
   onLike,
   onFilters,
+  note,
 }: PersonPagesProps) {
   const texts = useTexts()
-  const { photos, details, age, online } = person
+  const { photos, video, details, age, online } = person
   const [page, setPage] = useState(0)
   const [seen, setSeen] = useState<ReadonlyArray<Photo["id"]>>([])
   const scroller = useRef<ScrollViewInstance>(null)
   // The first and the last page are there twice, so that the circle has no end.
-  const count = photos.length === 0 ? 2 : photos.length + 2
+  const count = (photos.length === 0 ? 1 : photos.length + 1) + (video ? 1 : 0) + 1
   const [moved] = useState(() => new Animated.Value(width))
 
   const goTo = (place: number, animated: boolean) =>
@@ -86,8 +93,9 @@ export const PersonPages = memo(function PersonPages({
     ...(online ? [texts.feed.online] : []),
   ].join(", ")
   const shared = details.tastes.find((taste) => ownTastes.includes(taste))
-  const isHidden = (photo: Photo) => photo.state === "blurred" && !seen.includes(photo.id)
-  const press = (photo: Photo | undefined, place: number) =>
+  const isHidden = (photo: Pick<Photo, "id" | "state">) =>
+    photo.state === "blurred" && !seen.includes(photo.id)
+  const press = (photo: Pick<Photo, "id" | "state"> | undefined, place: number) =>
     photo && isHidden(photo) ? setSeen([...seen, photo.id]) : goTo(place + 1, true)
 
   const words = (
@@ -123,6 +131,16 @@ export const PersonPages = memo(function PersonPages({
       </View>
     </>
   )
+
+  const inShort = (
+    <View style={{ minHeight: 58, justifyContent: "center", paddingRight: HEART_ROOM }}>
+      <Text look="label" style={{ fontSize: 15 }}>
+        {about}
+      </Text>
+    </View>
+  )
+  // The video comes right before the details, and the row starts with a copy.
+  const videoPlace = count - 1
 
   /** `place` is where the page is in the row, which starts with a copy of the last one. */
   const first = (place: number) => {
@@ -214,15 +232,29 @@ export const PersonPages = memo(function PersonPages({
               hidden={isHidden(photo)}
               onPress={() => press(photo, at + 2)}
             />
-            <Words>
-              <View style={{ minHeight: 58, justifyContent: "center", paddingRight: HEART_ROOM }}>
-                <Text look="label" style={{ fontSize: 15 }}>
-                  {about}
-                </Text>
-              </View>
-            </Words>
+            <Words>{inShort}</Words>
           </Page>
         ))}
+        {video && (
+          <Page key={video.id} width={width} hidden={page !== count - 2}>
+            {isHidden(video) ? (
+              <PhotoButton
+                label={texts.feed.video}
+                hidden
+                onPress={() => press(video, videoPlace)}
+              />
+            ) : (
+              // Phones can play only a few videos at once, so the others are not even loaded.
+              active &&
+              page === count - 2 && (
+                <PersonVideo video={video} onPress={() => press(video, videoPlace)}>
+                  <Shade edge="bottom" height={340} />
+                </PersonVideo>
+              )
+            )}
+            <Words>{inShort}</Words>
+          </Page>
+        )}
         {last(count)}
         {first(count + 1)}
       </Animated.ScrollView>
@@ -268,6 +300,7 @@ export const PersonPages = memo(function PersonPages({
         </View>
         <FilterButton label={texts.filters.open} onPress={onFilters} />
       </View>
+      {page === 0 && note}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={liked ? texts.feed.liked : texts.feed.like}

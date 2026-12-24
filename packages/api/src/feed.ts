@@ -5,6 +5,7 @@ import { UserId } from "./ids.ts"
 import { Photo } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import { Sign } from "./sign.ts"
+import { Video } from "./video.ts"
 
 /** So many people a day. They stay for that day, unless they leave or stop fitting. */
 export const FEED_SIZE = 10
@@ -30,7 +31,8 @@ export const FeedPerson = Schema.Struct({
   /** Null unless they chose to show it. */
   sign: Schema.NullOr(Sign),
   photos: Schema.Array(Photo),
-  /** They have photos, but show them only after a match. */
+  video: Schema.NullOr(Video),
+  /** They have photos, but show them and the video only after a match. */
   hidesPhotos: Schema.Boolean,
 })
 export type FeedPerson = typeof FeedPerson.Type

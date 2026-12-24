@@ -136,7 +136,7 @@ export class Feeds extends Context.Service<
             AND passed_at IS NOT NULL AND asked_again_at IS NULL)
           AND seen_by <> 'nobody'
           ${near()}
-          AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id
+          AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id AND kind = 'photo'
             AND state IN ('shown', 'blurred'))
           AND NOT EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = profiles.user_id)
           AND NOT EXISTS (SELECT 1 FROM matches
@@ -191,7 +191,9 @@ export class Feeds extends Context.Service<
           Effect.orDie,
         )
         const visible = rows.filter((each) => each.seen_by === "everyone")
-        const theirPhotos = yield* photos.listForAll(visible.map((each) => each.user_id))
+        const theirIds = visible.map((each) => each.user_id)
+        const theirPhotos = yield* photos.listForAll(theirIds)
+        const theirVideos = yield* photos.videosForAll(theirIds)
         const here = squareIn(viewer)
         const people = rows.map((each): FeedPerson => {
           const { wantsToMeet: _, showsSign, ...details } = detailsOf(each)
@@ -204,6 +206,7 @@ export class Feeds extends Context.Service<
             details,
             sign: showsSign ? signOf(each.birth_date) : null,
             photos: theirPhotos.get(each.user_id) ?? [],
+            video: theirVideos.get(each.user_id) ?? null,
             hidesPhotos: each.seen_by === "withoutPhotos",
           }
         })

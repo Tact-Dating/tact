@@ -18,6 +18,8 @@ import {
   PROVIDER_RETURN_PATH,
   photoUploadPath,
   REQUESTS_A_MINUTE,
+  Video,
+  videoUploadPath,
 } from "@tact/api"
 import { DevRpcs, TEST_PROVIDER_PATH } from "@tact/api/dev"
 import { localState } from "alchemy"
@@ -30,6 +32,7 @@ import { newChatId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf } from "./startAccounts.ts"
 import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
+import { longVideo } from "./testVideo.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
 // there, so these chats end after a few seconds instead of 24 hours.
@@ -587,4 +590,48 @@ test(
     yield* client.DeleteAccount()
     expect((yield* load).status).toBe(404)
   }).pipe(Effect.scoped),
+)
+
+test(
+  "a video is stored and loaded in parts, and gone with the account",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const { token, client } = yield* signUp(url, "Ania")
+    const send = (body: Uint8Array<ArrayBuffer>) =>
+      Effect.promise(() =>
+        fetch(`${url}${videoUploadPath(randomUUID(), "aboutMe")}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${token}` },
+          body,
+        }),
+      )
+    const response = yield* send(longVideo())
+    expect(response.status).toBe(200)
+    const video = Schema.decodeUnknownSync(Video)(yield* Effect.promise(() => response.json()))
+    expect(video).toMatchObject({ state: "shown", topic: "aboutMe", seconds: 8 })
+    expect((yield* client.GetMyProfile()).video?.id).toBe(video.id)
+
+    const load = (range?: string) =>
+      Effect.promise(async () => {
+        const loaded = await fetch(`${url}${video.path}`, { headers: range ? { range } : {} })
+        return {
+          status: loaded.status,
+          range: loaded.headers.get("content-range"),
+          body: Buffer.from(await loaded.arrayBuffer()),
+        }
+      })
+    const { length } = longVideo()
+    const whole = yield* load()
+    expect(whole.status).toBe(200)
+    expect(whole.body.length).toBe(length)
+    const part = yield* load("bytes=999999-3000000")
+    expect(part).toMatchObject({ status: 206, range: `bytes 999999-3000000/${length}` })
+    expect(part.body.equals(whole.body.subarray(999_999, 3_000_001))).toBe(true)
+    expect((yield* load(`bytes=${length}-`)).status).toBe(416)
+
+    expect((yield* send(testJpeg())).status).toBe(422)
+    yield* client.DeleteAccount()
+    expect((yield* load()).status).toBe(404)
+  }).pipe(Effect.scoped),
+  60_000,
 )

@@ -9,7 +9,7 @@ import {
 } from "@tact/api"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useFocusEffect, useRouter } from "expo-router"
+import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { FlatList, Platform, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -69,6 +69,9 @@ function People({ checked }: { checked: boolean }) {
 
   // When someone above leaves the feed, whoever is on the screen has to stay there.
   const inFront = useRef<UserId | null>(null)
+  const [front, setFront] = useState<UserId | null>(null)
+  const focused = useIsFocused()
+  const covered = !focused || filtering || match !== null
   const before = useRef(people)
   useLayoutEffect(() => {
     const was = before.current?.findIndex((person) => person.id === inFront.current) ?? -1
@@ -130,23 +133,28 @@ function People({ checked }: { checked: boolean }) {
           ref={list}
           data={people}
           keyExtractor={(person) => person.id}
-          extraData={[liked, ownTastes, location.invites]}
+          extraData={[liked, ownTastes, location.invites, front, covered]}
           renderItem={({ item, index }) => (
-            <View>
-              <PersonPages
-                person={item}
-                ownTastes={ownTastes}
-                width={width}
-                height={height}
-                inset={insets.top}
-                liked={liked.has(item.id)}
-                onLike={pressLike}
-                onFilters={openFilters}
-              />
-              {index === 0 && location.invites && (
-                <LocationInvitation top={insets.top + 60} onContinue={() => void location.ask()} />
-              )}
-            </View>
+            <PersonPages
+              person={item}
+              ownTastes={ownTastes}
+              width={width}
+              height={height}
+              inset={insets.top}
+              liked={liked.has(item.id)}
+              active={!covered && item.id === (front ?? people[0]?.id)}
+              onLike={pressLike}
+              onFilters={openFilters}
+              note={
+                index === 0 &&
+                location.invites && (
+                  <LocationInvitation
+                    top={insets.top + 60}
+                    onContinue={() => void location.ask()}
+                  />
+                )
+              }
+            />
           )}
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           initialNumToRender={2}
@@ -170,6 +178,7 @@ function People({ checked }: { checked: boolean }) {
           onScroll={({ nativeEvent }) => {
             const at = Math.round(nativeEvent.contentOffset.y / height)
             inFront.current = people[at]?.id ?? null
+            setFront(inFront.current)
           }}
           onLayout={() => {
             inFront.current ??= people[0]?.id ?? null
@@ -218,6 +227,7 @@ function People({ checked }: { checked: boolean }) {
             setLiked(new Set())
             setPeople(null)
             inFront.current = null
+            setFront(null)
           }}
         />
       )}

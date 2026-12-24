@@ -5,11 +5,12 @@ import {
   type Look,
   type Matching,
   PhoneNumber,
-  PhotoId,
   photoUploadPath,
   type SeenBy,
   squareOf,
   type Taste,
+  type VideoTopic,
+  videoUploadPath,
 } from "@tact/api"
 import { DevRpcs } from "@tact/api/dev"
 import { Console, Effect, Layer } from "effect"
@@ -36,6 +37,7 @@ interface TestPerson {
   readonly tastes: ReadonlyArray<Taste>
   readonly hereFor: HereFor
   readonly photos: ReadonlyArray<"sunset" | "night" | "forest">
+  readonly video?: VideoTopic
   readonly seenBy?: SeenBy
   /** In or near Warsaw. */
   readonly place: readonly [latitude: number, longitude: number]
@@ -51,6 +53,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["conversation", "humor", "dancing", "breakfast"],
     hereFor: "longTerm",
     photos: ["sunset", "forest"],
+    video: "lookingFor",
     place: [52.225, 21.01],
   },
   {
@@ -140,18 +143,19 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   }
   yield* client.PassFaceCheck({ result: { _tag: "OnPhone" } })
 
-  const { photos } = yield* client.GetMyProfile()
+  const send = (path: string, file: string) =>
+    Effect.promise(async () => {
+      const body = readFileSync(new URL(`./test-photos/${file}`, import.meta.url))
+      const headers = { authorization: `Bearer ${token}` }
+      const answer = await fetch(`${url}${path}`, { method: "PUT", headers, body })
+      if (!answer.ok) throw new Error(`${file} was refused: ${answer.status}`)
+    })
+  const { photos, video } = yield* client.GetMyProfile()
   for (const name of person.photos.slice(photos.length)) {
-    const jpeg = readFileSync(new URL(`./test-photos/${name}.jpg`, import.meta.url))
-    const id = PhotoId.make(crypto.randomUUID())
-    const answer = yield* Effect.promise(() =>
-      fetch(`${url}${photoUploadPath(id)}`, {
-        method: "PUT",
-        headers: { authorization: `Bearer ${token}`, "content-type": "image/jpeg" },
-        body: jpeg,
-      }),
-    )
-    if (!answer.ok) return yield* Effect.die(`A photo was refused: ${answer.status}`)
+    yield* send(photoUploadPath(crypto.randomUUID()), `${name}.jpg`)
+  }
+  if (person.video && video === null) {
+    yield* send(videoUploadPath(crypto.randomUUID(), person.video), "hello.mp4")
   }
   const { look, line, tastes, hereFor } = person
   yield* client.SaveProfile({

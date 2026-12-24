@@ -6,24 +6,24 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 /**
- * The Durable Object that holds one person's pictures. They are here and not in
- * R2, because that needs a payment card, and three small photos fit well.
+ * The Durable Object that holds one person's pictures and video. They are here and not in
+ * R2, because that needs a payment card, and three small photos and a short video fit well.
  */
 export class TactPhotos extends Cloudflare.DurableObject<
   TactPhotos,
   {
     readonly put: (id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void>
     readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null>
+    readonly putVideoPart: (id: PhotoId, part: number, bytes: Uint8Array) => Effect.Effect<void>
+    readonly getVideoPart: (id: PhotoId, part: number) => Effect.Effect<Uint8Array | null>
     /** With the last picture, everything stored here goes. */
     readonly remove: (ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
   }
 >()("TactPhotos") {}
 
-const decodeFiles = Schema.decodeUnknownEffect(
-  Schema.Array(
-    Schema.Struct({ jpeg: Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array]) }),
-  ),
-)
+const Bytes = Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array])
+const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ jpeg: Bytes })))
+const decodeParts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ bytes: Bytes })))
 
 export const tactPhotos = TactPhotos.make(
   Effect.gen(function* () {
@@ -34,8 +34,8 @@ export const tactPhotos = TactPhotos.make(
       const services = yield* Layer.build(SqliteClient.layer({ storage: state.raw.storage }))
       const sql = Context.get(services, SqlClient.SqlClient)
       const wipe = state.storage.deleteAll().pipe(Effect.provideContext(runtime))
-      const hasTable =
-        sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'files'`.pipe(
+      const hasTable = (name: "files" | "video_parts") =>
+        sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ${name}`.pipe(
           Effect.map((tables) => tables.length > 0),
         )
 
@@ -48,19 +48,43 @@ export const tactPhotos = TactPhotos.make(
 
         get: (id: PhotoId) =>
           Effect.gen(function* () {
-            if (!(yield* hasTable)) return null
+            if (!(yield* hasTable("files"))) return null
             const [file] = yield* sql`SELECT jpeg FROM files WHERE id = ${id}`.pipe(
               Effect.flatMap(decodeFiles),
             )
             return file === undefined ? null : new Uint8Array(file.jpeg)
           }).pipe(Effect.orDie),
 
+        putVideoPart: (id: PhotoId, part: number, bytes: Uint8Array) =>
+          Effect.gen(function* () {
+            yield* sql`
+              CREATE TABLE IF NOT EXISTS video_parts (
+                id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part)
+              )`
+            yield* sql`
+              INSERT OR REPLACE INTO video_parts (id, part, bytes) VALUES (${id}, ${part}, ${bytes})`
+          }).pipe(Effect.orDie),
+
+        getVideoPart: (id: PhotoId, part: number) =>
+          Effect.gen(function* () {
+            if (!(yield* hasTable("video_parts"))) return null
+            const [found] = yield* sql`
+              SELECT bytes FROM video_parts WHERE id = ${id} AND part = ${part}`.pipe(
+              Effect.flatMap(decodeParts),
+            )
+            return found === undefined ? null : new Uint8Array(found.bytes)
+          }).pipe(Effect.orDie),
+
         remove: (ids: ReadonlyArray<PhotoId>) =>
           Effect.gen(function* () {
-            if (!(yield* hasTable)) return
-            for (const id of ids) yield* sql`DELETE FROM files WHERE id = ${id}`
-            const left = yield* sql`SELECT 1 FROM files LIMIT 1`
-            if (left.length === 0) yield* wipe
+            let isEmpty = true
+            for (const name of ["files", "video_parts"] as const) {
+              if (!(yield* hasTable(name))) continue
+              const table = sql(name)
+              for (const id of ids) yield* sql`DELETE FROM ${table} WHERE id = ${id}`
+              if ((yield* sql`SELECT 1 FROM ${table} LIMIT 1`).length > 0) isEmpty = false
+            }
+            if (isEmpty) yield* wipe
           }).pipe(Effect.orDie),
       }
     })

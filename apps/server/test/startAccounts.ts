@@ -26,7 +26,7 @@ import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
-import { PhotoFiles } from "../src/profiles/PhotoFiles.ts"
+import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 
@@ -83,10 +83,18 @@ export const startAccounts = (
             leave: () => Effect.void,
             endLeftBehind: Effect.void,
           }),
-          Layer.succeed(PhotoCheck, { look: () => Ref.get(verdict) }),
+          Layer.succeed(PhotoCheck, {
+            look: () => Ref.get(verdict),
+            watch: () => Ref.get(verdict),
+          }),
           Layer.succeed(PhotoFiles, {
             put: (_, id, jpeg) => unlessDown(() => void pictures.set(id, jpeg)),
             get: (_, id) => unlessDown(() => pictures.get(id) ?? null),
+            putVideo: (_, id, mp4) => unlessDown(() => void pictures.set(id, mp4)),
+            getVideoPart: (_, id, part) =>
+              unlessDown(
+                () => pictures.get(id)?.slice(part * VIDEO_PART, (part + 1) * VIDEO_PART) ?? null,
+              ),
             remove: (_, ids) =>
               unlessDown(() => {
                 for (const id of ids) pictures.delete(id)

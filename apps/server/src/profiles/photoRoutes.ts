@@ -1,28 +1,48 @@
-import { MAX_PHOTO_BYTES, Photo, PhotoId, PhotoRefused } from "@tact/api"
+import {
+  MAX_PHOTO_BYTES,
+  MAX_VIDEO_BYTES,
+  Photo,
+  PhotoId,
+  PhotoRefused,
+  type UserId,
+  Video,
+  VideoTopic,
+} from "@tact/api"
 import { Effect, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Accounts, personOf } from "../accounts/Accounts.ts"
 import { bearerToken } from "../Sessions.ts"
-import { Photos } from "./Photos.ts"
+import { type PhotoNotAdded, Photos } from "./Photos.ts"
 
 const isPhotoId = Schema.is(PhotoId)
 
-const upload = Effect.fnUntraced(function* (id: PhotoId) {
+const isVideoTopic = Schema.is(VideoTopic)
+
+/** Reads what a signed-in person sends, and answers with what `add` makes of it. */
+const upload = Effect.fnUntraced(function* <A>(
+  most: number,
+  schema: Schema.Codec<A, unknown>,
+  add: (owner: UserId, bytes: Uint8Array) => Effect.Effect<A, PhotoNotAdded>,
+) {
   const request = yield* HttpServerRequest.HttpServerRequest
   const accounts = yield* Accounts
-  const photos = yield* Photos
   const me = yield* Effect.flatMap(accounts.verify(bearerToken(request.headers)), personOf)
   // Before reading it, so nobody can fill the server's memory.
   const length = Number(request.headers["content-length"] ?? Number.NaN)
-  if (!(length <= MAX_PHOTO_BYTES)) return HttpServerResponse.empty({ status: 413 })
-  const jpeg = new Uint8Array(yield* request.arrayBuffer)
-  return yield* photos.add(me.id, id, jpeg).pipe(
-    Effect.flatMap((photo) => HttpServerResponse.schemaJson(Photo)(photo)),
+  if (!(length <= most)) return HttpServerResponse.empty({ status: 413 })
+  return yield* add(me.id, new Uint8Array(yield* request.arrayBuffer)).pipe(
+    Effect.flatMap((added) => HttpServerResponse.schemaJson(schema)(added)),
     Effect.catchTag("PhotoNotAdded", ({ reason }) =>
       HttpServerResponse.schemaJson(PhotoRefused)({ reason }, { status: 422 }),
     ),
   )
 })
+
+const FILE_HEADERS = {
+  // Only for the phone itself. The path changes when this is over.
+  "cache-control": "private, max-age=86400, immutable",
+  "x-content-type-options": "nosniff",
+}
 
 const download = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
   const jpeg = yield* (yield* Photos).open(id, query)
@@ -30,20 +50,60 @@ const download = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParam
   return HttpServerResponse.uint8Array(jpeg, {
     contentType: "image/jpeg",
     headers: {
-      // Only for the phone itself. The path changes when this is over.
-      "cache-control": "private, max-age=86400, immutable",
-      "x-content-type-options": "nosniff",
+      ...FILE_HEADERS,
     },
   })
 })
 
-/** PUT adds a photo, GET loads one. Undefined for every other address. */
+/** The first and last byte that a phone asks for, or null when there is no such part. */
+export const rangeOf = (header: string | undefined, length: number) => {
+  const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/.exec(header ?? "") ?? []
+  if (from === "" && to === "") return { first: 0, last: length - 1, whole: true }
+  const first = from === "" ? Math.max(0, length - Number(to)) : Number(from)
+  const last = from === "" || to === "" ? length - 1 : Math.min(Number(to), length - 1)
+  return first <= last ? { first, last, whole: false } : null
+}
+
+/** iPhones play a video only from a server that can send parts of it. */
+const downloadVideo = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
+  const { headers } = yield* HttpServerRequest.HttpServerRequest
+  const video = yield* (yield* Photos).openVideo(id, query)
+  if (video === null) return HttpServerResponse.empty({ status: 404 })
+  const { length } = video
+  const range = rangeOf(headers.range, length)
+  if (range === null) {
+    return HttpServerResponse.empty({
+      status: 416,
+      headers: { "content-range": `bytes */${length}` },
+    })
+  }
+  const { first, last, whole } = range
+  return HttpServerResponse.stream(video.read(first, last), {
+    status: whole ? 200 : 206,
+    contentType: "video/mp4",
+    contentLength: last - first + 1,
+    headers: {
+      ...FILE_HEADERS,
+      "accept-ranges": "bytes",
+      ...(!whole && { "content-range": `bytes ${first}-${last}/${length}` }),
+    },
+  })
+})
+
+/** PUT adds a photo or video, GET loads one. Undefined for every other address. */
 export const photoRoute = (method: string, url: URL) => {
-  const id = /^\/photos\/([^/]+)$/.exec(url.pathname)?.[1]
+  const [, kind, id] = /^\/(photos|videos)\/([^/]+)$/.exec(url.pathname) ?? []
   if (!isPhotoId(id)) return undefined
-  if (method === "GET") return download(id, url.searchParams)
+  const isVideo = kind === "videos"
+  if (method === "GET") return (isVideo ? downloadVideo : download)(id, url.searchParams)
   if (method !== "PUT") return undefined
-  return upload(id).pipe(
+  const topic = url.searchParams.get("topic")
+  if (isVideo && !isVideoTopic(topic)) return undefined
+  return Effect.flatMap(Photos, (photos) =>
+    isVideo && isVideoTopic(topic)
+      ? upload(MAX_VIDEO_BYTES, Video, (me, mp4) => photos.addVideo(me, id, topic, mp4))
+      : upload(MAX_PHOTO_BYTES, Photo, (me, jpeg) => photos.add(me, id, jpeg)),
+  ).pipe(
     Effect.catchTag(["HttpServerError", "HttpBodyError"], () =>
       Effect.succeed(HttpServerResponse.empty({ status: 400 })),
     ),
