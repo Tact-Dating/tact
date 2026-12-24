@@ -18,9 +18,10 @@ import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 
-const StartTestChat: ComponentType | null = __DEV__
-  ? require("../dev/StartTestChat.tsx").StartTestChat
-  : null
+const StartTestChat: ComponentType | null =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+    ? require("../dev/StartTestChat.tsx").StartTestChat
+    : null
 
 const cardColors = [colors.coral, colors.lilac, colors.sky, colors.sun]
 

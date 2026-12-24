@@ -15,6 +15,7 @@ import {
 import { AccountAuthentication, Authentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
+import { FaceCheckResult } from "./faceCheck.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 
@@ -40,6 +41,8 @@ class AccountRpcs extends RpcGroup.make(
   }),
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
+  /** Works at any time after signing in, and again when a moderator asks for it. */
+  Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
   Rpc.make("SignOut"),
 
   /** Hides the profile and stops the feed and chats, until they agree again. */

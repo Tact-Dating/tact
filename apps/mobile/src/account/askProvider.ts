@@ -19,9 +19,10 @@ const clientIds = {
   apple: process.env.EXPO_PUBLIC_APPLE_SERVICES_ID,
 }
 
-const testPage: ((provider: Provider) => string) | null = __DEV__
-  ? require("../dev/testProvider.ts").testPage
-  : null
+const testPage: ((provider: Provider) => string) | null =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+    ? require("../dev/testProvider.ts").testPage
+    : null
 
 /** On an iPhone, Apple's own sheet asks. Everything else opens in the browser. */
 const isNativeApple = (provider: Provider) =>

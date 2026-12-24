@@ -69,7 +69,7 @@ const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
 let people = 0
 
 /** Goes through the whole sign-up, the way the app does. */
-const signUp = Effect.fnUntraced(function* (url: string, name: string) {
+const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck = true) {
   const { token } = yield* signIn(url, phoneOf(++people))
   const client = yield* clientFor(url, token)
   yield* client.SetBirthDate({ birthDate: "1995-04-23" })
@@ -78,6 +78,7 @@ const signUp = Effect.fnUntraced(function* (url: string, name: string) {
     matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "pl" } },
   })
   expect(me).toMatchObject({ name, next: null })
+  if (faceCheck) yield* client.PassFaceCheck({ result: { _tag: "OnPhone" } })
   return { id: me.id, token, client }
 })
 
@@ -307,6 +308,42 @@ test(
 )
 
 test(
+  "without a face check nobody sees you, and you can't chat",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek", false)
+    const seen = Effect.map(ania.client.ListTestPeople(), (all) => all.map((each) => each.id))
+    const start = marek.client.StartTestChat({ with: ania.id })
+
+    expect(yield* seen).not.toContain(marek.id)
+    // Looking around works already.
+    expect((yield* marek.client.ListTestPeople()).map((each) => each.id)).toContain(ania.id)
+    expect((yield* Effect.flip(start))._tag).toBe("FaceCheckNeeded")
+
+    const passed = yield* marek.client.PassFaceCheck({ result: { _tag: "OnPhone" } })
+    expect(passed.faceCheck.state).toBe("passed")
+    expect(yield* seen).toContain(marek.id)
+    const chat = yield* start
+    yield* Effect.promise(async () => {
+      const open = await connect(url, chat.id, marek.token)
+      await open.next("Opened")
+      open.socket.close()
+    })
+
+    expect((yield* marek.client.AskMeForFaceCheck()).faceCheck.state).toBe("neededAgain")
+    expect(yield* seen).not.toContain(marek.id)
+    yield* Effect.promise(async () => {
+      await expect(connect(url, chat.id, marek.token)).rejects.toThrow()
+      const other = await connect(url, chat.id, ania.token)
+      await other.next("Opened")
+      other.socket.close()
+    })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
   "withdrawing the consent stops the chats, and agreeing again goes on",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
@@ -346,6 +383,7 @@ test(
     yield* ania.SetMatching({
       matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "en" } },
     })
+    yield* ania.PassFaceCheck({ result: { _tag: "OnPhone" } })
     const marek = yield* signUp(url, "Marek")
     const chat = yield* ania.StartTestChat({ with: marek.id })
     const b = yield* Effect.promise(() => connect(url, chat.id, marek.token))

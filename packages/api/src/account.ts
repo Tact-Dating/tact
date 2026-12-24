@@ -1,4 +1,5 @@
 import { Duration, Schema } from "effect"
+import { FaceCheck } from "./faceCheck.ts"
 import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { nameProblem } from "./name.ts"
@@ -108,6 +109,7 @@ export const Me = Schema.Struct({
   next: Schema.NullOr(SignUpStep),
   /** Null before the first answer. */
   consent: Schema.NullOr(ConsentTimes),
+  faceCheck: FaceCheck,
 })
 export type Me = typeof Me.Type
 

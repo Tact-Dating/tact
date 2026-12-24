@@ -63,6 +63,12 @@ export const pl: Texts = {
     rule: "Inni widzą twój wiek, nigdy datę. Później nie można jej zmienić.",
     yourAge: (age) =>
       `Masz ${age} ${polishForm(age, "rok", "lata", "lat")}. Inni widzą twój wiek, nigdy datę.`,
+    sure: {
+      question: (age) => `Masz ${age} ${polishForm(age, "rok", "lata", "lat")}?`,
+      text: (date) => `Wybrana data: ${date}. Później nie można jej zmienić.`,
+      yes: "Tak, zgadza się",
+      no: "Nie, zmień datę",
+    },
   },
   young: {
     title: "Tact jest dla dorosłych",
@@ -133,6 +139,70 @@ export const pl: Texts = {
   settings: {
     title: "Ustawienia",
     signOut: "Wyloguj się",
+  },
+  face: {
+    title: "Szybki test twarzy",
+    why: "Robi go każdy, zanim zacznie lajkować, czatować i pokazywać się innym. Patrzysz w kamerę i obracasz głowę, kiedy poprosimy.",
+    more: "Dzięki temu jest mniej fałszywych profili. Bez paszportu i dowodu.",
+    againTitle: "Jeszcze jeden test twarzy",
+    againWhy:
+      "Moderacja musi wiedzieć, że z tego konta korzysta prawdziwa osoba. Do tego czasu nikt cię nie widzi, a twoje czaty są zamknięte.",
+    againMore: "Prosimy o to, gdy coś na koncie budzi wątpliwości, na przykład po zgłoszeniu.",
+    privacy: "Skan zostaje w twoim telefonie. My wiemy tylko, czy test się udał.",
+    start: "Zacznij test",
+    later: "Później, najpierw się rozejrzę",
+    fit: {
+      title: "Zmieść twarz w kółku",
+      hint: "Znajdź trochę światła i zdejmij okulary przeciwsłoneczne.",
+    },
+    ready: "Zaczynamy",
+    closer: { title: "Trochę bliżej", hint: "Wypełnij twarzą kropkowany owal." },
+    ahead: { title: "Patrz prosto", hint: "Nie ruszaj się przez chwilę." },
+    moves: {
+      left: { title: "Obróć głowę w lewo", hint: "Powoli, potem zatrzymaj." },
+      right: { title: "Obróć głowę w prawo", hint: "Powoli, potem zatrzymaj." },
+      up: { title: "Spójrz w górę", hint: "Rusz tylko głową, nie telefonem." },
+      down: { title: "Spójrz w dół", hint: "Rusz tylko głową, nie telefonem." },
+      smile: { title: "Uśmiechnij się", hint: "Patrz w kamerę i nie przestawaj." },
+      blink: { title: "Mrugnij dwa razy", hint: "Potem znów spójrz w kamerę." },
+    },
+    wrongWay: "Teraz w drugą stronę.",
+    failures: {
+      notSeen: {
+        title: "Słabo cię widać",
+        hint: "Może jest za ciemno. Stań przodem do okna albo lampy i trzymaj całą twarz w kółku.",
+      },
+      notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
+      noMove: {
+        title: "Umknął nam ten ruch",
+        hint: "Rusz głową trochę mocniej i po każdym ruchu wracaj do środka.",
+      },
+    },
+    noCamera: {
+      title: "Tact nie ma dostępu do kamery",
+      hint: "Zezwól na kamerę w ustawieniach telefonu i wróć tutaj.",
+    },
+    openSettings: "Otwórz ustawienia",
+    brokenCamera: {
+      title: "Kamera nie ruszyła",
+      hint: "Zamknij inne aplikacje, które jej używają, i spróbuj ponownie.",
+    },
+    saving: "Chwileczkę",
+    notSaved: {
+      title: "Test zaliczony",
+      hint: "Tylko nie udało się tego zapisać. Nie musisz go powtarzać.",
+    },
+    done: { title: "Gotowe", hint: "Test twarzy zaliczony." },
+    setting: "Test twarzy",
+    startShort: "Zacznij test",
+    notDone: "Jeszcze przed tobą. Do tego czasu nikt cię nie widzi.",
+    neededAgain: "Potrzebny jest nowy. Do tego czasu nikt cię nie widzi.",
+    passed: (date) => `Zaliczony ${date}`,
+    passedToday: "Zaliczony dzisiaj",
+    closed: {
+      title: "Ten czat jest na razie zamknięty",
+      hint: "Zrób test twarzy, żeby go otworzyć.",
+    },
   },
   consent: {
     title: "Twoja zgoda",

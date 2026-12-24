@@ -28,7 +28,7 @@ function Screens() {
   if (!signedUp) {
     return (
       <>
-        <StatusBar style="auto" />
+        <StatusBar style="dark" />
         <SignUp />
       </>
     )

@@ -3,10 +3,13 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --go",
+    "iphone": "expo run:ios --device",
+    "iphone:standalone": "EXPO_PUBLIC_TEST_TOOLS=yes EXPO_PUBLIC_SERVER_URL=http://$(scutil --get LocalHostName).local:1337 expo run:ios --device --configuration Release",
+    "android": "expo run:android --device",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider' dist"
+    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|leave the circle' dist"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.2",
@@ -19,6 +22,7 @@
     "expo-apple-authentication": "58.0.3",
     "expo-constants": "58.0.16",
     "expo-crypto": "58.0.9",
+    "expo-dev-client": "58.0.23",
     "expo-font": "58.0.12",
     "expo-linking": "58.0.18",
     "expo-localization": "58.0.5",
@@ -31,9 +35,13 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-nitro-image": "0.15.2",
+    "react-native-nitro-modules": "0.37.2",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.31.0",
     "react-native-svg": "15.16.0",
+    "react-native-vision-camera": "5.2.5",
+    "react-native-vision-camera-face-detector": "2.1.0",
     "react-native-web": "0.21.4",
     "scheduler": "0.28.0"
   },

@@ -5,6 +5,7 @@ import { type ComponentProps, useCallback, useState } from "react"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { loginsAtom, TactApi } from "../api.ts"
+import { FaceCheck } from "../face/FaceCheck.tsx"
 import { sessionAtom } from "../session.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
@@ -179,6 +180,7 @@ function Steps({
   const texts = useTexts()
   const [session, setSession] = useAtom(sessionAtom)
   const [renaming, setRenaming] = useState(false)
+  const [postponed, setPostponed] = useState(false)
   const saveBirthDate = useAtomSet(TactApi.mutation("SetBirthDate"), { mode: "promiseExit" })
   const saveName = useAtomSet(TactApi.mutation("SetName"), { mode: "promiseExit" })
   const saveMatching = useAtomSet(TactApi.mutation("SetMatching"), { mode: "promiseExit" })
@@ -199,11 +201,16 @@ function Steps({
     return problemOf(exit, texts)
   }
 
+  // It belongs after the date of birth. Later the settings offer it.
+  const checksFace = me.next === "name" && me.faceCheck.state !== "passed" && !postponed
   const onName = me.next === "name" || renaming
   useBack(me.next === "birthDate" ? leave : onName ? undefined : () => setRenaming(true))
 
   if (me.next === "birthDate") {
     return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
+  }
+  if (checksFace) {
+    return <FaceCheck standing={me.faceCheck} onLater={() => setPostponed(true)} onDone={update} />
   }
   if (onName) {
     return (

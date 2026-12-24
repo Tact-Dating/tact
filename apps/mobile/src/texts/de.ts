@@ -65,6 +65,12 @@ export const de: Texts = {
     noSuchDate: "Dieses Datum gibt es nicht. Prüf den Tag.",
     rule: "Andere sehen dein Alter, nie das Datum. Du kannst es später nicht ändern.",
     yourAge: (age) => `Du bist ${age}. Andere sehen dein Alter, nie das Datum.`,
+    sure: {
+      question: (age) => `Bist du ${age}?`,
+      text: (date) => `Dein Datum: ${date}. Du kannst es später nicht ändern.`,
+      yes: "Ja, stimmt",
+      no: "Nein, Datum ändern",
+    },
   },
   young: {
     title: "Tact ist für Erwachsene",
@@ -136,6 +142,71 @@ export const de: Texts = {
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
+  },
+  face: {
+    title: "Kurzer Gesichtscheck",
+    why: "Den machen alle, bevor sie liken, chatten oder gesehen werden. Du schaust in die Kamera und drehst den Kopf, wenn wir es sagen.",
+    more: "So bleiben Fake-Profile draußen. Ganz ohne Ausweis.",
+    againTitle: "Noch ein Gesichtscheck",
+    againWhy:
+      "Unsere Moderation muss wissen, dass hinter diesem Konto ein echter Mensch steckt. Bis dahin sieht dich niemand und deine Chats sind geschlossen.",
+    againMore:
+      "Darum bitten wir, wenn bei einem Konto Zweifel aufkommen, zum Beispiel nach einer Meldung.",
+    privacy: "Der Scan bleibt auf deinem Handy. Wir erfahren nur, ob es geklappt hat.",
+    start: "Check starten",
+    later: "Später, erst mal umsehen",
+    fit: {
+      title: "Gesicht in den Kreis",
+      hint: "Such dir gutes Licht und nimm die Sonnenbrille ab.",
+    },
+    ready: "Los geht’s",
+    closer: { title: "Komm näher", hint: "Füll das gepunktete Oval mit deinem Gesicht." },
+    ahead: { title: "Schau geradeaus", hint: "Halt kurz still." },
+    moves: {
+      left: { title: "Dreh den Kopf nach links", hint: "Langsam, dann halten." },
+      right: { title: "Dreh den Kopf nach rechts", hint: "Langsam, dann halten." },
+      up: { title: "Schau nach oben", hint: "Beweg nur den Kopf, nicht das Handy." },
+      down: { title: "Schau nach unten", hint: "Beweg nur den Kopf, nicht das Handy." },
+      smile: { title: "Lächle mal", hint: "Schau in die Kamera und halt es kurz." },
+      blink: { title: "Blinzle zweimal", hint: "Dann schau wieder in die Kamera." },
+    },
+    wrongWay: "Jetzt in die andere Richtung.",
+    failures: {
+      notSeen: {
+        title: "Wir sehen dich nicht gut",
+        hint: "Vielleicht ist es zu dunkel. Dreh dich zu einem Fenster oder einer Lampe und halt das ganze Gesicht im Kreis.",
+      },
+      notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
+      noMove: {
+        title: "Das haben wir verpasst",
+        hint: "Beweg den Kopf etwas weiter und komm nach jeder Bewegung zurück zur Mitte.",
+      },
+    },
+    noCamera: {
+      title: "Tact darf nicht an die Kamera",
+      hint: "Erlaub die Kamera in den Einstellungen deines Handys und komm dann zurück.",
+    },
+    openSettings: "Einstellungen öffnen",
+    brokenCamera: {
+      title: "Die Kamera startet nicht",
+      hint: "Schließ andere Apps, die sie nutzen, und versuch es noch mal.",
+    },
+    saving: "Moment",
+    notSaved: {
+      title: "Geschafft",
+      hint: "Nur das Speichern hat nicht geklappt. Den Check musst du nicht wiederholen.",
+    },
+    done: { title: "Fertig", hint: "Du hast den Gesichtscheck bestanden." },
+    setting: "Gesichtscheck",
+    startShort: "Starten",
+    notDone: "Noch offen. Bis dahin sieht dich niemand.",
+    neededAgain: "Wir brauchen einen neuen. Bis dahin sieht dich niemand.",
+    passed: (date) => `Bestanden am ${date}`,
+    passedToday: "Heute bestanden",
+    closed: {
+      title: "Dieser Chat ist gerade zu",
+      hint: "Mach den Gesichtscheck, um ihn wieder zu öffnen.",
+    },
   },
   consent: {
     title: "Deine Einwilligung",

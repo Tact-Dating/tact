@@ -66,6 +66,12 @@ export const es: Texts = {
     noSuchDate: "Esa fecha no existe. Revisa el día.",
     rule: "La gente ve tu edad, nunca la fecha. Después no se puede cambiar.",
     yourAge: (age) => `Tienes ${age} años. La gente ve tu edad, nunca la fecha.`,
+    sure: {
+      question: (age) => `¿Tienes ${age} ${age === 1 ? "año" : "años"}?`,
+      text: (date) => `Has puesto esta fecha: ${date}. Después no se puede cambiar.`,
+      yes: "Sí, es correcto",
+      no: "No, cambiar la fecha",
+    },
   },
   young: {
     title: "Tact es para adultos",
@@ -136,6 +142,70 @@ export const es: Texts = {
   settings: {
     title: "Ajustes",
     signOut: "Cerrar sesión",
+  },
+  face: {
+    title: "Una prueba facial rápida",
+    why: "La hace todo el mundo antes de dar me gusta, chatear o dejarse ver. Miras a la cámara y giras la cabeza cuando te lo pidamos.",
+    more: "Así dejamos fuera los perfiles falsos. Sin pasaporte ni DNI.",
+    againTitle: "Otra prueba facial",
+    againWhy:
+      "Moderación necesita saber que detrás de esta cuenta hay una persona real. Hasta entonces nadie te ve y tus chats están cerrados.",
+    againMore: "Lo pedimos cuando algo en una cuenta genera dudas, por ejemplo una denuncia.",
+    privacy: "El escaneo se queda en tu teléfono. Solo sabemos si la has superado.",
+    start: "Empezar la prueba",
+    later: "Luego, primero echo un vistazo",
+    fit: {
+      title: "Pon la cara en el círculo",
+      hint: "Busca buena luz y quítate las gafas de sol.",
+    },
+    ready: "Vamos",
+    closer: { title: "Acércate más", hint: "Llena el óvalo de puntos con la cara." },
+    ahead: { title: "Mira al frente", hint: "No te muevas un momento." },
+    moves: {
+      left: { title: "Gira la cabeza a la izquierda", hint: "Despacio, y aguanta." },
+      right: { title: "Gira la cabeza a la derecha", hint: "Despacio, y aguanta." },
+      up: { title: "Mira hacia arriba", hint: "Mueve solo la cabeza, no el teléfono." },
+      down: { title: "Mira hacia abajo", hint: "Mueve solo la cabeza, no el teléfono." },
+      smile: { title: "Regálanos una sonrisa", hint: "Mira a la cámara y aguanta." },
+      blink: { title: "Parpadea dos veces", hint: "Luego vuelve a mirar a la cámara." },
+    },
+    wrongWay: "Ahora hacia el otro lado.",
+    failures: {
+      notSeen: {
+        title: "No te vemos bien",
+        hint: "Quizá está muy oscuro. Ponte de cara a una ventana o una lámpara, con toda la cara en el círculo.",
+      },
+      notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
+      noMove: {
+        title: "Se nos ha escapado",
+        hint: "Mueve la cabeza un poco más y vuelve al centro después de cada movimiento.",
+      },
+    },
+    noCamera: {
+      title: "Tact no puede usar la cámara",
+      hint: "Permite la cámara en los ajustes del teléfono y vuelve.",
+    },
+    openSettings: "Abrir ajustes",
+    brokenCamera: {
+      title: "La cámara no arranca",
+      hint: "Cierra otras apps que la usen y prueba otra vez.",
+    },
+    saving: "Un momento",
+    notSaved: {
+      title: "Conseguido",
+      hint: "Pero no hemos podido guardarlo. No hace falta repetir la prueba.",
+    },
+    done: { title: "Listo", hint: "Has superado la prueba facial." },
+    setting: "Prueba facial",
+    startShort: "Empezar",
+    notDone: "Pendiente. Hasta entonces nadie te ve.",
+    neededAgain: "Necesitamos una nueva. Hasta entonces nadie te ve.",
+    passed: (date) => `Superada el ${date}`,
+    passedToday: "Superada hoy",
+    closed: {
+      title: "Este chat está cerrado por ahora",
+      hint: "Haz la prueba facial para volver a abrirlo.",
+    },
   },
   consent: {
     title: "Tu consentimiento",

@@ -36,11 +36,13 @@ describe("deleting an account", () => {
       yield* logins.confirm(ania, { _tag: "OwnPhone", code })
       yield* logins.connect(ania, yield* providerProof("google", "ania@example.com"))
       const other = yield* signInWith(yield* phoneProof(phoneOf(2)))
+      yield* accounts.passFaceCheck(ania.me, { _tag: "OnPhone" })
+      yield* accounts.passFaceCheck(other.me, { _tag: "OnPhone" })
 
       yield* accounts.deleteAccount(ania.userId)
       yield* Effect.flip(accounts.verify(ania.token))
       yield* accounts.verify(other.token)
-      for (const table of ["user", "session", "account", "profiles"]) {
+      for (const table of ["user", "session", "account", "profiles", "face_checks"]) {
         assert.strictEqual((yield* rows(table)).length, 1, table)
       }
       const kept = yield* rows("consents")
