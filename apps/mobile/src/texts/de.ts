@@ -1,0 +1,180 @@
+import type { LoginKind } from "@tact/api"
+import type { Texts } from "./en.ts"
+import { oneOrMore } from "./plural.ts"
+import { providerNames } from "./providerNames.ts"
+
+const Login = (kind: LoginKind) => (kind === "phone" ? "Deine Nummer" : providerNames[kind])
+
+export const de: Texts = {
+  common: {
+    back: "Zurück",
+    continue: "Weiter",
+    tryAgain: "Noch mal versuchen",
+    unreachable: "Tact ist gerade nicht erreichbar.",
+  },
+  time: {
+    minutes: (n) => `${n} Min.`,
+    hours: (n) => `${n} Std.`,
+  },
+  problems: {
+    unreachable: "Tact ist gerade nicht erreichbar. Versuch es gleich noch mal.",
+    unknown: "Da ist etwas schiefgelaufen. Versuch es noch mal.",
+    wrongCode: "Das ist nicht der richtige Code. Schau noch mal nach.",
+    codeExpired: "Dieser Code gilt nicht mehr. Lass dir einen neuen schicken.",
+    tooManyCodes: (wait) => `Zu viele Codes. In ${wait} kannst du einen neuen bekommen.`,
+    notVerified: "Diese Anmeldung ließ sich nicht bestätigen. Versuch es noch mal.",
+    unavailable: "Diese Anmeldung funktioniert gerade nicht. Nimm eine andere.",
+    resting: (days) =>
+      `Diese Anmeldung wurde von einem anderen Konto getrennt. Sie geht wieder in ${days} ${oneOrMore(days, "Tag", "Tagen")}.`,
+    taken:
+      "Diese Anmeldung gehört zu einem anderen Konto. Wenn es deins ist, melde dich hier ab und dort an.",
+    otherWay: "Mit dieser E-Mail gibt es schon ein Konto. Melde dich so an wie beim letzten Mal.",
+    confirmFirst: "Das hat zu lange gedauert. Fang bitte noch mal an.",
+    lastWay: "Das ist deine einzige Anmeldung, deshalb bleibt sie.",
+    tooYoung: "Tact ist ab 18.",
+  },
+  welcome: {
+    note: { title: "Ein Date", what: "Dessert,", when: "Fr., 19 Uhr" },
+    title: "Weniger Ghosting. Mehr echte Dates.",
+    text: "Macht ein Date aus und euer Chat bleibt offen. Passt nicht? Dann sagst du Tschüss.",
+    start: "Los geht’s",
+    known: "Ich habe schon ein Konto",
+  },
+  born: {
+    title: "Wann bist du geboren?",
+    day: "Tag",
+    month: "Monat",
+    year: "Jahr",
+    months: [
+      "Januar",
+      "Februar",
+      "März",
+      "April",
+      "Mai",
+      "Juni",
+      "Juli",
+      "August",
+      "September",
+      "Oktober",
+      "November",
+      "Dezember",
+    ],
+    notChosen: "Nicht gewählt",
+    noSuchDate: "Dieses Datum gibt es nicht. Prüf den Tag.",
+    rule: "Andere sehen dein Alter, nie das Datum. Du kannst es später nicht ändern.",
+    yourAge: (age) => `Du bist ${age}. Andere sehen dein Alter, nie das Datum.`,
+  },
+  young: {
+    title: "Tact ist für Erwachsene",
+    text: "Du musst 18 sein, deshalb können wir dir kein Konto eröffnen. Das Datum speichern wir nicht.",
+  },
+  signIn: {
+    title: "Ein Mensch, ein Konto",
+    text: "Mit Anmeldung ist es schwerer, die App zu löschen und als jemand Neues zurückzukommen.",
+    privacy: "Deine E-Mail bleibt verborgen. Deinen Namen sieht man nur im Chat mit dir.",
+    terms:
+      "Wenn du weitermachst, stimmst du unseren Nutzungsbedingungen und der Datenschutzerklärung zu.",
+    with: (provider) => `Weiter mit ${providerNames[provider]}`,
+    withPhone: "Weiter mit Telefonnummer",
+  },
+  number: {
+    title: "Wie ist deine Nummer?",
+    newTitle: "Deine neue Nummer",
+    text: "Wir schicken dir einen Code, um zu prüfen, ob sie dir gehört. Niemand in Tact sieht deine Nummer.",
+    label: "Telefonnummer",
+    onlyPolish:
+      "Im Moment können wir nur an polnische Nummern SMS schicken, also die mit +48. Google und Apple gehen überall.",
+    send: "Code schicken",
+  },
+  code: {
+    title: "Gib den Code ein",
+    sentTo: (number) => `Wir haben sechs Ziffern an ${number} geschickt.`,
+    label: "Sechsstelliger Code",
+    again: "Noch mal schicken",
+    sentAgain: "Noch mal geschickt",
+  },
+  name: {
+    title: "Wie sollen wir dich nennen?",
+    placeholder: "Dein Name",
+    surprise: "Überrasch mich",
+    text: "Dein echter Name oder irgendein anderer. Er steht nur in deinen Chats, nie im Feed.",
+    length: (min, max) => `Nimm ${min} bis ${max} Zeichen.`,
+    contact: "Bitte ohne Nummern, Links und andere Apps. Die kannst du im Chat teilen.",
+    staff: "Das klingt nach jemandem aus dem Tact-Team. Nimm einen anderen Namen.",
+  },
+  who: {
+    title: "Du und wen du magst",
+    text: "Wir fragen, damit du nur Leute triffst, die auch dich treffen möchten.",
+    me: "Ich bin",
+    meOptions: { woman: "Frau", man: "Mann", "non-binary": "Nichtbinär" },
+    them: "Ich möchte kennenlernen",
+    themOptions: { woman: "Frauen", man: "Männer", "non-binary": "Nichtbinäre Menschen" },
+    shown: "Dein Profil zeigt dein Geschlecht, aber nicht, wen du kennenlernen möchtest.",
+  },
+  chats: {
+    title: "Chats",
+    empty: "Hier ist noch nichts.",
+  },
+  chat: {
+    back: "Zurück zu den Chats",
+    connecting: "Verbinden",
+    noLimit: "Ohne Zeitlimit",
+    endsNow: "Verschwindet gerade",
+    endsIn: (wait) => `Verschwindet in ${wait}`,
+    goneTitle: "Diesen Chat gibt es nicht mehr",
+    goneText: "Er wurde für euch beide gelöscht.",
+    keep: "Diesen Chat behalten",
+    undoKeep: "Anfrage zum Behalten läuft. Zurücknehmen",
+    theyKeep: (name) => `${name} möchte diesen Chat behalten. Behalten`,
+    tooMany: (wait) => `Zu viele Nachrichten. In ${wait} kannst du wieder schreiben.`,
+    message: "Nachricht",
+    send: "Senden",
+  },
+  settings: {
+    title: "Einstellungen",
+    signOut: "Abmelden",
+  },
+  language: {
+    title: "Sprache",
+    asPhone: "Wie auf dem Handy",
+  },
+  logins: {
+    title: "So meldest du dich an",
+    phone: "Telefon",
+    listAnd: "und",
+    hiddenEmail: "Verbunden, E-Mail verborgen",
+    notConnected: "Nicht verbunden",
+    connect: "Verbinden",
+    disconnect: "Trennen",
+    change: "Ändern",
+    changeNumber: "Deine Nummer ändern",
+    onlyYou: "Das siehst nur du. In deinem Profil steht es nie.",
+    onlyWay:
+      "Das ist deine einzige Anmeldung. Verbinde noch eine, damit du dein Konto nicht mit ihr verlierst.",
+    askConnect: (kind) => `${Login(kind)} verbinden?`,
+    askDisconnect: (kind) => `${Login(kind)} trennen?`,
+    askReplace: "Deine Nummer ändern?",
+    connected: (kind) => `${Login(kind)} ist verbunden.`,
+    disconnected: (kind) => `${Login(kind)} ist getrennt.`,
+    replaced: "Deine Nummer ist geändert.",
+    stillWith: (kind) =>
+      kind === "phone"
+        ? "Du kannst dich weiter mit deiner Nummer anmelden."
+        : `Du kannst dich weiter mit ${providerNames[kind]} anmelden.`,
+    confirmByCode: (number) =>
+      `Um sicherzugehen, dass du es bist, schicken wir einen Code an ${number}.`,
+    yourPhone: "dein Telefon",
+    confirmFirst: (provider) => `Bestätige zuerst mit ${providerNames[provider]}, dass du es bist.`,
+    confirmWith: (provider) => `Mit ${providerNames[provider]} bestätigen`,
+    notNow: "Nicht jetzt",
+    keepIt: "Alles so lassen",
+    itsYou: "Danke, du bist es",
+    nowTheNewOne: (provider) =>
+      `Melde dich jetzt bei ${providerNames[provider]} mit dem Konto an, das du verbinden möchtest.`,
+    takenTitle: "Diese Nummer gehört zu einem anderen Konto",
+    takenText:
+      "Eine Nummer öffnet ein Konto. Wenn das andere Konto deins ist, melde dich hier ab und mit dieser Nummer wieder an.",
+    otherNumber: "Andere Nummer nehmen",
+    leaveIt: "Alles beim Alten lassen",
+  },
+}

@@ -1,6 +1,7 @@
 import { CODE_LENGTH } from "@tact/api"
 import { type ComponentType, useState } from "react"
 import { TextInput, View } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -27,6 +28,7 @@ export function CodeStep({
   onAgain: () => Promise<string | null>
   onDone: (code: string) => Promise<string | null>
 }) {
+  const texts = useTexts()
   const [code, setCode] = useState("")
   const [sentAgain, setSentAgain] = useState(false)
   const { waiting, problem, ask, forget } = useAsk()
@@ -39,13 +41,13 @@ export function CodeStep({
     <Screen on={on} onBack={onBack}>
       <View style={{ gap: 14 }}>
         <Text look="big" color={text} accessibilityRole="header">
-          Enter the code
+          {texts.code.title}
         </Text>
         <Text look="lead" color={soft}>
-          We sent six digits to {spaced(to)}.
+          {texts.code.sentTo(spaced(to))}
         </Text>
         <TextInput
-          accessibilityLabel="Six digit code"
+          accessibilityLabel={texts.code.label}
           value={code}
           onChangeText={(next) => {
             setCode(next.replace(/\D/g, "").slice(0, CODE_LENGTH))
@@ -75,7 +77,7 @@ export function CodeStep({
         />
         <Problem dark={on === "dark"} text={problem} />
         <LinkButton
-          label={sentAgain ? "Sent again" : "Send it again"}
+          label={sentAgain ? texts.code.sentAgain : texts.code.again}
           on={on}
           disabled={waiting}
           onPress={() =>
@@ -91,11 +93,12 @@ export function CodeStep({
       </View>
       <View style={{ gap: 12 }}>
         {FillInCode && <FillInCode ending={to.slice(-3)} on={on} onCode={setCode} />}
-        <MainButton label="Continue" on={on} disabled={!ready} onPress={check} />
+        <MainButton label={texts.common.continue} on={on} disabled={!ready} onPress={check} />
       </View>
     </Screen>
   )
 }
 
-/** "+48512345678" reads better as "+48 512 345 678". The hidden form stays as it is. */
-const spaced = (to: string) => to.replace(/^(\+48)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4")
+/** "+48512345678" reads better as "+48 512 345 678". It never breaks in two lines. */
+const spaced = (to: string) =>
+  to.replace(/^(\+48)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4").replaceAll(" ", "\u00a0")

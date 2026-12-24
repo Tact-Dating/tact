@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -23,6 +24,7 @@ export default function ChatRoute() {
 }
 
 function Chat({ id }: { id: ChatId }) {
+  const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const now = useNow()
@@ -36,9 +38,9 @@ function Chat({ id }: { id: ChatId }) {
   if (thread.phase === "ended") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
-        <Text look="title">This chat is gone</Text>
-        <Text color={colors.soft}>It was deleted for both of you.</Text>
-        <MainButton label="Back to chats" onPress={goBack} style={{ marginTop: 10 }} />
+        <Text look="title">{texts.chat.goneTitle}</Text>
+        <Text color={colors.soft}>{texts.chat.goneText}</Text>
+        <MainButton label={texts.chat.back} onPress={goBack} style={{ marginTop: 10 }} />
       </View>
     )
   }
@@ -51,7 +53,7 @@ function Chat({ id }: { id: ChatId }) {
       <View style={{ flexDirection: "row", alignItems: "center", padding: 12, gap: 8 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to chats"
+          accessibilityLabel={texts.chat.back}
           onPress={goBack}
           style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
         >
@@ -63,8 +65,8 @@ function Chat({ id }: { id: ChatId }) {
           </Text>
           <Text look="small" color={colors.soft}>
             {thread.phase === "connecting"
-              ? "Connecting"
-              : timeLeft(thread.status?.endsAt ?? null, now)}
+              ? texts.chat.connecting
+              : timeLeft(thread.status?.endsAt ?? null, now, texts)}
           </Text>
         </View>
       </View>
@@ -119,13 +121,14 @@ function Messages({ thread }: { thread: Thread }) {
 }
 
 function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => void }) {
+  const texts = useTexts()
   if (thread.phase !== "open") return <View style={{ minHeight: 44 }} />
   const who = keeping(thread)
   if (who === "both") return <View style={{ minHeight: 44 }} />
   const label = {
-    nobody: "Keep this chat",
-    me: "Asked to keep it. Undo",
-    them: `${thread.peer?.name} wants to keep this chat. Keep it`,
+    nobody: texts.chat.keep,
+    me: texts.chat.undoKeep,
+    them: texts.chat.theyKeep(thread.peer?.name ?? ""),
   }[who]
   return (
     <LinkButton
@@ -138,6 +141,7 @@ function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => v
 
 /** Reads the time when it appears. The screen's own time can be seconds old. */
 function LimitNote({ until }: { until: number }) {
+  const texts = useTexts()
   const now = useNow()
   return (
     <Text
@@ -146,13 +150,14 @@ function LimitNote({ until }: { until: number }) {
       accessibilityLiveRegion="polite"
       style={{ textAlign: "center", paddingBottom: 8 }}
     >
-      {limitNote(until, now)}
+      {limitNote(until, now, texts)}
     </Text>
   )
 }
 
 /** While blocked, typing still works and the text stays. */
 function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string) => void }) {
+  const texts = useTexts()
   const [draft, setDraft] = useState("")
   const text = draft.trim()
   const canSend = text !== "" && !blocked
@@ -164,8 +169,8 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
       <TextInput
-        accessibilityLabel="Message"
-        placeholder="Message"
+        accessibilityLabel={texts.chat.message}
+        placeholder={texts.chat.message}
         placeholderTextColor={colors.soft}
         value={draft}
         onChangeText={setDraft}
@@ -191,7 +196,7 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Send"
+        accessibilityLabel={texts.chat.send}
         disabled={!canSend}
         onPress={send}
         style={({ pressed }) => ({

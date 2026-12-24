@@ -1,18 +1,19 @@
 import { View } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
 import { Screen } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { night } from "../ui/theme.ts"
 
 export function Young() {
+  const texts = useTexts()
   return (
     <Screen on="dark">
       <View style={{ gap: 16 }}>
         <Text look="big" color={night.text} accessibilityRole="header">
-          Tact is for adults
+          {texts.young.title}
         </Text>
         <Text look="lead" color={night.soft}>
-          You need to be 18 to join, so we can't open an account for you. We don't keep the date you
-          entered.
+          {texts.young.text}
         </Text>
       </View>
     </Screen>

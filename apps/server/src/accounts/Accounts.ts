@@ -3,6 +3,7 @@ import {
   AccountError,
   ADULT_AGE,
   ageOn,
+  type Language,
   type LoginProof,
   type Matching,
   type Me,
@@ -66,11 +67,16 @@ export class Accounts extends Context.Service<
         return { id, name: profile.name, next: nextStep(profile) } satisfies Me
       })
 
-      const agreeTo = Effect.fnUntraced(function* (id: UserId, about: string, version: number) {
+      const agreeTo = Effect.fnUntraced(function* (
+        id: UserId,
+        about: string,
+        version: number,
+        language: Language | null,
+      ) {
         const now = yield* Clock.currentTimeMillis
         yield* sql`
-          INSERT INTO consents (user_id, about, version, given_at)
-          SELECT ${id}, ${about}, ${version}, ${now} WHERE NOT EXISTS (
+          INSERT INTO consents (user_id, about, version, language, given_at)
+          SELECT ${id}, ${about}, ${version}, ${language}, ${now} WHERE NOT EXISTS (
             SELECT 1 FROM consents WHERE user_id = ${id} AND about = ${about}
               AND version = ${version} AND withdrawn_at IS NULL)`.pipe(Effect.orDie)
       })
@@ -87,7 +93,7 @@ export class Accounts extends Context.Service<
           INSERT INTO profiles (user_id, country, created_at)
           VALUES (${id}, ${COUNTRY}, ${now})`.pipe(Effect.orDie)
         // The sign-in screen says that going on means agreeing to them.
-        yield* agreeTo(id, "terms", TERMS_VERSION)
+        yield* agreeTo(id, "terms", TERMS_VERSION, null)
         return id
       })
 
@@ -140,7 +146,7 @@ export class Accounts extends Context.Service<
         }),
         setMatching: Effect.fn("Accounts.setMatching")(function* (me, matching) {
           // The proof comes first, so the answers are never here without it.
-          yield* agreeTo(me.id, "matching", matching.consent)
+          yield* agreeTo(me.id, "matching", matching.consent.version, matching.consent.language)
           yield* sql`
             UPDATE profiles SET sex = ${matching.sex},
               wants_to_meet = ${JSON.stringify(matching.wantsToMeet)}

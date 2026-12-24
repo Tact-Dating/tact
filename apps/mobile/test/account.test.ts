@@ -1,4 +1,4 @@
-import { type Login, makeState, nameProblem } from "@tact/api"
+import { Language, type Login, makeState, nameProblem } from "@tact/api"
 import { assert, describe, it } from "vitest"
 import {
   confirmingLogin,
@@ -8,10 +8,11 @@ import {
   questionFor,
 } from "../src/account/changes.ts"
 import { readReturn, signInPage } from "../src/account/signInPage.ts"
-import { madeUpName } from "../src/signup/madeUpNames.ts"
+import { madeUpName } from "../src/signup/madeUpName.ts"
+import { en } from "../src/texts/en.ts"
 
 const google: Login = { kind: "google", label: "p•••@gmail.com" }
-const apple: Login = { kind: "apple", label: "Hidden email" }
+const apple: Login = { kind: "apple", label: null }
 const phone: Login = { kind: "phone", label: "+48 ••• ••• 123" }
 
 describe("changing how you sign in", () => {
@@ -26,18 +27,18 @@ describe("changing how you sign in", () => {
 
   it("says what happens", () => {
     const cut = { kind: "google", what: "disconnect" } as const
-    assert.strictEqual(questionFor(cut), "Disconnect Google?")
+    assert.strictEqual(questionFor(cut, en), "Disconnect Google?")
     assert.strictEqual(
-      explain(cut, phone),
-      "You can still sign in with your phone number. To confirm it's you, we send a code to +48 ••• ••• 123.",
+      explain(cut, phone, en),
+      "You can still sign in with your phone number. To confirm it's you, we send a code to +48\u00a0•••\u00a0•••\u00a0123.",
     )
-    assert.strictEqual(doneText(cut), "Google is disconnected.")
+    assert.strictEqual(doneText(cut, en), "Google is disconnected.")
     assert.strictEqual(
-      doneText({ kind: "phone", what: "connect" }),
+      doneText({ kind: "phone", what: "connect" }, en),
       "Your phone number is connected.",
     )
-    assert.strictEqual(listLogins([google, apple, phone]), "Google, Apple and Phone")
-    assert.strictEqual(listLogins([google, phone]), "Google and Phone")
+    assert.strictEqual(listLogins([google, apple, phone], en), "Google, Apple and Phone")
+    assert.strictEqual(listLogins([google, phone], en), "Google and Phone")
   })
 })
 
@@ -77,10 +78,10 @@ describe("the page of Google or Apple", () => {
   })
 })
 
-it("made-up names are always allowed", () => {
+it.each(Language.literals)("made-up names in %s are always allowed", (language) => {
   let name = ""
   for (let n = 0; n < 2000; n++) {
-    const next = madeUpName(name)
+    const next = madeUpName(language, name)
     assert.notStrictEqual(next, name)
     assert.strictEqual(nameProblem(next), null, next)
     name = next
