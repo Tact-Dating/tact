@@ -25,6 +25,7 @@ const news = (n: number, more: Partial<ChatNews> = {}): ChatNews => ({
   saidGoodbye: false,
   changedAt: n,
   endsAt: 24 * HOUR,
+  date: null,
   ...more,
 })
 const summary = (n: number, endsAt: number | null = 24 * HOUR) => ({
@@ -53,6 +54,8 @@ it("counts what there is to see", () => {
   assert.strictEqual(countOf(news(1, { unread: 3, isNew: true })), 3)
   assert.strictEqual(countOf(news(1, { isNew: true })), 1)
   assert.strictEqual(countOf(news(1, { saidGoodbye: true })), 1)
+  assert.strictEqual(countOf(news(1, { date: { startsAt: 1, asks: "howItWent" } })), 1)
+  assert.strictEqual(countOf(news(1, { date: { startsAt: 1, asks: null } })), 0)
   assert.isFalse(hasNews(inboxWith(news(1, { yourTurn: true })), 0))
   assert.isTrue(hasNews(inboxWith(news(1), news(2, { unread: 1 })), 0))
   assert.isFalse(hasNews(inboxWith(news(1, { unread: 1 })), 24 * HOUR))
@@ -68,6 +71,13 @@ it("says what a chat waits for", () => {
   assert.strictEqual(line({ endsAt: null }), "You both keep this chat")
   assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
   assert.strictEqual(line({}), "Disappears in 24 h")
+  const startsAt = new Date(2026, 11, 26, 11).getTime()
+  assert.strictEqual(line({ date: { startsAt, asks: null } }), en.dates.listed("Sat 26, 11:00"))
+  assert.strictEqual(line({ date: { startsAt, asks: "stillOn" } }), en.dates.stillOn)
+  assert.strictEqual(
+    line({ date: { startsAt, asks: "answer" }, saidGoodbye: true }),
+    "Said goodbye",
+  )
 })
 
 class FakeSocket extends EventTarget {

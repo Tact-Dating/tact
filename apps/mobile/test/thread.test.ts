@@ -27,9 +27,16 @@ const message = (seq: number, from = them) => ({
   clip: null,
   sentAt: seq,
 })
-const status = { endsAt: 1000, keptBy: [], paused: false, waitsFor: null }
+const status = { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null }
 const opened = (...messages: Array<ReturnType<typeof message>>) =>
-  ({ _tag: "Opened", me, peer: { id: them, name: "Marek" }, status, messages }) as const
+  ({
+    _tag: "Opened",
+    me,
+    peer: { id: them, name: "Marek" },
+    status,
+    messages,
+    outcome: null,
+  }) as const
 
 describe("a chat on the phone", () => {
   it("keeps messages in order and shows each once", () => {

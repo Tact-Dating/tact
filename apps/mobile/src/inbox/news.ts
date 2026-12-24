@@ -1,5 +1,6 @@
 import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
 import { hoursOrMinutes, timeLeft } from "../chat/timeLeft.ts"
+import { shortWhen } from "../dates/days.ts"
 import type { Texts } from "../texts/languages.ts"
 
 /** What the app knows about all chats without opening them. */
@@ -27,9 +28,16 @@ export const receive = ({ news, gone }: Inbox, event: InboxEvent): Inbox => {
 
 const isOpen = (endsAt: number | null, now: number) => endsAt === null || endsAt > now
 
-/** The number next to a chat. A new chat and a goodbye count as one thing to see. */
-export const countOf = (news: ChatNews | undefined) =>
-  news === undefined ? 0 : Math.max(news.unread, news.isNew || news.saidGoodbye ? 1 : 0)
+/** The number next to a chat. A new chat, a goodbye or a question about a date count as one. */
+export const countOf = (news: ChatNews | undefined) => {
+  if (news === undefined) return 0
+  const waits = news.isNew || news.saidGoodbye || news.date?.asks != null
+  return Math.max(news.unread, waits ? 1 : 0)
+}
+
+/** There is something to do in this chat, not only to read. */
+export const needsYou = (news: ChatNews | undefined) =>
+  news !== undefined && (news.yourTurn || news.saidGoodbye || news.date?.asks != null)
 
 export const hasNews = ({ news }: Inbox, now: number) =>
   [...news.values()].some((chat) => isOpen(chat.endsAt, now) && countOf(chat) > 0)
@@ -59,9 +67,16 @@ export const listChats = (
 export const notListed = (chats: ReadonlyArray<ChatSummary>, { news }: Inbox) =>
   [...news.keys()].filter((id) => !chats.some((chat) => chat.id === id))
 
+const QUESTIONS = { answer: "asksYouOut", stillOn: "stillOn", howItWent: "howWasIt" } as const
+
 /** The line under the name. */
 export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) => {
   if (news?.saidGoodbye) return texts.chats.saidGoodbye
+  if (news?.date) {
+    const { startsAt, asks } = news.date
+    if (asks !== null) return texts.dates[QUESTIONS[asks]]
+    return texts.dates.listed(shortWhen(startsAt, texts))
+  }
   if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : timeLeft(endsAt, now, texts)
   if (endsAt === null) return texts.chats.yourTurn
   return texts.chats.yourTurnFor(hoursOrMinutes(Math.max(endsAt - now, 1), texts))
