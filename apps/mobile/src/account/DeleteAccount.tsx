@@ -11,9 +11,11 @@ import { useLeave } from "./useLeave.ts"
 export function DeleteAccount({
   logins,
   onClose,
+  onDeleted,
 }: {
   logins: ReadonlyArray<Login>
   onClose: () => void
+  onDeleted?: () => void
 }) {
   const texts = leavingTexts.deleting
   const deleteAccount = useAtomSet(TactApi.mutation("DeleteAccount"), { mode: "promiseExit" })
@@ -36,6 +38,7 @@ export function DeleteAccount({
           const exit = await deleteAccount({ payload: undefined })
           if (exit._tag === "Success") {
             onClose()
+            onDeleted?.()
             leave()
           }
           return problemOf(exit)

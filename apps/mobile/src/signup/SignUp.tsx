@@ -1,9 +1,14 @@
-import { useAtom, useAtomSet } from "@effect/atom-react"
-import { ADULT_AGE, ageOn, type LoginProof, type Me, type PhoneNumber } from "@tact/api"
-import { useCallback, useState } from "react"
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { ADULT_AGE, ageOn, type Login, type LoginProof, type Me, type PhoneNumber } from "@tact/api"
+import { AsyncResult } from "effect/reactivity"
+import { type ComponentProps, useCallback, useState } from "react"
+import { DeleteAccount } from "../account/DeleteAccount.tsx"
+import { leavingTexts } from "../account/leavingTexts.ts"
 import { failureOf, problemOf } from "../account/problems.ts"
-import { TactApi } from "../api.ts"
+import { loginsAtom, TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
+import { LinkButton } from "../ui/Button.tsx"
+import { ScreenCorner } from "../ui/Screen.tsx"
 import { useBack } from "../useBack.ts"
 import { Born } from "./Born.tsx"
 import { CodeStep } from "./CodeStep.tsx"
@@ -49,7 +54,14 @@ export function SignUp() {
       />
     )
   }
-  return <AfterSignIn me={session.me} birthDate={birthDate} onTooYoung={refuse} />
+  return (
+    <AfterSignIn
+      me={session.me}
+      birthDate={birthDate}
+      onTooYoung={refuse}
+      onDeleted={() => setBirthDate(null)}
+    />
+  )
 }
 
 function BeforeSignIn({
@@ -128,7 +140,34 @@ function BeforeSignIn({
   }
 }
 
+/** The steps, with a way to delete the account for someone who stops halfway. */
 function AfterSignIn({
+  onDeleted,
+  ...steps
+}: ComponentProps<typeof Steps> & { onDeleted: () => void }) {
+  const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
+  const [deleting, setDeleting] = useState(false)
+  return (
+    <>
+      <ScreenCorner
+        value={
+          <LinkButton
+            on="dark"
+            label={leavingTexts.deleting.title}
+            onPress={() => setDeleting(true)}
+          />
+        }
+      >
+        <Steps {...steps} />
+      </ScreenCorner>
+      {deleting && (
+        <DeleteAccount logins={logins} onClose={() => setDeleting(false)} onDeleted={onDeleted} />
+      )}
+    </>
+  )
+}
+
+function Steps({
   me,
   birthDate,
   onTooYoung,

@@ -1,8 +1,11 @@
-import type { ReactNode } from "react"
+import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BackButton } from "./icons.tsx"
 import { type Look, looks } from "./theme.ts"
+
+/** What every screen inside shows at the top right, next to the way back. */
+export const ScreenCorner = createContext<ReactNode>(null)
 
 /**
  * One step on its own screen: content at the top and in the middle, the way
@@ -23,6 +26,7 @@ export function Screen({
   children: ReactNode
 }) {
   const insets = useSafeAreaInsets()
+  const corner = useContext(ScreenCorner)
   return (
     <View style={{ flex: 1, backgroundColor: background }}>
       {behind}
@@ -38,12 +42,17 @@ export function Screen({
             width: "100%",
             maxWidth: 480,
             alignSelf: "center",
-            paddingTop: insets.top + (onBack ? 8 : 24),
+            paddingTop: insets.top + (onBack || corner ? 8 : 24),
             paddingBottom: Math.max(insets.bottom + 8, 28),
             paddingHorizontal: 26,
           }}
         >
-          {onBack && <BackButton label="Back" on={on} onPress={onBack} />}
+          {(onBack || corner) && (
+            <View style={{ flexDirection: "row", minHeight: 44 }}>
+              {onBack && <BackButton label="Back" on={on} onPress={onBack} />}
+              <View style={{ marginLeft: "auto", marginRight: -8 }}>{corner}</View>
+            </View>
+          )}
           <View style={{ flex: 1, justifyContent: "space-between", gap: 24, marginTop: 8 }}>
             {children}
           </View>
