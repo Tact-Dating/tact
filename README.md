@@ -130,6 +130,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
+  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
 - **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
   bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
@@ -166,6 +168,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
+- **Migrations** have to be merged in the order of their numbers. Alchemy refuses to deploy one that sorts before
+  another that is applied already. Whoever is merged later takes the next free number first. CI compares with
+  main (`scripts/check-migrations.sh`), but only when it runs, so look again right before merging.
 - **Data location:** the database and the chats are set to stay in the EU, by the same region setting.
 - **Message limits:** the length of a message and how many a person can send, in one chat and in all
   of them, are set in `packages/api/src/chat.ts`. The server enforces them.

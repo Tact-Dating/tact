@@ -25,6 +25,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: New migrations come after those in main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          sh scripts/check-migrations.sh FETCH_HEAD
       - run: pnpm check
       - name: Bundle the app and look for test users in it
         run: pnpm check:release

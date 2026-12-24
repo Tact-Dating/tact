@@ -1,4 +1,6 @@
 import {
+  type Caption,
+  Captions,
   MAX_PHOTO_BYTES,
   MAX_PHOTOS,
   MAX_VIDEO_BYTES,
@@ -40,7 +42,8 @@ const decodeOwned = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState, user_id: UserId })),
 )
 const VideoRow = Schema.Struct({
-  ...Struct.omit(Video.fields, ["path"]),
+  ...Struct.omit(Video.fields, ["path", "captions"]),
+  captions: Schema.NullOr(Schema.fromJsonString(Captions)),
   user_id: UserId,
   length: Schema.Int,
 })
@@ -73,6 +76,11 @@ export class Photos extends Context.Service<
       topic: VideoTopic,
       mp4: Uint8Array,
     ) => Effect.Effect<Video, PhotoNotAdded>
+    readonly caption: (
+      owner: UserId,
+      id: PhotoId,
+      captions: ReadonlyArray<Caption>,
+    ) => Effect.Effect<void>
     readonly remove: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     readonly makeMain: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** Those that are not in the list come after it, in the order they had. */
@@ -124,9 +132,13 @@ export class Photos extends Context.Service<
       const withPath = (photo: Pick<Photo, "id" | "state">, viewer: Viewer) =>
         Effect.map(pathTo("photos", photo.id, viewer), (path): Photo => ({ ...photo, path }))
       const videoOf = (
-        { user_id: _, length: __, ...video }: typeof VideoRow.Type,
+        { user_id: _, length: __, captions, ...video }: typeof VideoRow.Type,
         viewer: Viewer,
-      ) => Effect.map(pathTo("videos", video.id, viewer), (path): Video => ({ ...video, path }))
+      ) =>
+        Effect.map(
+          pathTo("videos", video.id, viewer),
+          (path): Video => ({ ...video, captions: captions ?? [], path }),
+        )
 
       const listFor = Effect.fn("Photos.listFor")(function* (owner: UserId, viewer: Viewer) {
         const rows = yield* sql`
@@ -359,6 +371,11 @@ export class Photos extends Context.Service<
             UPDATE photos SET place = ordered.at FROM ordered WHERE ordered.id = photos.id`.pipe(
             Effect.orDie,
           )
+        }),
+        caption: Effect.fn("Photos.caption")(function* (owner, id, captions) {
+          yield* sql`
+            UPDATE photos SET captions = ${JSON.stringify(captions)}
+            WHERE ${isMine(owner, id)} AND kind = 'video'`.pipe(Effect.orDie)
         }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`

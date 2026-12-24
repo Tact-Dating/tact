@@ -23,6 +23,7 @@ import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import { Square } from "./square.ts"
+import { Captions } from "./video.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -85,6 +86,11 @@ class ProfileRpcs extends RpcGroup.make(
   /** The first one is the main one. Photos that are not in the list come after it. */
   Rpc.make("OrderPhotos", {
     payload: { ids: Schema.Array(PhotoId).check(Schema.isMaxLength(MAX_PHOTOS)) },
+    success: MyProfile,
+  }),
+  /** What people read while they watch the video. An empty list takes the captions away. */
+  Rpc.make("CaptionVideo", {
+    payload: { id: PhotoId, captions: Captions },
     success: MyProfile,
   }),
   /** Asks for a person to look at a photo that was refused. */
