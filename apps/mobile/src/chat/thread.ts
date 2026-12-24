@@ -162,6 +162,13 @@ export const isLastCall = (thread: Thread, now: number) => {
   return theirs && leaving === null && status.endsAt - now <= LAST_CALL
 }
 
+/** Why nobody or only the other person can write now. Null when this person can. */
+export const silence = ({ status, me }: Pick<Thread, "status" | "me">) => {
+  if (status === null) return null
+  if (status.paused) return "paused"
+  return status.waitsFor !== null && status.waitsFor !== me ? "waiting" : null
+}
+
 export type Keeping = "nobody" | "me" | "them" | "both"
 
 export const keeping = ({ status, me }: Pick<Thread, "status" | "me">): Keeping => {

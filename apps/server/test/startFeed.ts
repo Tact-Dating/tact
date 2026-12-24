@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
 import { testJpeg } from "./testJpeg.ts"
 
-/** Marek, and a way for others to join him. */
+/** Marek, and a way to add others who are ready to be seen. */
 export const startFeed = Effect.gen(function* () {
   const all = yield* startAccounts()
   const { accounts, phoneProof, photos, profiles, feeds, signInWith } = all

@@ -92,6 +92,41 @@ describe("blocking", () => {
     }),
   )
 
+  it.effect("lets no diamond through, and doesn't take it", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, likes, marek, opened, purse, seenIn } = yield* start
+      for (const { id } of [ania, marek]) {
+        yield* seenIn(id)
+        yield* purse.buy(id, { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds5" })
+      }
+      yield* blocks.add(marek.id, ania.id)
+      const note = { id: MessageId.make(crypto.randomUUID()), text: "hello?" }
+      for (const [from, to] of [
+        [ania, marek],
+        [marek, ania],
+      ] as const) {
+        const refused = yield* Effect.flip(likes.sendNote(from, to.id, note))
+        assert.strictEqual(refused.reason, "notPossible")
+        assert.strictEqual((yield* purse.look(from.id)).balance, 5)
+      }
+      assert.strictEqual(opened.size, 0)
+    }),
+  )
+
+  it.effect("shows no hidden photo to someone whose note was never answered", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, directory, feeds, marek, now, seenIn } = yield* start
+      yield* seenIn(marek.id)
+      yield* feeds.setSeenBy(ania.id, "withoutPhotos")
+      const note = { id: MessageId.make(crypto.randomUUID()), from: marek.id, text: "hello?" }
+      const chat = { id: newChatId(), people: [ania, marek], note } as const
+      yield* directory.add(chat, yield* now, (yield* now) + 1000)
+      yield* blocks.add(marek.id, ania.id)
+      const [first] = yield* blocks.list(marek.id)
+      assert.deepInclude(first, { id: ania.id, name: null, photo: null })
+    }),
+  )
+
   it.effect("ends the chat for both, also when it could not be reached at the time", () =>
     Effect.gen(function* () {
       const { ania, blocks, directory, marek, openChat, toldAbout } = yield* start

@@ -16,7 +16,7 @@ import {
 import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
-import { ChatDirectory, type Standing } from "../src/chat/ChatDirectory.ts"
+import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDirectory.ts"
 import {
   AllChats,
   CHAT_LIFETIME,
@@ -44,6 +44,7 @@ const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
 const migration = ["0001_chats.sql", "0012_goodbyes.sql", "0013_blocks_and_reports.sql"]
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
+  .concat("ALTER TABLE chats ADD COLUMN note_from TEXT")
   .join("\n")
 
 const directoryLayer = ChatDirectory.layer.pipe(
@@ -61,7 +62,7 @@ const directoryLayer = ChatDirectory.layer.pipe(
 )
 
 /** A chat in memory. Its alarm runs on the test clock, so tests can skip hours. */
-const startChat = Effect.gen(function* () {
+const startWith = Effect.fnUntraced(function* (chat: NewChat) {
   const directory = Context.get(yield* Layer.build(directoryLayer), ChatDirectory)
   const storage = yield* Layer.build(SqliteClient.layer({ filename: ":memory:" }))
   const sql = Context.get(storage, SqlClient.SqlClient)
@@ -117,6 +118,7 @@ const startChat = Effect.gen(function* () {
         "clip_parts",
         "reads",
         "goodbye",
+        "note",
         "told",
       ])
         yield* sql.unsafe(`DROP TABLE ${table}`)
@@ -193,6 +195,7 @@ const startChat = Effect.gen(function* () {
     storedTables,
   }
 })
+const startChat = startWith(chat)
 
 describe("a chat", () => {
   it.effect("shows both people the same messages in order", () =>
@@ -330,14 +333,24 @@ describe("a chat", () => {
   )
 })
 
+const clip = (kind: NewChatClip["kind"] = "voice", length = 3): NewChatClip => ({
+  id: MessageId.make(crypto.randomUUID()),
+  kind,
+  state: "shown",
+  seconds: 7,
+  bars: kind === "voice" ? "0384" : "",
+  bytes: Uint8Array.from({ length }, (_, at) => at % 251),
+})
+
+const photo = (n = 1) => ({
+  id: MessageId.make(crypto.randomUUID()),
+  jpeg: Uint8Array.of(1, 2, n),
+  width: 1200,
+  height: 1600,
+  state: "shown" as const,
+})
+
 describe("a photo in a chat", () => {
-  const photo = (n = 1) => ({
-    id: MessageId.make(crypto.randomUUID()),
-    jpeg: Uint8Array.of(1, 2, n),
-    width: 1200,
-    height: 1600,
-    state: "shown" as const,
-  })
   /** What the address of the last photo leads to. */
   const openLast = Effect.fnUntraced(function* (room: ChatRoom["Service"]) {
     const event = yield* room.enter(marek.id)
@@ -435,14 +448,6 @@ describe("a photo in a chat", () => {
 })
 
 describe("a voice message or a round video", () => {
-  const clip = (kind: NewChatClip["kind"] = "voice", length = 3): NewChatClip => ({
-    id: MessageId.make(crypto.randomUUID()),
-    kind,
-    state: "shown",
-    seconds: 7,
-    bars: kind === "voice" ? "0384" : "",
-    bytes: Uint8Array.from({ length }, (_, at) => at % 251),
-  })
   const keyIn = (message: Message | undefined) =>
     new URL(message?.clip?.path ?? "", "http://tact").searchParams.get("key") ?? ""
   const last = Effect.fnUntraced(function* (room: ChatRoom["Service"]) {
@@ -597,7 +602,7 @@ describe("after 24 hours", () => {
       yield* room.handle(marek.id, keep(true))
       assert.deepStrictEqual((yield* Ref.get(events)).at(-1), {
         _tag: "StatusChanged",
-        status: { endsAt: null, keptBy: [ania.id, marek.id], paused: false },
+        status: { endsAt: null, keptBy: [ania.id, marek.id], paused: false, waitsFor: null },
       })
       yield* room.handle(ania.id, keep(false))
 
@@ -629,7 +634,8 @@ describe("when one of the two can't chat", () => {
       yield* Ref.set(standing, "paused")
       yield* room.lookAgain
       yield* room.lookAgain
-      const paused = { endsAt: Duration.toMillis(CHAT_LIFETIME), keptBy: [], paused: true }
+      const endsAt = Duration.toMillis(CHAT_LIFETIME)
+      const paused = { endsAt, keptBy: [], paused: true, waitsFor: null }
       assert.deepStrictEqual((yield* Ref.get(events)).slice(1), [
         { _tag: "StatusChanged", status: paused },
       ])
@@ -764,7 +770,7 @@ describe("an inbox", () => {
   it.effect("works for chats from before there were inboxes", () =>
     Effect.gen(function* () {
       const { sql, directory } = yield* startChat
-      for (const table of ["photos", "clips", "clip_parts", "reads", "goodbye", "told"])
+      for (const table of ["photos", "clips", "clip_parts", "reads", "goodbye", "note", "told"])
         yield* sql.unsafe(`DROP TABLE ${table}`)
       const inboxes = new Map<UserId, ChatNews>()
       const nothing = () => Effect.void
@@ -846,6 +852,69 @@ describe("a goodbye", () => {
       assert.strictEqual(yield* storedTables, 0)
       assert.strictEqual(inboxes.size, 0)
       assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a note with a diamond", () => {
+  const id = MessageId.make("6f7a3c1e-58c8-4f0e-8a5b-2f6f0a3a7c12")
+  const noted = { ...chat, note: { id, from: ania.id, text: "which class is it?" } }
+  const statusFor = (room: ChatRoom["Service"], userId: UserId) =>
+    Effect.map(room.enter(userId), (event) => (event._tag === "Opened" ? event.status : null))
+
+  it.effect("is the first message, and its sender waits for the answer", () =>
+    Effect.gen(function* () {
+      const { room, directory, events, inboxes, messagesFor } = yield* startWith(noted)
+      const isUnanswered = (userId: UserId) =>
+        Effect.map(directory.listFor(userId), ([listed]) => listed?.unanswered)
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["which class is it?"])
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1, isNew: true, yourTurn: true })
+      assert.deepInclude(inboxes.get(ania.id), { unread: 0, yourTurn: false })
+      assert.isTrue(yield* isUnanswered(ania.id))
+      assert.isFalse(yield* isUnanswered(marek.id))
+
+      yield* room.handle(ania.id, say("hello??"))
+      yield* room.open(noted)
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["which class is it?"])
+      assert.deepInclude(yield* statusFor(room, ania.id), { waitsFor: marek.id })
+
+      yield* Ref.set(events, [])
+      yield* room.handle(marek.id, say("salsa"))
+      assert.sameMembers(
+        (yield* Ref.get(events)).map(({ _tag }) => _tag),
+        ["StatusChanged", "MessageAdded"],
+      )
+      assert.deepInclude(yield* statusFor(room, ania.id), { waitsFor: null })
+      assert.isFalse(yield* isUnanswered(ania.id))
+      yield* room.handle(ania.id, say("teach me"))
+      assert.lengthOf(yield* messagesFor(marek.id), 3)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("holds back photos and clips of its sender too, and each of them is an answer", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startWith(noted)
+      const refused = yield* Effect.flip(room.addPhoto(ania.id, photo()))
+      assert.strictEqual(refused._tag, "ChatPaused")
+      const unheard = yield* Effect.flip(room.addClip(ania.id, clip()))
+      assert.strictEqual(unheard._tag, "ChatPaused")
+      yield* room.addPhoto(marek.id, photo())
+      assert.deepInclude(yield* statusFor(room, ania.id), { waitsFor: null })
+      yield* room.addPhoto(ania.id, photo())
+
+      const other = yield* startWith(noted)
+      yield* other.room.addClip(marek.id, clip())
+      yield* other.room.addClip(ania.id, clip("circle"))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("disappears after a day like any other chat", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, storedTables } = yield* startWith(noted)
+      yield* TestClock.adjust("24 hours")
+      yield* Effect.flip(room.enter(marek.id))
+      assert.strictEqual(inboxes.size, 0)
+      assert.strictEqual(yield* storedTables, 0)
     }).pipe(Effect.scoped),
   )
 })

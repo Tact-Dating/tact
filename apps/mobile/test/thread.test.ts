@@ -27,7 +27,7 @@ const message = (seq: number, from = them) => ({
   clip: null,
   sentAt: seq,
 })
-const status = { endsAt: 1000, keptBy: [], paused: false }
+const status = { endsAt: 1000, keptBy: [], paused: false, waitsFor: null }
 const opened = (...messages: Array<ReturnType<typeof message>>) =>
   ({ _tag: "Opened", me, peer: { id: them, name: "Marek" }, status, messages }) as const
 

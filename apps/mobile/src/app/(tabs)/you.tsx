@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
 import { Image, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { profileAtom } from "../../api.ts"
+import { diamondsAtom, profileAtom } from "../../api.ts"
 import { SERVER_URL } from "../../server.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
@@ -65,6 +65,7 @@ function Profile({ me, profile }: { me: Me; profile: MyProfile }) {
   const texts = useTexts()
   const router = useRouter()
   const { details, photos, age } = profile
+  const diamonds = useAtomValue(diamondsAtom)
   const main = photos[0]
   const about = [
     me.name,
@@ -112,6 +113,15 @@ function Profile({ me, profile }: { me: Me; profile: MyProfile }) {
       <View style={{ flex: 1, minHeight: 24 }} />
       <Unseen me={me} profile={profile} />
       <Row title={texts.you.edit} onPress={() => router.push("/edit")} />
+      <Row
+        title={texts.diamonds.title}
+        end={
+          AsyncResult.isSuccess(diamonds) && (
+            <Text color={colors.soft}>{texts.diamonds.left(diamonds.value.balance)}</Text>
+          )
+        }
+        onPress={() => router.push("/diamonds")}
+      />
     </>
   )
 }

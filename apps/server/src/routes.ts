@@ -26,6 +26,7 @@ import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
@@ -57,6 +58,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const purse = yield* Purse
     const blocks = yield* Blocks
     const reports = yield* Reports
 
@@ -129,9 +131,13 @@ export const TactHandlers = TactRpcs.toLayer(
           const me = yield* CurrentUser
           yield* feeds.wasHere(me.id)
           const chats = yield* directory.listFor(me.id)
-          // They have met, so also those who hide their photos in the feed show them here.
-          const theirPhotos = yield* photos.listForAll(chats.map(({ peer }) => peer.id))
-          return chats.map((chat) => ({
+          // Those who hide their photos in the feed show them after a match, but not to
+          // someone who only sent them a note.
+          const unanswered = chats.filter((chat) => chat.unanswered)
+          const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
+          const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
+          const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
+          return chats.map(({ unanswered: _, ...chat }) => ({
             ...chat,
             photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
           }))
@@ -152,6 +158,14 @@ export const TactHandlers = TactRpcs.toLayer(
           const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
           return { match: { ...match, photo } }
         }),
+      SendNote: ({ id, to, text }) =>
+        Effect.gen(function* () {
+          return { chatId: yield* likes.sendNote(yield* CurrentUser, to, { id, text }) }
+        }),
+
+      GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
+      BuyDiamonds: ({ purchase }) =>
+        Effect.flatMap(CurrentUser, (me) => purse.buy(me.id, purchase)),
 
       ListBlocked: () => Effect.flatMap(CurrentUser, (me) => blocks.list(me.id)),
       Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
@@ -267,13 +281,14 @@ export const CLEAN_UP_AT = "17 * * * *"
 
 /** Deletes on time what the privacy policy says we delete later. */
 export const cleanUpEveryHour = <E, R>(
-  services: Layer.Layer<Accounts | ChatsOf | Photos | Feeds, E, R>,
+  services: Layer.Layer<Accounts | ChatsOf | Photos | Purse | Feeds, E, R>,
 ) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
     Effect.gen(function* () {
       yield* (yield* Accounts).cleanUp
       yield* (yield* ChatsOf).endLeftBehind
       yield* (yield* Photos).deleteFiles("everyone")
+      yield* (yield* Purse).cleanUp
       yield* (yield* Feeds).cleanUp
     }).pipe(
       Effect.provide(services),

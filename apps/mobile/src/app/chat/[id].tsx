@@ -15,7 +15,7 @@ import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
@@ -85,6 +85,7 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
@@ -130,13 +131,13 @@ function Chat({ id }: { id: ChatId }) {
             }}
           />
         )}
-        {thread.status?.paused ? (
+        {quiet !== null ? (
           <Text
             color={colors.soft}
             accessibilityLiveRegion="polite"
             style={{ textAlign: "center", paddingVertical: 14 }}
           >
-            {texts.chat.paused}
+            {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
@@ -151,7 +152,7 @@ function Chat({ id }: { id: ChatId }) {
               recorder.begin(kind, free)
             },
           }}
-          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
+          blocked={thread.limitedUntil !== null || quiet !== null}
           onSend={(text) => live && Effect.runFork(live.send(text))}
           onPhoto={() => setTaking(true)}
         />

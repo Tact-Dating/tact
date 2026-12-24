@@ -25,6 +25,7 @@ import {
   type PendingMessage,
   pendingTexts,
   receive,
+  silence,
   type Thread,
   withoutWords,
   write,
@@ -95,8 +96,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
 
     const sendPending = Effect.gen(function* () {
       const now = yield* SubscriptionRef.get(thread)
-      const { leaving, status } = now
-      if (!status?.paused) yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
+      if (silence(now) === null) {
+        yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
+      }
+      const { leaving } = now
       if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
     })
 
@@ -124,7 +127,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
           }
           if (event._tag === "SaidGoodbye") yield* connected
           if (options.isVisible()) yield* confirmSeen(event)
-          if (event._tag === "StatusChanged" && before.status?.paused) yield* sendPending
+          if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
           if (event._tag === "SendRefused" && before.limitedUntil === null) {
             yield* Effect.sleep(event.retryAfter).pipe(
@@ -145,7 +148,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const unanswered = SubscriptionRef.get(thread).pipe(
       Effect.map((now) => {
         if (now.leaving !== null) return now.leaving
-        const waits = now.limitedUntil !== null || now.status?.paused
+        const waits = now.limitedUntil !== null || silence(now) !== null
         return waits ? undefined : pendingTexts(now)[0]?.id
       }),
     )
@@ -213,8 +216,9 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     thread,
     send: Effect.fnUntraced(function* (text) {
       const message = { id: MessageId.make(options.newId()), text, file: null, trouble: null }
-      yield* SubscriptionRef.update(thread, (now) => write(now, message))
-      yield* whenOpen(sendOf(message))
+      const now = yield* SubscriptionRef.updateAndGet(thread, (now) => write(now, message))
+      // It goes out when this person can write again.
+      if (silence(now) === null) yield* whenOpen(sendOf(message))
     }),
     sendFile: Effect.fnUntraced(function* (file) {
       const id = MessageId.make(options.newId())

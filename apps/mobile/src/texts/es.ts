@@ -316,6 +316,26 @@ export const es: Texts = {
     toFirst: "Volver a la primera persona",
     changeFilters: "Cambiar los filtros",
   },
+  diamonds: {
+    title: "Diamantes",
+    left: (n) => `${n}, comprar más`,
+    open: "Enviar un diamante",
+    noteTitle: "Directo a su\u00a0chat",
+    noteText:
+      "Sin esperar a gustaros. Tu mensaje llega ya. Podrás escribir otra vez cuando te responda.",
+    note: "Tu mensaje",
+    send: "Enviar",
+    buyMore: "Comprar diamantes",
+    notNow: "Ahora no",
+    notPossible: "Ahora no puedes escribir a esta persona. Conservas tu diamante.",
+    notSent: "Puede que no se haya enviado. Prueba otra vez, no te costará otro diamante.",
+    shopTitle: "Sin esperas",
+    shopText: "Con un diamante, tu mensaje llega directo al chat.",
+    pack: (n) => `${n} ${oneOrMore(n, "diamante", "diamantes")}`,
+    buy: "Comprar",
+    testPrices: "Precios de prueba. No se cobra nada.",
+    closed: "Todavía no se pueden comprar diamantes.",
+  },
   match: {
     title: "También le gustas",
     text: (name) => `Se llama ${name}. Tenéis 24 horas para hablar, luego el chat desaparece.`,
@@ -367,7 +387,7 @@ export const es: Texts = {
     first: "Te damos la bienvenida. Así funcionan los chats.",
     welcome: (name) => `Te damos la bienvenida a Tact, ${name}.`,
     howChats:
-      "Un chat se abre cuando os gustáis. Dura 24 horas, salvo que ambas partes lo conservéis.",
+      "Un chat se abre cuando os gustáis o cuando envías un diamante. Dura 24 horas, salvo que ambas partes lo conservéis.",
     howGoodbye:
       "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando.",
     faceCheck:
@@ -448,6 +468,7 @@ export const es: Texts = {
     message: "Mensaje",
     send: "Enviar",
     paused: "Este chat está en pausa. Ahora no puedes escribir.",
+    waits: (name) => `Podrás volver a escribir cuando ${name} responda.`,
   },
   chatPhoto: {
     take: "Hacer una foto",
@@ -599,6 +620,7 @@ export const es: Texts = {
     short: "Tu perfil y tus chats se borran para siempre.",
     question: "¿Eliminar tu cuenta?",
     text: "Tu perfil y tus chats se borran para siempre, también para las personas con las que chateas. No podrás abrir otra cuenta con el mismo acceso durante 30 días.",
+    diamonds: "También se pierden los diamantes que te queden.",
     apple:
       "Para quitar Tact también de tu cuenta de Apple, busca «Iniciar sesión con Apple» en los ajustes de Apple.",
     keep: "Conservar mi cuenta",

@@ -44,7 +44,7 @@ const opened: ChatEvent = {
   _tag: "Opened",
   me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
-  status: { endsAt: 1000, keptBy: [], paused: false },
+  status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null },
   messages: [],
 }
 
@@ -153,7 +153,7 @@ it.effect("holds a message back while the chat is paused", () =>
   Effect.gen(function* () {
     const { live, sockets, open } = yield* start
     const socket = yield* open
-    const status = { endsAt: 1000, keptBy: [], paused: true }
+    const status = { endsAt: 1000, keptBy: [], paused: true, waitsFor: null }
     yield* live.send("Hi")
     socket.deliver({ _tag: "StatusChanged", status })
     yield* TestClock.adjust("1 hour")
@@ -238,6 +238,28 @@ it.effect("shows a goodbye also after the chat is gone", () =>
       goodbye: "noMatch",
     })
     assert.strictEqual(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("sends nothing after a note until the other person answered", () =>
+  Effect.gen(function* () {
+    const { live, open } = yield* start
+    const socket = yield* open
+    const sent = socket.commands.length
+    const status = {
+      endsAt: 1000,
+      keptBy: [],
+      paused: false,
+      waitsFor: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
+    }
+    socket.deliver({ _tag: "StatusChanged", status })
+    yield* settle
+    yield* live.send("Hi again")
+    yield* TestClock.adjust("1 minute")
+    assert.strictEqual(socket.commands.length, sent)
+    socket.deliver({ _tag: "StatusChanged", status: { ...status, waitsFor: null } })
+    yield* settle
+    assert.strictEqual(socket.commands.length, sent + 1)
   }).pipe(Effect.scoped),
 )
 

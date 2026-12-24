@@ -77,7 +77,7 @@ export class TooManyMessages extends Schema.TaggedError<TooManyMessages>()("TooM
   retryAfter: Schema.Int,
 }) {}
 
-/** One of the two can't chat right now, so nothing is added. */
+/** One of the two can't chat right now, or a note is not answered yet, so nothing is added. */
 export class ChatPaused extends Schema.TaggedError<ChatPaused>()("ChatPaused", {}) {}
 
 /** This person sent as many photos or clips here as are allowed within a day. */
@@ -114,6 +114,9 @@ const ChatRow = Schema.Struct({
   left_by: Schema.NullOr(UserId),
   line: Schema.NullOr(GoodbyeLine),
   left_at: Schema.NullOr(Schema.Int),
+  /** Set when someone opened the chat with a diamond. */
+  note_from: Schema.NullOr(UserId),
+  answered: Schema.NullOr(Schema.BooleanFromBit),
 })
 type ChatRow = typeof ChatRow.Type
 
@@ -152,6 +155,18 @@ const decodeTold = Schema.decodeUnknownEffect(
 
 /** Stands for the chat list among those who are told about changes. */
 const CHAT_LIST = "list"
+/** The same, for the answer to a note. */
+const CHAT_LIST_ANSWER = "answer"
+
+/** Whose answer a note is waiting for. */
+const waitsFor = ({ people, note_from: from, answered }: ChatRow) =>
+  from === null || answered ? null : (people.find(({ id }) => id !== from)?.id ?? null)
+
+/** Whether this person can add something. Everything that goes into a chat asks this. */
+const canAdd = (chat: ChatRow, userId: UserId) => {
+  const expected = waitsFor(chat)
+  return !chat.paused && (expected === null || expected === userId)
+}
 
 const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 
@@ -260,6 +275,8 @@ export class ChatRoom extends Context.Service<
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS note (
+            note_from TEXT PRIMARY KEY, answered INTEGER NOT NULL DEFAULT 0)`
           // What each inbox and the chat list heard last, to tell them only what changed.
           yield* sql`CREATE TABLE IF NOT EXISTS told (
             who TEXT PRIMARY KEY, news TEXT NOT NULL, number INTEGER NOT NULL)`
@@ -275,8 +292,8 @@ export class ChatRoom extends Context.Service<
           if (!hasAllTables) yield* createTables
           hasAllTables = true
           const [chat] = yield* sql`
-            SELECT id, people, ends_at, paused, left_by, line, left_at
-            FROM chat LEFT JOIN goodbye`.pipe(Effect.flatMap(decodeChats))
+            SELECT id, people, ends_at, paused, left_by, line, left_at, note_from, answered
+            FROM chat LEFT JOIN goodbye LEFT JOIN note`.pipe(Effect.flatMap(decodeChats))
           return Option.fromUndefinedOr(chat)
         }).pipe(Effect.orDie)
 
@@ -305,8 +322,19 @@ export class ChatRoom extends Context.Service<
           const endsAt = now + LIFETIME_MS
           yield* host.setAlarm(endsAt)
           yield* createTables.pipe(Effect.orDie)
-          yield* sql`INSERT INTO chat (id, people, ends_at)
-            VALUES (${chat.id}, ${JSON.stringify(chat.people)}, ${endsAt})`.pipe(Effect.orDie)
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                yield* sql`INSERT INTO chat (id, people, ends_at)
+                  VALUES (${chat.id}, ${JSON.stringify(chat.people)}, ${endsAt})`
+                if (chat.note === undefined) return
+                const { id, from, text } = chat.note
+                yield* sql`INSERT INTO note (note_from) VALUES (${from})`
+                yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+                  VALUES (${id}, ${from}, 1, ${text}, ${now})`
+              }),
+            )
+            .pipe(Effect.orDie)
           yield* directory.add(chat, now, endsAt)
           yield* tellAll
           return { endsAt }
@@ -319,18 +347,19 @@ export class ChatRoom extends Context.Service<
           return { _tag: "SaidGoodbye", peer, line: chat.line } as const
         }
 
-        const statusOf = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
+        const statusOf = (chat: ChatRow) =>
           keptBy.pipe(
             Effect.map(
               (people): ChatStatus => ({
                 endsAt: chat.ends_at,
                 keptBy: people,
                 paused: chat.paused,
+                waitsFor: waitsFor(chat),
               }),
             ),
             Effect.orDie,
           )
-        const announce = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
+        const announce = (chat: ChatRow) =>
           Effect.flatMap(statusOf(chat), (status) =>
             host.broadcast({ _tag: "StatusChanged", status }),
           )
@@ -492,6 +521,13 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        /** After the other person added something, whoever sent the note can write again. */
+        const noteAnswered = Effect.fnUntraced(function* (chat: ChatRow) {
+          if (waitsFor(chat) === null) return
+          yield* sql`UPDATE note SET answered = 1`.pipe(Effect.orDie)
+          yield* announce({ ...chat, answered: true })
+        })
+
         const send = Effect.fn("ChatRoom.send")(function* (
           userId: UserId,
           command: Extract<ChatCommand, { _tag: "Send" }>,
@@ -500,8 +536,9 @@ export class ChatRoom extends Context.Service<
           const goodbye = goodbyeIn(chat)
           if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           // The phone keeps the message and sends it again when the chat goes on.
-          if (chat.paused) return yield* announce(chat)
+          if (!canAdd(chat, userId)) return yield* announce(chat)
           yield* store(userId, command.id, command.text)
+          yield* noteAnswered(chat)
           yield* announceMessage(chat.id, command.id)
         })
 
@@ -509,9 +546,10 @@ export class ChatRoom extends Context.Service<
           const { id } = "photo" in file ? file.photo : file.clip
           const chat = yield* chatFor(userId)
           if (goodbyeIn(chat) !== undefined) return yield* new ChatNotFound()
-          if (chat.paused) return yield* new ChatPaused()
+          if (!canAdd(chat, userId)) return yield* new ChatPaused()
           yield* checkFilesToday(userId, file)
           yield* store(userId, id, "", file)
+          yield* noteAnswered(chat)
           yield* announceMessage(chat.id, id)
         })
 
@@ -696,6 +734,9 @@ export class ChatRoom extends Context.Service<
             yield* tellIfNew(CHAT_LIST, "left", () => directory.leave(chat.id, leftBy, endsAt))
           } else if (endsAt === null) {
             yield* tellIfNew(CHAT_LIST, "kept", () => directory.keep(chat.id))
+          }
+          if (chat.answered) {
+            yield* tellIfNew(CHAT_LIST_ANSWER, true, () => directory.answer(chat.id))
           }
           for (const { id } of chat.people) {
             const news = yield* newsFor(chat, id)

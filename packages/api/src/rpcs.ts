@@ -14,10 +14,11 @@ import {
 } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
-import { ChatSummary } from "./chat.ts"
+import { ChatSummary, MessageId, MessageText } from "./chat.ts"
+import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
-import { UserId } from "./ids.ts"
+import { ChatId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
@@ -50,6 +51,7 @@ class AccountRpcs extends RpcGroup.make(
   /** Works at any time after signing in, and again when a moderator asks for it. */
   Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
   Rpc.make("SignOut"),
+  Rpc.make("GetDiamonds", { success: Diamonds }),
 
   /** Hides the profile and stops the feed and chats, until they agree again. */
   Rpc.make("WithdrawConsent", { success: Me }),
@@ -110,7 +112,24 @@ class FeedRpcs extends RpcGroup.make(
 
 class LikeRpcs extends RpcGroup.make(
   Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+  /**
+   * Spends a diamond and opens a chat that starts with the note. Sent again with the
+   * same id, it costs nothing more.
+   */
+  Rpc.make("SendNote", {
+    payload: { id: MessageId, to: UserId, text: MessageText },
+    success: Schema.Struct({ chatId: ChatId }),
+    error: NoteRefused,
+  }),
 ).middleware(CheckedAuthentication) {}
+
+class DiamondRpcs extends RpcGroup.make(
+  Rpc.make("BuyDiamonds", {
+    payload: { purchase: Purchase },
+    success: Diamonds,
+    error: PurchaseRefused,
+  }),
+).middleware(Authentication) {}
 
 /** Leaving someone for good. These also work without a face check. */
 class SafetyRpcs extends RpcGroup.make(
@@ -128,4 +147,5 @@ export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ChatRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
+  .merge(DiamondRpcs)
   .merge(SafetyRpcs) {}

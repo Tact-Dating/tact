@@ -11,7 +11,7 @@ import {
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { bornBetween } from "../src/feed/bornBetween.ts"
-import { startFeed as start } from "./startFeed.ts"
+import { startFeed } from "./startFeed.ts"
 
 describe("the feed", () => {
   it("counts ages from birthdays", () => {
@@ -24,7 +24,7 @@ describe("the feed", () => {
 
   it.effect("shows only people who are ready, active and want to meet each other", () =>
     Effect.gen(function* () {
-      const { accounts, join, seenIn, feeds, marek } = yield* start
+      const { accounts, join, seenIn, feeds, marek } = yield* startFeed
       const ania = yield* join("woman", ["man", "woman"])
       yield* join("woman", ["woman"])
       yield* join("man", ["man"])
@@ -52,7 +52,7 @@ describe("the feed", () => {
 
   it.effect("stays the same for a day, and then brings people not seen yet", () =>
     Effect.gen(function* () {
-      const { feeds, seenIn, women, marek } = yield* start
+      const { feeds, seenIn, women, marek } = yield* startFeed
       const all = yield* women(FEED_SIZE + 3)
       const first = yield* seenIn(marek.id)
       assert.lengthOf(new Set(first), FEED_SIZE)
@@ -76,7 +76,7 @@ describe("the feed", () => {
 
   it.effect("follows the filters, and hides photos until a match", () =>
     Effect.gen(function* () {
-      const { feeds, join, seenIn, marek } = yield* start
+      const { feeds, join, seenIn, marek } = yield* startFeed
       const young = yield* join("woman", ["man"], { born: "2005-01-01" })
       const older = yield* join("woman", ["man"], { born: "1950-01-01" })
       const person = yield* join("non-binary", ["man"])
@@ -116,7 +116,7 @@ describe("distance", () => {
 
   it.effect("shows and filters by it, and never says where someone is", () =>
     Effect.gen(function* () {
-      const { feeds, join, seenIn, marek, sql } = yield* start
+      const { feeds, join, seenIn, marek, sql } = yield* startFeed
       const near = yield* join("woman", ["man"])
       const far = yield* join("woman", ["man"])
       const unknown = yield* join("woman", ["man"])
@@ -165,7 +165,7 @@ describe("distance", () => {
 describe("likes", () => {
   it.effect("a like stays secret, and two of them open one chat", () =>
     Effect.gen(function* () {
-      const { likes, opened, seenIn, women, marek, count } = yield* start
+      const { likes, opened, seenIn, women, marek, count } = yield* startFeed
       const all = yield* women(FEED_SIZE + 2)
       // The last one in the usual order, so that only the like can bring them forward.
       const usual = yield* seenIn(marek.id)
@@ -195,7 +195,7 @@ describe("likes", () => {
 
   it.effect("liking everyone brings no more people on the same day", () =>
     Effect.gen(function* () {
-      const { likes, seenIn, women, marek } = yield* start
+      const { likes, seenIn, women, marek } = yield* startFeed
       yield* women(FEED_SIZE + 2)
       for (const id of yield* seenIn(marek.id)) yield* likes.like(marek, id)
       assert.deepStrictEqual(yield* seenIn(marek.id), [])
@@ -206,7 +206,7 @@ describe("likes", () => {
 
   it.effect("nobody likes others while hidden or without a photo", () =>
     Effect.gen(function* () {
-      const { accounts, feeds, join, likes, seenIn, marek, count } = yield* start
+      const { accounts, feeds, join, likes, seenIn, marek, count } = yield* startFeed
       const ania = yield* join("woman", ["man"])
       yield* seenIn(ania.id)
       yield* seenIn(marek.id)
@@ -233,7 +233,7 @@ describe("likes", () => {
 
   it.effect("forgets likes and matches after a while", () =>
     Effect.gen(function* () {
-      const { feeds, join, likes, seenIn, marek, count } = yield* start
+      const { feeds, join, likes, seenIn, marek, count } = yield* startFeed
       const ania = yield* join("woman", ["man"])
       yield* seenIn(marek.id)
       yield* seenIn(ania.id)
