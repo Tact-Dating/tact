@@ -28,7 +28,10 @@ const decodeCommand = Schema.decodeUnknownEffect(ChatCommandJson)
 /** The Durable Object that holds one chat. */
 export class TactChat extends Cloudflare.DurableObject<
   TactChat,
-  { readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }> }
+  {
+    readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
+    readonly lookAgain: () => Effect.Effect<void>
+  }
 >()("TactChat") {}
 
 export const tactChat = (lifetime: Duration.Duration) =>
@@ -88,6 +91,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
 
         return {
           open: room.open,
+          lookAgain: () => room.lookAgain,
           alarm: () => room.onAlarm,
 
           fetch: Effect.gen(function* () {

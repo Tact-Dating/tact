@@ -60,6 +60,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and chat id. The country (`PL`) is stored with each account and decides which rules apply.
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
+- **Deleting an account** removes it from the database in one step and ends its chats for both people.
+  Two things stay: its logins, scrambled, for 30 days so they can't open another account, and proof of
+  what the person agreed to, for 3 years. Anything new that is stored about a person has to go with
+  the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
+- **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
+  again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
+  about sex and who to meet are deleted. Whatever shows someone to others must leave out people whose
+  consent is withdrawn.
+- **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
+  time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as

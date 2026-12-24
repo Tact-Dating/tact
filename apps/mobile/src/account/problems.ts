@@ -21,7 +21,7 @@ export const accountProblem = ({ reason, retryAfter }: AccountError): string => 
       return "This way to sign in isn't working right now. Try another one."
     case "resting": {
       const days = Math.max(1, Math.ceil(wait / DAY))
-      return `This was disconnected from another account. It can be used again in ${days} ${days === 1 ? "day" : "days"}.`
+      return `This login was on another account until recently. It can be used again in ${days} ${days === 1 ? "day" : "days"}.`
     }
     case "taken":
       return "This login is on another account. If that account is yours, sign out here and sign in with it."

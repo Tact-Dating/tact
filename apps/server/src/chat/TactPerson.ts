@@ -7,7 +7,11 @@ import { CounterHost, MessageCounter } from "./MessageCounter.ts"
 /** The Durable Object of one person. It limits what they send in all chats together. */
 export class TactPerson extends Cloudflare.DurableObject<
   TactPerson,
-  { readonly countMessage: () => Effect.Effect<number> }
+  {
+    readonly countMessage: () => Effect.Effect<number>
+    /** Deletes everything stored here, for when the account is deleted. */
+    readonly forget: () => Effect.Effect<void>
+  }
 >()("TactPerson") {}
 
 export const tactPerson = TactPerson.make(
@@ -29,7 +33,11 @@ export const tactPerson = TactPerson.make(
         ),
       )
       const counter = Context.get(services, MessageCounter)
-      return { countMessage: () => counter.count, alarm: () => counter.onAlarm }
+      return {
+        countMessage: () => counter.count,
+        forget: () => host.wipe,
+        alarm: () => counter.onAlarm,
+      }
     })
   }),
 )

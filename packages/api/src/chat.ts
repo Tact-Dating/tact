@@ -47,6 +47,8 @@ export type Message = typeof Message.Type
 export const ChatStatus = Schema.Struct({
   endsAt: Schema.NullOr(Schema.Int),
   keptBy: Schema.Array(UserId),
+  /** One of the two can't chat right now. Nobody can write, and time goes on. */
+  paused: Schema.Boolean,
 })
 export type ChatStatus = typeof ChatStatus.Type
 

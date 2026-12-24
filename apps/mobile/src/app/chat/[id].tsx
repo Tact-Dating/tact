@@ -1,14 +1,16 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ChatId, MAX_MESSAGE_LENGTH } from "@tact/api"
+import { ChatId, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { useCallback, useState } from "react"
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { leavingTexts } from "../../account/leavingTexts.ts"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { sessionAtom } from "../../session.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -19,7 +21,9 @@ const isChatId = Schema.is(ChatId)
 
 export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  return isChatId(id) ? <Chat id={id} /> : <Redirect href="/" />
+  const session = useAtomValue(sessionAtom)
+  const canChat = session !== null && !hasWithdrawn(session.me)
+  return canChat && isChatId(id) ? <Chat id={id} /> : <Redirect href="/" />
 }
 
 function Chat({ id }: { id: ChatId }) {
@@ -70,10 +74,20 @@ function Chat({ id }: { id: ChatId }) {
       </View>
       <Messages thread={thread} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-        <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        {thread.status?.paused ? (
+          <Text
+            color={colors.soft}
+            accessibilityLiveRegion="polite"
+            style={{ textAlign: "center", paddingVertical: 14 }}
+          >
+            {leavingTexts.chatPaused}
+          </Text>
+        ) : (
+          <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        )}
         {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
-          blocked={thread.limitedUntil !== null}
+          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
           onSend={(text) => live && Effect.runFork(live.send(text))}
         />
       </View>

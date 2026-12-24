@@ -1,9 +1,13 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { Login } from "@tact/api"
+import { hasWithdrawn, type Login } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
+import { useState } from "react"
 import { Pressable } from "react-native"
 import { listLogins } from "../account/changes.ts"
+import { DeleteAccount } from "../account/DeleteAccount.tsx"
+import { leavingTexts } from "../account/leavingTexts.ts"
+import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
@@ -14,7 +18,10 @@ export default function Settings() {
   const router = useRouter()
   const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
   const signOut = useAtomSet(TactApi.mutation("SignOut"))
-  const setSession = useAtomSet(sessionAtom)
+  const session = useAtomValue(sessionAtom)
+  const leave = useLeave()
+  const [deleting, setDeleting] = useState(false)
+  const withdrawn = session !== null && hasWithdrawn(session.me)
   return (
     <SettingsScreen title="Settings">
       <Row
@@ -23,14 +30,23 @@ export default function Settings() {
         onPress={() => router.push("/logins")}
       />
       <Row
+        title={leavingTexts.consent.title}
+        value={withdrawn ? leavingTexts.consent.isWithdrawn : leavingTexts.consent.isGiven}
+        onPress={() => router.push("/consent")}
+      />
+      <Row
         title="Sign out"
         onPress={() => {
-          router.dismissAll()
           signOut({ payload: undefined })
-          // The router moves a moment later, and needs its screens until then.
-          setTimeout(() => setSession(null))
+          leave()
         }}
       />
+      <Row
+        title={leavingTexts.deleting.title}
+        value={leavingTexts.deleting.short}
+        onPress={() => setDeleting(true)}
+      />
+      {deleting && <DeleteAccount logins={logins} onClose={() => setDeleting(false)} />}
     </SettingsScreen>
   )
 }

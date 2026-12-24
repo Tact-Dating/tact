@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 import { UserId } from "./ids.ts"
 import { nameProblem } from "./name.ts"
 import { PhoneCode, PhoneNumber } from "./phone.ts"
@@ -74,12 +74,30 @@ export type Matching = typeof Matching.Type
 export const SignUpStep = Schema.Literals(["birthDate", "name", "matching"])
 export type SignUpStep = typeof SignUpStep.Type
 
+/**
+ * After withdrawing, the answers about sex and who to meet stay this long, so
+ * that people can change their mind. The privacy policy says so.
+ */
+export const WITHDRAWN_ANSWERS_STAY = Duration.days(30)
+
+/** When someone last agreed to MATCHING_CONSENT, and took it back. */
+export const ConsentTimes = Schema.Struct({
+  givenAt: Schema.Int,
+  withdrawnAt: Schema.NullOr(Schema.Int),
+})
+
 export const Me = Schema.Struct({
   id: UserId,
   name: Schema.NullOr(Schema.String),
   next: Schema.NullOr(SignUpStep),
+  /** Null before the first answer. */
+  consent: Schema.NullOr(ConsentTimes),
 })
 export type Me = typeof Me.Type
+
+/** They can only use the settings until they agree again. */
+export const hasWithdrawn = ({ consent }: Pick<Me, "consent">) =>
+  consent !== null && consent.withdrawnAt !== null
 
 export const SignedIn = Schema.Struct({ token: Schema.String, me: Me })
 export type SignedIn = typeof SignedIn.Type

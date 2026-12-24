@@ -5,6 +5,7 @@ import {
   Login,
   LoginKind,
   LoginProof,
+  MATCHING_CONSENT,
   Matching,
   Me,
   OwnProof,
@@ -36,6 +37,19 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
   Rpc.make("SignOut"),
+
+  /** Hides the profile and stops the feed and chats, until they agree again. */
+  Rpc.make("WithdrawConsent", { success: Me }),
+  /**
+   * Goes on where they left off. Once the answers are deleted it changes nothing,
+   * and `next` asks for them. SetMatching then takes the new consent too.
+   */
+  Rpc.make("AgreeAgain", {
+    payload: { consent: Schema.Literal(MATCHING_CONSENT.version) },
+    success: Me,
+  }),
+  /** Deletes the account for good. The app asks before, the server doesn't. */
+  Rpc.make("DeleteAccount"),
 
   Rpc.make("ListLogins", { success: Schema.Array(Login) }),
   /** Texts a code to the account's own number, to confirm a change. */

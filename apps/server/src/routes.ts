@@ -5,6 +5,7 @@ import {
   ChatId,
   CurrentAccount,
   CurrentUser,
+  hasWithdrawn,
   PROVIDER_RETURN_PATH,
   TactRpcs,
 } from "@tact/api"
@@ -16,7 +17,9 @@ import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
+import { ChatsOf } from "./chat/ChatsOf.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
+import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
@@ -35,6 +38,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const logins = yield* Logins
     const codes = yield* PhoneCodes
     const directory = yield* ChatDirectory
+    const chatsOf = yield* ChatsOf
     return {
       SendCode: ({ phone }, { headers }) => codes.send(phone, addressOf(headers)),
       SignIn: ({ proof }) => accounts.signIn(proof),
@@ -44,8 +48,25 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentAccount, ({ me }) => accounts.setBirthDate(me, birthDate)),
       SetName: ({ name }) => Effect.flatMap(CurrentAccount, ({ me }) => accounts.setName(me, name)),
       SetMatching: ({ matching }) =>
-        Effect.flatMap(CurrentAccount, ({ me }) => accounts.setMatching(me, matching)),
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.tap(accounts.setMatching(me, matching), () =>
+            hasWithdrawn(me) ? chatsOf.lookAgain(me.id) : Effect.void,
+          ),
+        ),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
+
+      WithdrawConsent: () =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.tap(accounts.withdrawConsent(me), () => chatsOf.lookAgain(me.id)),
+        ),
+      AgreeAgain: ({ consent }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.tap(accounts.agreeAgain(me, consent), () => chatsOf.lookAgain(me.id)),
+        ),
+      DeleteAccount: () =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.andThen(accounts.deleteAccount(me.id), chatsOf.leave(me.id)),
+        ),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
       SendOwnCode: (_, { headers }) =>
@@ -89,6 +110,7 @@ export const makeFetch = (options: {
 }) =>
   Effect.gen(function* () {
     const chats = yield* TactChat
+    const people = yield* TactPerson
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
 
@@ -106,10 +128,31 @@ export const makeFetch = (options: {
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
         return HttpServerResponse.empty({ status: 404 })
       }).pipe(
-        Effect.catchTag(["Unauthorized", "SignUpUnfinished"], () =>
+        Effect.catchTag(["Unauthorized", "SignUpUnfinished", "ConsentWithdrawn"], () =>
           Effect.succeed(HttpServerResponse.empty({ status: 401 })),
         ),
       )
 
-    return { chats: chats.jurisdiction(REGION), database, fetch }
+    const here = chats.jurisdiction(REGION)
+    const chatsOf = ChatsOf.layer({
+      lookAgain: (id) => here.getByName(id).lookAgain(),
+      forget: (id) => people.jurisdiction(REGION).getByName(id).forget(),
+    })
+    return { chats: here, chatsOf, database, fetch }
   })
+
+/** Every hour. Not on the full hour, when everyone's jobs run. */
+export const CLEAN_UP_AT = "17 * * * *"
+
+/** Deletes on time what the privacy policy says we delete later. */
+export const cleanUpEveryHour = <E, R>(services: Layer.Layer<Accounts | ChatsOf, E, R>) =>
+  Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
+    Effect.gen(function* () {
+      yield* (yield* Accounts).cleanUp
+      yield* (yield* ChatsOf).endLeftBehind
+    }).pipe(
+      Effect.provide(services),
+      // Alchemy drops failures without a word. The next hour tries again.
+      Effect.tapCause((cause) => Effect.logError("The hourly clean-up failed", cause)),
+    ),
+  )

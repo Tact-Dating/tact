@@ -28,7 +28,7 @@ export function Problem({ dark = false, text }: { dark?: boolean; text: string |
     <Text
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      color={dark ? colors.coral : "#A3202C"}
+      color={dark ? colors.coral : colors.danger}
     >
       {text}
     </Text>

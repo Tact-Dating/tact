@@ -21,7 +21,7 @@ const message = (seq: number, from = them) => ({
   text: `Message ${seq}`,
   sentAt: seq,
 })
-const status = { endsAt: 1000, keptBy: [] }
+const status = { endsAt: 1000, keptBy: [], paused: false }
 const opened = (...messages: Array<ReturnType<typeof message>>) =>
   ({ _tag: "Opened", me, peer: { id: them, name: "Marek" }, status, messages }) as const
 
@@ -54,7 +54,7 @@ describe("a chat on the phone", () => {
     expect(keeping({ me, status })).toBe("nobody")
     expect(keeping({ me, status: { ...status, keptBy: [me] } })).toBe("me")
     expect(keeping({ me, status: { ...status, keptBy: [them] } })).toBe("them")
-    expect(keeping({ me, status: { endsAt: null, keptBy: [me, them] } })).toBe("both")
+    expect(keeping({ me, status: { ...status, endsAt: null, keptBy: [me, them] } })).toBe("both")
   })
 })
 

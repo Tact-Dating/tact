@@ -3,6 +3,8 @@ import {
   AccountError,
   ADULT_AGE,
   ageOn,
+  ConsentWithdrawn,
+  hasWithdrawn,
   type LoginProof,
   type Matching,
   type Me,
@@ -12,17 +14,24 @@ import {
   TERMS_VERSION,
   Unauthorized,
   type UserId,
+  WITHDRAWN_ANSWERS_STAY,
 } from "@tact/api"
-import { Clock, Context, Effect, Layer, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { COUNTRY, dayInCountry } from "../country.ts"
 import { Auth } from "./Auth.ts"
 import { Logins } from "./Logins.ts"
+import { PhoneCodes } from "./PhoneCodes.ts"
+
+/** How long we can show what someone agreed to after their account is gone. */
+export const CONSENT_PROOF_STAYS = Duration.days(3 * 365 + 1)
 
 const ProfileRow = Schema.Struct({
   birth_date: Schema.NullOr(Schema.String),
   name: Schema.NullOr(Schema.String),
   sex: Schema.NullOr(Schema.String),
+  given_at: Schema.NullOr(Schema.Int),
+  withdrawn_at: Schema.NullOr(Schema.Int),
 })
 const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
 
@@ -44,6 +53,12 @@ export class Accounts extends Context.Service<
     readonly setBirthDate: (me: Me, birthDate: string) => Effect.Effect<Me, AccountError>
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
+    readonly withdrawConsent: (me: Me) => Effect.Effect<Me>
+    readonly agreeAgain: (me: Me, version: number) => Effect.Effect<Me>
+    /** Deletes the account at once. Its chats are not part of this. */
+    readonly deleteAccount: (id: UserId) => Effect.Effect<void>
+    /** Deletes what has been kept for as long as we promised, and no longer. */
+    readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/Accounts") {
   static readonly layer = Layer.effect(
@@ -52,9 +67,13 @@ export class Accounts extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const auth = yield* Auth
       const logins = yield* Logins
+      const codes = yield* PhoneCodes
 
       const profileOf = (id: UserId) =>
-        sql`SELECT birth_date, name, sex FROM profiles WHERE user_id = ${id}`.pipe(
+        sql`
+          SELECT birth_date, name, sex, given_at, withdrawn_at FROM profiles
+          LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
+          WHERE profiles.user_id = ${id} ORDER BY given_at DESC LIMIT 1`.pipe(
           Effect.flatMap(decodeProfiles),
           Effect.map(([profile]) => profile),
           Effect.orDie,
@@ -63,7 +82,9 @@ export class Accounts extends Context.Service<
       const read = Effect.fnUntraced(function* (id: UserId) {
         const profile = yield* profileOf(id)
         if (profile === undefined) return yield* Effect.die("An account without a profile")
-        return { id, name: profile.name, next: nextStep(profile) } satisfies Me
+        const { name, given_at: givenAt, withdrawn_at: withdrawnAt } = profile
+        const consent = givenAt === null ? null : { givenAt, withdrawnAt }
+        return { id, name, next: nextStep(profile), consent } satisfies Me
       })
 
       const agreeTo = Effect.fnUntraced(function* (id: UserId, about: string, version: number) {
@@ -75,9 +96,34 @@ export class Accounts extends Context.Service<
               AND version = ${version} AND withdrawn_at IS NULL)`.pipe(Effect.orDie)
       })
 
+      // One statement, so an account is never half deleted. The logins, sessions
+      // and profile go with it.
+      const deleteUser = (id: UserId) =>
+        sql`DELETE FROM "user" WHERE "id" = ${id}`.pipe(Effect.asVoid, Effect.orDie)
+
+      const deleteAccount = Effect.fn("Accounts.deleteAccount")(function* (id: UserId) {
+        yield* logins.restAll(id)
+        const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(CONSENT_PROOF_STAYS)
+        yield* sql`UPDATE consents SET keep_until = ${until} WHERE user_id = ${id}`.pipe(
+          Effect.orDie,
+        )
+        yield* deleteUser(id)
+      })
+
+      /** Of one person, or of everyone. Someone who agreed again keeps their answers. */
+      const deleteOldAnswers = Effect.fnUntraced(function* (who: UserId | "everyone") {
+        const now = yield* Clock.currentTimeMillis
+        const before = now - Duration.toMillis(WITHDRAWN_ANSWERS_STAY)
+        yield* sql`
+          UPDATE profiles SET sex = NULL, wants_to_meet = NULL
+          WHERE sex IS NOT NULL ${who === "everyone" ? sql`` : sql`AND user_id = ${who}`}
+            AND NOT EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
+              AND about = 'matching' AND (withdrawn_at IS NULL OR withdrawn_at > ${before}))`
+      }, Effect.orDie)
+
       const forget = Effect.fnUntraced(function* (id: UserId) {
         yield* sql`DELETE FROM consents WHERE user_id = ${id}`.pipe(Effect.orDie)
-        yield* auth.deleteUser(id)
+        yield* deleteUser(id)
       })
 
       const create = Effect.fnUntraced(function* () {
@@ -147,13 +193,42 @@ export class Accounts extends Context.Service<
             WHERE user_id = ${me.id}`.pipe(Effect.orDie)
           return yield* read(me.id)
         }),
+        withdrawConsent: Effect.fn("Accounts.withdrawConsent")(function* (me) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
+            UPDATE consents SET withdrawn_at = ${now}
+            WHERE user_id = ${me.id} AND about = 'matching' AND withdrawn_at IS NULL`.pipe(
+            Effect.orDie,
+          )
+          return yield* read(me.id)
+        }),
+        agreeAgain: Effect.fn("Accounts.agreeAgain")(function* (me, version) {
+          // The hourly clean-up can be late, and 30 days are 30 days.
+          yield* deleteOldAnswers(me.id)
+          const now = yield* read(me.id)
+          if (now.next === "matching") return now
+          yield* agreeTo(me.id, "matching", version)
+          return yield* read(me.id)
+        }),
+        deleteAccount,
+        cleanUp: Effect.gen(function* () {
+          yield* deleteOldAnswers("everyone")
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`DELETE FROM consents WHERE keep_until <= ${now}`.pipe(Effect.orDie)
+          yield* logins.cleanUp
+          yield* codes.cleanUp
+        }).pipe(Effect.withSpan("Accounts.cleanUp")),
       })
     }),
   )
 }
 
-/** The person behind an account, once sign-up is finished. */
-export const personOf = ({ me }: Account): Effect.Effect<Person, SignUpUnfinished> =>
-  me.next === null && me.name !== null
+/** The person behind an account, if they may use the feed and chats. */
+export const personOf = ({
+  me,
+}: Account): Effect.Effect<Person, SignUpUnfinished | ConsentWithdrawn> => {
+  if (hasWithdrawn(me)) return Effect.fail(new ConsentWithdrawn())
+  return me.next === null && me.name !== null
     ? Effect.succeed({ id: me.id, name: me.name })
     : Effect.fail(new SignUpUnfinished())
+}

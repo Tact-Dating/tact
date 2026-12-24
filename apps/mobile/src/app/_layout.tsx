@@ -2,7 +2,7 @@ import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
 import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular"
-import { Unauthorized } from "@tact/api"
+import { hasWithdrawn, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
 import { useFonts } from "expo-font"
 import { Stack } from "expo-router"
@@ -21,7 +21,10 @@ WebBrowser.maybeCompleteAuthSession()
 
 function Screens() {
   const session = useAtomValue(sessionAtom)
-  if (session === null || session.me.next !== null) {
+  // After withdrawing the consent an answer can be missing too. That is not
+  // sign-up: they still need the settings, for example to delete the account.
+  const signedUp = session !== null && (session.me.next === null || hasWithdrawn(session.me))
+  if (!signedUp) {
     return (
       <>
         <StatusBar style="auto" />

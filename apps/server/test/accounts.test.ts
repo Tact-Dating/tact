@@ -22,7 +22,12 @@ describe("signing in", () => {
       const { signInWith, phoneProof, count, sql, now } = yield* startAccounts()
       const first = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.match(first.userId, /^eu_[0-9a-f-]{36}$/)
-      assert.deepStrictEqual(first.me, { id: first.userId, name: null, next: "birthDate" })
+      assert.deepStrictEqual(first.me, {
+        id: first.userId,
+        name: null,
+        next: "birthDate",
+        consent: null,
+      })
       yield* TestClock.adjust("1 minute")
       const second = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.strictEqual(second.userId, first.userId)
