@@ -10,36 +10,46 @@ import { Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import * as WebBrowser from "expo-web-browser"
 import { useCallback, useEffect, useRef } from "react"
+import { Platform } from "react-native"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
+import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 
 // In a browser the sign-in window comes back to this app, which then closes it.
 WebBrowser.maybeCompleteAuthSession()
 
+const ORDER = ["signUp", "app"] as const
+
 function Screens() {
   const session = useAtomValue(sessionAtom)
   // After withdrawing the consent an answer can be missing too. That is not
   // sign-up: they still need the settings, for example to delete the account.
   const signedUp = session !== null && (session.me.next === null || hasWithdrawn(session.me))
-  if (!signedUp) {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <SignUp />
-      </>
-    )
-  }
   return (
-    <>
-      <StatusBar style="dark" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }}
-      />
-    </>
+    <Slides order={ORDER} at={signedUp ? "app" : "signUp"}>
+      {signedUp ? (
+        <>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.white },
+              // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
+              animation: Platform.OS === "android" ? "ios_from_right" : "default",
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <StatusBar style="dark" />
+          <SignUp />
+        </>
+      )}
+    </Slides>
   )
 }
 

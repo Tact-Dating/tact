@@ -7,11 +7,14 @@ import { TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
+import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { night } from "../ui/theme.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { Scan } from "./Scan.tsx"
 import { RING, ScanLayout } from "./ScanLayout.tsx"
+
+const ORDER = ["intro", "check"] as const
 
 type Step =
   | { readonly at: "intro" | "scan" }
@@ -45,38 +48,45 @@ export function FaceCheck({
   return (
     <>
       <StatusBar style="light" />
-      {step.at === "intro" ? (
-        <Intro
-          again={standing.state === "neededAgain"}
-          onLater={onLater}
-          onStart={() => setStep({ at: "scan" })}
-        />
-      ) : step.at === "scan" ? (
-        <Scan onPassed={save} onBack={goBack} />
-      ) : (
-        <ScanLayout
-          {...{
-            saving: { title: texts.face.saving, hint: " " },
-            notSaved: texts.face.notSaved,
-            done: texts.face.done,
-          }[step.at]}
-          done={RING}
-          passed={step.at === "done"}
-          footer={
-            step.at === "done" ? (
-              <MainButton label={texts.common.continue} on="dark" onPress={() => onDone(step.me)} />
-            ) : step.at === "notSaved" ? (
-              <MainButton
-                label={texts.common.tryAgain}
-                on="dark"
-                onPress={() => void save(step.result)}
-              />
-            ) : undefined
-          }
-        >
-          <FaceDrawing move="smile" />
-        </ScanLayout>
-      )}
+      {/* The scan and what comes after it are one screen, with the same round window. */}
+      <Slides order={ORDER} at={step.at === "intro" ? "intro" : "check"}>
+        {step.at === "intro" ? (
+          <Intro
+            again={standing.state === "neededAgain"}
+            onLater={onLater}
+            onStart={() => setStep({ at: "scan" })}
+          />
+        ) : step.at === "scan" ? (
+          <Scan onPassed={save} onBack={goBack} />
+        ) : (
+          <ScanLayout
+            {...{
+              saving: { title: texts.face.saving, hint: " " },
+              notSaved: texts.face.notSaved,
+              done: texts.face.done,
+            }[step.at]}
+            done={RING}
+            passed={step.at === "done"}
+            footer={
+              step.at === "done" ? (
+                <MainButton
+                  label={texts.common.continue}
+                  on="dark"
+                  onPress={() => onDone(step.me)}
+                />
+              ) : step.at === "notSaved" ? (
+                <MainButton
+                  label={texts.common.tryAgain}
+                  on="dark"
+                  onPress={() => void save(step.result)}
+                />
+              ) : undefined
+            }
+          >
+            <FaceDrawing move="smile" />
+          </ScanLayout>
+        )}
+      </Slides>
     </>
   )
 }
