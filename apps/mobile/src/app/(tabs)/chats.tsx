@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
 import { countOf, lineOf, listChats, needsYou, notListed } from "../../inbox/news.ts"
+import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton } from "../../ui/Button.tsx"
@@ -46,6 +47,7 @@ function Chats() {
   const now = useNow()
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   useOnReturn(refresh)
+  useNoticeClosed(result)
 
   const inbox = useAtomValue(inboxAtom)
   const welcomeRead = useAtomValue(welcomeReadAtom)

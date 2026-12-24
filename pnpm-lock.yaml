@@ -271,7 +271,7 @@ importers:
         version: 58.0.24(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
       expo-router:
         specifier: 58.1.2
-        version: 58.1.2(77b173d3d1375f4dd14550eabefe4c69)
+        version: 58.1.2(d643271a33c6ba8cea0959ee4440ac6b)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(expo@58.1.5)
@@ -341,7 +341,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
@@ -350,13 +350,71 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  apps/moderation:
+    dependencies:
+      '@effect/atom-react':
+        specifier: 4.2.2
+        version: 4.2.2(effect@4.2.2)(react@19.3.0)(scheduler@0.28.0)
+      '@radix-ui/react-alert-dialog':
+        specifier: 1.2.6
+        version: 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-slot':
+        specifier: 1.5.4
+        version: 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@tact/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      class-variance-authority:
+        specifier: 0.7.1
+        version: 0.7.1
+      clsx:
+        specifier: 2.1.1
+        version: 2.1.1
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+      tailwind-merge:
+        specifier: 3.7.3
+        version: 3.7.3
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 6.4.0
+        version: 6.4.0(babel-plugin-react-compiler@1.0.0)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 8.4.5
+        version: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   apps/server:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+        version: 2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@better-auth/core':
         specifier: 1.7.31
         version: 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
@@ -371,17 +429,17 @@ importers:
         version: link:../../packages/api
       alchemy:
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+        version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
       better-auth:
         specifier: 1.7.31
-        version: 1.7.31(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))
+        version: 1.7.31(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       effect:
         specifier: 'catalog:'
         version: 4.2.2
     devDependencies:
       '@alchemy.run/test':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))
+        version: 2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20261217.1
         version: 5.20261217.1
@@ -393,7 +451,7 @@ importers:
         version: 4.2.2(effect@4.2.2)
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -405,7 +463,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   apps/site:
     dependencies:
@@ -424,7 +482,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/api:
     dependencies:
@@ -1716,6 +1774,19 @@ packages:
       yauzl:
         optional: true
 
+  '@radix-ui/react-alert-dialog@1.2.6':
+    resolution: {integrity: sha512-u43nxNisAs5dbtetVpgw5U9FCq3Qq7Bi1nBKkn6MvZanqqpevdTaqXbuthwqhMV4WVtsTuSEm3mlS0W8kRXptA==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-collection@1.2.4':
     resolution: {integrity: sha512-bBU82C4p/W2L7+Cvd7oNfphJkEH10+4VrvEUfCdeBUz30uKkSd/H76wfv5+o0433Pgd0LEgU9EBsDGcaLk6ijA==}
     peerDependencies:
@@ -1747,6 +1818,19 @@ packages:
       '@types/react':
         optional: true
 
+  '@radix-ui/react-dialog@1.3.6':
+    resolution: {integrity: sha512-TzzD9er3xGCCce4vVpupgaNryoYiO3NleGyfcnzhmdxIyXas3Yk5Cvl4FNYv8eaiX+aNJAl0eWCFICI3R8XwZQ==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-direction@1.2.2':
     resolution: {integrity: sha512-dNiNHNfvt2T3yr5qONBNi2a9KBuYohbW3ReM8F10VnOYhl4mDFa2qWuUUWI70ebr4yevCTaB+787GCxd+Sb0WA==}
     peerDependencies:
@@ -1756,6 +1840,41 @@ packages:
       '@types/react':
         optional: true
 
+  '@radix-ui/react-dismissable-layer@1.2.5':
+    resolution: {integrity: sha512-Q4LG673Wt4BcilAPGr4HHNEwCqNkcnDkXc+IVgjdpTsM/bCrG83fsuk4yzglK9PaPcVPxsrFr163tyDfMGu+LQ==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
+  '@radix-ui/react-focus-guards@1.2.2':
+    resolution: {integrity: sha512-/OofybH0EeMGXMFMOF1dElj0SRIbCJjq54MsGXSAIjDjvUWoLbdlK6bCu4CtXeNlDvOgEoyfY13FskmyQBS3mQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@radix-ui/react-focus-scope@1.3.5':
+    resolution: {integrity: sha512-8YKssllBSV60M1HafU2hVePPsoJs1P3Mi4mgGHVYGNYNRH0TG3ff+0/xTC1DysvOJLxAdPqX9QadoS80LYHkGg==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   '@radix-ui/react-id@1.1.7':
     resolution: {integrity: sha512-ICEg/x/GDpc8SP9eG2ToFr9Ah9FWP6hUUwdmFwV4Hal+ZThoC5jjfruWMt17T9RJXnRxDajoJKR+D+f/xplgkQ==}
     peerDependencies:
@@ -1763,6 +1882,19 @@ packages:
       react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
     peerDependenciesMeta:
       '@types/react':
+        optional: true
+
+  '@radix-ui/react-portal@1.3.1':
+    resolution: {integrity: sha512-cIq0JTezhLbz8pOPZILOOHYEghGZeT0EntBIjI98Hn5UAWdut/ODQz2oV39qhmViYH8XYU6gJwy0jVdlQctTsQ==}
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
         optional: true
 
   '@radix-ui/react-presence@1.1.15':
@@ -2226,6 +2358,99 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
+  '@tailwindcss/node@4.3.5':
+    resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
+
+  '@tailwindcss/oxide-android-arm64@4.3.5':
+    resolution: {integrity: sha512-Se0z5xMqcSQanJD1IYmO0cGpK3iv0fp3ZsIT7xRJZ1Da5PghvNoc46zz4jIQn+aan3dV9T8AermFNN9QPmsh0Q==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [android]
+
+  '@tailwindcss/oxide-darwin-arm64@4.3.5':
+    resolution: {integrity: sha512-UPrgTDuUbvmqGMZuCnmI3FKee/tYKzKdp00/kuB4oSGB213VYg8QTdF7lVhnPoBXq/mIfJ+ILoBFqNOboWcMwQ==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@tailwindcss/oxide-darwin-x64@4.3.5':
+    resolution: {integrity: sha512-E+p7HEtjI0b8D7kbbWxH067cGui6d4c79COGko9fAPVE3rwc1E7ld2HFCbaG86AOGWS5VKQYqZOaf38ya4uxTQ==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@tailwindcss/oxide-freebsd-x64@4.3.5':
+    resolution: {integrity: sha512-yWEWcWyAG7rWOcTpJTjdhQ3pcaFY2h+0bqTRfgU3G2fz87ZU3AKdvdZKhslD+kyHnjBUWKvNdRYwIYC5dI1tIg==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.5':
+    resolution: {integrity: sha512-WmeVjtJhZlr+smpqcdR2kQkkn6arHIJnUIBxTO2EJcTLGY1ecVXNo2hbSn8xc0IH2aEtys936iMWKGyj0GaKnA==}
+    engines: {node: '>= 20'}
+    cpu: [arm]
+    os: [linux]
+
+  '@tailwindcss/oxide-linux-arm64-gnu@4.3.5':
+    resolution: {integrity: sha512-DTCSyucc6ShMp1QMqV5R94Z7xlgNgUzkGmFF1rL5HH2Qjy4eSmEqy+YLGkqqYvWa4sILtgrBt1JjRKbneQtiFQ==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tailwindcss/oxide-linux-arm64-musl@4.3.5':
+    resolution: {integrity: sha512-H9lsvO4x9E4nE4Hi8h7NHHw0O/kcVSu+iOyFHNGdYzazGgDjFHZbE6S3hQ8kMcbNXSBlMdNi67LV5EVqtpaJtw==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@tailwindcss/oxide-linux-x64-gnu@4.3.5':
+    resolution: {integrity: sha512-4uxQvtBvPuIdl13WfUBj9xMZHH14PtHZ8OZdtLmdyDtG66sCa1t599NZT+jagkUzRtWhuul1qRZQ1nAJscXN5g==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tailwindcss/oxide-linux-x64-musl@4.3.5':
+    resolution: {integrity: sha512-0JQAzs7jwbA7O6+z/adU+Jk3AXwsu3npAhtr5escXS7TqEqWcaDV7qHuI+0Vy/KQRuVGnLQREcSJWYauyV3oqg==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@tailwindcss/oxide-wasm32-wasi@4.3.5':
+    resolution: {integrity: sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
+    bundledDependencies:
+      - '@napi-rs/wasm-runtime'
+      - '@emnapi/core'
+      - '@emnapi/runtime'
+      - '@tybys/wasm-util'
+      - '@emnapi/wasi-threads'
+      - tslib
+
+  '@tailwindcss/oxide-win32-arm64-msvc@4.3.5':
+    resolution: {integrity: sha512-9o8jgthi+QE5eandnboiJT64VQfnIArfZzSTdgbhEK5aafdiu2jTW9Honi/mwYHxBZuH1vAC57IFyrh+0iK5Gg==}
+    engines: {node: '>= 20'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@tailwindcss/oxide-win32-x64-msvc@4.3.5':
+    resolution: {integrity: sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg==}
+    engines: {node: '>= 20'}
+    cpu: [x64]
+    os: [win32]
+
+  '@tailwindcss/oxide@4.3.5':
+    resolution: {integrity: sha512-PynqGLZsZvwM9tqD/CUxkOIfyd6K5elZ2MooauzJryP/UqXYgi3yYbtt3N0Xe+MHV/eFKPFQCEfIKAqlAS1CBg==}
+    engines: {node: '>= 20'}
+
+  '@tailwindcss/vite@4.3.5':
+    resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
+    peerDependencies:
+      vite: ^5.2.0 || ^6 || ^7 || ^8
+
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
 
@@ -2262,6 +2487,11 @@ packages:
   '@types/node@24.10.1':
     resolution: {integrity: sha512-GNWcUTRBgIRJD5zj+Tq0fKOJ5XZajIiBroOF0yvj2bSU1WvNdYS/dn9UxwsujGW4JX06dnHyjV2y9rRaybH0iQ==}
 
+  '@types/react-dom@19.3.0':
+    resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
+    peerDependencies:
+      '@types/react': ^19.3.0
+
   '@types/react-test-renderer@19.3.1':
     resolution: {integrity: sha512-9AwMfeBOcXsN5kC4oAauNTOKEwqLHtc69tkJC2CihQ5fCELDwzfQvookvtyaxm6i+vc5LLD0V5OLB8arzY8Smw==}
 
@@ -2285,6 +2515,22 @@ packages:
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
+
+  '@vitejs/plugin-react@6.4.0':
+    resolution: {integrity: sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
+      babel-plugin-react-compiler: ^1.0.0
+      oxc-transform-react: '>=0.152.0 <0.165.0'
+      vite: ^8.0.0
+    peerDependenciesMeta:
+      '@rolldown/plugin-babel':
+        optional: true
+      babel-plugin-react-compiler:
+        optional: true
+      oxc-transform-react:
+        optional: true
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -2594,6 +2840,9 @@ packages:
     resolution: {integrity: sha512-NIxF55hv4nSqQswkAeiOi1r83xy8JldOFDTWiug55KBu9Jnblncd2U6ViHmYgHf01TPZS77NJBhBMKdWj9HQMQ==}
     engines: {node: '>=8'}
 
+  class-variance-authority@0.7.1:
+    resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
+
   cli-cursor@2.1.0:
     resolution: {integrity: sha512-8lgKz8LmCRYZZQDpRyT2m5rKJ08TnU4tR9FFFW2rxpxR1FzWi4PQ/NfyODchAatHaUgnSPVcx/R5w6NuTBzFiw==}
     engines: {node: '>=4'}
@@ -2616,6 +2865,10 @@ packages:
   clone@1.0.4:
     resolution: {integrity: sha512-JQHZ2QMW6l3aH/j6xCqQThY/9OH4D/9ls34cgkUBiEeocRTU04tHfKPBsUK1PqZCUQM7GiA0IIXJSuXHI64Kbg==}
     engines: {node: '>=0.8'}
+
+  clsx@2.1.1:
+    resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
+    engines: {node: '>=6'}
 
   color-convert@1.9.3:
     resolution: {integrity: sha512-QfAUtd+vFdAtFQcC8CCyYt1fYWxSqAiK2cSD6zDB8N3cpsEBAvRxp9zOGg6G/SHHJYAT88/az/IuDGALsNVbGg==}
@@ -2735,6 +2988,9 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
+  detect-node-es@1.1.0:
+    resolution: {integrity: sha512-ypdmJU/TbBby2Dxibuv7ZLW3Bs1QEmM7nHjEANfohJLvE0XVujisn1qPJcZxg+qDucsr+bP6fLD1rPS3AhJ7EQ==}
+
   dnssd-advertise@1.1.6:
     resolution: {integrity: sha512-Ndrrf6BMPalkQPd/zubL+4YghH2J9NspapQ09uDXwYbvOPkP0oaqf5CkcwJ0b50kS2O3ul6yVu+jz+RY62Cejg==}
 
@@ -2773,6 +3029,10 @@ packages:
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
     engines: {node: '>= 0.8'}
+
+  enhanced-resolve@5.27.3:
+    resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
+    engines: {node: '>=10.13.0'}
 
   entities@4.5.0:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
@@ -3188,6 +3448,10 @@ packages:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
 
+  get-nonce@1.0.1:
+    resolution: {integrity: sha512-FJhYRoDaiatfEkUK8HKlicmu/3SGFD51q3itKDGoSTysQJBnfOcxU5GxnhE1E6soB76MbT0MBtnKJuXyAx+96Q==}
+    engines: {node: '>=6'}
+
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
@@ -3272,6 +3536,10 @@ packages:
 
   jimp-compact@0.16.1:
     resolution: {integrity: sha512-dZ6Ra7u1G8c4Letq/B5EzAxj4tLFHL+cGtdpR+PVm4yzPDj+lCk+AbivWt1eOM+ikzkowtyV7qSqX6qr3t71Ww==}
+
+  jiti@2.7.0:
+    resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
+    hasBin: true
 
   jose@6.3.1:
     resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
@@ -3895,6 +4163,36 @@ packages:
     resolution: {integrity: sha512-jCvmsr+1IUSMUyzOkRcvnVbX3ZYC6g9TDrDbFuFmRDq7PD4yaGbLKNQL6k2jnArV8hjYxh7hVhAZB6s9HDGpZA==}
     engines: {node: '>=0.10.0'}
 
+  react-remove-scroll-bar@2.3.9:
+    resolution: {integrity: sha512-U6bw41y+wEfQ0cIkoAsQOjJh1X73O4QA9HukDUY3wFeFyFWfKMHt4P7l44hfM6WesWeOH3gR3zHyInHNvKKcXg==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  react-remove-scroll@2.7.2:
+    resolution: {integrity: sha512-Iqb9NjCCTt6Hf+vOdNIZGdTiH1QSqr27H/Ek9sv/a97gfueI/5h1s3yRi1nngzMUaOOToin5dI1dXKdXiF+u0Q==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  react-style-singleton@2.2.3:
+    resolution: {integrity: sha512-b6jSvxvVnyptAiLjbkWLE/lOnR4lfTtDAl+eUC7RZy+QQWc6wRzIV2CE6xBuMmDxc2qIihtDCZD5NPOFl7fRBQ==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   react@19.3.0:
     resolution: {integrity: sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog==}
     engines: {node: '>=0.10.0'}
@@ -4140,6 +4438,16 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
+
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
+
+  tapable@2.3.6:
+    resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
+    engines: {node: '>=6'}
+
   terminal-link@2.1.1:
     resolution: {integrity: sha512-un0FmiRUQNr5PJqy9kP7c40F5BOfpGlYTrxonDChEZB7pzZxRNp/bt+ymiy9/npwXya9KH99nJ/GXFIiUkYGFQ==}
     engines: {node: '>=8'}
@@ -4230,10 +4538,30 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
+  use-callback-ref@1.3.3:
+    resolution: {integrity: sha512-jQL3lRnocaFtu3V00JToYz/4QkNWswxijDaCVNZRiRTO3HQDLsdu1ZtmIUvV4yPp+rvWm5j0y0TG/S61cuijTg==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   use-latest-callback@0.2.6:
     resolution: {integrity: sha512-FvRG9i1HSo0wagmX63Vrm8SnlUU3LMM3WyZkQ76RnslpBrX694AdG4A0zQBx2B3ZifFA0yv/BaEHGBnEax5rZg==}
     peerDependencies:
       react: '>=16.8'
+
+  use-sidecar@1.1.3:
+    resolution: {integrity: sha512-Fedw0aZvkhynoPYlA5WXrMCAMm+nSWdZt6lzJQ7Ok8S6Q+VsHmHpRWndVRJ8Be0ZbkfPc5LRYH+5XrzXcEeLRQ==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   utils-merge@1.0.1:
     resolution: {integrity: sha512-pMZTvIkT1d+TFGvDOqodOclx0QWkkgi6Tdoa8gC8ffGAAqz9pzPTZWAybbsHHoED/ztMtkv/VoYTYyShUn81hA==}
@@ -4456,13 +4784,13 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@alchemy.run/acme@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
+  '@alchemy.run/acme@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
     dependencies:
       '@distilled.cloud/acme': 1.0.0-rc.23(effect@4.2.2)
-      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.2
 
-  '@alchemy.run/cloudflare-runtime@2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.2))(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(effect@4.2.2)(rolldown@1.2.16)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.2))(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(effect@4.2.2)(rolldown@1.2.16)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.88(effect@4.2.2)
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.25)(workerd@1.20261117.1)
@@ -4480,18 +4808,18 @@ snapshots:
       '@effect/platform-bun': 4.2.1(effect@4.2.2)
       '@effect/platform-node': 4.2.2(effect@4.2.2)(redis@6.4.0)
       rolldown: 1.2.16
-      vite: 8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
       - proxy-agent
       - typescript
 
-  '@alchemy.run/cloudflare@2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare@2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      '@alchemy.run/acme': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.2))(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(effect@4.2.2)(rolldown@1.2.16)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
-      '@alchemy.run/docker': 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
-      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
+      '@alchemy.run/acme': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.2))(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/node@24.10.1)(effect@4.2.2)(rolldown@1.2.16)(typescript@6.0.3)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@alchemy.run/docker': 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
+      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)
       '@cloudflare/workers-types': 5.20261217.1
       '@distilled.cloud/aws': 1.0.0-rc.23(effect@4.2.2)
       '@distilled.cloud/aws4signer': 1.0.0-rc.23(effect@4.2.2)
@@ -4499,7 +4827,7 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
       '@distilled.cloud/iceberg': 1.0.0-rc.23(effect@4.2.2)
       '@effect/sql-d1': 4.2.2(effect@4.2.2)
-      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.2
       pathe: 2.0.3
       picomatch: 4.0.7
@@ -4508,7 +4836,7 @@ snapshots:
     optionalDependencies:
       '@effect/platform-bun': 4.2.1(effect@4.2.2)
       '@effect/platform-node': 4.2.2(effect@4.2.2)(redis@6.4.0)
-      vite: 8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@effect/sql-libsql'
       - '@effect/sql-mysql2'
@@ -4520,9 +4848,9 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/docker@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
+  '@alchemy.run/docker@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
     dependencies:
-      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.2
       rolldown: 1.2.16
     optionalDependencies:
@@ -4539,19 +4867,19 @@ snapshots:
       '@types/react': 19.3.0
       react-devtools-core: 6.1.5
 
-  '@alchemy.run/sql@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
+  '@alchemy.run/sql@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)':
     dependencies:
-      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.2
 
-  '@alchemy.run/test@2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))':
+  '@alchemy.run/test@2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@effect/platform-bun': 4.2.1(effect@4.2.2)
       effect: 4.2.2
     optionalDependencies:
-      '@effect/vitest': 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))
-      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
-      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+      '@effect/vitest': 4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4)
+      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -5250,10 +5578,10 @@ snapshots:
     dependencies:
       effect: 4.2.2
 
-  '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)))':
+  '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       effect: 4.2.2
-      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -5329,7 +5657,7 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.4
     optionalDependencies:
-      expo-router: 58.1.2(77b173d3d1375f4dd14550eabefe4c69)
+      expo-router: 58.1.2(d643271a33c6ba8cea0959ee4440ac6b)
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
     transitivePeerDependencies:
       - '@expo/dom-webview'
@@ -5618,7 +5946,7 @@ snapshots:
       react: 19.3.0
     optionalDependencies:
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      expo-router: 58.1.2(77b173d3d1375f4dd14550eabefe4c69)
+      expo-router: 58.1.2(d643271a33c6ba8cea0959ee4440ac6b)
       react-dom: 19.3.0(react@19.3.0)
     transitivePeerDependencies:
       - supports-color
@@ -5837,17 +6165,31 @@ snapshots:
     optionalDependencies:
       yauzl: 3.4.0
 
-  '@radix-ui/react-collection@1.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-alert-dialog@1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/react-primitive': 2.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/react-slot': 1.5.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-dialog': 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
+
+  '@radix-ui/react-collection@1.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-context': 1.3.2(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-slot': 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
   '@radix-ui/react-compose-refs@1.1.7(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
@@ -5861,11 +6203,63 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
+  '@radix-ui/react-dialog@1.3.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-context': 1.3.2(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-focus-guards': 1.2.2(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-id': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-portal': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-presence': 1.1.15(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-slot': 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-controllable-state': 1.3.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      react-remove-scroll: 2.7.2(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
+
   '@radix-ui/react-direction@1.2.2(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
+
+  '@radix-ui/react-dismissable-layer@1.2.5(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-callback-ref': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-use-effect-event': 0.0.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
+
+  '@radix-ui/react-focus-guards@1.2.2(@types/react@19.3.0)(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.0
+
+  '@radix-ui/react-focus-scope@1.3.5(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-callback-ref': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
   '@radix-ui/react-id@1.1.7(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
@@ -5874,44 +6268,58 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@radix-ui/react-presence@1.1.15(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-portal@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
+
+  '@radix-ui/react-presence@1.1.15(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
-  '@radix-ui/react-primitive@2.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-primitive@2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@radix-ui/react-slot': 1.5.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-slot': 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
-  '@radix-ui/react-roving-focus@1.2.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-roving-focus@1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@radix-ui/react-collection': 1.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-collection': 1.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-direction': 1.2.2(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/react-primitive': 2.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@radix-ui/react-use-callback-ref': 1.1.7(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/react-use-controllable-state': 1.3.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-controllable-state': 1.3.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@radix-ui/react-use-is-hydrated': 0.1.5(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/utils': 0.0.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
-  '@radix-ui/react-slot@1.5.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-slot@1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/utils': 0.0.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
@@ -5919,20 +6327,21 @@ snapshots:
       - '@types/react-dom'
       - react-dom
 
-  '@radix-ui/react-tabs@1.2.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-tabs@1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-direction': 1.2.2(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/react-presence': 1.1.15(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/react-primitive': 2.2.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/react-roving-focus': 1.2.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/react-use-controllable-state': 1.3.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/utils': 0.0.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-presence': 1.1.15(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-roving-focus': 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-use-controllable-state': 1.3.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
 
   '@radix-ui/react-use-callback-ref@1.1.7(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
@@ -5941,11 +6350,11 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@radix-ui/react-use-controllable-state@1.3.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/react-use-controllable-state@1.3.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@radix-ui/react-use-effect-event': 0.0.7(@types/react@19.3.0)(react@19.3.0)
       '@radix-ui/react-use-layout-effect': 1.1.6(@types/react@19.3.0)(react@19.3.0)
-      '@radix-ui/utils': 0.0.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
@@ -5972,9 +6381,10 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@radix-ui/utils@0.0.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@radix-ui/utils@0.0.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     optionalDependencies:
       '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
@@ -6253,6 +6663,74 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
+  '@tailwindcss/node@4.3.5':
+    dependencies:
+      '@jridgewell/remapping': 2.3.5
+      enhanced-resolve: 5.27.3
+      jiti: 2.7.0
+      lightningcss: 1.33.0
+      magic-string: 1.5.2
+      source-map-js: 1.3.0
+      tailwindcss: 4.3.5
+
+  '@tailwindcss/oxide-android-arm64@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-darwin-arm64@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-darwin-x64@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-freebsd-x64@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-linux-arm64-gnu@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-linux-arm64-musl@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-linux-x64-gnu@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-linux-x64-musl@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-wasm32-wasi@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-win32-arm64-msvc@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide-win32-x64-msvc@4.3.5':
+    optional: true
+
+  '@tailwindcss/oxide@4.3.5':
+    optionalDependencies:
+      '@tailwindcss/oxide-android-arm64': 4.3.5
+      '@tailwindcss/oxide-darwin-arm64': 4.3.5
+      '@tailwindcss/oxide-darwin-x64': 4.3.5
+      '@tailwindcss/oxide-freebsd-x64': 4.3.5
+      '@tailwindcss/oxide-linux-arm-gnueabihf': 4.3.5
+      '@tailwindcss/oxide-linux-arm64-gnu': 4.3.5
+      '@tailwindcss/oxide-linux-arm64-musl': 4.3.5
+      '@tailwindcss/oxide-linux-x64-gnu': 4.3.5
+      '@tailwindcss/oxide-linux-x64-musl': 4.3.5
+      '@tailwindcss/oxide-wasm32-wasi': 4.3.5
+      '@tailwindcss/oxide-win32-arm64-msvc': 4.3.5
+      '@tailwindcss/oxide-win32-x64-msvc': 4.3.5
+
+  '@tailwindcss/vite@4.3.5(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+    dependencies:
+      '@tailwindcss/node': 4.3.5
+      '@tailwindcss/oxide': 4.3.5
+      tailwindcss: 4.3.5
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+
   '@types/babel__core@7.20.5':
     dependencies:
       '@babel/parser': 7.29.21
@@ -6301,6 +6779,10 @@ snapshots:
     dependencies:
       undici-types: 7.16.0
 
+  '@types/react-dom@19.3.0(@types/react@19.3.0)':
+    dependencies:
+      '@types/react': 19.3.0
+
   '@types/react-test-renderer@19.3.1':
     dependencies:
       '@types/react': 19.3.0
@@ -6327,14 +6809,21 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))':
+  '@vitejs/plugin-react@6.4.0(babel-plugin-react-compiler@1.0.0)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+    dependencies:
+      '@rolldown/pluginutils': 1.1.2
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+    optionalDependencies:
+      babel-plugin-react-compiler: 1.0.0
+
+  '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.2
     optionalDependencies:
-      vite: 8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -6358,7 +6847,7 @@ snapshots:
 
   agent-cli-detector@0.1.8: {}
 
-  alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4):
+  alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@types/react@19.3.0)(effect@4.2.2)(react-devtools-core@6.1.5)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.4):
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.88(effect@4.2.2)
       '@alchemy.run/sigil': 0.1.0-alpha.5(@types/react@19.3.0)(react-devtools-core@6.1.5)
@@ -6373,7 +6862,7 @@ snapshots:
     optionalDependencies:
       '@effect/platform-bun': 4.2.1(effect@4.2.2)
       '@effect/platform-node': 4.2.2(effect@4.2.2)(redis@6.4.0)
-      vite: 8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       ws: 8.23.4
     transitivePeerDependencies:
       - '@types/react'
@@ -6505,7 +6994,7 @@ snapshots:
 
   baseline-browser-mapping@2.11.46: {}
 
-  better-auth@1.7.31(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))):
+  better-auth@1.7.31(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)
@@ -6527,7 +7016,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
-      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -6605,6 +7094,10 @@ snapshots:
 
   ci-info@3.9.0: {}
 
+  class-variance-authority@0.7.1:
+    dependencies:
+      clsx: 2.1.1
+
   cli-cursor@2.1.0:
     dependencies:
       restore-cursor: 2.0.0
@@ -6626,6 +7119,8 @@ snapshots:
       wrap-ansi: 9.0.2
 
   clone@1.0.4: {}
+
+  clsx@2.1.1: {}
 
   color-convert@1.9.3:
     dependencies:
@@ -6744,6 +7239,8 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
+  detect-node-es@1.1.0: {}
+
   dnssd-advertise@1.1.6: {}
 
   dom-serializer@2.0.0:
@@ -6777,6 +7274,11 @@ snapshots:
   encodeurl@1.0.4: {}
 
   encodeurl@2.0.3: {}
+
+  enhanced-resolve@5.27.3:
+    dependencies:
+      graceful-fs: 4.2.12
+      tapable: 2.3.6
 
   entities@4.5.0: {}
 
@@ -6992,13 +7494,13 @@ snapshots:
       '@expo/modules-macros-win32-arm64': 0.33.0
       '@expo/modules-macros-win32-x64': 0.33.0
 
-  expo-router@58.1.2(77b173d3d1375f4dd14550eabefe4c69):
+  expo-router@58.1.2(d643271a33c6ba8cea0959ee4440ac6b):
     dependencies:
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@expo/schema-utils': 58.0.3
-      '@radix-ui/react-slot': 1.5.4(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@radix-ui/react-tabs': 1.2.6(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-slot': 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@radix-ui/react-tabs': 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@react-native/normalize-colors': 0.88.2
       client-only: 0.0.1
       expo: 58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(@expo/metro-runtime@58.0.19)(expo-router@58.1.2)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
@@ -7196,6 +7698,8 @@ snapshots:
 
   get-east-asian-width@1.7.0: {}
 
+  get-nonce@1.0.1: {}
+
   graceful-fs@4.2.12: {}
 
   has-flag@3.0.0: {}
@@ -7283,6 +7787,8 @@ snapshots:
       supports-color: 8.1.1
 
   jimp-compact@0.16.1: {}
+
+  jiti@2.7.0: {}
 
   jose@6.3.1: {}
 
@@ -8099,6 +8605,33 @@ snapshots:
 
   react-refresh@0.14.2: {}
 
+  react-remove-scroll-bar@2.3.9(@types/react@19.3.0)(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-style-singleton: 2.2.3(@types/react@19.3.0)(react@19.3.0)
+      tslib: 2.9.1
+    optionalDependencies:
+      '@types/react': 19.3.0
+
+  react-remove-scroll@2.7.2(@types/react@19.3.0)(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-remove-scroll-bar: 2.3.9(@types/react@19.3.0)(react@19.3.0)
+      react-style-singleton: 2.2.3(@types/react@19.3.0)(react@19.3.0)
+      tslib: 2.9.1
+      use-callback-ref: 1.3.3(@types/react@19.3.0)(react@19.3.0)
+      use-sidecar: 1.1.3(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      '@types/react': 19.3.0
+
+  react-style-singleton@2.2.3(@types/react@19.3.0)(react@19.3.0):
+    dependencies:
+      get-nonce: 1.0.1
+      react: 19.3.0
+      tslib: 2.9.1
+    optionalDependencies:
+      '@types/react': 19.3.0
+
   react@19.3.0: {}
 
   readdirp@5.1.1: {}
@@ -8385,6 +8918,12 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
+  tailwind-merge@3.7.3: {}
+
+  tailwindcss@4.3.5: {}
+
+  tapable@2.3.6: {}
+
   terminal-link@2.1.1:
     dependencies:
       ansi-escapes: 4.3.2
@@ -8414,8 +8953,7 @@ snapshots:
 
   tr46@0.0.3: {}
 
-  tslib@2.9.1:
-    optional: true
+  tslib@2.9.1: {}
 
   type-fest@0.21.3: {}
 
@@ -8452,9 +8990,24 @@ snapshots:
       escalade: 3.2.0
       picocolors: 1.1.1
 
+  use-callback-ref@1.3.3(@types/react@19.3.0)(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      tslib: 2.9.1
+    optionalDependencies:
+      '@types/react': 19.3.0
+
   use-latest-callback@0.2.6(react@19.3.0):
     dependencies:
       react: 19.3.0
+
+  use-sidecar@1.1.3(@types/react@19.3.0)(react@19.3.0):
+    dependencies:
+      detect-node-es: 1.1.0
+      react: 19.3.0
+      tslib: 2.9.1
+    optionalDependencies:
+      '@types/react': 19.3.0
 
   utils-merge@1.0.1: {}
 
@@ -8462,7 +9015,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1):
+  vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -8472,14 +9025,15 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.10.1
       fsevents: 2.3.3
+      jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@24.10.1)(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -8490,7 +9044,7 @@ snapshots:
       tinybench: 6.2.6
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      vite: 8.4.5(@types/node@24.10.1)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.4.5(@types/node@24.10.1)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.10.1

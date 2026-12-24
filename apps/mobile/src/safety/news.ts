@@ -1,0 +1,41 @@
+import type { Decision, ReportAnswer, SafetyNews } from "@tact/api"
+
+/** One thing that a moderator decided, on a screen of its own. */
+export type NewsItem =
+  | {
+      readonly kind: "warning" | "warningStays" | "checkStays" | "wrong" | "photo"
+      readonly id: string
+      readonly decision: Decision
+    }
+  | { readonly kind: "answer"; readonly id: string; readonly answer: ReportAnswer }
+
+const kindOf = ({ measure, appeal }: Decision): Exclude<NewsItem["kind"], "answer"> | null => {
+  if (measure === "photo") return "photo"
+  if (appeal === "reversed") return "wrong"
+  // A closed account has its own screens, and so has the new face check.
+  if (measure === "closed") return null
+  if (appeal === "rejected") return measure === "warning" ? "warningStays" : "checkStays"
+  return measure === "warning" ? "warning" : null
+}
+
+/** Refused photos come last, because they lead to another part of the app. */
+export const itemsOf = (
+  { decisions, answers }: SafetyNews,
+  read: ReadonlySet<string>,
+): ReadonlyArray<NewsItem> => {
+  const own = decisions.flatMap((decision): ReadonlyArray<NewsItem> => {
+    const kind = kindOf(decision)
+    return kind === null ? [] : [{ kind, id: decision.id, decision }]
+  })
+  return [
+    ...own.filter(({ kind }) => kind !== "photo"),
+    ...answers.map((answer) => ({ kind: "answer", id: answer.id, answer }) as const),
+    ...own.filter(({ kind }) => kind === "photo"),
+  ].filter(({ id }) => !read.has(id))
+}
+
+/** A moderator wants a new face check, and they don't know it yet. */
+export const newCheckIn = ({ decisions }: SafetyNews, read: ReadonlySet<string>) =>
+  decisions.find(
+    ({ id, measure, appeal }) => measure === "faceCheck" && appeal === "possible" && !read.has(id),
+  )

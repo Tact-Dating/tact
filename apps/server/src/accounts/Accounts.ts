@@ -1,13 +1,16 @@
 import {
   type Account,
+  AccountClosed,
   AccountError,
   ADULT_AGE,
   ageOn,
   ConsentWithdrawn,
+  type DecisionId,
   type FaceCheck,
   FaceCheckNeeded,
   type FaceCheckResult,
   hasWithdrawn,
+  isClosed,
   type Language,
   type LoginProof,
   type Matching,
@@ -24,6 +27,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { COUNTRY, dayInCountry } from "../country.ts"
+import { decisionsFrom } from "../safety/decisionRow.ts"
 import { Auth } from "./Auth.ts"
 import { Logins } from "./Logins.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
@@ -38,6 +42,7 @@ const ProfileRow = Schema.Struct({
   passed_at: Schema.NullOr(Schema.Int),
   asked_again_at: Schema.NullOr(Schema.Int),
   set_up_at: Schema.NullOr(Schema.Int),
+  closed_by: Schema.NullOr(Schema.String),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
@@ -72,6 +77,15 @@ export class Accounts extends Context.Service<
     readonly passFaceCheck: (me: Me, result: FaceCheckResult) => Effect.Effect<Me>
     /** For moderators. Until the person passes again, they are hidden and can't chat. */
     readonly askForFaceCheck: (id: UserId) => Effect.Effect<Me>
+    /** For moderators, when asking was wrong. An earlier check counts again. */
+    readonly takeBackFaceCheck: (id: UserId) => Effect.Effect<void>
+    /**
+     * For moderators. Nobody sees or reaches the person any more, and their logins open no
+     * other account. Signing in shows only the decision. A closed account stays as it is.
+     */
+    readonly close: (id: UserId, decision: DecisionId) => Effect.Effect<void>
+    /** Undoes it, if this decision was the reason. */
+    readonly reopen: (id: UserId, decision: DecisionId) => Effect.Effect<void>
     readonly withdrawConsent: (me: Me) => Effect.Effect<Me>
     readonly agreeAgain: (me: Me, consent: MatchingConsent) => Effect.Effect<Me>
     /** Deletes the account at once. Its chats are not part of this. */
@@ -91,7 +105,7 @@ export class Accounts extends Context.Service<
       const profileOf = (id: UserId) =>
         sql`
           SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at,
-            set_up_at
+            set_up_at, closed_by
           FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
           LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
@@ -101,6 +115,23 @@ export class Accounts extends Context.Service<
           Effect.orDie,
         )
 
+      /** What a moderator decided, while it still limits what this person can do. */
+      const decisionThatHolds = Effect.fnUntraced(function* (
+        id: UserId,
+        { closed_by: closedBy, asked_again_at: askedAt }: typeof ProfileRow.Type,
+      ) {
+        if (closedBy === null && askedAt === null) return null
+        const which =
+          closedBy === null
+            ? sql`about_id = ${id} AND measure = 'faceCheck' AND reversed IS NOT 1`
+            : sql`id = ${closedBy}`
+        const [decision] = yield* decisionsFrom(
+          sql`SELECT * FROM decisions WHERE ${which} ORDER BY decided_at DESC LIMIT 1`,
+          yield* Clock.currentTimeMillis,
+        )
+        return decision ?? null
+      })
+
       const read = Effect.fnUntraced(function* (id: UserId) {
         const profile = yield* profileOf(id)
         if (profile === undefined) return yield* Effect.die("An account without a profile")
@@ -108,7 +139,9 @@ export class Accounts extends Context.Service<
         const consent = givenAt === null ? null : { givenAt, withdrawnAt }
         const faceCheck = faceCheckOf(profile)
         const hasProfile = profile.set_up_at !== null
-        return { id, name, next: nextStep(profile), consent, faceCheck, hasProfile } satisfies Me
+        const decision = yield* decisionThatHolds(id, profile)
+        const next = nextStep(profile)
+        return { id, name, next, consent, faceCheck, hasProfile, decision } satisfies Me
       })
 
       const agreeTo = Effect.fnUntraced(function* (
@@ -248,6 +281,23 @@ export class Accounts extends Context.Service<
           )
           return yield* read(id)
         }),
+        takeBackFaceCheck: Effect.fn("Accounts.takeBackFaceCheck")(function* (id) {
+          yield* sql`UPDATE face_checks SET asked_again_at = NULL WHERE user_id = ${id}`.pipe(
+            Effect.orDie,
+          )
+        }),
+        close: Effect.fn("Accounts.close")(function* (id, decision) {
+          yield* logins.ban(id)
+          yield* sql`
+            UPDATE profiles SET closed_by = ${decision}
+            WHERE user_id = ${id} AND closed_by IS NULL`.pipe(Effect.orDie)
+        }),
+        reopen: Effect.fn("Accounts.reopen")(function* (id, decision) {
+          const reopened = yield* sql`
+            UPDATE profiles SET closed_by = NULL WHERE user_id = ${id} AND closed_by = ${decision}
+            RETURNING user_id`.pipe(Effect.orDie)
+          if (reopened.length > 0) yield* logins.unban(id)
+        }),
         withdrawConsent: Effect.fn("Accounts.withdrawConsent")(function* (me) {
           const now = yield* Clock.currentTimeMillis
           yield* sql`
@@ -281,7 +331,8 @@ export class Accounts extends Context.Service<
 /** The person behind an account, if they may use the feed and chats. */
 export const personOf = ({
   me,
-}: Account): Effect.Effect<Person, SignUpUnfinished | ConsentWithdrawn> => {
+}: Account): Effect.Effect<Person, AccountClosed | SignUpUnfinished | ConsentWithdrawn> => {
+  if (isClosed(me)) return Effect.fail(new AccountClosed())
   if (hasWithdrawn(me)) return Effect.fail(new ConsentWithdrawn())
   return me.next === null && me.name !== null
     ? Effect.succeed({ id: me.id, name: me.name })

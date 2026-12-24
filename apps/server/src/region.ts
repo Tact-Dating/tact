@@ -1,4 +1,4 @@
-import { ChatId, ReportId, UserId } from "@tact/api"
+import { ChatId, DecisionId, ReportId, UserId } from "@tact/api"
 
 /**
  * The one setting for where this copy of Tact runs. It is part of every resource
@@ -25,3 +25,4 @@ export const STATE_WORKER_NAME = `${STACK_NAME}-state`
 export const newUserId = () => UserId.make(`${REGION}_${crypto.randomUUID()}`)
 export const newChatId = () => ChatId.make(`${REGION}_${crypto.randomUUID()}`)
 export const newReportId = () => ReportId.make(`${REGION}_${crypto.randomUUID()}`)
+export const newDecisionId = () => DecisionId.make(`${REGION}_${crypto.randomUUID()}`)

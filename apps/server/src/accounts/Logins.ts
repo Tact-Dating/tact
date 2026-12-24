@@ -20,6 +20,9 @@ import { isTestNumber } from "./testNumbers.ts"
 /** Agreed with Bohdan. Without it, disconnecting would be a way to a second profile. */
 export const RELEASED_LOGIN_RESTS = Duration.days(30)
 
+/** The privacy policy says so. */
+const BAN_LASTS = Duration.days(3 * 365 + 1)
+
 /** Long enough to enter a new number and wait for its code. */
 const CONFIRMATION_LASTS = Duration.minutes(15)
 
@@ -73,7 +76,10 @@ export class Logins extends Context.Service<
     readonly disconnect: (me: Me, kind: LoginKind) => Effect.Effect<void, AccountError>
     /** For an account that is about to be deleted: none of its logins opens a new one. */
     readonly restAll: (userId: UserId) => Effect.Effect<void>
-    /** Forgets the logins that have rested long enough. */
+    /** For an account that a moderator closes: none of its logins opens another one. */
+    readonly ban: (userId: UserId) => Effect.Effect<void>
+    readonly unban: (userId: UserId) => Effect.Effect<void>
+    /** Forgets the logins that have rested, or were banned, long enough. */
     readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/Logins") {
@@ -144,7 +150,19 @@ export class Logins extends Context.Service<
         if (rest !== undefined) return yield* refuse("resting", rest.until - now)
       })
 
+      /** A login of a closed account opens no other one, and can't be added to one. */
+      const checkNotBanned = Effect.fnUntraced(function* (login: ProvenLogin) {
+        if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
+          return
+        const banned = yield* sql`
+          SELECT 1 FROM banned_logins
+          WHERE login IN (${yield* released(login)}, ${releasedEmail(login.emailHash ?? "")})
+            AND until > ${yield* Clock.currentTimeMillis} LIMIT 1`.pipe(Effect.orDie)
+        if (banned.length > 0) return yield* refuse("banned")
+      })
+
       const checkFree = Effect.fn("Logins.checkFree")(function* (login: ProvenLogin) {
+        yield* checkNotBanned(login)
         yield* checkRested(login, null)
         if (login.emailHash === null) return
         const sameEmail = yield* sql`
@@ -184,8 +202,23 @@ export class Logins extends Context.Service<
         }
       })
 
+      const ban = Effect.fn("Logins.ban")(function* (userId: UserId) {
+        const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(BAN_LASTS)
+        for (const login of yield* loginsOf(userId)) {
+          const keys = [yield* released(login)]
+          if (login.emailHash !== null) keys.push(releasedEmail(login.emailHash))
+          for (const key of keys) {
+            yield* sql`
+              INSERT INTO banned_logins (login, user_id, until) VALUES (${key}, ${userId}, ${until})
+              ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
+          }
+        }
+      })
+
       const cleanUp = Effect.gen(function* () {
-        yield* sql`DELETE FROM released_logins WHERE until <= ${yield* Clock.currentTimeMillis}`
+        const now = yield* Clock.currentTimeMillis
+        yield* sql`DELETE FROM released_logins WHERE until <= ${now}`
+        yield* sql`DELETE FROM banned_logins WHERE until <= ${now}`
       }).pipe(Effect.orDie)
 
       const endRest = (login: { readonly kind: LoginKind; readonly id: string }) =>
@@ -234,6 +267,7 @@ export class Logins extends Context.Service<
         const owner = yield* ownerOf(login)
         if (owner !== undefined && owner !== me.userId) return yield* refuse("taken")
         if (owner === undefined) {
+          yield* checkNotBanned(login)
           yield* checkRested(login, me.userId)
           const old = (yield* loginsOf(me.userId)).find((each) => each.kind === login.kind)
           if (old === undefined) {
@@ -294,6 +328,10 @@ export class Logins extends Context.Service<
         connect,
         disconnect,
         restAll,
+        ban,
+        unban: Effect.fn("Logins.unban")(function* (userId) {
+          yield* sql`DELETE FROM banned_logins WHERE user_id = ${userId}`.pipe(Effect.orDie)
+        }),
         cleanUp,
       })
     }),

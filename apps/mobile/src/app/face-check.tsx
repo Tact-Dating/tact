@@ -12,6 +12,8 @@ export default function FaceCheckRoute() {
   return (
     <FaceCheck
       standing={session.me.faceCheck}
+      decision={session.me.decision}
+      onAppealed={(me) => setSession({ ...session, me })}
       onLater={leave}
       onDone={(me) => {
         setSession({ ...session, me })

@@ -73,6 +73,10 @@ it("says what a chat waits for", () => {
   assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
   assert.strictEqual(line({}), "Disappears in 24 h")
   const startsAt = new Date(2026, 11, 26, 11).getTime()
+  // The time stands still, or they meet in ten days. Both move the end weeks away.
+  const endsAt = 20 * 24 * HOUR
+  assert.strictEqual(line({ endsAt }), en.chats.paused)
+  assert.strictEqual(line({ endsAt, date: { startsAt, asks: "stillOn" } }), en.dates.stillOn)
   assert.strictEqual(line({ date: { startsAt, asks: null } }), en.dates.listed("Sat 26, 11:00"))
   assert.strictEqual(line({ date: { startsAt, asks: "stillOn" } }), en.dates.stillOn)
   assert.strictEqual(

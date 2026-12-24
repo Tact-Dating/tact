@@ -3,14 +3,15 @@ import { hasWithdrawn, MAX_REPORT_NOTE, ReportReason, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { TextInput, View } from "react-native"
+import { View } from "react-native"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Choice, MainButton } from "../../ui/Button.tsx"
+import { NoteField } from "../../ui/NoteField.tsx"
 import { Screen } from "../../ui/Screen.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
-import { colors, fonts } from "../../ui/theme.ts"
+import { colors } from "../../ui/theme.ts"
 
 const isUserId = Schema.is(UserId)
 
@@ -63,27 +64,11 @@ function Report({ id }: { id: UserId }) {
             />
           ))}
         </View>
-        <TextInput
-          accessibilityLabel={texts.report.note}
-          placeholder={texts.report.note}
-          placeholderTextColor={colors.quiet}
-          selectionColor={colors.gold}
-          keyboardAppearance="dark"
-          multiline
+        <NoteField
+          label={texts.report.note}
           value={note}
-          onChangeText={setNote}
+          onChange={setNote}
           maxLength={MAX_REPORT_NOTE}
-          textAlignVertical="top"
-          style={{
-            minHeight: 96,
-            marginTop: 18,
-            padding: 16,
-            borderRadius: 18,
-            backgroundColor: colors.bubble,
-            fontFamily: fonts.text,
-            fontSize: 16,
-            color: colors.text,
-          }}
         />
       </View>
       <View style={{ gap: 12 }}>

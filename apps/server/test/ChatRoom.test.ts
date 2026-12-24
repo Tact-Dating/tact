@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
 import {
@@ -27,6 +27,7 @@ import {
   CLIP_PART,
   Inboxes,
   type NewChatClip,
+  STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
 import { TEST_BLUR } from "./testJpeg.ts"
 
@@ -47,12 +48,13 @@ const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
-  ...["note", "told", "dates", "date_people", "blurs"],
+  ...["stop", "note", "told", "dates", "date_people", "blurs"],
 ]
 
-const migration = ["0001_chats.sql", "0012_goodbyes.sql", "0013_blocks_and_reports.sql"]
-  .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
-  .concat("ALTER TABLE chats ADD COLUMN note_from TEXT")
+const folder = new URL("../migrations/", import.meta.url)
+const migration = readdirSync(folder)
+  .sort()
+  .map((name) => readFileSync(new URL(name, folder), "utf8"))
   .join("\n")
 
 const directoryLayer = ChatDirectory.layer.pipe(
@@ -213,7 +215,7 @@ describe("a chat", () => {
       const { room } = yield* startChat
       yield* room.handle(ania.id, say("Hi"))
       yield* room.handle(marek.id, say("Hello"))
-      const copy = yield* room.copyFor(ania.id)
+      const { messages: copy } = yield* room.copyFor(ania.id)
       assert.deepStrictEqual(
         copy.map(({ from, text }) => [from, text]),
         [
@@ -221,9 +223,10 @@ describe("a chat", () => {
           [marek.id, "Hello"],
         ],
       )
-      assert.deepStrictEqual(yield* room.copyFor(stranger), [])
+      const nothing = { messages: [], dates: [] }
+      assert.deepStrictEqual(yield* room.copyFor(stranger), nothing)
       yield* TestClock.adjust(CHAT_LIFETIME)
-      assert.deepStrictEqual(yield* room.copyFor(ania.id), [])
+      assert.deepStrictEqual(yield* room.copyFor(ania.id), nothing)
     }).pipe(Effect.scoped),
   )
 
@@ -408,7 +411,7 @@ describe("a photo in a chat", () => {
       const { room, standing, storedTables } = yield* startChat
       yield* room.addPhoto(ania.id, photo())
       const last = yield* openLast(room)
-      const [kept] = yield* room.copyFor(marek.id)
+      const [kept] = (yield* room.copyFor(marek.id)).messages
       assert.deepInclude(kept?.photo, { state: "shown" })
       yield* Ref.set(standing, "gone")
       yield* room.lookAgain
@@ -537,7 +540,7 @@ describe("a voice message or a round video", () => {
       const { room, standing, storedTables } = yield* startChat
       const sent = [clip(), clip("circle")]
       for (const each of sent) yield* room.addClip(ania.id, each)
-      const kept = yield* room.copyFor(marek.id)
+      const { messages: kept } = yield* room.copyFor(marek.id)
       assert.deepStrictEqual(
         kept.map((message) => message.clip?.kind),
         ["voice", "circle"],
@@ -634,6 +637,46 @@ describe("after 24 hours", () => {
 })
 
 describe("when one of the two can't chat", () => {
+  it.effect("time stands still for a face check, and the chat gets back what was left", () =>
+    Effect.gen(function* () {
+      const { room, directory, inboxes, standing, messagesFor } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust("20 hours")
+      yield* Ref.set(standing, "stopped")
+      yield* room.lookAgain
+      const before = inboxes.get(marek.id)
+      yield* TestClock.adjust("10 days")
+      yield* room.lookAgain
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      assert.deepStrictEqual(inboxes.get(marek.id), before)
+      assert.lengthOf(yield* directory.listFor(marek.id), 1)
+      yield* Ref.set(standing, "open")
+      yield* room.lookAgain
+      const endsAt = Duration.toMillis(Duration.days(10)) + Duration.toMillis(CHAT_LIFETIME)
+      assert.strictEqual((yield* directory.listFor(marek.id))[0]?.endsAt, endsAt)
+      assert.strictEqual(inboxes.get(marek.id)?.endsAt, endsAt)
+      yield* TestClock.adjust("3 hours")
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual((yield* Effect.flip(room.enter(marek.id)))._tag, "ChatNotFound")
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a face check that nobody passes ends the chat, and a kept chat stays", () =>
+    Effect.gen(function* () {
+      for (const kept of [true, false]) {
+        const { room, standing } = yield* startChat
+        for (const { id } of kept ? [ania, marek] : []) yield* room.handle(id, keep(true))
+        yield* Ref.set(standing, "stopped")
+        yield* room.lookAgain
+        yield* TestClock.adjust(STOPPED_AT_MOST)
+        if (kept) assert.deepInclude(yield* room.enter(marek.id), { _tag: "Opened" })
+        else assert.strictEqual((yield* Effect.flip(room.enter(marek.id)))._tag, "ChatNotFound")
+      }
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("nobody can write or keep it, the time goes on, and it can go on again", () =>
     Effect.gen(function* () {
       const { room, events, standing, messagesFor } = yield* startChat
@@ -1096,6 +1139,34 @@ describe("a date", () => {
       assert.strictEqual(yield* storedTables, 0)
       yield* TestClock.adjust("50 hours")
       assert.strictEqual(inboxes.size, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is in the copy for a report, but not how it went", () =>
+    Effect.gen(function* () {
+      const { room, id } = yield* agreeOnDate
+      yield* room.handle(marek.id, { _tag: "CancelDate", id })
+      yield* room.handle(marek.id, askOut({ place: "At my place" }))
+      const asked = { ...plan, askedAt: 0, endedBy: null }
+      assert.deepStrictEqual((yield* room.copyFor(ania.id)).dates, [
+        { ...asked, askedBy: ania.id, state: "cancelled", endedBy: marek.id },
+        { ...asked, askedBy: marek.id, state: "asked", place: "At my place" },
+      ])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("still asks on the day after the time of the chat stood still", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, standing } = yield* agreeOnDate
+      yield* Ref.set(standing, "stopped")
+      yield* room.lookAgain
+      assert.deepInclude(inboxes.get(marek.id), { date: null })
+      yield* TestClock.adjust("20 hours")
+      yield* Ref.set(standing, "open")
+      yield* room.lookAgain
+      assert.deepInclude(inboxes.get(marek.id), { endsAt: 92 * HOUR })
+      yield* TestClock.adjust("22 hours")
+      assert.nestedPropertyVal(inboxes.get(marek.id), "date.asks", "stillOn")
     }).pipe(Effect.scoped),
   )
 

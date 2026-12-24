@@ -1,8 +1,10 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
+import type { Decision, FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
 import { useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
+import { AppealForm } from "../safety/AppealForm.tsx"
+import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Shield } from "../ui/icons.tsx"
@@ -15,20 +17,25 @@ import { FaceWindow, RING } from "./FaceWindow.tsx"
 import { Scan } from "./Scan.tsx"
 import { ScanLayout } from "./ScanLayout.tsx"
 
-const ORDER = ["intro", "check"] as const
+const ORDER = ["intro", "appeal", "check"] as const
 
 type Step =
-  | { readonly at: "intro" | "scan" }
+  | { readonly at: "intro" | "appeal" | "scan" }
   | { readonly at: "saving" | "notSaved"; readonly result: FaceCheckResult }
   | { readonly at: "done"; readonly me: Me }
 
 /** Why there is a check, the check itself, and telling the server that it was passed. */
 export function FaceCheck({
   standing,
+  decision,
+  onAppealed,
   onLater,
   onDone,
 }: {
   standing: Standing
+  /** Why a moderator wants a new one. */
+  decision: Decision | null
+  onAppealed: (me: Me) => void
   onLater: () => void
   onDone: (me: Me) => void
 }) {
@@ -49,14 +56,25 @@ export function FaceCheck({
   return (
     <>
       {/* The scan and what comes after it are one screen, with the same round window. */}
-      <Slides order={ORDER} at={step.at === "intro" ? "intro" : "check"}>
+      <Slides order={ORDER} at={step.at === "intro" || step.at === "appeal" ? step.at : "check"}>
         {step.at === "intro" ? (
           <Intro
             again={standing.state === "neededAgain"}
+            decision={decision}
+            onAppeal={() => setStep({ at: "appeal" })}
             onLater={onLater}
             onStart={() => setStep({ at: "scan" })}
           />
-        ) : step.at === "scan" ? (
+        ) : step.at === "appeal" && decision !== null ? (
+          <AppealForm
+            id={decision.id}
+            onClose={goBack}
+            onSent={(me) => {
+              onAppealed(me)
+              goBack()
+            }}
+          />
+        ) : step.at === "appeal" ? null : step.at === "scan" ? (
           <Scan onPassed={save} onBack={goBack} />
         ) : (
           <ScanLayout
@@ -85,10 +103,14 @@ export function FaceCheck({
 
 function Intro({
   again,
+  decision,
+  onAppeal,
   onStart,
   onLater,
 }: {
   again: boolean
+  decision: Decision | null
+  onAppeal: () => void
   onStart: () => void
   onLater: () => void
 }) {
@@ -103,7 +125,14 @@ function Intro({
           <Text look="lead" color={colors.soft}>
             {texts.face.againWhy}
           </Text>
-          <Text color={colors.quiet}>{texts.face.againMore}</Text>
+          {decision === null ? (
+            <Text color={colors.quiet}>{texts.face.againMore}</Text>
+          ) : (
+            <>
+              <DecisionFacts decision={decision} />
+              <Mistake appeal={decision.appeal} onAppeal={onAppeal} />
+            </>
+          )}
         </View>
       ) : (
         <>
@@ -143,5 +172,23 @@ function Intro({
         />
       </View>
     </Screen>
+  )
+}
+
+/** The way to another moderator, for someone who thinks that the check isn't needed. */
+function Mistake({ appeal, onAppeal }: { appeal: Decision["appeal"]; onAppeal: () => void }) {
+  const texts = useTexts()
+  if (appeal === "waiting") return <Text color={colors.soft}>{texts.face.lookingAgain}</Text>
+  if (appeal !== "possible") return null
+  return (
+    <View style={{ alignItems: "flex-start" }}>
+      <Text look="label">{texts.face.mistake}</Text>
+      <LinkButton
+        underlined
+        label={texts.face.askModerator}
+        onPress={onAppeal}
+        style={{ marginLeft: -8 }}
+      />
+    </View>
   )
 }

@@ -408,6 +408,7 @@ export const pl: Texts = {
     yourTurnFor: (wait) => `Twoja kolej, zostało ${wait}`,
     kept: "Ten czat zostaje",
     saidGoodbye: "Pożegnanie",
+    paused: "Na razie wstrzymany",
   },
   tact: {
     about: "Wiadomości od aplikacji",
@@ -472,6 +473,79 @@ export const pl: Texts = {
     doneTitle: "Dzięki za zgłoszenie",
     doneText: "Przeczyta je człowiek. Ty i ta osoba już się nie zobaczycie.",
     done: "Gotowe",
+  },
+  decision: {
+    rules: {
+      threats: "Groźby lub obelgi",
+      sexual: "Niechciane treści seksualne",
+      fake: "Podawanie się za kogoś innego",
+      money: "Proszenie o pieniądze lub sprzedaż",
+      under18: "Wiek poniżej 18 lat",
+      other: "Inne naruszenie zasad",
+    },
+    about: "Czego to dotyczy",
+    note: "Od moderacji",
+    byPerson: "Decyzję podjął człowiek, nie komputer.",
+    askAgain: "Poproś o ponowne sprawdzenie",
+    tooLate: "Czas na prośbę o ponowne sprawdzenie minął.",
+    waiting: {
+      title: "Sprawdzimy to jeszcze raz",
+      text: "Twoją wiadomość przeczyta człowiek. Odpowiedź pojawi się tutaj, zwykle w ciągu trzech dni, a najpóźniej po 14 dniach.",
+    },
+  },
+  closed: {
+    title: "Twoje konto jest zamknięte",
+    text: "Moderacja sprawdziła to konto i je zamknęła.",
+    again: "Po ponownym zalogowaniu znów zobaczysz ten ekran.",
+    finalTitle: "Konto pozostaje zamknięte",
+    finalText:
+      "Sprawdziliśmy wszystko jeszcze raz i zgadzamy się z pierwszą decyzją. Nie otworzymy tego konta ponownie.",
+    gone: "Twój profil zniknął z Tact i nikt go nie widzi.",
+  },
+  appeal: {
+    title: "Co poszło nie tak?",
+    reasons: {
+      notMe: "To nie ja",
+      joke: "To był żart",
+      revenge: "Ktoś się na mnie mści",
+      other: "Coś innego",
+    },
+    note: "Chcesz coś dodać?",
+    send: "Wyślij",
+    notNow: "Nie teraz",
+  },
+  safetyNews: {
+    gotIt: "Rozumiem",
+    warning: {
+      title: "To jest ostrzeżenie",
+      text: "Moderacja przeczytała zgłoszenie na twój temat i stwierdziła naruszenie zasad. Jeśli to się powtórzy, możemy zamknąć twoje konto.",
+    },
+    warningStays: {
+      title: "Ostrzeżenie zostaje",
+      text: "Sprawdziliśmy wszystko jeszcze raz i zgadzamy się z pierwszą decyzją.",
+    },
+    checkStays: {
+      title: "Test twarzy nadal jest potrzebny",
+      text: "Sprawdziliśmy wszystko jeszcze raz i zgadzamy się z pierwszą decyzją. Dopóki go nie zaliczysz, nikt cię nie widzi.",
+    },
+    wrong: {
+      title: "To był nasz błąd",
+      text: "Sprawdziliśmy wszystko jeszcze raz i nie zgadzamy się z pierwszą decyzją. Przepraszamy. Nie zostanie po niej ślad na twoim koncie.",
+      back: "Twój profil wrócił.",
+      action: "Wróć do Tact",
+    },
+    photo: {
+      title: "Usunęliśmy z profilu zdjęcie lub film",
+      text: "Moderacja uznała, że nie może być na Tact. O ponowne sprawdzenie poprosisz w swoich zdjęciach.",
+      action: "Zobacz moje zdjęcia",
+    },
+    answer: {
+      title: "Mamy odpowiedź na twoje zgłoszenie",
+      about: (name) => `Zgłoszona osoba: ${name}.`,
+      acted: "Dziękujemy. Podjęliśmy działania. Jakie, to zostaje między nami a tą osobą.",
+      nothing:
+        "Dziękujemy. Nie znaleźliśmy niczego, co łamie zasady. Ty i ta osoba i tak już się nie zobaczycie.",
+    },
   },
   blocked: {
     title: "Zablokowane osoby",
@@ -671,6 +745,9 @@ export const pl: Texts = {
     againWhy:
       "Moderacja musi wiedzieć, że z tego konta korzysta prawdziwa osoba. Do tego czasu nikt cię nie widzi, a twoje czaty są zamknięte.",
     againMore: "Prosimy o to, gdy coś na koncie budzi wątpliwości, na przykład po zgłoszeniu.",
+    mistake: "To pomyłka?",
+    askModerator: "Poproś kogoś innego z moderacji o sprawdzenie",
+    lookingAgain: "Sprawdzamy to jeszcze raz. Możesz też po prostu zrobić test.",
     privacy: "Bez dowodu. Skan zostaje w twoim telefonie.",
     start: "Zacznij test",
     later: "Później, najpierw się rozejrzę",

@@ -1,0 +1,78 @@
+import { useAtomSet } from "@effect/atom-react"
+import { AppealReason, type DecisionId, MAX_APPEAL_NOTE, type Me } from "@tact/api"
+import { useState } from "react"
+import { View } from "react-native"
+import { problemOf } from "../account/problems.ts"
+import { TactApi } from "../api.ts"
+import { useTexts } from "../texts/useTexts.ts"
+import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { NoteField } from "../ui/NoteField.tsx"
+import { Screen } from "../ui/Screen.tsx"
+import { Problem, Text } from "../ui/Text.tsx"
+import { useAsk } from "../useAsk.ts"
+import { useBack } from "../useBack.ts"
+
+/** Asks for another look at a decision. */
+export function AppealForm({
+  id,
+  onSent,
+  onClose,
+}: {
+  id: DecisionId
+  onSent: (me: Me) => void
+  onClose: () => void
+}) {
+  const texts = useTexts()
+  const appeal = useAtomSet(TactApi.mutation("Appeal"), { mode: "promiseExit" })
+  const { waiting, problem, ask } = useAsk()
+  const [reason, setReason] = useState<AppealReason | null>(null)
+  const [note, setNote] = useState("")
+  useBack(onClose)
+
+  const send = (reason: AppealReason) =>
+    ask(async () => {
+      const exit = await appeal({ payload: { id, reason, note } })
+      if (exit._tag === "Success") onSent(exit.value)
+      return problemOf(exit, texts)
+    })
+  return (
+    <Screen onBack={onClose}>
+      <View>
+        <Text look="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
+          {texts.appeal.title}
+        </Text>
+        <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+          {AppealReason.literals.map((each) => (
+            <Choice
+              key={each}
+              one
+              label={texts.appeal.reasons[each]}
+              picked={reason === each}
+              onPress={() => setReason(each)}
+            />
+          ))}
+        </View>
+        <NoteField
+          label={texts.appeal.note}
+          value={note}
+          onChange={setNote}
+          maxLength={MAX_APPEAL_NOTE}
+        />
+      </View>
+      <View style={{ gap: 4 }}>
+        <Problem text={problem} />
+        <MainButton
+          label={texts.appeal.send}
+          disabled={reason === null}
+          waiting={waiting && texts.loading.sending}
+          onPress={() => reason !== null && void send(reason)}
+        />
+        <LinkButton
+          label={texts.appeal.notNow}
+          onPress={onClose}
+          style={{ alignSelf: "center", marginBottom: -8 }}
+        />
+      </View>
+    </Screen>
+  )
+}

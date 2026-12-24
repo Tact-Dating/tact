@@ -13,7 +13,7 @@ import { Effect, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Accounts, personOf } from "../accounts/Accounts.ts"
 import { bearerToken } from "../Sessions.ts"
-import { type OpenVideo, type PhotoNotAdded, Photos } from "./Photos.ts"
+import { leavesNoCopy, type OpenVideo, type PhotoNotAdded, Photos } from "./Photos.ts"
 
 const isPhotoId = Schema.is(PhotoId)
 
@@ -50,20 +50,18 @@ const upload = Effect.fnUntraced(function* <A>(
   )
 })
 
-const FILE_HEADERS = {
+const headersFor = (query: URLSearchParams) => ({
   // Only for the phone itself. The path changes when this is over.
-  "cache-control": "private, max-age=86400, immutable",
+  "cache-control": leavesNoCopy(query) ? "private, no-store" : "private, max-age=86400, immutable",
   "x-content-type-options": "nosniff",
-}
+})
 
 const download = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
   const jpeg = yield* (yield* Photos).open(id, query)
   if (jpeg === null) return HttpServerResponse.empty({ status: 404 })
   return HttpServerResponse.uint8Array(jpeg, {
     contentType: "image/jpeg",
-    headers: {
-      ...FILE_HEADERS,
-    },
+    headers: headersFor(query),
   })
 })
 
@@ -105,7 +103,7 @@ export const sendParts = Effect.fnUntraced(function* (
 const downloadVideo = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
   const video = yield* (yield* Photos).openVideo(id, query)
   if (video === null) return HttpServerResponse.empty({ status: 404 })
-  return yield* sendParts(video, { contentType: "video/mp4", headers: FILE_HEADERS })
+  return yield* sendParts(video, { contentType: "video/mp4", headers: headersFor(query) })
 })
 
 /** PUT adds a photo or video, GET loads one. Undefined for every other address. */

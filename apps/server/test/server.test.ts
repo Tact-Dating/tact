@@ -28,14 +28,15 @@ import {
   Video,
   videoUploadPath,
 } from "@tact/api"
-import { DevRpcs, TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { localState } from "alchemy"
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { testProof } from "../src/dev/testProof.ts"
-import { newChatId } from "../src/region.ts"
+import { newChatId, newDecisionId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf } from "./startAccounts.ts"
 import { SECRET_PLACE, TEST_BLUR, testJpeg } from "./testJpeg.ts"
@@ -63,15 +64,15 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack), { timeout: 240_000 })
 afterAll(destroy(Stack))
 
+const protocolFor = (url: string, token: string) =>
+  RpcClient.layerProtocolHttp({
+    url,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+  }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
 const clientFor = (url: string, token: string) =>
-  RpcClient.make(DevRpcs).pipe(
-    Effect.provide(
-      RpcClient.layerProtocolHttp({
-        url: `${url}/rpc`,
-        transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
-      }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
-    ),
-  )
+  RpcClient.make(DevRpcs).pipe(Effect.provide(protocolFor(`${url}/rpc`, token)))
+const moderatorFor = (url: string, key: string) =>
+  RpcClient.make(ModerationRpcs).pipe(Effect.provide(protocolFor(url + MODERATION_PATH, key)))
 
 const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
   const client = yield* clientFor(url, "")
@@ -825,6 +826,73 @@ test(
       await b.next("SaidGoodbye")
       for (const { socket } of [a, b]) socket.close()
     })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a moderator sees the reported chat with its photo, and closes the account",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    const live = yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      const sent = await fetch(`${url}${chatPhotoPath(chat.id, randomUUID())}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${marek.token}` },
+        body: testJpeg(),
+      })
+      expect(sent.status).toBe(204)
+      const circle = MessageId.make(randomUUID())
+      const filmed = await fetch(
+        `${url}${chatClipUploadPath(chat.id, circle, { kind: "circle", bars: "", blur: null })}`,
+        {
+          method: "PUT",
+          headers: { authorization: `Bearer ${marek.token}` },
+          body: longVideo(),
+        },
+      )
+      expect(filmed.status).toBe(204)
+      return b
+    })
+    yield* ania.client.Report({ id: marek.id, reason: "sexual", note: "" })
+
+    for (const key of ["", "made-up", marek.token]) {
+      const refused = yield* Effect.flip((yield* moderatorFor(url, key)).GetQueue())
+      expect(refused._tag).toBe("Unauthorized")
+    }
+    const moderator = yield* moderatorFor(url, TEST_MODERATOR_KEY)
+    const { queue } = yield* moderator.GetQueue()
+    expect(queue.cases.map((each) => each.about)).toContain(marek.id)
+    const { reports } = yield* moderator.OpenCase({ about: marek.id })
+    const path = reports[0]?.copy?.messages[0]?.photo?.path ?? ""
+    const picture = yield* Effect.promise(() => fetch(`${url}${path}`))
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get("cache-control")).toBe("private, no-store")
+    const clip = reports[0]?.copy?.messages[1]?.clip?.path ?? ""
+    const headers = { range: "bytes=1999998-2000003" }
+    const middle = yield* Effect.promise(() => fetch(`${url}${clip}`, { headers }))
+    expect(middle.status).toBe(206)
+    expect((yield* Effect.promise(() => middle.arrayBuffer())).byteLength).toBe(6)
+
+    yield* moderator.DecideCase({
+      id: newDecisionId(),
+      about: marek.id,
+      reports: reports.map((report) => report.id),
+      measure: "closed",
+      rule: "sexual",
+      note: "",
+    })
+    const closed = yield* marek.client.GetMe()
+    expect(closed.decision).toMatchObject({ measure: "closed", appeal: "possible" })
+    expect((yield* Effect.flip(marek.client.ListChats()))._tag).toBe("AccountClosed")
+    const { answers } = yield* ania.client.GetSafetyNews()
+    expect(answers).toMatchObject([{ name: "Marek", acted: true }])
+    live.socket.close()
   }).pipe(Effect.scoped),
   60_000,
 )
