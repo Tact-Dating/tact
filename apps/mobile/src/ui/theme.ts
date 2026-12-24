@@ -35,6 +35,8 @@ export const colors = {
   notice: "#33191F",
   /** Around the own photo. */
   ring: "#F3D9D2",
+  /** Behind a message that lies on a photo. */
+  invitation: "#221A1C",
   /** Behind an answer that both people gave, and the lines on it. */
   shared: "#FFF8EE",
   onShared: "#5E1826",

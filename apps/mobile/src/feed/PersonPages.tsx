@@ -80,7 +80,11 @@ export const PersonPages = memo(function PersonPages({
   )
 
   const top = inset + 8
-  const about = [String(age), ...(online ? [texts.feed.online] : [])].join(", ")
+  const about = [
+    String(age),
+    ...(person.distance === null ? [] : [texts.feed.away(person.distance)]),
+    ...(online ? [texts.feed.online] : []),
+  ].join(", ")
   const shared = details.tastes.find((taste) => ownTastes.includes(taste))
   const isHidden = (photo: Photo) => photo.state === "blurred" && !seen.includes(photo.id)
   const press = (photo: Photo | undefined, place: number) =>

@@ -8,6 +8,7 @@ import {
   PhotoId,
   photoUploadPath,
   type SeenBy,
+  squareOf,
   type Taste,
 } from "@tact/api"
 import { DevRpcs } from "@tact/api/dev"
@@ -36,6 +37,8 @@ interface TestPerson {
   readonly hereFor: HereFor
   readonly photos: ReadonlyArray<"sunset" | "night" | "forest">
   readonly seenBy?: SeenBy
+  /** In or near Warsaw. */
+  readonly place: readonly [latitude: number, longitude: number]
 }
 
 const people: ReadonlyArray<TestPerson> = [
@@ -48,6 +51,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["conversation", "humor", "dancing", "breakfast"],
     hereFor: "longTerm",
     photos: ["sunset", "forest"],
+    place: [52.225, 21.01],
   },
   {
     name: "Test Marek",
@@ -58,6 +62,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["humor", "hands"],
     hereFor: "date",
     photos: ["forest"],
+    place: [52.27, 20.98],
   },
   {
     name: "Test Zosia",
@@ -68,6 +73,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["dancing", "music", "kisses"],
     hereFor: "date",
     photos: ["night"],
+    place: [52.24, 21.08],
     seenBy: "withoutPhotos",
   },
   {
@@ -79,6 +85,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["conversation", "curiosity", "voice", "breakfast", "music", "singing"],
     hereFor: "letsSee",
     photos: ["sunset", "night", "forest"],
+    place: [52.17, 21.04],
   },
   {
     name: "Test Alex",
@@ -89,6 +96,7 @@ const people: ReadonlyArray<TestPerson> = [
     tastes: ["curiosity"],
     hereFor: "friends",
     photos: ["night", "sunset"],
+    place: [52.4, 20.93],
   },
 ]
 
@@ -158,6 +166,7 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
     },
   })
   yield* client.FinishProfile()
+  yield* client.SetSquare({ square: squareOf(...person.place) })
   yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
   return [{ name: person.name, client }]
 })

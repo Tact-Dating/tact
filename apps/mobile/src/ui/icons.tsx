@@ -116,6 +116,14 @@ export const Heart = ({ color }: { color: string }) => (
     <Path d={HEART} fill={color} />
   </Svg>
 )
+export const Pin = () => (
+  <Line
+    d="M12 21 C7 15 5.5 12.5 5.5 9.5 a6.5 6.5 0 0 1 13 0 C18.5 12.5 17 15 12 21 Z M12 7 a2.5 2.5 0 1 0 0.01 0 Z"
+    color={colors.gold}
+    size={34}
+    width={1.3}
+  />
+)
 export const Eye = () => (
   <Line
     d="M2 12 C6 5 18 5 22 12 C18 19 6 19 2 12 Z M12 9 a3 3 0 1 0 0.01 0 Z"

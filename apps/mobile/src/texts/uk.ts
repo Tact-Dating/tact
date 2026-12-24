@@ -244,6 +244,7 @@ export const uk: Texts = {
   feed: {
     title: "Люди",
     online: "онлайн",
+    away: (km) => `${km} км звідси`,
     photosLater: "Фото після взаємної симпатії",
     both: ofEach(tastes, (taste) => `Вас єднає: ${inside(taste)}`),
     hereFor: {
@@ -277,11 +278,18 @@ export const uk: Texts = {
     title: "Кого показувати",
     open: "Фільтри",
     close: "Закрити фільтри",
+    distance: "Відстань",
+    anyDistance: "Будь-яка відстань",
+    upTo: (km) => `До ${km} км`,
     age: "Вік",
     ages: (from, to) => `від ${from} до ${to}`,
     youngest: "Найменший вік",
     oldest: "Найбільший вік",
     show: "Показати людей",
+  },
+  location: {
+    title: "Дізнайся, як далеко інші",
+    text: "Телефон запитає про твоє місцеперебування.",
   },
   seenBy: {
     title: "Хто тебе бачить",

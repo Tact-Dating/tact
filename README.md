@@ -113,6 +113,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
+- **Location** is optional and only looked at while the feed is open. The phone works out a square of the map,
+  about a kilometer wide (`packages/api/src/square.ts`), and sends only that. The server keeps the last one,
+  others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
+  phone's permission is gone and the app is opened. Never send or store the exact place.
 - **Names** are not in the feed. The first time someone sees one is a match.
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.

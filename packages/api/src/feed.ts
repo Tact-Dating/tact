@@ -24,6 +24,8 @@ export const FeedPerson = Schema.Struct({
   age: Schema.Int,
   /** Nothing says how long someone has been away. */
   online: Schema.Boolean,
+  /** Whole kilometers. Null when we don't know where one of the two is. */
+  distance: Schema.NullOr(Schema.Int),
   details: ProfileDetails.mapFields(Struct.omit(["wantsToMeet", "showsSign"])),
   /** Null unless they chose to show it. */
   sign: Schema.NullOr(Sign),
@@ -40,15 +42,27 @@ const FilterAge = Schema.Int.check(
   Schema.isBetween({ minimum: FILTER_AGE.min, maximum: FILTER_AGE.max }),
 )
 
+/** In kilometers. The highest one means "any distance". */
+export const FILTER_DISTANCE = { min: 1, max: 50 } as const
+
 /** Who someone wants in their feed. */
 export const Filters = Schema.Struct({
   minAge: FilterAge,
   maxAge: FilterAge,
+  /** Does nothing for someone who does not share their location. */
+  maxDistance: Schema.Int.check(
+    Schema.isBetween({ minimum: FILTER_DISTANCE.min, maximum: FILTER_DISTANCE.max }),
+  ),
   wantsToMeet: WantsToMeet,
 }).check(Schema.makeFilter(({ minAge, maxAge }) => minAge <= maxAge || "Wrong order"))
 export type Filters = typeof Filters.Type
 
-export const Feed = Schema.Struct({ people: Schema.Array(FeedPerson), filters: Filters })
+export const Feed = Schema.Struct({
+  people: Schema.Array(FeedPerson),
+  filters: Filters,
+  /** We know roughly where the person asking is. */
+  hasLocation: Schema.Boolean,
+})
 export type Feed = typeof Feed.Type
 
 export const SeenBy = Schema.Literals([
