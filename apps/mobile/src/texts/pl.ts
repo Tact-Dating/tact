@@ -469,6 +469,43 @@ export const pl: Texts = {
       unreachable: "Nie wysłano.",
     },
   },
+  clips: {
+    record: { voice: "Nagraj wiadomość głosową", circle: "Nagraj okrągłe wideo" },
+    changeTo: { voice: "Zmień na wiadomości głosowe", circle: "Zmień na okrągłe wideo" },
+    hold: {
+      voice: "Przytrzymaj, żeby nagrać głos",
+      circle: "Przytrzymaj, żeby nagrać okrągłe wideo",
+    },
+    slide: "Anuluj",
+    cancel: "Usuń nagranie",
+    tooShort: {
+      voice: "Trzymaj przycisk, kiedy mówisz",
+      circle: "Trzymaj przycisk, kiedy nagrywasz",
+    },
+    notAllowed: {
+      voice: "Zezwól na mikrofon w ustawieniach telefonu",
+      circle: "Zezwól na aparat i mikrofon w ustawieniach telefonu",
+    },
+    broken: {
+      voice: "Mikrofon teraz nie działa. Spróbuj jeszcze raz.",
+      circle: "Aparat teraz nie działa. Spróbuj jeszcze raz.",
+    },
+    yours: { voice: "Twoja wiadomość głosowa", circle: "Twoje okrągłe wideo" },
+    theirs: { voice: "Wiadomość głosowa", circle: "Okrągłe wideo" },
+    all: "Czytaj całość",
+    less: "Pokaż mniej",
+    checking: "Sprawdzamy to wideo",
+    problems: {
+      unreadable: "To nagranie się nie udało. Zrób inne.",
+      tooSmall: "To nagranie się nie udało. Zrób inne.",
+      tooManyToday: "Dużo jak na jeden dzień. Spróbuj jutro.",
+      refused:
+        "Wygląda na to, że pokazuje seks lub nagość. Nie pokazujemy ani jednego, ani drugiego.",
+      notNow: "Teraz nie można tego wysłać.",
+      gone: "Ten czat się skończył.",
+      unreachable: "Nie wysłano.",
+    },
+  },
   settings: {
     title: "Ustawienia",
     signOut: "Wyloguj się",
@@ -502,7 +539,7 @@ export const pl: Texts = {
     failures: {
       notSeen: {
         title: "Słabo cię widać",
-        hint: "Może jest za ciemno. Stań przodem do okna albo lampy i trzymaj całą twarz w kółku.",
+        hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {

@@ -78,6 +78,7 @@ const Line = ({
 interface IconButtonProps {
   readonly label: string
   readonly onPress: () => void
+  readonly color?: string
 }
 
 function IconButton({
@@ -85,6 +86,7 @@ function IconButton({
   width,
   label,
   onPress,
+  color,
 }: IconButtonProps & { path: string; width?: number }) {
   return (
     <Pressable
@@ -99,7 +101,7 @@ function IconButton({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} {...(width !== undefined && { width })} />
+      <Line d={path} {...(width !== undefined && { width })} {...(color && { color })} />
     </Pressable>
   )
 }
@@ -152,11 +154,16 @@ export const Heart = ({ color }: { color: string }) => (
 export const Camera = () => (
   <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" color={colors.gold} width={1.6} />
 )
-export const SoundOff = () => (
-  <Line d="M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5" width={1.6} />
-)
-export const SoundOn = () => (
+export const SoundOff = ({ size = 24 }: { size?: number }) => (
   <Line
+    d="M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5"
+    size={size}
+    width={1.6}
+  />
+)
+export const SoundOn = ({ size = 24 }: { size?: number }) => (
+  <Line
+    size={size}
     d="M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 C18 10.5 18 13.5 16.5 15 M19 6.5 C22 9.5 22 14.5 19 17.5"
     width={1.6}
   />
@@ -242,6 +249,28 @@ export const PhotoCamera = () => (
     d="M3 7.500H7.500L9 5H15L16.500 7.500H21V19H3ZM12 9.300a3.700 3.700 0 1 0 0.010 0Z"
     width={1.7}
   />
+)
+export const Microphone = ({ color }: { color: string }) => (
+  <Line
+    d="M12 3.500a3 3 0 0 1 3 3V11.500a3 3 0 0 1-6 0V6.500a3 3 0 0 1 3-3ZM6 11.500a6 6 0 0 0 12 0M12 17.500V21"
+    color={color}
+    width={1.7}
+  />
+)
+export const VideoCamera = ({ color }: { color: string }) => (
+  <Line
+    d="M5 6.500H13.500A2 2 0 0 1 15.500 8.500V15.500A2 2 0 0 1 13.500 17.500H5A2 2 0 0 1 3 15.500V8.500A2 2 0 0 1 5 6.500ZM15.500 10.500L21 7.500V16.500L15.500 13.500"
+    color={color}
+    width={1.7}
+  />
+)
+export const Close = () => <Line d={ON_PICTURE.close} size={22} width={1.7} />
+/** A lock, and an arrow that points to it. */
+export const Lock = () => (
+  <>
+    <Line d="M6 11H18V20H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0V11" size={22} width={1.7} />
+    <Line d="M6 15L12 9L18 15" size={20} width={1.7} />
+  </>
 )
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />

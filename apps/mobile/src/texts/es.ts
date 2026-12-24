@@ -471,6 +471,42 @@ export const es: Texts = {
       unreachable: "No enviada.",
     },
   },
+  clips: {
+    record: { voice: "Grabar un mensaje de voz", circle: "Grabar un vídeo redondo" },
+    changeTo: { voice: "Cambiar a mensajes de voz", circle: "Cambiar a vídeos redondos" },
+    hold: {
+      voice: "Mantén pulsado para grabar tu voz",
+      circle: "Mantén pulsado para grabar un vídeo redondo",
+    },
+    slide: "Cancelar",
+    cancel: "Borrar la grabación",
+    tooShort: {
+      voice: "Mantén el botón pulsado mientras hablas",
+      circle: "Mantén el botón pulsado mientras grabas",
+    },
+    notAllowed: {
+      voice: "Permite el micrófono en los ajustes del teléfono",
+      circle: "Permite la cámara y el micrófono en los ajustes del teléfono",
+    },
+    broken: {
+      voice: "El micrófono no funciona ahora. Inténtalo otra vez.",
+      circle: "La cámara no funciona ahora. Inténtalo otra vez.",
+    },
+    yours: { voice: "Tu mensaje de voz", circle: "Tu vídeo redondo" },
+    theirs: { voice: "Un mensaje de voz", circle: "Un vídeo redondo" },
+    all: "Leer todo",
+    less: "Ver menos",
+    checking: "Estamos revisando este vídeo",
+    problems: {
+      unreadable: "Esta grabación no ha salido bien. Haz otra.",
+      tooSmall: "Esta grabación no ha salido bien. Haz otra.",
+      tooManyToday: "Es mucho para un día. Inténtalo mañana.",
+      refused: "Parece que muestra sexo o desnudez. No mostramos ninguna de las dos cosas.",
+      notNow: "Ahora no se puede enviar.",
+      gone: "Este chat ha terminado.",
+      unreachable: "No enviada.",
+    },
+  },
   settings: {
     title: "Ajustes",
     signOut: "Cerrar sesión",
@@ -504,7 +540,7 @@ export const es: Texts = {
     failures: {
       notSeen: {
         title: "No te vemos bien",
-        hint: "Quizá está muy oscuro. Ponte de cara a una ventana o una lámpara, con toda la cara en el círculo.",
+        hint: "Quizá está muy oscuro. Enciende «Luz» o ponte de cara a una ventana, con toda la cara en el círculo.",
       },
       notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
       noMove: {

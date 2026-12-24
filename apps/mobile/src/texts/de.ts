@@ -471,6 +471,42 @@ export const de: Texts = {
       unreachable: "Nicht gesendet.",
     },
   },
+  clips: {
+    record: { voice: "Sprachnachricht aufnehmen", circle: "Rundes Video filmen" },
+    changeTo: { voice: "Zu Sprachnachrichten wechseln", circle: "Zu runden Videos wechseln" },
+    hold: {
+      voice: "Halten, um deine Stimme aufzunehmen",
+      circle: "Halten, um ein rundes Video zu filmen",
+    },
+    slide: "Abbrechen",
+    cancel: "Aufnahme löschen",
+    tooShort: {
+      voice: "Halte den Knopf, während du sprichst",
+      circle: "Halte den Knopf, während du filmst",
+    },
+    notAllowed: {
+      voice: "Erlaube das Mikrofon in den Einstellungen deines Telefons",
+      circle: "Erlaube Kamera und Mikrofon in den Einstellungen deines Telefons",
+    },
+    broken: {
+      voice: "Das Mikrofon geht gerade nicht. Versuch es noch einmal.",
+      circle: "Die Kamera geht gerade nicht. Versuch es noch einmal.",
+    },
+    yours: { voice: "Deine Sprachnachricht", circle: "Dein rundes Video" },
+    theirs: { voice: "Eine Sprachnachricht", circle: "Ein rundes Video" },
+    all: "Alles lesen",
+    less: "Weniger zeigen",
+    checking: "Dieses Video wird geprüft",
+    problems: {
+      unreadable: "Diese Aufnahme hat nicht geklappt. Mach eine neue.",
+      tooSmall: "Diese Aufnahme hat nicht geklappt. Mach eine neue.",
+      tooManyToday: "Das ist viel für einen Tag. Versuch es morgen wieder.",
+      refused: "Es scheint Sex oder Nacktheit zu zeigen. Beides zeigen wir nicht.",
+      notNow: "Das kann gerade nicht gesendet werden.",
+      gone: "Dieser Chat ist vorbei.",
+      unreachable: "Nicht gesendet.",
+    },
+  },
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
@@ -505,7 +541,7 @@ export const de: Texts = {
     failures: {
       notSeen: {
         title: "Wir sehen dich nicht gut",
-        hint: "Vielleicht ist es zu dunkel. Dreh dich zu einem Fenster oder einer Lampe und halt das ganze Gesicht im Kreis.",
+        hint: "Vielleicht ist es zu dunkel. Schalte „Licht“ ein oder dreh dich zum Fenster und halt das ganze Gesicht im Kreis.",
       },
       notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
       noMove: {

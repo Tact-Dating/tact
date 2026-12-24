@@ -1,0 +1,158 @@
+import {
+  type ChatPhotoRefusal,
+  ChatPhotoRefused,
+  CLIP_SECONDS,
+  ClipKind,
+  LoudnessBars,
+  MAX_CLIP_BYTES,
+  MAX_PHOTO_BYTES,
+  MessageId,
+  type UserId,
+} from "@tact/api"
+import { Effect, Schema } from "effect"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { Accounts, checkedPersonOf } from "../accounts/Accounts.ts"
+import { cleanJpeg } from "../profiles/jpeg.ts"
+import { cleanMp4 } from "../profiles/mp4.ts"
+import { PhotoCheck } from "../profiles/PhotoCheck.ts"
+import { readParts, SHORTEST_SIDE } from "../profiles/Photos.ts"
+import { isLongerThan, sendParts } from "../profiles/photoRoutes.ts"
+import { bearerToken } from "../Sessions.ts"
+import { CLIP_PART, type NewChatClip, type NewChatPhoto } from "./ChatRoom.ts"
+
+const isMessageId = Schema.is(MessageId)
+const isClipKind = Schema.is(ClipKind)
+const isLoudness = Schema.is(LoudnessBars)
+
+/** Stands for the Durable Object of one chat. */
+interface ChatWithFiles<E, R> {
+  readonly addPhoto: (
+    userId: UserId,
+    photo: NewChatPhoto,
+  ) => Effect.Effect<ChatPhotoRefusal | null, E, R>
+  readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null, E, R>
+  readonly addClip: (
+    userId: UserId,
+    clip: NewChatClip,
+  ) => Effect.Effect<ChatPhotoRefusal | null, E, R>
+  readonly findClip: (
+    id: MessageId,
+    key: string,
+  ) => Effect.Effect<{ readonly length: number; readonly kind: ClipKind } | null, E, R>
+  readonly clipPart: (
+    id: MessageId,
+    key: string,
+    part: number,
+  ) => Effect.Effect<Uint8Array | null, E, R>
+}
+
+// The chat disappears, so no copy may stay anywhere.
+const NO_COPIES = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
+
+/** Reads what someone sends, and answers with why `add` did not take it. */
+const upload = Effect.fn("addChatFile")(function* <E, R>(
+  most: number,
+  add: (me: UserId, file: Uint8Array) => Effect.Effect<ChatPhotoRefusal | null, E, R>,
+) {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const accounts = yield* Accounts
+  const me = yield* Effect.flatMap(accounts.verify(bearerToken(request.headers)), checkedPersonOf)
+  // Before reading it, so nobody can fill the server's memory.
+  if (isLongerThan(most, request.headers)) return HttpServerResponse.empty({ status: 413 })
+  const refusal = yield* add(me.id, new Uint8Array(yield* request.arrayBuffer))
+  if (refusal === null) return HttpServerResponse.empty({ status: 204 })
+  return yield* HttpServerResponse.schemaJson(ChatPhotoRefused)(
+    { reason: refusal },
+    { status: 422 },
+  )
+})
+
+const addPhoto = Effect.fnUntraced(function* <E, R>(
+  chat: ChatWithFiles<E, R>,
+  id: MessageId,
+  me: UserId,
+  original: Uint8Array,
+) {
+  const jpeg = cleanJpeg(original)
+  if (jpeg === null) return "unreadable"
+  const { bytes, width, height } = jpeg
+  if (Math.min(width, height) < SHORTEST_SIDE) return "tooSmall"
+  const state = yield* (yield* PhotoCheck).look(bytes)
+  if (state === "refused") return "refused"
+  return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state })
+})
+
+const addClip = Effect.fnUntraced(function* <E, R>(
+  chat: ChatWithFiles<E, R>,
+  id: MessageId,
+  kind: ClipKind,
+  bars: string,
+  me: UserId,
+  original: Uint8Array,
+) {
+  const clean = cleanMp4(original, { ...CLIP_SECONDS[kind], onlySound: kind === "voice" })
+  if (clean === null) return "unreadable"
+  const { bytes, seconds } = clean
+  // Nothing listens to voice messages. The rules are about what can be seen.
+  const state = kind === "voice" ? "shown" : yield* (yield* PhotoCheck).watch(bytes)
+  if (state === "refused") return "refused"
+  return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes })
+})
+
+const load = Effect.fn("loadChatPhoto")(function* <E, R>(
+  chat: ChatWithFiles<E, R>,
+  id: MessageId,
+  key: string,
+) {
+  const jpeg = yield* chat.openPhoto(id, key)
+  if (jpeg === null) return HttpServerResponse.empty({ status: 404 })
+  return HttpServerResponse.uint8Array(jpeg, {
+    contentType: "image/jpeg",
+    headers: NO_COPIES,
+  })
+})
+
+const loadClip = Effect.fn("loadChatClip")(function* <E, R>(
+  chat: ChatWithFiles<E, R>,
+  id: MessageId,
+  key: string,
+) {
+  const context = yield* Effect.context<R>()
+  const clip = yield* chat.findClip(id, key)
+  if (clip === null) return HttpServerResponse.empty({ status: 404 })
+  const read = (first: number, last: number) =>
+    readParts(CLIP_PART, first, last, (part) =>
+      chat.clipPart(id, key, part).pipe(Effect.orDie, Effect.provideContext(context)),
+    )
+  return yield* sendParts(
+    { length: clip.length, read },
+    { contentType: clip.kind === "voice" ? "audio/mp4" : "video/mp4", headers: NO_COPIES },
+  )
+})
+
+/** PUT sends a photo or a clip to a chat, GET loads one. Undefined for every other address. */
+export const chatFileRoute = <E, R>(
+  method: string,
+  url: URL,
+  chatOf: (id: string) => ChatWithFiles<E, R> | undefined,
+) => {
+  const [, chatId = "", files, id] =
+    /^\/chats\/([^/]+)\/(photos|clips)\/([^/]+)$/.exec(url.pathname) ?? []
+  if (!isMessageId(id)) return undefined
+  const chat = chatOf(chatId)
+  if (chat === undefined) return undefined
+  const key = url.searchParams.get("key") ?? ""
+  if (method === "GET") return (files === "clips" ? loadClip : load)(chat, id, key)
+  if (method !== "PUT") return undefined
+  const kind = url.searchParams.get("kind")
+  const bars = url.searchParams.get("bars") ?? ""
+  if (files === "clips" && !(isClipKind(kind) && isLoudness(bars))) return undefined
+  const adding = isClipKind(kind)
+    ? upload(MAX_CLIP_BYTES[kind], (me, mp4) => addClip(chat, id, kind, bars, me, mp4))
+    : upload(MAX_PHOTO_BYTES, (me, jpeg) => addPhoto(chat, id, me, jpeg))
+  return adding.pipe(
+    Effect.catchTag(["HttpServerError", "HttpBodyError"], () =>
+      Effect.succeed(HttpServerResponse.empty({ status: 400 })),
+    ),
+  )
+}

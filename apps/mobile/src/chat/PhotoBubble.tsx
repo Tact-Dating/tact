@@ -5,11 +5,10 @@ import { Modal, Pressable, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton } from "../ui/Button.tsx"
 import { Eye, PictureButton } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import type { PendingPhoto, PhotoTrouble } from "./thread.ts"
+import type { LocalPhoto } from "./thread.ts"
 
 /** Very long or wide photos are cut in the chat. A tap shows all of them. */
 const sizeIn = ({ width, height }: { width: number; height: number }) => {
@@ -121,47 +120,17 @@ function Whole({ photo, label, onClose }: Parameters<typeof WholePhoto>[0]) {
 }
 
 /** One that is on its way, or didn't get there. */
-export function PendingPhotoBubble({
-  photo,
-  onRetry,
-  onDrop,
-}: {
-  photo: PendingPhoto
-  onRetry: () => void
-  onDrop: () => void
-}) {
+export function PendingPhoto({ photo }: { photo: LocalPhoto }) {
   const texts = useTexts()
-  const { trouble } = photo
   return (
-    <View style={{ gap: 2 }}>
-      <View style={[frame(true), sizeIn(photo), { opacity: 0.55 }]}>
-        <Image
-          accessibilityLabel={texts.chatPhoto.yours}
-          source={{ uri: photo.uri }}
-          contentFit="cover"
-          cachePolicy="memory"
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-      {trouble !== null && (
-        <>
-          <Text
-            look="small"
-            color={colors.rose}
-            accessibilityLiveRegion="polite"
-            style={{ alignSelf: "flex-end", textAlign: "right", maxWidth: "78%", marginTop: 6 }}
-          >
-            {texts.chatPhoto.problems[trouble]}
-          </Text>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-            <LinkButton label={texts.chatPhoto.drop} onPress={onDrop} />
-            {canRetry(trouble) && <LinkButton label={texts.common.tryAgain} onPress={onRetry} />}
-          </View>
-        </>
-      )}
+    <View style={[frame(true), sizeIn(photo), { opacity: 0.55 }]}>
+      <Image
+        accessibilityLabel={texts.chatPhoto.yours}
+        source={{ uri: photo.uri }}
+        contentFit="cover"
+        cachePolicy="memory"
+        style={StyleSheet.absoluteFill}
+      />
     </View>
   )
 }
-
-/** The same photo would only be refused again for the other reasons. */
-const canRetry = (trouble: PhotoTrouble) => trouble === "unreachable" || trouble === "notNow"

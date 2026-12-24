@@ -134,6 +134,7 @@ describe("reporting", () => {
         from: ania.id,
         text: "Send me money",
         photo: null,
+        clip: null,
         sentAt: 1,
       }
       yield* Ref.set(said, [message])
