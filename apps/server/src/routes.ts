@@ -196,6 +196,12 @@ export const TactHandlers = TactRpcs.toLayer(
           return yield* summariesFor(yield* directory.listFor(me.id))
         }),
 
+      GetPerson: ({ id }) =>
+        Effect.gen(function* () {
+          const me = yield* CurrentUser
+          const chat = yield* directory.openWith(me.id, id)
+          return chat === null ? null : yield* feeds.person(me.id, id, chat)
+        }),
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
       SetFilters: ({ filters }) =>
         Effect.flatMap(CurrentUser, (me) => feeds.setFilters(me.id, filters)),

@@ -1,4 +1,4 @@
-import { type ChatSummary, TactRpcs } from "@tact/api"
+import { type ChatSummary, TactRpcs, type UserId } from "@tact/api"
 import { Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomRpc } from "effect/reactivity"
@@ -30,6 +30,11 @@ export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys:
  * the name and the photo. `KeepLoaded` forgets them when the person signs out.
  */
 export const startedChatsAtom = Atom.make<ReadonlyArray<ChatSummary>>([])
+
+/** The profile of someone they have a chat with. */
+export const personAtom = Atom.family((id: UserId) =>
+  TactApi.query("GetPerson", { id }, { reactivityKeys: [CHATS_KEY] }),
+)
 
 export const FEED_KEY = "feed"
 

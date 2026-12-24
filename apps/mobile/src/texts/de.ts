@@ -559,6 +559,11 @@ export const de: Texts = {
     unblockWho: (who) => `Freigeben: ${who}`,
     footer: "Diese Personen sehen dich nicht, und du siehst sie nicht.",
   },
+  person: {
+    open: (name) => `Profil von ${name} öffnen`,
+    goneTitle: "Dieses Profil ist gerade nicht sichtbar",
+    goneText: "Der Chat ist zu Ende, oder das Profil ist verborgen.",
+  },
   chat: {
     back: "Zurück zu den Chats",
     connecting: "Verbinden",

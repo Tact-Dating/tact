@@ -20,7 +20,7 @@ export const ONLINE_FOR = Duration.minutes(10)
 /** A like is forgotten after this, and two people who met here can see each other again. */
 export const LIKES_STAY = Duration.days(30)
 
-/** Someone in the feed. Their name is not here: only a chat shows it. */
+/** Someone in the feed, or behind a chat. Their name is not here: only a chat shows it. */
 export const FeedPerson = Schema.Struct({
   id: UserId,
   age: Schema.Int,

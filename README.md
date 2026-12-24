@@ -190,6 +190,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
+  or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
+  everyone still shows it to people they chat with, but without the distance and "online".
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
 - **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and

@@ -597,6 +597,13 @@ export const en = {
     unblockWho: (who: string) => `Unblock: ${who}`,
     footer: "They can't see you, and you can't see them.",
   },
+  /** The profile behind a chat. */
+  person: {
+    /** Only for screen readers. */
+    open: (name: string) => `Open ${name}'s profile`,
+    goneTitle: "This profile can't be seen now",
+    goneText: "The chat has ended, or the profile is hidden.",
+  },
   chat: {
     back: "Back to chats",
     connecting: "Connecting",

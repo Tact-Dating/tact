@@ -57,7 +57,8 @@ const PersonRow = Schema.Struct({
   ...Place,
   user_id: UserId,
   seen_by: SeenBy,
-  last_active_at: Schema.Int,
+  /** Null for someone who has not opened the feed yet. */
+  last_active_at: Schema.NullOr(Schema.Int),
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
@@ -69,6 +70,16 @@ export class Feeds extends Context.Service<
   {
     /** The people of today. Fills the places of those who left with others. */
     readonly open: (id: UserId) => Effect.Effect<Feed>
+    /**
+     * Someone behind an open chat, whether or not they would fit into the feed. Null
+     * while they are hidden from everyone.
+     */
+    readonly person: (
+      id: UserId,
+      other: UserId,
+      /** Nobody has answered the note that opened the chat, which is not a match yet. */
+      chat: { readonly unanswered: boolean },
+    ) => Effect.Effect<FeedPerson | null>
     readonly setFilters: (id: UserId, filters: Filters) => Effect.Effect<void>
     /** Keeps only the last place, or none. */
     readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
@@ -112,6 +123,12 @@ export class Feeds extends Context.Service<
           Effect.orDie,
         )
 
+      /** On a row of `profiles`: they agree, and passed the face check. */
+      const isReady = sql`(EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
+          AND about = 'matching' AND withdrawn_at IS NULL)
+        AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
+          AND passed_at IS NOT NULL AND asked_again_at IS NULL))`
+
       /**
        * Everyone who may be shown to someone now, as a condition on `profiles`. It is
        * asked again each time, so nobody stays in a feed after hiding or leaving.
@@ -138,10 +155,7 @@ export class Feeds extends Context.Service<
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
           AND birth_date <= ${born.latest}
           ${born.earliest === null ? sql`` : sql`AND birth_date > ${born.earliest}`}
-          AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
-            AND about = 'matching' AND withdrawn_at IS NULL)
-          AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
-            AND passed_at IS NOT NULL AND asked_again_at IS NULL)
+          AND ${isReady}
           AND seen_by <> 'nobody'
           AND NOT EXISTS (SELECT 1 FROM blocks
             WHERE (blocks.user_id = ${id} AND blocked_id = profiles.user_id)
@@ -154,6 +168,42 @@ export class Feeds extends Context.Service<
             WHERE (person_a = ${id} AND person_b = profiles.user_id)
               OR (person_b = ${id} AND person_a = profiles.user_id))`
       }
+
+      /** What someone sees of others. */
+      const look = Effect.fnUntraced(function* (
+        viewer: typeof Viewer.Type,
+        rows: ReadonlyArray<typeof PersonRow.Type>,
+        now: number,
+        showsPhotos = (each: typeof PersonRow.Type) => each.seen_by === "everyone",
+      ) {
+        // Whoever hides from new people doesn't tell old ones where they are.
+        const showsWhere = (each: typeof PersonRow.Type) => each.seen_by !== "nobody"
+        const visible = rows.filter((each) => showsPhotos(each))
+        const theirIds = visible.map((each) => each.user_id)
+        const theirPhotos = yield* photos.listForAll(theirIds)
+        const theirVideos = yield* photos.videosForAll(theirIds)
+        const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
+        const here = squareIn(viewer)
+        return rows.map((each): FeedPerson => {
+          const { wantsToMeet: _, showsSign, hiddenBadges, ...details } = detailsOf(each)
+          const there = squareIn(each)
+          return {
+            id: each.user_id,
+            age: ageOn(dayInCountry(now), each.birth_date),
+            online:
+              showsWhere(each) && (each.last_active_at ?? 0) > now - Duration.toMillis(ONLINE_FOR),
+            distance: here && there && showsWhere(each) ? kilometersBetween(here, there) : null,
+            details,
+            sign: showsSign ? signOf(each.birth_date) : null,
+            badges: (theirBadges.get(each.user_id) ?? [])
+              .filter((badge) => !hiddenBadges.includes(badge))
+              .slice(0, MAX_BADGES),
+            photos: theirPhotos.get(each.user_id) ?? [],
+            video: theirVideos.get(each.user_id) ?? null,
+            hidesPhotos: !showsPhotos(each),
+          }
+        })
+      })
 
       const open = Effect.fn("Feeds.open")(function* (id: UserId) {
         yield* wasHere(id)
@@ -203,38 +253,31 @@ export class Feeds extends Context.Service<
           Effect.flatMap(decodePeople),
           Effect.orDie,
         )
-        const visible = rows.filter((each) => each.seen_by === "everyone")
-        const theirIds = visible.map((each) => each.user_id)
-        const theirPhotos = yield* photos.listForAll(theirIds)
-        const theirVideos = yield* photos.videosForAll(theirIds)
-        const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
-        const here = squareIn(viewer)
-        const people = rows.map((each): FeedPerson => {
-          const { wantsToMeet: _, showsSign, hiddenBadges, ...details } = detailsOf(each)
-          const there = squareIn(each)
-          return {
-            id: each.user_id,
-            age: ageOn(dayInCountry(now), each.birth_date),
-            online: each.last_active_at > now - Duration.toMillis(ONLINE_FOR),
-            distance: here && there ? kilometersBetween(here, there) : null,
-            details,
-            sign: showsSign ? signOf(each.birth_date) : null,
-            badges: (theirBadges.get(each.user_id) ?? [])
-              .filter((badge) => !hiddenBadges.includes(badge))
-              .slice(0, MAX_BADGES),
-            photos: theirPhotos.get(each.user_id) ?? [],
-            video: theirVideos.get(each.user_id) ?? null,
-            hidesPhotos: each.seen_by === "withoutPhotos",
-          }
-        })
+        const people = yield* look(viewer, rows, now)
         const { min_age: minAge, max_age: maxAge, wants_to_meet: wantsToMeet } = viewer
         const filters = { minAge, maxAge, maxDistance: viewer.max_distance, wantsToMeet }
-        return { people, filters, hasLocation: here !== null }
+        return { people, filters, hasLocation: squareIn(viewer) !== null }
       })
 
       return Feeds.of({
         open,
         wasHere,
+        person: Effect.fn("Feeds.person")(function* (id, other, { unanswered }) {
+          const now = yield* Clock.currentTimeMillis
+          const rows = yield* sql`
+            SELECT profiles.* FROM profiles
+            WHERE user_id = ${other} AND closed_by IS NULL AND ${isReady}`.pipe(
+            Effect.flatMap(decodePeople),
+            Effect.orDie,
+          )
+          const [person] = yield* look(
+            yield* viewerOf(id),
+            rows,
+            now,
+            (each: typeof PersonRow.Type) => !(unanswered && each.seen_by === "withoutPhotos"),
+          )
+          return person ?? null
+        }),
         setFilters: Effect.fn("Feeds.setFilters")(function* (id, filters) {
           yield* sql`
             UPDATE profiles SET min_age = ${filters.minAge}, max_age = ${filters.maxAge},

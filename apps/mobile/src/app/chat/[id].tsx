@@ -1,12 +1,12 @@
-import { useAtomValue } from "@effect/atom-react"
-import { ChatId, hasWithdrawn, type MessageId } from "@tact/api"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
+import { ChatId, hasWithdrawn, type MessageId, type UserId } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
 import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
@@ -53,7 +53,22 @@ function Chat({ id }: { id: ChatId }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const thread = useAtomValue(threadAtom(id))
+  const newest = useAtomValue(threadAtom(id))
+  const [blocking, setBlocking] = useState(false)
+  // The list of chats knows who this is before the chat is open.
+  const started = useAtomValue(startedChatsAtom)
+  const { value: chats = [] } = useLoaded(chatsAtom)
+  const inList = [...chats, ...started].find((chat) => chat.id === id)
+
+  // After their own goodbye or a block the chat is over, and this screen slides away with
+  // everything that was on it.
+  const goes = newest.phase === "ended" && (newest.leaving !== null || blocking)
+  const [last, setLast] = useState({ thread: newest, listed: inList })
+  if (!goes && (last.thread !== newest || last.listed !== inList)) {
+    setLast({ thread: newest, listed: inList })
+  }
+  const { thread, listed } = goes ? last : { thread: newest, listed: inList }
+
   const now = useNow(thread.status?.endsAt)
   const connected = useAtomValue(liveChatAtom(id))
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
@@ -72,14 +87,11 @@ function Chat({ id }: { id: ChatId }) {
   const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
-  // The list of chats knows who this is before the chat is open.
-  const started = useAtomValue(startedChatsAtom)
-  const { value: chats = [] } = useLoaded(chatsAtom)
-  const listed = [...chats, ...started].find((chat) => chat.id === id)
   const news = useAtomValue(inboxAtom).news.get(id)
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo
   const name = thread.peer?.name ?? listed?.peer.name
+  const peerId = thread.peer?.id ?? listed?.peer.id
   const endsAt = [thread.status, news, listed].find((each) => each != null)?.endsAt
   /** Nothing of the chat itself has arrived yet. */
   const opening = thread.me === null
@@ -100,14 +112,9 @@ function Chat({ id }: { id: ChatId }) {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
 
-  // Their own goodbye went through.
-  const hasLeft = thread.phase === "ended" && thread.leaving !== null
   useEffect(() => {
-    if (hasLeft) router.dismissTo("/chats")
-  }, [hasLeft, router])
-  if (hasLeft) return null
-  // The chat ends a moment before the server says that they are blocked.
-  if (thread.phase === "ended" && choosing) return null
+    if (goes) router.dismissTo("/chats")
+  }, [goes, router])
 
   if (thread.phase === "goodbye" && thread.goodbye !== null) {
     return (
@@ -129,12 +136,18 @@ function Chat({ id }: { id: ChatId }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1, paddingTop: insets.top }}
+      style={{ flex: 1, paddingTop: insets.top, pointerEvents: goes ? "none" : "auto" }}
     >
+      {peerId !== undefined && <KeepPerson id={peerId} />}
       <View style={{ flex: 1 }}>
         <ChatHeader
           picture={<Portrait size={44} photo={photo} loading={name === undefined} />}
           name={name}
+          onPerson={
+            peerId === undefined || quiet === "paused"
+              ? undefined
+              : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
+          }
           line={
             endsAt === undefined || (thread.phase === "connecting" && !opening)
               ? texts.chat.connecting
@@ -227,7 +240,7 @@ function Chat({ id }: { id: ChatId }) {
           onClose={() => setAdding(false)}
         />
       )}
-      {choosing && thread.peer !== null && (
+      {choosing && !goes && thread.peer !== null && (
         <SafetySheet
           {...asking}
           chatWith={thread.peer.name}
@@ -236,7 +249,11 @@ function Chat({ id }: { id: ChatId }) {
             setLeaving(true)
           }}
           onBlock={async () => {
-            if (thread.peer && (await block(thread.peer.id))) router.dismissTo("/chats")
+            if (thread.peer === null) return
+            // The chat can end a moment before the server says that they are blocked.
+            setBlocking(true)
+            if (await block(thread.peer.id)) router.dismissTo("/chats")
+            else setBlocking(false)
           }}
           onReport={() => {
             setChoosing(false)
@@ -251,7 +268,7 @@ function Chat({ id }: { id: ChatId }) {
           onClose={() => setTaking(false)}
         />
       )}
-      {leaving && (
+      {leaving && !goes && (
         <GoodbyeSheet
           name={thread.peer?.name ?? ""}
           sending={thread.leaving !== null}
@@ -261,6 +278,12 @@ function Chat({ id }: { id: ChatId }) {
       )}
     </KeyboardAvoidingView>
   )
+}
+
+/** Loads the profile behind the name at the top, so that it opens complete. */
+function KeepPerson({ id }: { id: UserId }) {
+  useAtomMount(personAtom(id))
+  return null
 }
 
 function Closed() {

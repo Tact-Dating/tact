@@ -552,6 +552,11 @@ export const uk: Texts = {
     unblockWho: (who) => `Розблокувати: ${who}`,
     footer: "Вони не бачать тебе, а ти не бачиш їх.",
   },
+  person: {
+    open: (name) => `Відкрити профіль: ${name}`,
+    goneTitle: "Цей профіль зараз не видно",
+    goneText: "Чат завершився або профіль приховано.",
+  },
   chat: {
     back: "Назад до чатів",
     connecting: "З’єднуємо",
