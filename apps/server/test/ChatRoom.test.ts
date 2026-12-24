@@ -800,6 +800,30 @@ describe("an inbox", () => {
   )
 })
 
+describe("a demo chat", () => {
+  it.effect("can be shorter, and ends at once without a goodbye", () =>
+    Effect.gen(function* () {
+      const { room, directory, events, inboxes, storedTables } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.end
+      assert.deepStrictEqual((yield* Ref.get(events)).at(-1), { _tag: "Ended" })
+      assert.strictEqual(yield* storedTables, 0)
+      assert.lengthOf(yield* directory.listFor(marek.id), 0)
+      assert.strictEqual(inboxes.size, 0)
+      // Nothing is left to end.
+      yield* room.end
+      assert.strictEqual(yield* storedTables, 0)
+
+      const lifetime = Duration.toMillis("2 hours")
+      const { endsAt } = yield* room.open({ ...chat, lifetime })
+      const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
+      assert.strictEqual(endsAt, now + lifetime)
+      yield* TestClock.adjust("2 hours")
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
 describe("a goodbye", () => {
   const goodbye: ChatCommand = { _tag: "Goodbye", line: "metSomeone" }
   const said = { _tag: "SaidGoodbye", peer: ania, line: "metSomeone" } as const

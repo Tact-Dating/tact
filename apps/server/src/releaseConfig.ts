@@ -1,4 +1,6 @@
-import { Config } from "effect"
+import { PhoneNumber } from "@tact/api"
+import { Config, Redacted, Schema } from "effect"
+import type { ReviewerLogin } from "./accounts/Auth.ts"
 
 const list = (text: string) =>
   text
@@ -10,6 +12,22 @@ const list = (text: string) =>
 const clientIds = (name: string) =>
   Config.String(name).pipe(Config.withDefault(""), Config.map(list))
 
+/**
+ * "+4810", seven digits, a colon and six digits. No phone can have a number that starts
+ * like this. The public test numbers are left out. Empty means that it is off.
+ */
+const ReviewerText = Schema.String.check(
+  Schema.isPattern(/^(\+4810(?!000000)\d{7}:\d{6})?$/, {
+    message: "TACT_REVIEWER_LOGIN has to look like +4810 and seven digits, a colon and six digits",
+  }),
+)
+
+const readReviewer = (text: Redacted.Redacted<string>): ReviewerLogin | undefined => {
+  const [phone, code] = Redacted.value(text).split(":")
+  if (!phone || !code) return undefined
+  return { phone: PhoneNumber.make(phone), code: Redacted.make(code) }
+}
+
 /** What the released server reads when it is deployed. The README explains each one. */
 export const releaseConfig = Config.all({
   /** Signs sessions and scrambles phone numbers. Changing it signs everyone out. */
@@ -18,6 +36,11 @@ export const releaseConfig = Config.all({
   apple: clientIds("TACT_APPLE_CLIENT_IDS"),
   /** Their codes are easy to guess, so this must stay off where real people are. */
   testNumbers: Config.Boolean("TACT_TEST_NUMBERS").pipe(Config.withDefault(false)),
+  /** The way in for store reviewers. Neither the number nor the code may be public. */
+  reviewer: Config.schema(Schema.Redacted(ReviewerText), "TACT_REVIEWER_LOGIN").pipe(
+    Config.withDefault(Redacted.make("")),
+    Config.map(readReviewer),
+  ),
   /** It looks at nothing, so this must stay off where real people are. */
   photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
   /** It gives diamonds away, so this must stay off where real people are. */

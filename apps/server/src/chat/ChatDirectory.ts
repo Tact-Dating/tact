@@ -1,10 +1,19 @@
-import { ChatId, type ChatSummary, type MessageId, type Person, UserId } from "@tact/api"
+import {
+  type ChatCommand,
+  ChatId,
+  type ChatSummary,
+  type MessageId,
+  type Person,
+  UserId,
+} from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 export interface NewChat {
   readonly id: ChatId
   readonly people: readonly [Person, Person]
+  /** In milliseconds. Only the chats of the demo account are shorter than others. */
+  readonly lifetime?: number
   /** The first message, when someone opened the chat with a diamond. */
   readonly note?: { readonly id: MessageId; readonly from: UserId; readonly text: string }
 }
@@ -13,6 +22,9 @@ export interface ListedChat extends ChatSummary {
   /** This person opened it with a note, and the other one has not answered yet. */
   readonly unanswered: boolean
 }
+
+/** What one of the two does, as if their phone had asked for it. */
+export type ChatStep = readonly [person: UserId, command: ChatCommand]
 
 const ChatRow = Schema.Struct({
   id: ChatId,

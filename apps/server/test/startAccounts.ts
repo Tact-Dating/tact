@@ -21,8 +21,9 @@ import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
-import type { NewChat } from "../src/chat/ChatDirectory.ts"
+import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
+import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
@@ -77,10 +78,11 @@ export const startAccounts = (
       )
     const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
+    const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
     const said = yield* Ref.make<ReadonlyArray<Message>>([])
     const services = yield* Layer.build(
-      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer).pipe(
+      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
           Store.standIn,
@@ -92,6 +94,8 @@ export const startAccounts = (
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
+            play: (id, steps) => Effect.sync(() => void played.set(id, steps)),
+            endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
             copyBetween: () => Ref.get(said),
             leave: () => Effect.void,
@@ -160,12 +164,14 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       codes,
       count,
+      demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
       logins,
       opened,
       phoneProof,
+      played,
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),
       profiles: Context.get(services, Profiles),

@@ -230,6 +230,8 @@ export class ChatRoom extends Context.Service<
      * can't, and ends when one of the accounts is deleted or one blocked the other.
      */
     readonly lookAgain: Effect.Effect<void>
+    /** Ends the chat at once for both people, without a goodbye. */
+    readonly end: Effect.Effect<void>
     /** The newest messages, for a report. Empty for someone who is not in this chat. */
     readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
     readonly onAlarm: Effect.Effect<void>
@@ -319,7 +321,7 @@ export class ChatRoom extends Context.Service<
           const existing = Option.getOrUndefined(yield* stored)
           if (existing !== undefined) return { endsAt: existing.ends_at }
           const now = yield* Clock.currentTimeMillis
-          const endsAt = now + LIFETIME_MS
+          const endsAt = now + (chat.lifetime ?? LIFETIME_MS)
           yield* host.setAlarm(endsAt)
           yield* createTables.pipe(Effect.orDie)
           yield* sql
@@ -364,17 +366,21 @@ export class ChatRoom extends Context.Service<
             host.broadcast({ _tag: "StatusChanged", status }),
           )
 
+        const endNow = Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis
+          // From here on it is a chat whose time is up. The alarm is for the case
+          // that this object stops halfway.
+          yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
+          yield* sql`UPDATE chat SET ends_at = ${now}`.pipe(Effect.orDie)
+          yield* onAlarm
+        })
+
         const lookAgain = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
           const standing = yield* directory.standingOf(chat.people)
           if (standing === "gone") {
-            const now = yield* Clock.currentTimeMillis
-            // From here on it is a chat whose time is up. The alarm is for the case
-            // that this object stops halfway.
-            yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
-            yield* sql`UPDATE chat SET ends_at = ${now}`.pipe(Effect.orDie)
-            yield* onAlarm
+            yield* endNow
             return
           }
           const paused = standing === "paused"
@@ -676,9 +682,7 @@ export class ChatRoom extends Context.Service<
         const forgetGoodbye = Effect.fn("ChatRoom.forgetGoodbye")(function* (userId: UserId) {
           const chat = yield* chatFor(userId)
           if (goodbyeIn(chat) === undefined) return
-          yield* host.setAlarm(chat.now + Duration.toMillis(RETRY_AFTER))
-          yield* sql`UPDATE chat SET ends_at = ${chat.now}`.pipe(Effect.orDie)
-          yield* onAlarm
+          yield* endNow
         })
 
         /** What someone's inbox should say about this chat. Null after they left it. */
@@ -819,6 +823,9 @@ export class ChatRoom extends Context.Service<
           clipPart,
           openPhoto,
           lookAgain,
+          end: Effect.gen(function* () {
+            if (Option.isSome(yield* stored)) yield* endNow
+          }).pipe(oneAtATime.withPermit, Effect.withSpan("ChatRoom.end")),
           copyFor,
           onAlarm,
         })

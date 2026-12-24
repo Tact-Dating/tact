@@ -46,6 +46,7 @@ const Viewer = Schema.Struct({
   min_age: Schema.Int,
   max_age: Schema.Int,
   seen_by: SeenBy,
+  demo: Schema.Int,
 })
 const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
 
@@ -96,7 +97,7 @@ export class Feeds extends Context.Service<
 
       const viewerOf = (id: UserId) =>
         sql`
-          SELECT sex, wants_to_meet, min_age, max_age, seen_by,
+          SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
@@ -128,7 +129,8 @@ export class Feeds extends Context.Service<
         return sql`
           profiles.user_id <> ${id}
           AND set_up_at IS NOT NULL AND sex IS NOT NULL
-          AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
+          AND demo = ${viewer.demo}
+          AND (last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)} OR demo = 1)
           AND sex IN ${sql.in(viewer.wants_to_meet)}
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
           AND birth_date <= ${born.latest}

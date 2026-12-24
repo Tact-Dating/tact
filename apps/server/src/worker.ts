@@ -9,6 +9,7 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
@@ -31,6 +32,7 @@ export default Cloudflare.Worker(
       google,
       apple,
       testNumbers,
+      reviewer,
       photoCheckStandIn,
       purchaseStandIn,
       smsapiToken,
@@ -44,6 +46,7 @@ export default Cloudflare.Worker(
       secret,
       clientIds: { google, apple },
       testNumbers,
+      reviewer,
     })
     const texts = Option.match(smsapiToken, {
       onNone: () => TextMessages.none,
@@ -57,7 +60,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
       Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([
