@@ -1,11 +1,11 @@
 import { CALM_TASTES, HOT_TASTES, type Taste } from "@tact/api"
 import { useState } from "react"
 import { useTexts } from "../texts/useTexts.ts"
-import { SecondButton } from "../ui/Button.tsx"
-import { Pebbles } from "../ui/Pebbles.tsx"
-import { tasteDrawings } from "./drawings.ts"
+import { LinkButton } from "../ui/Button.tsx"
+import { Tiles } from "../ui/Tiles.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
+import { tasteStickers } from "./stickers.ts"
 
 export function AttractsStep({
   profile: { details },
@@ -22,22 +22,24 @@ export function AttractsStep({
   return (
     <StepScreen
       title={texts.attracts.title}
+      text={texts.attracts.text}
       progress={progress}
       onBack={onBack}
       onDone={onDone}
       onTakenBack={onTakenBack}
       change={{ tastes }}
       above={
-        <SecondButton
+        <LinkButton
           label={hot ? texts.attracts.showCalm : texts.attracts.showHot}
           onPress={() => setHot(!hot)}
+          style={{ alignSelf: "center" }}
         />
       }
     >
-      <Pebbles
+      <Tiles
         offered={offered}
         picked={tastes}
-        drawings={tasteDrawings}
+        stickers={tasteStickers}
         words={texts.attracts.tastes}
         onPick={setTastes}
       />

@@ -8,9 +8,10 @@ import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
 import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { LinkButton, MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
-import { Plus } from "../ui/icons.tsx"
+import { Plus, Shield } from "../ui/icons.tsx"
+import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -118,8 +119,8 @@ export function PhotosStep({
   }
   const emptyAt = (at: number) => {
     const sent = pending[at - photos.length]
-    if (sent) return <PendingCell {...sent} />
-    return <EmptyCell disabled={adding.waiting} onPress={add} />
+    if (sent) return <PendingCell {...sent} at={at} />
+    return <EmptyCell at={at} disabled={adding.waiting} onPress={add} />
   }
   const shown = photos.find(({ id }) => id === opened)
 
@@ -133,9 +134,12 @@ export function PhotosStep({
       disabled={photos.every(isRefused)}
       problem={adding.problem}
       above={
-        <Text look="small" color={colors.quiet}>
-          {texts.photos.note}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Shield color={colors.butter} size={28} />
+          <Text color="soft" style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
+            {texts.photos.note}
+          </Text>
+        </View>
       }
       below={below}
     >
@@ -150,27 +154,27 @@ export function PhotosStep({
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
       />
       {refused && (
-        <View
-          style={{
-            gap: 8,
-            marginTop: 18,
-            padding: 20,
-            borderRadius: 24,
-            backgroundColor: colors.notice,
-          }}
-        >
-          <Text look="step" style={{ fontSize: 24, lineHeight: 28 }}>
+        <Paper surface="butter" seed={12} tilt={-0.5} style={{ marginTop: 18, padding: 20 }}>
+          <Text look="heading">
             {refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)}
           </Text>
-          <Text color={colors.soft} style={{ marginBottom: 10 }}>
+          <Text style={{ fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 14 }}>
             {texts.photos.refusedText}
           </Text>
-          <SecondButton
-            label={texts.photos.askPerson}
-            onPress={() => change.askPerson(refused.id)}
-          />
-          <MainButton label={texts.photos.remove} onPress={() => change.remove(refused.id)} />
-        </View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <SmallButton
+              main={false}
+              label={texts.photos.askPerson}
+              onPress={() => change.askPerson(refused.id)}
+              style={{ flex: 1 }}
+            />
+            <SmallButton
+              label={texts.photos.remove}
+              onPress={() => change.remove(refused.id)}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Paper>
       )}
       {video && askingVideo && (
         <VideoSheet
@@ -328,12 +332,14 @@ function VideoSheet({
   )
 }
 
-const cell = {
-  flex: 1,
-  borderRadius: 18,
-  overflow: "hidden",
-  backgroundColor: colors.field,
-} as const
+/** Each place has its own, like photos that someone laid on a table. */
+const TILTS = [-2, 2.5, -1.5] as const
+
+const PhotoFrame = ({ at, children }: { at: number; children: ReactNode }) => (
+  <Frame seed={at * 5 + 3} tilt={TILTS[at] ?? 0} style={{ flex: 1 }}>
+    {children}
+  </Frame>
+)
 
 function PhotoCell({
   photo,
@@ -350,65 +356,77 @@ function PhotoCell({
   const texts = useTexts()
   const { state } = photo
   const label = state !== "shown" ? texts.photos[state] : at === 0 ? texts.photos.main : null
-  const bad = state === "refused"
+  const covered = state !== "shown" && state !== "blurred"
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[texts.photos.one(at + 1), label].filter(Boolean).join(", ")}
       onPress={onPress}
-      style={cell}
+      style={{ flex: 1 }}
     >
-      <PhotoView
-        photo={photo}
-        local={local}
-        hidden={isRefused(photo) || state === "blurred"}
-        blurring={14}
-        style={{ opacity: state === "shown" ? 1 : 0.6 }}
-      />
-      {label !== null && (
-        <View
-          style={{
-            position: "absolute",
-            left: 6,
-            bottom: 6,
-            // On the small photos it is as wide as the photo, so longer words fit.
-            ...(at > 0 && { right: 6, alignItems: "center" }),
-            paddingVertical: 4,
-            paddingHorizontal: at > 0 ? 4 : 11,
-            borderRadius: 14,
-            backgroundColor: bad ? colors.rose : colors.label,
-          }}
-        >
-          <Text
-            look="label"
-            color={bad ? colors.onWhite : colors.text}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={{ fontSize: 12.5, lineHeight: 18 }}
+      <PhotoFrame at={at}>
+        <PhotoView
+          photo={photo}
+          local={local}
+          hidden={isRefused(photo) || state === "blurred"}
+          blurring={14}
+        />
+        {covered && (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,58,54,0.45)" }]} />
+        )}
+        {label !== null && (
+          <View
+            style={{
+              position: "absolute",
+              left: 5,
+              bottom: 7,
+              // On the small photos it can be as wide as the photo, so longer words fit.
+              maxWidth: "92%",
+              paddingVertical: 3,
+              paddingHorizontal: 9,
+              borderRadius: 10,
+              backgroundColor: colors.paper,
+            }}
           >
-            {label}
-          </Text>
-        </View>
-      )}
+            <Text
+              look="label"
+              color={colors.ink}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontSize: 13, lineHeight: 18 }}
+            >
+              {label}
+            </Text>
+          </View>
+        )}
+      </PhotoFrame>
     </Pressable>
   )
 }
 
 /** On its way. The line round it is as long as what is sent already. */
-function PendingCell({ uri, sent }: Pending) {
+function PendingCell({ uri, sent, at }: Pending & { at: number }) {
   return (
-    <View style={cell}>
+    <PhotoFrame at={at}>
       <Image
         source={{ uri }}
         contentFit="cover"
         style={[StyleSheet.absoluteFill, { opacity: sent === null ? 0.5 : 1 }]}
       />
-      {sent !== null && <EdgeLine radius={18} done={sent} />}
-    </View>
+      {sent !== null && <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent} />}
+    </PhotoFrame>
   )
 }
 
-function EmptyCell({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+function EmptyCell({
+  at,
+  disabled,
+  onPress,
+}: {
+  at: number
+  disabled: boolean
+  onPress: () => void
+}) {
   const texts = useTexts()
   return (
     <Pressable
@@ -416,18 +434,20 @@ function EmptyCell({ disabled, onPress }: { disabled: boolean; onPress: () => vo
       accessibilityLabel={texts.photos.add}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        cell,
-        {
-          borderWidth: 1,
-          borderColor: colors.choiceLine,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: pressed ? 0.6 : 1,
-        },
-      ]}
+      style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}
     >
-      <Plus />
+      <PhotoFrame at={at}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.mint,
+          }}
+        >
+          <Plus />
+        </View>
+      </PhotoFrame>
     </Pressable>
   )
 }

@@ -1,13 +1,13 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { Decision, FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
-import { useCallback, useState } from "react"
+import { type ReactNode, useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
-import { Shield } from "../ui/icons.tsx"
+import { PhoneIcon, Shield } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -117,52 +117,32 @@ function Intro({
   const texts = useTexts()
   return (
     <Screen>
-      {again ? (
-        <View style={{ gap: 14, marginTop: 14 }}>
-          <Text look="huge" accessibilityRole="header">
-            {texts.face.againTitle}
-          </Text>
-          <Text look="lead" color={colors.soft}>
-            {texts.face.againWhy}
-          </Text>
-          {decision === null ? (
-            <Text color={colors.quiet}>{texts.face.againMore}</Text>
+      <View style={{ gap: 12, marginTop: 4 }}>
+        <Text look="title" accessibilityRole="header">
+          {again ? texts.face.againTitle : texts.face.title}
+        </Text>
+        <Text look="lead" color="soft">
+          {again ? texts.face.againWhy : texts.face.why}
+        </Text>
+        {again &&
+          (decision === null ? (
+            <Text color="soft">{texts.face.againMore}</Text>
           ) : (
-            <>
+            <View style={{ gap: 14, marginTop: 6 }}>
               <DecisionFacts decision={decision} />
               <Mistake appeal={decision.appeal} onAppeal={onAppeal} />
-            </>
-          )}
-        </View>
-      ) : (
-        <>
-          <View style={{ gap: 8 }}>
-            <Text look="title" accessibilityRole="header" style={{ textAlign: "center" }}>
-              {texts.face.title}
-            </Text>
-            <Text color={colors.quiet} style={{ textAlign: "center" }}>
-              {texts.face.why}
-            </Text>
-          </View>
-          <FaceWindow done={null}>
-            <FaceDrawing />
-          </FaceWindow>
-        </>
+            </View>
+          ))}
+      </View>
+      {!again && (
+        <FaceWindow size={0.62} done={null}>
+          <FaceDrawing />
+        </FaceWindow>
       )}
       <View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: again ? "flex-start" : "center",
-            gap: 10,
-            marginBottom: 20,
-          }}
-        >
-          <Shield />
-          <Text look="small" color={colors.soft} style={{ flexShrink: 1 }}>
-            {texts.face.privacy}
-          </Text>
+        <View style={{ gap: 10, marginBottom: 20 }}>
+          <Point icon={<PhoneIcon color={colors.butter} />} text={texts.face.privacy} />
+          {!again && <Point icon={<Shield color={colors.butter} />} text={texts.face.shows} />}
         </View>
         <MainButton label={texts.face.start} onPress={onStart} />
         <LinkButton
@@ -175,20 +155,22 @@ function Intro({
   )
 }
 
+const Point = ({ icon, text }: { icon: ReactNode; text: string }) => (
+  <View style={{ flexDirection: "row", gap: 12 }}>
+    {icon}
+    <Text style={{ flex: 1 }}>{text}</Text>
+  </View>
+)
+
 /** The way to another moderator, for someone who thinks that the check isn't needed. */
 function Mistake({ appeal, onAppeal }: { appeal: Decision["appeal"]; onAppeal: () => void }) {
   const texts = useTexts()
-  if (appeal === "waiting") return <Text color={colors.soft}>{texts.face.lookingAgain}</Text>
+  if (appeal === "waiting") return <Text color="soft">{texts.face.lookingAgain}</Text>
   if (appeal !== "possible") return null
   return (
     <View style={{ alignItems: "flex-start" }}>
       <Text look="label">{texts.face.mistake}</Text>
-      <LinkButton
-        underlined
-        label={texts.face.askModerator}
-        onPress={onAppeal}
-        style={{ marginLeft: -8 }}
-      />
+      <LinkButton label={texts.face.askModerator} onPress={onAppeal} style={{ marginLeft: -8 }} />
     </View>
   )
 }

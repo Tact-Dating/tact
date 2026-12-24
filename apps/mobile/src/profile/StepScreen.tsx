@@ -15,6 +15,7 @@ import type { StepProps } from "./steps.ts"
  */
 export function StepScreen({
   title,
+  text,
   progress,
   onBack,
   onDone,
@@ -30,6 +31,8 @@ export function StepScreen({
   children,
 }: Pick<StepProps, "progress" | "onBack" | "onDone" | "onTakenBack"> & {
   title: string
+  /** What people should know before they answer. */
+  text?: string
   /** What this step has to save. */
   change: ProfileChange
   /** While words are being typed, which are saved on the way out. */
@@ -68,6 +71,11 @@ export function StepScreen({
         <Text look="title" accessibilityRole="header">
           {title}
         </Text>
+        {text !== undefined && (
+          <Text look="lead" color="soft" style={{ marginTop: 12 }}>
+            {text}
+          </Text>
+        )}
         {children}
       </View>
       <View style={{ gap: 14 }}>

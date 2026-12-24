@@ -49,6 +49,7 @@ export default function Settings() {
       />
       <Row
         title={texts.settings.signOut}
+        value={texts.settings.signOutText}
         onPress={() => {
           signOut({ payload: undefined })
           leave()
@@ -56,6 +57,7 @@ export default function Settings() {
       />
       <Row
         title={texts.deleting.title}
+        titleColor="danger"
         value={texts.deleting.short}
         onPress={() => setDeleting(true)}
       />

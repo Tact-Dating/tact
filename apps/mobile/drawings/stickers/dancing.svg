@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -10 136 116">
+<path d="M50 58 L44 78 M70 58 L82 74" fill="none" stroke="#FFFAEE" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 74 L50 76 L48 90 H20 Q20 84 34 82 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M76 72 L87 66 L95 78 L110 82 Q112 90 104 90 L84 86 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 34 a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46 7 L58 4 V16 H44 Z M60 18 H74 V32 H60 Z M32 34 H45 V48 H36 Z M74 34 H90 Q89 44 84 50 H75 Z M46 50 H59 V63 Q50 62 47 59 Z M76 12 Q84 18 87 30 H76 Z M31 30 Q32 22 38 16 H44 V30 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31 32 H89 M36 16 H84 M36 50 H84 M60 4 V64 M46 7 Q40 34 46 61 M74 7 Q80 34 74 61" fill="none" stroke="#FFFAEE" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100 5 Q100 16 111 16 Q100 16 100 27 Q100 16 89 16 Q100 16 100 5 Z M16 15 Q16 24 25 24 Q16 24 16 33 Q16 24 7 24 Q16 24 16 15 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50 58 L44 78 M70 58 L82 74" fill="none" stroke="#12131C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 74 L50 76 L48 90 H20 Q20 84 34 82 Z" fill="#FF9B82" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M76 72 L87 66 L95 78 L110 82 Q112 90 104 90 L84 86 Z" fill="#FF9B82" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 34 a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46 7 L58 4 V16 H44 Z M60 18 H74 V32 H60 Z M32 34 H45 V48 H36 Z M74 34 H90 Q89 44 84 50 H75 Z M46 50 H59 V63 Q50 62 47 59 Z M76 12 Q84 18 87 30 H76 Z M31 30 Q32 22 38 16 H44 V30 Z" fill="#12131C"/>
+<path d="M31 32 H89 M36 16 H84 M36 50 H84 M60 4 V64 M46 7 Q40 34 46 61 M74 7 Q80 34 74 61" fill="none" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100 5 Q100 16 111 16 Q100 16 100 27 Q100 16 89 16 Q100 16 100 5 Z M16 15 Q16 24 25 24 Q16 24 16 33 Q16 24 7 24 Q16 24 16 15 Z" fill="#F6D860" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

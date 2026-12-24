@@ -10,9 +10,10 @@ import { welcomeReadAtom } from "../inbox/atoms.ts"
 import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { SmallButton } from "../ui/Button.tsx"
-import { TactPicture } from "../ui/TactPicture.tsx"
+import { On } from "../ui/surface.tsx"
+import { RoundTact } from "../ui/TactPicture.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { surfaces } from "../ui/theme.ts"
 
 /** The first contact: the app says how chats work. Nobody would read an answer, so there is no field. */
 export default function TactRoute() {
@@ -25,33 +26,41 @@ export default function TactRoute() {
   if (session === null || hasWithdrawn(session.me)) return <Redirect href="/" />
   const { name, faceCheck } = session.me
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
-      <ChatHeader
-        picture={<TactPicture size={44} />}
-        name="Tact"
-        line={texts.tact.about}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
-      />
-      <ScrollView contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
-        <Bubble>{texts.tact.welcome(name ?? "")}</Bubble>
-        <Bubble>{texts.tact.howChats}</Bubble>
-        <Bubble>{texts.tact.howDates}</Bubble>
-        <Bubble>{texts.tact.howGoodbye}</Bubble>
-        {faceCheck.state !== "passed" && (
-          <>
-            <Bubble>{texts.tact.faceCheck}</Bubble>
-            <View style={{ alignSelf: "flex-start", marginTop: 4 }}>
-              <SmallButton
-                label={texts.face.startShort}
-                onPress={() => router.push("/face-check")}
-              />
-            </View>
-          </>
-        )}
-      </ScrollView>
-      <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
-        {texts.tact.noReply}
-      </Text>
-    </View>
+    <On surface="white">
+      <View
+        style={{
+          flex: 1,
+          paddingBottom: insets.bottom + 12,
+          backgroundColor: surfaces.white.ground,
+        }}
+      >
+        <ChatHeader
+          picture={<RoundTact size={50} />}
+          name="Tact"
+          line={texts.tact.about}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
+        />
+        <ScrollView contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 20 }}>
+          <Bubble>{texts.tact.welcome(name ?? "")}</Bubble>
+          <Bubble>{texts.tact.howChats}</Bubble>
+          <Bubble>{texts.tact.howDates}</Bubble>
+          <Bubble>{texts.tact.howGoodbye}</Bubble>
+          {faceCheck.state !== "passed" && (
+            <>
+              <Bubble>{texts.tact.faceCheck}</Bubble>
+              <View style={{ alignSelf: "flex-start", marginTop: 4 }}>
+                <SmallButton
+                  label={texts.face.startShort}
+                  onPress={() => router.push("/face-check")}
+                />
+              </View>
+            </>
+          )}
+        </ScrollView>
+        <Text look="small" color="soft" style={{ textAlign: "center" }}>
+          {texts.tact.noReply}
+        </Text>
+      </View>
+    </On>
   )
 }

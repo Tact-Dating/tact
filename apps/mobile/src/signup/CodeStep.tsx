@@ -6,7 +6,6 @@ import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { formatPhone } from "./phoneFormat.ts"
 
@@ -41,13 +40,15 @@ export function CodeStep({
   }
   return (
     <Screen onBack={onBack}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <Text look="title" accessibilityRole="header">
           {texts.code.title}
         </Text>
-        <Text color={colors.quiet}>{texts.code.sentTo(spaced(to))}</Text>
+        <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
+          {texts.code.sentTo(spaced(to))}
+        </Text>
         <Field
-          accessibilityLabel={texts.code.label}
+          label={texts.code.label}
           value={code}
           onChangeText={(next) => {
             setCode(next.replace(/\D/g, "").slice(0, CODE_LENGTH))
@@ -60,11 +61,8 @@ export function CodeStep({
           placeholder="······"
           onSubmitEditing={check}
           style={{
-            marginTop: 16,
-            fontSize: 28,
-            letterSpacing: 10,
-            textAlign: "center",
-            fontVariant: ["tabular-nums"],
+            letterSpacing: 9,
+            fontVariant: ["lining-nums", "tabular-nums"],
           }}
         />
         <Problem text={problem} />
@@ -81,7 +79,7 @@ export function CodeStep({
               return problem
             })
           }
-          style={{ alignSelf: "center" }}
+          style={{ alignSelf: "flex-start", marginLeft: -8 }}
         />
       </View>
       <View style={{ gap: 12 }}>

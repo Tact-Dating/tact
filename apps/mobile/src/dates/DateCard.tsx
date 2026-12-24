@@ -2,11 +2,13 @@ import type { ChatDate, UserId } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { LinkButton, SmallButton } from "../ui/Button.tsx"
+import { Paper } from "../ui/Paper.tsx"
+import { Scene, type SceneName } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
-import { longWhen, shortDay, timeText } from "./days.ts"
+import { longWhen } from "./days.ts"
+import { ideaScenes } from "./stickers.ts"
 
 export interface DateActions {
   readonly onAnswer: (yes: boolean) => void
@@ -30,7 +32,8 @@ export function DateCard({
   const texts = useTexts()
   const now = useNow()
   const { state, startsAt, idea, place } = date
-  const button = { flexGrow: 1, minHeight: 48, paddingHorizontal: 14 } as const
+  // Always the same edge for the same date.
+  const seed = (startsAt / 3_600_000) % 50
 
   if (state === "declined" || state === "cancelled") {
     const mine = date.endedBy === me
@@ -39,7 +42,7 @@ export function DateCard({
       cancelled: mine ? texts.dates.youCancelled : texts.dates.theyCancelled(name),
     }[state]
     return (
-      <Text look="small" color={colors.quiet} style={{ textAlign: "center", paddingVertical: 8 }}>
+      <Text look="small" color="soft" style={{ textAlign: "center", paddingVertical: 8 }}>
         {line}
       </Text>
     )
@@ -47,54 +50,41 @@ export function DateCard({
 
   if (state === "agreed" && date.bothLiked) {
     return (
-      <Card>
-        <Text look="step">{texts.dates.bothLiked}</Text>
-        <Text style={{ marginTop: 6, marginBottom: 18 }}>{texts.dates.bothLikedText}</Text>
-        <MainButton label={texts.dates.planNext} onPress={onAsk} style={button} />
+      <Card scene="couple" seed={seed}>
+        <Title>{texts.dates.bothLiked}</Title>
+        <Text style={{ marginTop: 8, marginBottom: 16 }}>{texts.dates.bothLikedText}</Text>
+        <SmallButton label={texts.dates.planNext} onPress={onAsk} />
       </Card>
     )
   }
 
+  // Without one of the four ideas, their own words are the title.
+  const title = idea === null ? place || texts.dates.justMeet : texts.dates.ideas[idea]
+  const scene = idea === null ? "river" : ideaScenes[idea]
+  const about = (
+    <Text style={{ marginTop: 8, marginBottom: 16 }}>
+      {[longWhen(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}
+    </Text>
+  )
+
   if (state === "agreed") {
-    const what = [idea && texts.dates.ideas[idea], place].filter(Boolean).join(", ")
     return (
-      <Card>
-        <Text look="label" style={{ fontSize: 15 }}>
-          {texts.dates.itsADate}
-        </Text>
-        <Text
-          style={{
-            fontFamily: fonts.title,
-            fontSize: 58,
-            lineHeight: 62,
-            letterSpacing: -2.3,
-            fontVariant: ["lining-nums"],
-            marginTop: 8,
-            marginBottom: 14,
-          }}
-        >
-          {`${shortDay(startsAt, texts)}\n${timeText(startsAt)}`}
-        </Text>
-        {what !== "" && <Text style={{ marginBottom: 16 }}>{what}</Text>}
-        <SecondButton label={texts.dates.details} onPress={onDetails} style={button} />
+      <Card scene={scene} seed={seed}>
+        <Label>{texts.dates.itsADate}</Label>
+        <Title>{title}</Title>
+        {about}
+        <SmallButton main={false} label={texts.dates.details} onPress={onDetails} />
       </Card>
     )
   }
 
   const mine = date.askedBy === me
-  // Without one of the four ideas, their own words are the title.
-  const title = idea === null ? place || texts.dates.justMeet : texts.dates.ideas[idea]
   return (
-    <Card quiet={mine}>
-      <Text look="label" style={{ fontSize: 15 }}>
-        {mine ? texts.dates.youAsk(name) : texts.dates.theyAsk(name)}
-      </Text>
-      <Text look="step" style={{ marginTop: 4, marginBottom: 8 }}>
-        {title}
-      </Text>
-      <Text>{longWhen(startsAt, now, texts)}</Text>
-      {idea !== null && place !== "" && <Text>{place}</Text>}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
+    <Card scene={scene} seed={seed} quiet={mine}>
+      <Label>{mine ? texts.dates.youAsk(name) : texts.dates.theyAsk(name)}</Label>
+      <Title>{title}</Title>
+      {about}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         {mine ? (
           <>
             <LinkButton
@@ -103,21 +93,27 @@ export function DateCard({
               onPress={onTakeBack}
               style={{ flexGrow: 1, alignItems: "center" }}
             />
-            <SecondButton label={texts.dates.change} onPress={onAsk} style={button} />
+            <SmallButton
+              main={false}
+              label={texts.dates.change}
+              onPress={onAsk}
+              style={{ flexGrow: 1 }}
+            />
           </>
         ) : (
           <>
-            <SecondButton
+            <SmallButton
+              main={false}
               label={texts.dates.no}
               disabled={!connected}
               onPress={() => onAnswer(false)}
-              style={button}
+              style={{ flexGrow: 1 }}
             />
-            <MainButton
+            <SmallButton
               label={texts.dates.yes}
               disabled={!connected}
               onPress={() => onAnswer(true)}
-              style={button}
+              style={{ flexGrow: 1 }}
             />
           </>
         )}
@@ -126,16 +122,39 @@ export function DateCard({
   )
 }
 
-const Card = ({ quiet = false, children }: { quiet?: boolean; children: ReactNode }) => (
-  <View
-    style={{
-      marginVertical: 8,
-      paddingHorizontal: 22,
-      paddingVertical: 22,
-      borderRadius: 24,
-      backgroundColor: quiet ? colors.notice : colors.burgundy,
-    }}
-  >
+const Label = ({ children }: { children: string }) => (
+  <Text look="label" style={{ fontSize: 15 }}>
     {children}
-  </View>
+  </Text>
+)
+
+const Title = ({ children }: { children: string }) => (
+  <Text look="step" style={{ marginTop: 2 }}>
+    {children}
+  </Text>
+)
+
+/** Yellow paper with a picture. An own question that waits is on the paper of the messages. */
+const Card = ({
+  scene,
+  seed,
+  quiet = false,
+  children,
+}: {
+  scene: SceneName
+  seed: number
+  quiet?: boolean
+  children: ReactNode
+}) => (
+  <Paper
+    surface={quiet ? "mint" : "butter"}
+    seed={seed}
+    tilt={quiet ? 0.6 : -0.8}
+    style={{ marginVertical: 10, padding: 7 }}
+  >
+    <View style={{ aspectRatio: 370 / 172, overflow: "hidden" }}>
+      <Scene name={scene} />
+    </View>
+    <View style={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>
+  </Paper>
 )

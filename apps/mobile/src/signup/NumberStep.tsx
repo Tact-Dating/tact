@@ -6,7 +6,6 @@ import { MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { formatPhone, retypePhone } from "./phoneFormat.ts"
 
@@ -29,16 +28,15 @@ export function NumberStep({
   }
   return (
     <Screen onBack={onBack}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <Text look="title" accessibilityRole="header">
           {title ?? texts.number.title}
         </Text>
-        <Text color={colors.quiet}>{texts.number.text}</Text>
-        <Text look="label" style={{ marginTop: 16 }}>
-          {texts.number.label}
+        <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
+          {texts.number.text}
         </Text>
         <Field
-          accessibilityLabel={texts.number.label}
+          label={texts.number.label}
           value={typed}
           onChangeText={(next) => {
             setTyped((before) => retypePhone(before, next))

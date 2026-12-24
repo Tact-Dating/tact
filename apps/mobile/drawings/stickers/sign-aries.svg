@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -10 136 116">
+<path d="M34 74 C48 84 72 84 86 74 L96 95 Q60 103 24 95 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M23 43 a37 37 0 1 0 74 0 a37 37 0 1 0 -74 0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104 5 Q104 14 113 14 Q104 14 104 23 Q104 14 95 14 Q104 14 104 5 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 74 C48 84 72 84 86 74 L96 95 Q60 103 24 95 Z" fill="#FF9B82" stroke="#12131C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M23 43 a37 37 0 1 0 74 0 a37 37 0 1 0 -74 0 Z" fill="#4A3AA8" stroke="#12131C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M60 60 V38 C60 26 44 24 44 34 C44 39 48 41 51 39 M60 38 C60 26 76 24 76 34 C76 39 72 41 69 39" fill="none" stroke="#F6D860" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33 32 C36 25 41 20 47 17" fill="none" stroke="#C3B4FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104 5 Q104 14 113 14 Q104 14 104 23 Q104 14 95 14 Q104 14 104 5 Z" fill="#12131C"/>
+</svg>

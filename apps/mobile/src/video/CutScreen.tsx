@@ -87,7 +87,7 @@ export function CutScreen({
           style={StyleSheet.absoluteFill}
         />
         {waiting ? (
-          <EdgeLine radius={24} />
+          <EdgeLine radius={0} thickness={5} color={colors.butter} />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -102,7 +102,7 @@ export function CutScreen({
               borderRadius: 26,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: colors.white,
+              backgroundColor: colors.butter,
               opacity: pressed ? 0.6 : 1,
             })}
           >
@@ -117,7 +117,7 @@ export function CutScreen({
       )}
       <Text
         look="small"
-        color={colors.quiet}
+        color="soft"
         style={{ marginTop: 10, marginBottom: 16, textAlign: "center" }}
       >
         {texts.video.drag}

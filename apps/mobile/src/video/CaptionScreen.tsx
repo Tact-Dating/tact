@@ -2,7 +2,7 @@ import { type Caption, captionsHideContact, Language, MAX_CAPTION_LENGTH } from 
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native"
+import { Pressable, StyleSheet, type TextInputProps, View } from "react-native"
 import { spokenLanguageNames } from "../profile/spokenLanguages.ts"
 import { useSaving } from "../saving.ts"
 import { phrasesOfText } from "../speech/phrases.ts"
@@ -10,10 +10,12 @@ import { writeDown } from "../speech/writeDown.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
+import { PlainField } from "../ui/Field.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { Frame } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { CaptionText } from "./CaptionText.tsx"
 import { captionAt, cleanCaptions } from "./captions.ts"
 import { clock } from "./cut.ts"
@@ -116,7 +118,7 @@ export function CaptionScreen({
         <Text look="step" accessibilityRole="header">
           {texts.video.captions.title}
         </Text>
-        <Text color={colors.soft} style={{ marginTop: 8 }}>
+        <Text color="soft" style={{ marginTop: 8 }}>
           {words === "typing" ? texts.video.captions.cant : texts.video.captions.note}
         </Text>
         <Pressable
@@ -124,25 +126,24 @@ export function CaptionScreen({
           accessibilityLabel={texts.video.play}
           onPress={() => (player.playing ? player.pause() : playFrom(0))}
           style={{
-            height: 230,
             marginTop: 18,
-            borderRadius: 24,
-            overflow: "hidden",
-            justifyContent: "flex-end",
-            backgroundColor: colors.field,
           }}
         >
-          <VideoView
-            player={player}
-            nativeControls={false}
-            contentFit="cover"
-            playsInline
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={{ paddingHorizontal: 12 }}>
-            <CaptionText text={caption} />
-          </View>
-          {waiting && <EdgeLine radius={24} done={sent} />}
+          <Frame seed={6} style={{ height: 244 }}>
+            <View style={{ flex: 1, justifyContent: "flex-end" }}>
+              <VideoView
+                player={player}
+                nativeControls={false}
+                contentFit="cover"
+                playsInline
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={{ paddingHorizontal: 12 }}>
+                <CaptionText text={caption} />
+              </View>
+              {waiting && <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent} />}
+            </View>
+          </Frame>
         </Pressable>
         {canListen && languages.length > 1 && (
           <>
@@ -174,20 +175,16 @@ export function CaptionScreen({
             {/* Where the lines will be. */}
             <View accessible={false} style={{ alignSelf: "stretch", gap: 8, marginBottom: 12 }}>
               {[0, 1, 2].map((at) => (
-                <TextBar key={at} width="100%" height={48} after={at * 200} style={LINE} />
+                <TextBar key={at} width="100%" height={48} after={at * 200} />
               ))}
             </View>
             <Text look="label" accessibilityLiveRegion="polite">
               {texts.video.captions.writing}
             </Text>
-            <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
+            <Text look="small" color="soft" style={{ textAlign: "center" }}>
               {texts.video.captions.wait}
             </Text>
-            <LinkButton
-              label={texts.video.captions.myself}
-              underlined
-              onPress={() => setWords("typing")}
-            />
+            <LinkButton label={texts.video.captions.myself} onPress={() => setWords("typing")} />
           </View>
         )}
         {words === "typing" && (
@@ -215,7 +212,7 @@ export function CaptionScreen({
                   onPress={() => playFrom(from)}
                   style={{ width: 48, minHeight: 44, justifyContent: "center" }}
                 >
-                  <Text look="small" color={colors.quiet} style={{ fontVariant: ["tabular-nums"] }}>
+                  <Text look="small" color="soft" style={{ fontVariant: ["tabular-nums"] }}>
                     {clock(from)}
                   </Text>
                 </Pressable>
@@ -264,32 +261,6 @@ export function CaptionScreen({
   )
 }
 
-/** Like the fields that come in its place. */
-const LINE = { borderRadius: 16, backgroundColor: colors.field }
-
-function Input({ style, ...props }: TextInputProps) {
-  return (
-    <TextInput
-      multiline
-      placeholderTextColor={colors.fieldLine}
-      selectionColor={colors.gold}
-      keyboardAppearance="dark"
-      textAlignVertical="top"
-      {...props}
-      style={[
-        {
-          minHeight: 48,
-          paddingVertical: 12,
-          paddingHorizontal: 16,
-          borderRadius: 16,
-          backgroundColor: colors.field,
-          color: colors.text,
-          fontFamily: fonts.text,
-          fontSize: 16,
-          lineHeight: 22,
-        },
-        style,
-      ]}
-    />
-  )
-}
+const Input = ({ style, ...props }: TextInputProps) => (
+  <PlainField multiline {...props} style={[{ lineHeight: 22 }, style]} />
+)

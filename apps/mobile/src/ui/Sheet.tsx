@@ -19,11 +19,14 @@ import {
   ScrollView,
   StyleSheet,
   useWindowDimensions,
+  View,
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
 import { LinkButton, MainButton } from "./Button.tsx"
+import { EDGE, TornEdge } from "./Paper.tsx"
+import { On, useSurface } from "./surface.tsx"
 import { Problem, Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 import { useReducedMotion } from "./useReducedMotion.ts"
@@ -125,7 +128,7 @@ function SlidingSheet({
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [fades ? 0 : (height ?? window.height), 0],
+    outputRange: [fades ? 0 : (height ?? window.height) + EDGE, 0],
   })
   return (
     <KeyboardAvoidingView
@@ -149,24 +152,24 @@ function SlidingSheet({
           maxHeight: window.height - insets.top - 12,
           flexShrink: 1,
           alignSelf: "center",
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          backgroundColor: colors.sheet,
+          backgroundColor: colors.paper,
+          boxShadow: "0 -4px 10px rgba(10,30,27,0.24)",
           opacity: fades ? progress : 1,
           transform: [{ translateY }],
         }}
       >
+        <TornEdge color={colors.paper} fiber={false} style={{ top: 1 - EDGE }} />
         <ScrollView
           alwaysBounceVertical={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             gap: 8,
-            paddingTop: 30,
+            paddingTop: 26,
             paddingHorizontal: 24,
             paddingBottom: insets.bottom + 16,
           }}
         >
-          {children}
+          <On surface="paper">{children}</On>
         </ScrollView>
       </Animated.View>
     </KeyboardAvoidingView>
@@ -210,10 +213,10 @@ export function Sheet({
   )
   return (
     <BottomSheet close={keep} onClose={onClose}>
-      <Text look="title" accessibilityRole="header">
+      <Text look="step" accessibilityRole="header">
         {title}
       </Text>
-      <Text color={colors.quiet} style={{ marginBottom: 14 }}>
+      <Text color="soft" style={{ marginBottom: 14 }}>
         {text}
       </Text>
       <Problem text={problem} />
@@ -246,24 +249,72 @@ function DangerousAction({
 }) {
   const texts = useTexts()
   const seconds = useSecondsLeft(blocked ? BLOCKED_SECONDS : 0)
-  if (blocked && seconds > 0) {
+  if (!blocked) {
     return (
-      // Not faded like other buttons that can't be pressed, because there is something to read.
       <LinkButton
-        disabled
-        label={blocked(seconds)}
-        color={colors.quiet}
-        style={{ alignSelf: "center", opacity: 1 }}
+        danger
+        label={waiting ? texts.loading.moment : label}
+        disabled={waiting}
+        onPress={onPress}
+        style={{ alignSelf: "center" }}
       />
     )
   }
-  return (
-    <LinkButton
-      danger
-      label={waiting ? texts.loading.moment : label}
-      disabled={waiting}
+  return seconds > 0 ? (
+    <Countdown label={blocked(seconds)} />
+  ) : (
+    <MainButton
+      label={label}
+      waiting={waiting && texts.loading.moment}
       onPress={onPress}
-      style={{ alignSelf: "center" }}
+      style={{ backgroundColor: colors.brick }}
     />
+  )
+}
+
+/** Stands in the place of the button and fills up until that one comes. */
+function Countdown({ label }: { label: string }) {
+  const { tile } = useSurface()
+  const [width, setWidth] = useState(0)
+  const [passed] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    const animation = Animated.timing(passed, {
+      toValue: 1,
+      duration: BLOCKED_SECONDS * 1000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    })
+    animation.start()
+    return () => animation.stop()
+  }, [passed])
+  const translateX = passed.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] })
+  return (
+    <View
+      accessible
+      accessibilityRole="button"
+      accessibilityState={{ disabled: true }}
+      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      style={{
+        minHeight: 56,
+        paddingHorizontal: 20,
+        borderRadius: 28,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: tile,
+      }}
+    >
+      {width > 0 && (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.peach, opacity: 0.7, transform: [{ translateX }] },
+          ]}
+        />
+      )}
+      <Text look="strong" style={{ textAlign: "center" }}>
+        {label}
+      </Text>
+    </View>
   )
 }

@@ -43,7 +43,6 @@ export const de: Texts = {
     cutting: "Dein Video wird geschnitten",
     video: "Dein Video wird gespeichert",
     moment: "Einen Moment",
-    profileOf: (name) => `Aus dem Profil von ${name}`,
   },
   time: {
     minutes: (n) => `${n} Min.`,
@@ -71,7 +70,8 @@ export const de: Texts = {
     tooYoung: "Tact ist ab 18.",
   },
   welcome: {
-    title: "Für Leute, die\u00a0sich\u00a0wirklich treffen\u00a0wollen",
+    title: "Weniger Ghosting. Mehr Kennenlernen.",
+    text: "Sag, was du willst, trefft euch und entscheidet zusammen, wie es weitergeht.",
     start: "Los geht’s",
     known: "Ich habe schon ein Konto",
   },
@@ -111,9 +111,9 @@ export const de: Texts = {
   },
   signIn: {
     title: "Ein Mensch, ein\u00a0Konto",
-    text: "Mit Anmeldung ist es schwerer, als jemand Neues zurückzukommen. Deine E-Mail bleibt verborgen.",
+    text: "So ist es schwerer, zu verschwinden und als jemand Neues zurückzukommen.",
     terms:
-      "Wenn du weitermachst, stimmst du unseren Nutzungsbedingungen und der Datenschutzerklärung zu.",
+      "Niemand bei Tact sieht deine E-Mail oder Nummer. Wenn du weitermachst, stimmst du unseren Nutzungsbedingungen und der Datenschutzerklärung zu.",
     with: (provider) => `Weiter mit ${providerNames[provider]}`,
     withPhone: "Weiter mit Telefonnummer",
   },
@@ -128,8 +128,8 @@ export const de: Texts = {
   },
   code: {
     title: "Gib den Code ein",
-    sentTo: (number) => `Wir haben sechs Ziffern an ${number} geschickt.`,
-    label: "Sechsstelliger Code",
+    sentTo: (number) => `Wir haben ihn an ${number} geschickt.`,
+    label: "Sechs Ziffern",
     again: "Noch mal schicken",
     sentAgain: "Noch mal geschickt",
   },
@@ -144,6 +144,7 @@ export const de: Texts = {
   },
   who: {
     title: "Du und wen du magst",
+    text: "So triffst du nur Leute, die dich auch treffen wollen.",
     me: "Ich bin",
     meOptions: { woman: "Frau", man: "Mann", "non-binary": "Nichtbinär" },
     them: "Ich möchte kennenlernen",
@@ -178,7 +179,8 @@ export const de: Texts = {
   },
   video: {
     film: "Sag Hallo per Video",
-    offer: "Bis zu 30 Sekunden",
+    add: "Video hinzufügen",
+    offer: "Wenn du magst, bis zu 30 Sekunden",
     yours: "Dein Video",
     change: "Ändern",
     seconds: (n) => `${n} Sekunden`,
@@ -228,6 +230,7 @@ export const de: Texts = {
   },
   line: {
     title: "Sag es auf deine Art",
+    text: "Auf etwas Ehrliches antwortet man leichter als auf etwas Schlaues.",
     look: "Deine Farbe",
     looks: {
       burgundy: "Burgunder",
@@ -244,12 +247,14 @@ export const de: Texts = {
   },
   attracts: {
     title: "Was zieht dich an?",
+    text: "Such dir ein paar aus. Alle sehen sie.",
     showHot: "Die heißen zeigen",
     showCalm: "Zurück zu den ersten",
     tastes,
   },
   hereFor: {
     title: "Wonach suchst du hier?",
+    text: "Andere sehen deine Antwort, bevor sie dich liken.",
     options: {
       date: "Ein Date",
       longTerm: "Etwas Festes",
@@ -289,7 +294,7 @@ export const de: Texts = {
     },
     showSign: "Zeigen",
     signShown: "Sichtbar",
-    done: "Fertig",
+    done: "Leute ansehen",
   },
   you: {
     title: "Du",
@@ -297,8 +302,8 @@ export const de: Texts = {
     needsCheck: "Mach den Gesichtscheck, damit andere dich sehen.",
     needsPhoto: "Füg ein Foto hinzu, damit andere dich sehen.",
     photoChecked: "Wir prüfen dein Foto noch.",
-    start: "Starten",
-    addPhoto: "Hinzufügen",
+    checked: "Gesichtscheck bestanden",
+    scanStayed: "Der Scan hat dein Handy nie verlassen",
     edit: "Profil bearbeiten",
   },
   edit: {
@@ -328,6 +333,7 @@ export const de: Texts = {
     },
     drinking: { never: "Trinkt nicht", sometimes: "Trinkt manchmal", often: "Trinkt oft" },
     attracts: "Was mich anzieht",
+    said: "Meine Dates sagen",
     tapToSee: "Zum Ansehen tippen",
     like: "Gefällt mir",
     liked: "Like gesendet",
@@ -347,9 +353,9 @@ export const de: Texts = {
   },
   diamonds: {
     title: "Diamanten",
-    left: (n) => `${n}, mehr kaufen`,
+    forNote: "Für eine Nachricht vor dem Match",
     open: "Einen Diamanten schicken",
-    noteTitle: "Direkt in den\u00a0Chat",
+    noteTitle: "Schreib zuerst",
     noteText:
       "Ganz ohne Match. Deine Nachricht kommt sofort an. Weiterschreiben kannst du, sobald eine Antwort da ist.",
     note: "Deine Nachricht",
@@ -359,17 +365,17 @@ export const de: Texts = {
     notPossible: "Du kannst dieser Person gerade nicht schreiben. Deinen Diamanten hast du noch.",
     notSent:
       "Vielleicht kam die Nachricht nicht an. Versuch es noch mal, das kostet keinen weiteren Diamanten.",
-    shopTitle: "Ohne Warten",
-    shopText: "Mit einem Diamanten landet deine Nachricht direkt im Chat.",
+    shopTitle: "Schreib zuerst",
+    shopText: "Ein Diamant schickt eine Nachricht, noch vor dem Match.",
     pack: (n) => `${n} ${oneOrMore(n, "Diamant", "Diamanten")}`,
     buy: "Kaufen",
     testPrices: "Testpreise. Es wird nichts abgebucht.",
     closed: "Diamanten gibt es noch nicht zu kaufen.",
   },
   match: {
-    title: "Du gefällst auch",
-    text: (name) => `Das ist ${name}. Ihr habt 24 Stunden zum Reden, dann verschwindet der Chat.`,
-    talk: "Losreden",
+    title: (name) => `Du und ${name} mögt\u00a0euch`,
+    text: "Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet.",
+    talk: "Hallo sagen",
     browse: "Weiter ansehen",
   },
   filters: {
@@ -417,7 +423,7 @@ export const de: Texts = {
   },
   tact: {
     about: "Nachrichten von der App",
-    first: "Willkommen. So funktionieren Chats.",
+    first: "Wie Chats beginnen, bleiben und enden",
     welcome: (name) => `Willkommen bei Tact, ${name}.`,
     howChats:
       "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Er dauert 24 Stunden, außer ihr behaltet ihn beide.",
@@ -437,7 +443,8 @@ export const de: Texts = {
   },
   goodbye: {
     title: (name) => `Abschied von ${name}`,
-    text: "Wir schicken einen Satz von dir. Dann wird der Chat für euch beide gelöscht.",
+    text: (name) =>
+      `${name} bekommt einen Satz von dir und muss nicht warten. Dann wird der Chat für euch beide gelöscht.`,
     lines: {
       noMatch: "War nett mit dir, aber es passt für mich nicht.",
       metSomeone: "Ich habe jemanden kennengelernt. Danke für den Chat.",
@@ -579,7 +586,7 @@ export const de: Texts = {
     undoKeep: "Anfrage zum Behalten läuft. Zurücknehmen",
     theyKeep: (name) => `${name} möchte diesen Chat behalten. Behalten`,
     tooMany: (wait) => `Zu viele Nachrichten. In ${wait} kannst du wieder schreiben.`,
-    message: "Nachricht",
+    message: "Nachricht schreiben",
     send: "Senden",
     paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
     waits: (name) => `Du kannst weiterschreiben, sobald ${name} antwortet.`,
@@ -676,21 +683,24 @@ export const de: Texts = {
     bothComing: (name) => `${name} kommt auch`,
     youAreComing: "Bis gleich",
     notAnswered: (name) => `${name} hat noch nicht geantwortet.`,
-    howTitle: "Wie war es?",
+    howTitle: (name) => `Möchtest du ${name} wiedersehen?`,
+    howText: (name) =>
+      `${name} bekommt dieselbe Frage. Ein Ja seht ihr nur, wenn ihr es beide sagt.`,
+    yesAgain: { title: "Ja, gern", text: "Euer Chat bleibt offen." },
+    notAgain: { title: "Passt nicht", text: "Du kannst dich nett verabschieden." },
     onlyWe: (name) => `Nur wir sehen das. ${name} wird auch gefragt.`,
-    itDidNot: "Es kam nicht dazu",
+    itDidNot: { title: "Es kam nicht dazu", text: "Sag uns, warum." },
     feltWrong: "War etwas nicht in Ordnung? Blockieren oder melden",
     whyTitle: "Warum kam es nicht dazu?",
     outcomes: {
-      liked: "Wir haben uns getroffen, es war schön",
-      notForMe: "Wir haben uns getroffen, passt nicht",
       moved: "Wir haben es verschoben",
       cancelledTogether: "Wir haben gemeinsam abgesagt",
       iCouldNot: "Ich konnte nicht",
       theyDidNotCome: "Die andere Person kam nicht",
     },
-    bothLiked: "Es hat euch beiden gefallen",
-    bothLikedText: "Dieser Chat hat jetzt kein Zeitlimit mehr.",
+    bothLiked: "Ihr wollt euch beide wiedersehen",
+    bothLikedText: "Dieser Chat hat jetzt kein Zeitlimit mehr. Lasst euch Zeit.",
+    nextTime: "Beim nächsten Mal",
     planNext: "Das nächste planen",
     want: (name) => `${name} treffen?`,
     notYet: "Noch nicht",
@@ -724,7 +734,7 @@ export const de: Texts = {
     title: "Zum Chat hinzufügen",
     date: "Nach einem Date fragen",
     yourDate: "Euer Date",
-    cancel: "Abbrechen",
+    cancel: "Nicht jetzt",
   },
   clips: {
     record: { voice: "Sprachnachricht aufnehmen", circle: "Rundes Video filmen" },
@@ -765,10 +775,11 @@ export const de: Texts = {
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
+    signOutText: "Profil und Chats bleiben, wie sie sind",
   },
   face: {
-    title: "Kurzer Gesichtscheck",
-    why: "Schau in die Kamera und dreh den Kopf, wenn wir es sagen. Das machen alle.",
+    title: "Alle, mit denen du schreibst, haben das gemacht",
+    why: "Ein kurzer Gesichtscheck, live vor der Kamera. Ganz ohne Ausweis.",
     againTitle: "Noch ein Gesichtscheck",
     againWhy:
       "Unsere Moderation muss wissen, dass hinter diesem Konto ein echter Mensch steckt. Bis dahin sieht dich niemand und deine Chats sind geschlossen.",
@@ -777,7 +788,9 @@ export const de: Texts = {
     mistake: "Ist das ein Irrtum?",
     askModerator: "Jemand anderen aus der Moderation schauen lassen",
     lookingAgain: "Wir schauen noch einmal. Du kannst den Check auch einfach machen.",
-    privacy: "Ganz ohne Ausweis. Der Scan bleibt auf deinem Handy.",
+    privacy: "Der Scan bleibt auf deinem Handy.",
+    shows:
+      "Er zeigt, dass jemand da ist, nicht wer. Wenn dir ein Profil komisch vorkommt, melde es.",
     start: "Check starten",
     later: "Später, erst mal umsehen",
     fit: {
@@ -855,7 +868,7 @@ export const de: Texts = {
   },
   deleting: {
     title: "Mein Konto löschen",
-    short: "Profil und Chats sind dann für immer weg.",
+    short: "Profil, Fotos und Chats sind dann für immer weg",
     question: "Konto löschen?",
     text: "Dein Profil und deine Chats werden für immer gelöscht, auch bei den Leuten, mit denen du schreibst. Mit derselben Anmeldung kannst du 30 Tage lang kein neues Konto eröffnen.",
     diamonds: "Auch deine übrigen Diamanten sind dann weg.",

@@ -8,7 +8,6 @@ import type { Texts } from "../texts/languages.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { SmallButton } from "../ui/Button.tsx"
 import { Row } from "../ui/Row.tsx"
-import { colors } from "../ui/theme.ts"
 
 const AskForCheck: ComponentType | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
@@ -33,7 +32,7 @@ export function FaceCheckRow() {
     <Row
       title={texts.face.setting}
       value={standingText(faceCheck, texts)}
-      valueColor={passed ? colors.quiet : colors.rose}
+      valueColor={passed ? "soft" : "danger"}
       end={
         passed ? (
           AskForCheck && <AskForCheck />

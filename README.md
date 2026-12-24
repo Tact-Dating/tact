@@ -258,18 +258,29 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 
 ## Look
 
-The app is dark, with burgundy for what is selected and white for the main button of a screen.
+Everything that belongs to the app is cut from paper: torn edges, notes, hills and scenes. Photos and videos are
+what people add, so they stay real pictures and never get a paper look of their own, only a torn edge.
 
-- **Where:** colors, fonts and spacing are in `apps/mobile/src/ui/theme.ts`, and the shared parts, like
-  `MainButton`, `Row`, `Field` and `Sheet`, are next to it. Screens use these instead of colors of their own.
-- **Fonts:** Spectral for titles and Onest for everything else. Both have Polish and Cyrillic letters.
+- **Colors:** each screen, sheet and note stands on one paper, from `surfaces` in `apps/mobile/src/ui/theme.ts`.
+  Wrap it in `On` (`Screen`, `Paper` and the sheet do that), and everything inside picks colors that can be read
+  there: `<Text color="soft">`, or `useSurface()`. Chats and settings are white, sheets are cream, the rest is mostly
+  dark green. The colors people pick for themselves are papers too.
+- **Shared parts:** `Paper` is a torn piece, `Frame` a photo with a border, `TornEdge` the edge between two parts of
+  a screen, `Tiles` a grid of things to pick. `seed` decides how the edge is torn, so two next to each other
+  should have different ones.
+- **Pictures:** `Scene` shows a landscape and `Sticker` a small thing, from `apps/mobile/assets`. They are drawn as SVG
+  in `apps/mobile/drawings`, together with the icon and the opening screen. After a change there, run
+  `node apps/mobile/drawings/draw.mjs`.
+- **Fonts:** Newsreader for titles and Inter for everything else. Newsreader has no Cyrillic letters, so Ukrainian and
+  Russian titles are in Source Serif 4. Both files hold only the letters we need and are called `TactTitle`.
+- **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
+  it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
-- **Drawings** next to an answer are two sets of lines, cream and gold, in `apps/mobile/src/profile/drawings.ts`.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
-- **People without a photo** get the line drawing in `Portrait`, never a made-up photo.
+- **People without a photo** get the shape in `Nobody`, never a made-up photo.
 
 ## Texts and languages
 

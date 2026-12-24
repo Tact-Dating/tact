@@ -8,10 +8,12 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated"
+import Svg, { Path } from "react-native-svg"
 import { useTexts } from "../texts/useTexts.ts"
 import { SecondButton } from "./Button.tsx"
+import { useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
-import { colors } from "./theme.ts"
+import { tornSheet } from "./torn.ts"
 import { useReducedMotion } from "./useReducedMotion.ts"
 
 const BREATH = { duration: 900, easing: Easing.inOut(Easing.ease) }
@@ -19,15 +21,19 @@ const BREATH = { duration: 900, easing: Easing.inOut(Easing.ease) }
 /** Stands where something will be, and shows that it is on its way. */
 export function Breathing({
   after = 0,
+  still: isStill = false,
   style,
   children,
 }: {
   /** In milliseconds, so that several don't breathe as one. */
   after?: number
+  /** Nothing is on its way any more. */
+  still?: boolean
   style?: StyleProp<ViewStyle>
   children?: ReactNode
 }) {
-  const still = useReducedMotion()
+  const calm = useReducedMotion()
+  const still = isStill || calm
   const light = useSharedValue(0.45)
   useEffect(() => {
     light.value = still
@@ -47,35 +53,31 @@ export function Breathing({
   )
 }
 
+/** Any width: the paper is stretched to it. */
+const STRIP = 200
+
 /** In the place of one line of text. */
 export function TextBar({
   width,
   height = 14,
   after,
-  onPhoto = false,
   style,
 }: {
   width: number | `${number}%`
   height?: number
   after?: number
-  /** On a photo or a large area of color, instead of the plain ground. */
-  onPhoto?: boolean
   style?: StyleProp<ViewStyle>
 }) {
+  const { tile } = useSurface()
   return (
     <Breathing
       {...(after !== undefined && { after })}
-      style={[
-        {
-          width,
-          maxWidth: "100%",
-          height,
-          borderRadius: height / 2,
-          backgroundColor: onPhoto ? colors.barOnPhoto : colors.choiceLine,
-        },
-        style,
-      ]}
-    />
+      style={[{ width, maxWidth: "100%", height }, style]}
+    >
+      <Svg width="100%" height="100%" viewBox={`0 0 ${STRIP} ${height}`} preserveAspectRatio="none">
+        <Path d={tornSheet(STRIP, height, height, 2.5)} fill={tile} />
+      </Svg>
+    </Breathing>
   )
 }
 
@@ -105,7 +107,7 @@ export function SlowNote({ failed = false, onAgain }: { failed?: boolean; onAgai
   return (
     <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
       <Text look="step">{failed ? texts.common.unreachable : texts.loading.slow}</Text>
-      {!failed && <Text color={colors.soft}>{texts.loading.slowText}</Text>}
+      {!failed && <Text color="soft">{texts.loading.slowText}</Text>}
       <SecondButton label={texts.common.tryAgain} onPress={onAgain} style={{ marginTop: 14 }} />
     </View>
   )

@@ -1,28 +1,28 @@
 import type { Video } from "@tact/api"
 import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
-import { type ReactNode, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
-import { SoundOff, SoundOn } from "../ui/icons.tsx"
+import { PictureButton } from "../ui/icons.tsx"
 import { LoadingLine } from "../ui/LoadingLine.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { CaptionText } from "../video/CaptionText.tsx"
 import { captionAt } from "../video/captions.ts"
 
 /** Plays again and again while it is in front, without sound until someone wants it. */
 export function PersonVideo({
   video,
   onPress,
-  children,
+  buttons,
 }: {
   video: Video
   onPress: () => void
-  /** What stands below the line that shows how far it is. */
-  children: ReactNode
+  /** The two round ones stand below. */
+  buttons: boolean
 }) {
   const texts = useTexts()
   const [muted, setMuted] = useState(true)
@@ -60,7 +60,6 @@ export function PersonVideo({
         style={StyleSheet.absoluteFill}
       />
       <BlurView blur={video.blur} gone={seen} />
-      {children}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={texts.feed.video}
@@ -68,52 +67,66 @@ export function PersonVideo({
         style={StyleSheet.absoluteFill}
       />
       <View
-        style={{ position: "absolute", left: 22, right: 22, bottom: 92, pointerEvents: "box-none" }}
+        style={{
+          position: "absolute",
+          left: 16,
+          right: 16,
+          bottom: buttons ? 102 : 32,
+          pointerEvents: "box-none",
+        }}
       >
-        <CaptionText text={caption} />
         <View
           style={{
             flexDirection: "row",
             alignItems: "flex-end",
-            justifyContent: "space-between",
-            gap: 16,
+            gap: 10,
             pointerEvents: "box-none",
           }}
         >
-          <Text look="label" color={colors.gold} style={{ flex: 1, fontSize: 15 }}>
-            {texts.video.topics[video.topic]}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={muted ? texts.feed.soundOn : texts.feed.soundOff}
+          <View style={{ flex: 1, pointerEvents: "none" }}>
+            <Paper
+              surface="paper"
+              seed={19}
+              tilt={-0.5}
+              style={{ paddingVertical: 12, paddingHorizontal: 18 }}
+            >
+              <Text look="label" style={{ fontSize: 14, lineHeight: 19 }}>
+                {texts.video.topics[video.topic]}
+              </Text>
+              {/* Screen readers skip them, because they come and go too fast. */}
+              {caption !== null && (
+                <Text
+                  look="lead"
+                  aria-hidden
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  {caption}
+                </Text>
+              )}
+            </Paper>
+          </View>
+          <PictureButton
+            light
+            icon={muted ? "soundOff" : "soundOn"}
+            label={muted ? texts.feed.soundOn : texts.feed.soundOff}
             onPress={() => setMuted(!muted)}
-            style={({ pressed }) => ({
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.label,
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            {muted ? <SoundOff /> : <SoundOn />}
-          </Pressable>
+          />
         </View>
         <View
           style={{
             height: 3,
-            marginTop: 14,
+            marginTop: 12,
             borderRadius: 2,
             overflow: "hidden",
-            backgroundColor: "rgba(255,248,238,0.3)",
+            backgroundColor: "rgba(255,255,255,0.35)",
             pointerEvents: "none",
           }}
         >
           {waits ? (
             <LoadingLine />
           ) : (
-            <View style={{ width: `${done * 100}%`, height: 3, backgroundColor: colors.text }} />
+            <View style={{ width: `${done * 100}%`, height: 3, backgroundColor: colors.butter }} />
           )}
         </View>
       </View>

@@ -1,13 +1,20 @@
-import { HereFor } from "@tact/api"
+import type { HereFor } from "@tact/api"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { Drawing } from "../ui/Drawing.tsx"
-import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
-import { hereForDrawings } from "./drawings.ts"
+import { Tiles } from "../ui/Tiles.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
+import { hereForStickers } from "./stickers.ts"
+
+/** The order in which they are offered. */
+const HERE_FOR: ReadonlyArray<HereFor> = [
+  "longTerm",
+  "date",
+  "letsSee",
+  "friends",
+  "talking",
+  "casual",
+]
 
 export function HereForStep({
   profile: { details },
@@ -21,6 +28,7 @@ export function HereForStep({
   return (
     <StepScreen
       title={texts.hereFor.title}
+      text={texts.hereFor.text}
       progress={progress}
       onBack={onBack}
       onDone={onDone}
@@ -28,32 +36,14 @@ export function HereForStep({
       change={{ hereFor }}
       disabled={hereFor === null}
     >
-      <View accessibilityRole="radiogroup" style={{ marginTop: 20, marginHorizontal: -24 }}>
-        {HereFor.literals.map((each) => (
-          <Pressable
-            key={each}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: each === hereFor }}
-            aria-checked={each === hereFor}
-            onPress={() => setHereFor(each)}
-            style={{
-              minHeight: 76,
-              paddingLeft: 24,
-              paddingRight: 26,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              backgroundColor: each === hereFor ? colors.burgundy : "transparent",
-            }}
-          >
-            <Text look="step" style={{ flex: 1, fontSize: 30 }}>
-              {texts.hereFor.options[each]}
-            </Text>
-            <Drawing lines={hereForDrawings[each]} size={48} />
-          </Pressable>
-        ))}
-      </View>
+      <Tiles
+        offered={HERE_FOR}
+        picked={hereFor === null ? [] : [hereFor]}
+        one
+        stickers={hereForStickers}
+        words={texts.hereFor.options}
+        onPick={([picked]) => setHereFor(picked ?? null)}
+      />
     </StepScreen>
   )
 }

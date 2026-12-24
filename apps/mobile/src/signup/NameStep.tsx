@@ -3,11 +3,10 @@ import { useState } from "react"
 import { View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Choice, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { madeUpName } from "./madeUpName.ts"
 
@@ -33,12 +32,14 @@ export function NameStep({
     if (wrong === null) void ask(() => onDone(name))
   }
   return (
-    <Screen>
-      <View style={{ gap: 10 }}>
+    <Screen surface="hill" scene="lantern" topHeight={300}>
+      <View style={{ gap: 12 }}>
         <Text look="title" accessibilityRole="header">
           {texts.name.title}
         </Text>
-        <Text color={colors.quiet}>{texts.name.text}</Text>
+        <Text look="lead" color="soft" style={{ marginBottom: 16 }}>
+          {texts.name.text}
+        </Text>
         <Field
           accessibilityLabel={texts.name.title}
           value={typed}
@@ -53,17 +54,18 @@ export function NameStep({
           placeholder={texts.name.placeholder}
           returnKeyType="done"
           onSubmitEditing={save}
-          style={{ marginTop: 16 }}
         />
         <Problem text={note ?? problem} />
-        <LinkButton
-          label={texts.name.surprise}
-          onPress={() => {
-            setTyped(madeUpName(language, typed))
-            forget()
-          }}
-          style={{ alignSelf: "flex-start", marginLeft: -4 }}
-        />
+        <View style={{ alignItems: "flex-start" }}>
+          <Choice
+            label={texts.name.surprise}
+            picked={false}
+            onPress={() => {
+              setTyped(madeUpName(language, typed))
+              forget()
+            }}
+          />
+        </View>
       </View>
       <MainButton
         label={texts.common.continue}

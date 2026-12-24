@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "@effect/atom-react": "4.2.2",
-    "@expo-google-fonts/onest": "0.4.2",
-    "@expo-google-fonts/spectral": "0.4.1",
+    "@expo-google-fonts/inter": "0.4.2",
     "@tact/api": "workspace:*",
     "effect": "catalog:",
     "expo": "58.1.5",

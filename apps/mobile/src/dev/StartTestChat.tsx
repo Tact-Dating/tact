@@ -8,7 +8,6 @@ import { CHATS_KEY } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { TestButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { TestApi } from "./TestApi.ts"
 
 const peopleAtom = TestApi.query("ListTestPeople", undefined)
@@ -23,7 +22,7 @@ export function StartTestChat() {
   const checked = useAtomValue(sessionAtom)?.me.faceCheck.state === "passed"
   if (people.length === 0) {
     return (
-      <Text look="small" color={colors.quiet}>
+      <Text look="small" color="soft">
         Test: sign up as a second person in another window, with the face check, to start a chat.
       </Text>
     )

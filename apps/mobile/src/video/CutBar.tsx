@@ -78,9 +78,9 @@ export function CutBar({
       style={{
         height: HEIGHT,
         marginTop: 16,
-        borderRadius: 12,
+        borderRadius: 6,
         overflow: "hidden",
-        backgroundColor: colors.off,
+        backgroundColor: colors.toCome,
       }}
       {...pan.panHandlers}
     >
@@ -105,8 +105,8 @@ export function CutBar({
             left: percent(cut[0]),
             width: percent(cut[1] - cut[0]),
             borderWidth: 3,
-            borderColor: colors.white,
-            borderRadius: 12,
+            borderColor: colors.butter,
+            borderRadius: 6,
           }}
         >
           {([0, 1] as const).map((end) => (
@@ -129,11 +129,11 @@ export function CutBar({
                 width: END - 3,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: colors.white,
+                backgroundColor: colors.butter,
               }}
             >
               <View
-                style={{ width: 2, height: 18, borderRadius: 1, backgroundColor: colors.onOff }}
+                style={{ width: 2, height: 18, borderRadius: 1, backgroundColor: colors.ink }}
               />
             </View>
           ))}

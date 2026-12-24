@@ -1,0 +1,39 @@
+import type { ReactNode } from "react"
+import { View } from "react-native"
+import { Paper } from "../ui/Paper.tsx"
+import { Sticker, type StickerName } from "../ui/Sticker.tsx"
+import { Text } from "../ui/Text.tsx"
+
+/** A yellow note over the field of a chat, about something that waits for an answer. */
+export const ChatNotice = ({
+  sticker,
+  title,
+  text,
+  children,
+}: {
+  sticker?: StickerName
+  title: string
+  text?: string
+  /** The buttons. */
+  children: ReactNode
+}) => (
+  <Paper
+    surface="butter"
+    seed={14}
+    tilt={-0.8}
+    style={{ paddingTop: 16, paddingHorizontal: 18, paddingBottom: 18, gap: 14 }}
+  >
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      {sticker !== undefined && <Sticker name={sticker} height={48} />}
+      <View style={{ flex: 1 }}>
+        <Text look="heading" accessibilityRole="header">
+          {title}
+        </Text>
+        {text !== undefined && (
+          <Text style={{ fontSize: 15, lineHeight: 21, marginTop: 4 }}>{text}</Text>
+        )}
+      </View>
+    </View>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{children}</View>
+  </Paper>
+)

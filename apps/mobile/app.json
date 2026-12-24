@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "scheme": "tact",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "dating.tact.development",
@@ -27,7 +27,7 @@
         "foregroundImage": "./assets/icon-android.png",
         "backgroundImage": "./assets/icon-android-back.png",
         "monochromeImage": "./assets/icon-android-one-color.png",
-        "backgroundColor": "#5C1522"
+        "backgroundColor": "#1C4A45"
       },
       "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
     },
@@ -47,9 +47,12 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
-          "imageWidth": 290,
-          "backgroundColor": "#5C1522",
+          "backgroundColor": "#1C4A45",
+          "ios": {
+            "image": "./assets/splash.png",
+            "enableFullScreenImage_legacy": true,
+            "resizeMode": "cover"
+          },
           "android": {
             "image": "./assets/splash-android.png",
             "imageWidth": 288
@@ -94,6 +97,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#121214"
+    "backgroundColor": "#1C4A45"
   }
 }

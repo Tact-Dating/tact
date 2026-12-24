@@ -12,7 +12,6 @@ import { useTexts } from "../texts/useTexts.ts"
 import { SmallButton } from "../ui/Button.tsx"
 import { Slider } from "../ui/Slider.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 const FADES = 400
 
@@ -55,12 +54,12 @@ export function DistanceFilter({
 
   return (
     <View>
-      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 24, gap: 16 }}>
-        <Text look="label">{texts.filters.distance}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 28, gap: 16 }}>
+        <Text look="heading">{texts.filters.distance}</Text>
         <View style={{ flex: 1, minHeight: 24, justifyContent: "center" }}>
           {asked && (
             <Animated.View aria-hidden={hasLocation} style={leaves}>
-              <Text look="small" color={colors.quiet} style={{ textAlign: "right" }}>
+              <Text look="small" color="soft" style={{ textAlign: "right" }}>
                 {texts.filters.usesLocation}
               </Text>
             </Animated.View>
@@ -69,7 +68,7 @@ export function DistanceFilter({
             aria-hidden={!hasLocation}
             style={[StyleSheet.absoluteFill, { justifyContent: "center" }, appears]}
           >
-            <Text color={colors.soft} style={{ textAlign: "right" }}>
+            <Text look="label" style={{ fontSize: 15, textAlign: "right" }}>
               {words}
             </Text>
           </Animated.View>
@@ -98,6 +97,7 @@ export function DistanceFilter({
           >
             <SmallButton
               label={texts.filters.setDistance}
+              main={false}
               waiting={waiting}
               onPress={() => void ask()}
             />

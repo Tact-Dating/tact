@@ -10,7 +10,6 @@ import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { Field } from "../ui/Field.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -65,26 +64,23 @@ export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: S
       wrong={wantsToMeet.length === 0 ? texts.edit.pickOne : null}
       problem={note}
       above={
-        <Text look="small" color={colors.quiet}>
+        <Text look="small" color="soft">
           {texts.who.shown}
         </Text>
       }
     >
       <View style={{ gap: 26, marginTop: 26 }}>
-        <View style={{ gap: 12 }}>
-          <Text look="label">{texts.edit.name}</Text>
-          <Field
-            accessibilityLabel={texts.edit.name}
-            value={typed}
-            onChangeText={setTyped}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-            maxLength={NAME_LENGTH.max}
-            autoComplete="off"
-            autoCorrect={false}
-            autoCapitalize="words"
-          />
-        </View>
+        <Field
+          label={texts.edit.name}
+          value={typed}
+          onChangeText={setTyped}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+          maxLength={NAME_LENGTH.max}
+          autoComplete="off"
+          autoCorrect={false}
+          autoCapitalize="words"
+        />
         <Choices
           title={texts.who.me}
           options={texts.who.meOptions}

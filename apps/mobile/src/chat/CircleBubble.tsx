@@ -7,6 +7,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Eye, SoundOff, SoundOn } from "../ui/icons.tsx"
+import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
@@ -47,7 +48,7 @@ export function CircleBubble({
   if (state === "checking") {
     return (
       <Disc side={side}>
-        <Text look="small" color={colors.quiet} style={{ padding: 20, textAlign: "center" }}>
+        <Text look="small" color="soft" style={{ padding: 20, textAlign: "center" }}>
           {texts.clips.checking}
         </Text>
       </Disc>
@@ -78,7 +79,9 @@ export function CircleBubble({
         <Disc side={side}>
           <BlurView blur={blur} gone={false} />
           {visible && <Film uri={uri} blur={blur} aloud={playing} onEnd={() => onPlay(false)} />}
-          {sent !== null && sent < 1 && <EdgeLine radius={SIZE / 2} thickness={4} done={sent} />}
+          {sent !== null && sent < 1 && (
+            <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} done={sent} />
+          )}
           <View
             style={{
               position: "absolute",
@@ -92,10 +95,12 @@ export function CircleBubble({
               backgroundColor: colors.label,
             }}
           >
-            {playing ? <SoundOn size={16} /> : <SoundOff size={16} />}
-            <Text look="small" style={{ fontSize: 13 }}>
-              {clock(seconds)}
-            </Text>
+            <On surface="pine">
+              {playing ? <SoundOn size={16} /> : <SoundOff size={16} />}
+              <Text look="small" style={{ fontSize: 13 }}>
+                {clock(seconds)}
+              </Text>
+            </On>
           </View>
         </Disc>
       </Pressable>
@@ -114,7 +119,7 @@ const Disc = ({ side, children }: { side: "flex-start" | "flex-end"; children: R
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      backgroundColor: colors.bubble,
+      backgroundColor: colors.mint,
     }}
   >
     {children}
@@ -167,8 +172,8 @@ function Film({
         style={StyleSheet.absoluteFill}
       />
       <BlurView blur={blur} gone={seen} />
-      {!seen && <EdgeLine radius={SIZE / 2} thickness={4} />}
-      {aloud && <Ring size={SIZE} done={done} />}
+      {!seen && <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} />}
+      {aloud && <Ring size={SIZE} done={done} color={colors.butter} />}
     </>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react"
 import { PanResponder, View } from "react-native"
 import { SLIDER_THUMB as THUMB } from "./Slider.tsx"
-import { colors } from "./theme.ts"
+import { useSurface } from "./surface.tsx"
 
 export type Range = readonly [from: number, to: number]
 
@@ -22,6 +22,7 @@ export function RangeSlider({
   words: (value: number) => string
   onChange: (value: Range) => void
 }) {
+  const { main, line } = useSurface()
   const [width, setWidth] = useState(0)
   const way = Math.max(1, width - THUMB)
   const place = (at: number) => ((at - min) / (max - min)) * way
@@ -75,14 +76,14 @@ export function RangeSlider({
     >
       {/* Nothing in here may catch the finger, or its place would be measured from there. */}
       <View style={{ height: 44, justifyContent: "center", pointerEvents: "none" }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.off }} />
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: line }} />
         <View
           style={{
             position: "absolute",
             left: place(value[0]) + THUMB / 2,
             width: place(value[1]) - place(value[0]),
             height: 4,
-            backgroundColor: colors.slider,
+            backgroundColor: main,
           }}
         />
         {([0, 1] as const).map((end) => (
@@ -102,7 +103,7 @@ export function RangeSlider({
               width: THUMB,
               height: THUMB,
               borderRadius: THUMB / 2,
-              backgroundColor: colors.white,
+              backgroundColor: main,
             }}
           />
         ))}

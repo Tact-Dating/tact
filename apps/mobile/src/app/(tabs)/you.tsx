@@ -1,158 +1,266 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Me, MyProfile } from "@tact/api"
-import { useRouter } from "expo-router"
-import { ScrollView, View } from "react-native"
+import { useIsFocused, useRouter } from "expo-router"
+import { StatusBar } from "expo-status-bar"
+import type { ReactNode } from "react"
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { diamondsAtom, profileAtom } from "../../api.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
-import { SmallButton } from "../../ui/Button.tsx"
-import { CogButton } from "../../ui/icons.tsx"
-import { TextBar } from "../../ui/Loading.tsx"
-import { OvalPhoto } from "../../ui/OvalPhoto.tsx"
-import { Row } from "../../ui/Row.tsx"
+import { Diamond, Pencil, PictureButton, Shield, ShieldDone } from "../../ui/icons.tsx"
+import { Breathing, TextBar } from "../../ui/Loading.tsx"
+import { Paper, TornEdge } from "../../ui/Paper.tsx"
+import { Nobody } from "../../ui/Person.tsx"
+import { PhotoView } from "../../ui/PhotoView.tsx"
+import { Scene } from "../../ui/Scene.tsx"
+import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
-import { colors } from "../../ui/theme.ts"
+import { colors, type SurfaceName } from "../../ui/theme.ts"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
 import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
+
+/** How high the photo is on a phone like in the design, of its 844 points. */
+const PHOTO = 366 / 844
 
 /** The own profile. */
 export default function You() {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
+  const focused = useIsFocused()
+  const window = useWindowDimensions()
   const session = useAtomValue(sessionAtom)
   const loaded = useLoaded(profileAtom)
   // A photo can be through its check by now.
   useOnReturn(loaded.again)
   if (session === null) return null
+  const photo = loaded.value?.photos[0]
   return (
-    <ScrollView
-      alwaysBounceVertical={false}
-      contentContainerStyle={{
-        flexGrow: 1,
-        width: "100%",
-        maxWidth: 480,
-        alignSelf: "center",
-        paddingTop: insets.top + 8,
-        paddingHorizontal: 24,
-        paddingBottom: 12,
-      }}
-    >
-      <View style={{ alignItems: "flex-end" }}>
-        <CogButton label={texts.settings.title} onPress={() => router.push("/settings")} />
-      </View>
-      {loaded.failed ? (
-        <WhileLoading loaded={loaded} />
-      ) : (
-        <Profile me={session.me} loaded={loaded} />
-      )}
-    </ScrollView>
+    <On surface="pine">
+      {focused && <StatusBar style="light" />}
+      <ScrollView
+        alwaysBounceVertical={false}
+        style={{ backgroundColor: colors.pine }}
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <View style={{ height: Math.round(window.height * PHOTO), overflow: "hidden" }}>
+          {photo ? (
+            <PhotoView photo={photo} label={texts.photos.main} />
+          ) : (
+            <>
+              <Scene name="river" />
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-end" }}>
+                <Breathing
+                  still={loaded.value !== undefined}
+                  style={{ width: "74%", height: "80%" }}
+                >
+                  <Nobody color="rgba(251,246,234,0.72)" />
+                </Breathing>
+              </View>
+            </>
+          )}
+          <TornEdge style={{ bottom: -3 }} />
+        </View>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: 480,
+            alignSelf: "center",
+            paddingTop: 16,
+            paddingHorizontal: 24,
+            paddingBottom: 26,
+          }}
+        >
+          {loaded.failed ? (
+            <WhileLoading loaded={loaded} />
+          ) : (
+            <Profile me={session.me} loaded={loaded} />
+          )}
+        </View>
+        <View style={{ position: "absolute", top: insets.top + 8, right: 16 }}>
+          <PictureButton
+            icon="cog"
+            label={texts.settings.title}
+            onPress={() => router.push("/settings")}
+          />
+        </View>
+      </ScrollView>
+    </On>
   )
 }
 
-/** The name is known already, and so is everything that can be pressed. */
+/** What can be pressed is there from the start. */
 function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const texts = useTexts()
   const router = useRouter()
-  const profile = loaded.value
-  const { details, photos, age } = profile ?? {}
+  const { details } = loaded.value ?? {}
   const { value: diamonds, failed } = useLoaded(diamondsAtom)
-  const about = [
-    me.name,
-    ...(age === undefined ? [] : [age]),
-    ...(details?.height == null ? [] : [texts.basics.centimeters(details.height)]),
-  ]
+  // What keeps others from seeing them comes first.
+  const seen = isSeen(me, loaded.value)
+  const standing = <Standing me={me} profile={loaded.value} />
   return (
     <>
-      <OvalPhoto photo={photos?.[0]} loading={profile === undefined} label={texts.photos.main} />
-      <Text
-        look="label"
-        color={colors.soft}
-        style={{ marginTop: 22, fontSize: 15, textAlign: "center" }}
-      >
-        {about.join(", ")}
-      </Text>
-      {details === undefined && (
-        <View style={{ marginTop: 12 }}>
-          <WhileLoading loaded={loaded}>
-            <View style={{ alignItems: "center", gap: 14, paddingVertical: 8 }}>
-              <TextBar width={250} height={18} />
-              <TextBar width={170} height={18} after={150} />
-            </View>
-          </WhileLoading>
-        </View>
+      {details === undefined ? (
+        <WhileLoading loaded={loaded}>
+          <View style={{ gap: 12, paddingVertical: 4 }}>
+            <TextBar width="94%" height={22} />
+            <TextBar width="66%" height={22} after={150} />
+          </View>
+        </WhileLoading>
+      ) : (
+        details.line !== "" && (
+          <Text look="step" style={{ fontSize: 28, lineHeight: 32 }}>
+            {details.line}
+          </Text>
+        )
       )}
-      {details !== undefined && details.line !== "" && (
-        <Text
-          look="step"
-          style={{ marginTop: 12, fontSize: 28, lineHeight: 34, textAlign: "center" }}
-        >
-          {details.line}
-        </Text>
-      )}
-      <View style={{ flex: 1, minHeight: 24 }} />
-      {profile !== undefined && <Unseen me={me} profile={profile} />}
-      <Row title={texts.you.edit} onPress={() => router.push("/edit")} />
-      <Row
-        title={texts.diamonds.title}
-        end={
-          diamonds !== undefined ? (
-            <Text color={colors.soft}>{texts.diamonds.left(diamonds.balance)}</Text>
-          ) : (
-            !failed && <TextBar width={64} />
-          )
-        }
-        onPress={() => router.push("/diamonds")}
-      />
+      <View style={{ flex: 1, minHeight: 18 }} />
+      <View style={{ gap: 14 }}>
+        {!seen && standing}
+        <TornRow
+          surface="butter"
+          seed={2}
+          tilt={-0.6}
+          icon={<Pencil />}
+          title={texts.you.edit}
+          text={
+            details === undefined
+              ? undefined
+              : details.hereFor === null
+                ? texts.edit.photos
+                : texts.feed.hereFor[details.hereFor]
+          }
+          onPress={() => router.push("/edit")}
+        />
+        {seen && standing}
+        <TornRow
+          surface="sky"
+          seed={8}
+          tilt={-0.4}
+          icon={<Diamond />}
+          title={
+            diamonds !== undefined
+              ? texts.diamonds.pack(diamonds.balance)
+              : failed
+                ? texts.diamonds.title
+                : undefined
+          }
+          text={texts.diamonds.forNote}
+          onPress={() => router.push("/diamonds")}
+        />
+      </View>
     </>
   )
 }
 
-/** Why others can't see the profile, and what to do about it. Nothing once they can. */
-function Unseen({ me, profile }: { me: Me; profile: MyProfile }) {
+/** One of the pieces of paper under each other. What isn't known yet shows as a bar. */
+function TornRow({
+  surface,
+  seed,
+  tilt,
+  icon,
+  title,
+  text,
+  onPress,
+}: {
+  surface: SurfaceName
+  seed: number
+  tilt: number
+  icon: ReactNode
+  title: string | undefined
+  text: string | undefined
+  /** Without it there is nothing behind the row. */
+  onPress?: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole={onPress && "button"}
+      disabled={onPress === undefined}
+      onPress={onPress}
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+    >
+      <Paper
+        surface={surface}
+        seed={seed}
+        tilt={tilt}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          paddingVertical: 12,
+          paddingHorizontal: 18,
+        }}
+      >
+        {icon}
+        <View style={{ flex: 1 }}>
+          {title === undefined ? (
+            <View style={{ height: 26, justifyContent: "center" }}>
+              <TextBar width={110} height={16} />
+            </View>
+          ) : (
+            <Text look="heading">{title}</Text>
+          )}
+          {text === undefined ? (
+            <View style={{ height: 22, justifyContent: "center" }}>
+              <TextBar width={150} height={12} />
+            </View>
+          ) : (
+            <Text style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}>{text}</Text>
+          )}
+        </View>
+      </Paper>
+    </Pressable>
+  )
+}
+
+/** Until the photos are known, someone who passed the check counts as seen. */
+const isSeen = (me: Me, profile: MyProfile | undefined) =>
+  me.faceCheck.state === "passed" &&
+  profile?.photos.some(({ state }) => state === "shown" || state === "blurred") !== false
+
+/** Why others can't see the profile, and what to do about it, or that the check is passed. */
+function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
   const texts = useTexts()
   const router = useRouter()
-  const { photos } = profile
-  const why =
-    me.faceCheck.state !== "passed"
-      ? "needsCheck"
-      : photos.some(({ state }) => state === "shown" || state === "blurred")
-        ? null
-        : photos.some(({ state }) => state === "checking")
-          ? "photoChecked"
-          : "needsPhoto"
-  if (why === null) return null
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 14,
-        marginBottom: 6,
-        padding: 16,
-        borderRadius: 24,
-        backgroundColor: colors.notice,
-      }}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text look="step" style={{ fontSize: 23, lineHeight: 27 }}>
-          {texts.you.unseen}
-        </Text>
-        <Text look="small" color={colors.soft}>
-          {texts.you[why]}
-        </Text>
-      </View>
-      {why === "needsCheck" && (
-        <SmallButton label={texts.you.start} onPress={() => router.push("/face-check")} />
-      )}
-      {why === "needsPhoto" && (
-        <SmallButton
-          label={texts.you.addPhoto}
-          onPress={() => router.push({ pathname: "/edit/[part]", params: { part: "photos" } })}
-        />
-      )}
-    </View>
+  const paper = { surface: "paper", seed: 5, tilt: 0.5 } as const
+  if (me.faceCheck.state !== "passed") {
+    return (
+      <TornRow
+        {...paper}
+        icon={<Shield size={28} />}
+        title={texts.you.unseen}
+        text={texts.you.needsCheck}
+        onPress={() => router.push("/face-check")}
+      />
+    )
+  }
+  if (isSeen(me, profile)) {
+    return (
+      <TornRow
+        {...paper}
+        icon={<ShieldDone />}
+        title={texts.you.checked}
+        text={texts.you.scanStayed}
+      />
+    )
+  }
+  return profile?.photos.some(({ state }) => state === "checking") ? (
+    <TornRow
+      {...paper}
+      icon={<Shield size={28} />}
+      title={texts.you.unseen}
+      text={texts.you.photoChecked}
+    />
+  ) : (
+    <TornRow
+      {...paper}
+      icon={<Shield size={28} />}
+      title={texts.you.unseen}
+      text={texts.you.needsPhoto}
+      onPress={() => router.push({ pathname: "/edit/[part]", params: { part: "photos" } })}
+    />
   )
 }

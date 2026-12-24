@@ -14,6 +14,7 @@ import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
+import { StatusBar } from "expo-status-bar"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
@@ -47,9 +48,12 @@ import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { Paper, TornEdge } from "../../ui/Paper.tsx"
 import { loadAhead } from "../../ui/PhotoView.tsx"
+import { Scene } from "../../ui/Scene.tsx"
+import { On } from "../../ui/surface.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
-import { colors } from "../../ui/theme.ts"
+import { surfaces } from "../../ui/theme.ts"
 import { useReducedMotion } from "../../ui/useReducedMotion.ts"
 import { useLinger } from "../../useLinger.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
@@ -263,6 +267,7 @@ function People({ checked }: { checked: boolean }) {
         setSize({ width: layout.width, height: Math.round(layout.height) })
       }
     >
+      {focused && <StatusBar style="light" />}
       {isLoading && height > 0 && (
         <View style={StyleSheet.absoluteFill}>
           <LoadingFeed
@@ -322,19 +327,20 @@ function People({ checked }: { checked: boolean }) {
         </Animated.View>
       )}
       {problem !== null && (
-        <View
+        <Paper
+          surface="paper"
+          seed={16}
           style={{
             position: "absolute",
             top: insets.top + 60,
             left: 24,
             right: 24,
-            padding: 14,
-            borderRadius: 18,
-            backgroundColor: colors.notice,
+            paddingVertical: 14,
+            paddingHorizontal: 18,
           }}
         >
           <Problem text={problem} />
-        </View>
+        </Paper>
       )}
       {filtering && newest !== null && (
         <FilterSheet
@@ -403,42 +409,39 @@ function End({
   onFilters: () => void
 }) {
   const texts = useTexts()
+  const { ground } = surfaces.night
   return (
-    <View
-      style={{
-        height,
-        justifyContent: "center",
-        paddingHorizontal: 24,
-        backgroundColor: colors.ground,
-      }}
-    >
-      <Text look="title" accessibilityRole="header" style={{ textAlign: "center" }}>
-        {texts.feed.end}
-      </Text>
-      <Text
-        color={colors.quiet}
-        style={{
-          alignSelf: "center",
-          maxWidth: 300,
-          marginTop: 12,
-          marginBottom: 24,
-          textAlign: "center",
-        }}
-      >
-        {empty ? texts.feed.endText : `${texts.feed.endText} ${texts.feed.goBack}`}
-      </Text>
-      {empty ? (
-        <MainButton label={texts.feed.changeFilters} onPress={onFilters} />
-      ) : (
-        <>
-          <MainButton label={texts.feed.toFirst} onPress={onFirst} />
-          <LinkButton
-            label={texts.feed.changeFilters}
-            onPress={onFilters}
-            style={{ alignSelf: "center", marginTop: 6 }}
-          />
-        </>
-      )}
-    </View>
+    <On surface="night">
+      <View style={{ height, backgroundColor: ground }}>
+        {/* Under the last person there is no room for a picture. */}
+        {empty && (
+          <View style={{ height: "46%", overflow: "hidden" }}>
+            <Scene name="park" />
+          </View>
+        )}
+        <View style={{ flex: 1, paddingTop: 24, paddingHorizontal: 24, paddingBottom: 28 }}>
+          <TornEdge style={{ top: -11 }} />
+          <Text look="title" accessibilityRole="header">
+            {texts.feed.end}
+          </Text>
+          <Text look="lead" color="soft" style={{ marginTop: 14 }}>
+            {empty ? texts.feed.endText : `${texts.feed.endText} ${texts.feed.goBack}`}
+          </Text>
+          <View style={{ flex: 1, minHeight: 20 }} />
+          {empty ? (
+            <MainButton label={texts.feed.changeFilters} onPress={onFilters} />
+          ) : (
+            <>
+              <MainButton label={texts.feed.toFirst} onPress={onFirst} />
+              <LinkButton
+                label={texts.feed.changeFilters}
+                onPress={onFilters}
+                style={{ alignSelf: "center", marginTop: 4 }}
+              />
+            </>
+          )}
+        </View>
+      </View>
+    </On>
   )
 }

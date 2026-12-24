@@ -41,7 +41,6 @@ export const en = {
     video: "Saving your video",
     moment: "One moment",
     /** Under someone's own words, in a chat where nobody has written yet. */
-    profileOf: (name: string) => `From ${name}'s profile`,
   },
   /** Other languages end these with a dot, so never put one at the end of a sentence there. */
   time: {
@@ -72,7 +71,8 @@ export const en = {
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {
-    title: "For people who actually want to\u00a0meet",
+    title: "Less ghosting. More getting to\u00a0know.",
+    text: "Say what you want, meet, and decide together what comes next.",
     start: "Get started",
     known: "I already have an account",
   },
@@ -114,8 +114,9 @@ export const en = {
   },
   signIn: {
     title: "One person, one\u00a0account",
-    text: "Signing in makes it harder to come back as someone new. Your email stays hidden.",
-    terms: "By continuing you agree to our Terms of service and Privacy policy.",
+    text: "It's harder to vanish and come back as someone new.",
+    terms:
+      "Nobody in Tact sees your email or number. By continuing you agree to our Terms of service and Privacy policy.",
     with: (provider: Provider) => `Continue with ${providerNames[provider]}`,
     withPhone: "Use my phone number",
   },
@@ -130,22 +131,23 @@ export const en = {
   },
   code: {
     title: "Enter the code",
-    sentTo: (number: string) => `We sent six digits to ${number}.`,
-    label: "Six digit code",
+    sentTo: (number: string) => `We sent it to ${number}.`,
+    label: "Six digits",
     again: "Send it again",
     sentAgain: "Sent again",
   },
   name: {
-    title: "What should we call\u00a0you?",
+    title: "What should we\u00a0call\u00a0you?",
     placeholder: "Your name",
     surprise: "Surprise me",
-    text: "Your real name or any other. The feed never shows it, only your chats do.",
+    text: "Your real name or any other. People see it only in a chat with you.",
     length: (min: number, max: number) => `Use ${min} to ${max} characters.`,
     contact: "Leave out numbers, links and other apps. You can share them in a chat.",
     staff: "This name sounds like someone who works at Tact. Pick another one.",
   },
   who: {
-    title: "You, and who you like",
+    title: "You, and who\u00a0you\u00a0like",
+    text: "So you only meet people who would like to meet you.",
     me: "I am",
     meOptions: { woman: "Woman", man: "Man", "non-binary": "Non-binary" },
     them: "I want to meet",
@@ -183,12 +185,13 @@ export const en = {
   /** The video on a profile. */
   video: {
     film: "Say hi on video",
-    offer: "Up to 30 seconds",
+    add: "Add a video",
+    offer: "Optional, up to 30 seconds",
     yours: "Your video",
     change: "Change",
     seconds: (n: number) => `${n} ${n === 1 ? "second" : "seconds"}`,
     topics: {
-      lookingFor: "What I'm looking for",
+      lookingFor: "What I hope for",
       aboutMe: "About me",
       evening: "A perfect evening",
     },
@@ -233,6 +236,7 @@ export const en = {
   },
   line: {
     title: "Say it your way",
+    text: "One true thing is easier to answer than a clever one.",
     look: "Your look",
     looks: {
       burgundy: "Burgundy",
@@ -249,19 +253,20 @@ export const en = {
   },
   attracts: {
     title: "What attracts you?",
+    text: "Pick a few. Everyone sees these.",
     showHot: "Show the hot ones",
     showCalm: "Back to the first ones",
     tastes: {
-      conversation: "Good conversation",
+      conversation: "Good talks",
       humor: "Humor",
       curiosity: "Curiosity",
-      music: "Good taste in music",
+      music: "Good music",
       voice: "A nice voice",
       dancing: "Dancing",
       singing: "Loves to sing",
       hands: "Good with hands",
       neighbors: "Waking the neighbors",
-      breakfast: "Staying for breakfast",
+      breakfast: "Breakfast",
       kisses: "Slow kisses",
       teasing: "Being teased",
       leading: "Taking the lead",
@@ -269,7 +274,8 @@ export const en = {
     },
   },
   hereFor: {
-    title: "What are you here for?",
+    title: "What are you hoping\u00a0for?",
+    text: "People see your answer before they like you.",
     options: {
       date: "A date",
       longTerm: "Long term",
@@ -305,7 +311,7 @@ export const en = {
     },
     showSign: "Show it",
     signShown: "Shown",
-    done: "Done",
+    done: "Start browsing",
   },
   /** The own profile, the way it looks from inside. */
   you: {
@@ -314,8 +320,8 @@ export const en = {
     needsCheck: "Pass the face check to be seen.",
     needsPhoto: "Add a photo to be seen.",
     photoChecked: "We're still checking your photo.",
-    start: "Start",
-    addPhoto: "Add",
+    checked: "Face check passed",
+    scanStayed: "The scan never left your phone",
     edit: "Edit profile",
   },
   edit: {
@@ -323,7 +329,7 @@ export const en = {
     photoCount: (n: number) => `${n} ${oneOrMore(n, "photo", "photos")}`,
     line: "Your look and line",
     attracts: "What attracts you",
-    hereFor: "Here for",
+    hereFor: "What you hope for",
     basics: "The basics",
     name: "Your name",
     nothing: "Nothing yet",
@@ -336,10 +342,10 @@ export const en = {
     photosLater: "Photos after a match",
     /** On the first photo, about something that both picked. */
     both: {
-      conversation: "You both like good conversation",
+      conversation: "You both like good talks",
       humor: "You both like humor",
       curiosity: "You both like curiosity",
-      music: "You both like good taste in music",
+      music: "You both like good music",
       voice: "You both like a nice voice",
       dancing: "You both like dancing",
       singing: "You both like singing",
@@ -353,7 +359,7 @@ export const en = {
     },
     hereFor: {
       date: "Here for a date",
-      longTerm: "Here for long term",
+      longTerm: "Hoping for long term",
       casual: "Here for something casual",
       friends: "Here for new friends",
       talking: "Here just to talk",
@@ -361,6 +367,7 @@ export const en = {
     },
     drinking: { never: "Not drinking", sometimes: "Drinks sometimes", often: "Drinks often" },
     attracts: "What attracts me",
+    said: "People I met say",
     tapToSee: "Tap to see",
     like: "Like",
     /** The rest of this group up to "personBefore" is for screen readers. */
@@ -382,28 +389,28 @@ export const en = {
   /** Notes that open a chat, and the shop. */
   diamonds: {
     title: "Diamonds",
-    left: (n: number) => `${n}, buy more`,
+    forNote: "For a note before a match",
     /** For screen readers, like "note" and "pack". */
     open: "Send a diamond",
-    noteTitle: "Go straight to their\u00a0chat",
-    noteText: "No match needed. They get your note now. You can write again once they reply.",
+    noteTitle: "Write to them first",
+    noteText: "No match needed. You can write again once they reply.",
     note: "Your note",
     send: "Send",
     buyMore: "Buy diamonds",
     notNow: "Not now",
     notPossible: "You can't write to them right now. You still have your diamond.",
     notSent: "It may not have gone out. Try again, it won't cost another diamond.",
-    shopTitle: "Skip the wait",
-    shopText: "One diamond puts your note straight in someone's chat.",
+    shopTitle: "Write to them first",
+    shopText: "One diamond sends one note, before a match.",
     pack: (n: number) => `${n} ${oneOrMore(n, "diamond", "diamonds")}`,
     buy: "Buy",
     testPrices: "Test prices. Nothing is charged.",
     closed: "You can't buy diamonds yet.",
   },
   match: {
-    title: "They like you\u00a0too",
-    text: (name: string) => `That's ${name}. You have 24 hours to talk, then the chat disappears.`,
-    talk: "Start talking",
+    title: (name: string) => `You and ${name} like each\u00a0other`,
+    text: "You have a day to say hello. Agree on a date, or both keep the chat, and it stays.",
+    talk: "Say hello",
     browse: "Keep browsing",
   },
   filters: {
@@ -454,7 +461,7 @@ export const en = {
   /** The chat where only the app writes. */
   tact: {
     about: "Messages from the app",
-    first: "Welcome. Here is how chats work.",
+    first: "How chats open, stay and end",
     welcome: (name: string) => `Welcome to Tact, ${name}.`,
     howChats:
       "A chat opens when you both like each other, or when you send a diamond. It lasts 24 hours, unless you both keep it.",
@@ -473,7 +480,8 @@ export const en = {
   },
   goodbye: {
     title: (name: string) => `Say goodbye to ${name}`,
-    text: "They get one line from you. Then the chat is deleted for both of you.",
+    text: (name: string) =>
+      `${name} gets one line from you and isn't left waiting. Then the chat is deleted for you both.`,
     lines: {
       noMatch: "Nice talking, but not a match for me.",
       metSomeone: "I met someone. Thanks for the chat.",
@@ -482,7 +490,7 @@ export const en = {
     send: "Send and end chat",
     back: "Back to chat",
     gotTitle: (name: string) => `${name} said goodbye`,
-    gotText: "The chat is deleted for both of you.",
+    gotText: "The chat is deleted for you both.",
     toPeople: "Back to people nearby",
   },
   /** Leaving someone, from a chat or from the feed. */
@@ -490,7 +498,7 @@ export const en = {
     /** For screen readers, like the next one. */
     open: "Safety options",
     more: "Block or report",
-    title: "You can leave at any time",
+    title: "You can leave at\u00a0any\u00a0time",
     text: (name: string) => `${name} gets one line from you, then the chat is gone.`,
     wrong: "Something felt wrong?",
     block: "Block",
@@ -515,7 +523,7 @@ export const en = {
     } satisfies Record<ReportReason, string>,
     note: "Anything to add?",
     send: "Report and block",
-    doneTitle: "Thanks for telling us",
+    doneTitle: "Thanks for telling\u00a0us",
     doneText: "A person will read your report. The two of you won't see each other again.",
     done: "Done",
   },
@@ -621,7 +629,7 @@ export const en = {
     undoKeep: "Asked to keep it. Undo",
     theyKeep: (name: string) => `${name} wants to keep this chat. Keep\u00a0it`,
     tooMany: (wait: string) => `Too many messages. You can send more in ${wait}.`,
-    message: "Message",
+    message: "Write a message",
     send: "Send",
     paused: "This chat is paused. You can't write right now.",
     waits: (name: string) => `You can write again once ${name} replies.`,
@@ -723,21 +731,24 @@ export const en = {
     bothComing: (name: string) => `${name} will be there too`,
     youAreComing: "See you there",
     notAnswered: (name: string) => `${name} hasn't answered yet.`,
-    howTitle: "How did it go?",
+    howTitle: (name: string) => `Would you like to see ${name} again?`,
+    howText: (name: string) =>
+      `${name} gets the same question. A yes shows only if you both say it.`,
+    yesAgain: { title: "Yes, I would", text: "Your chat stays open." },
+    notAgain: { title: "Not for me", text: "You choose a kind goodbye." },
     onlyWe: (name: string) => `Only we see this. ${name} is asked too.`,
-    itDidNot: "It didn't happen",
+    itDidNot: { title: "It didn't happen", text: "Tell us why." },
     feltWrong: "Something felt wrong? Block or report",
     whyTitle: "Why didn't it happen?",
     outcomes: {
-      liked: "We met and I liked it",
-      notForMe: "We met, not for me",
       moved: "We moved it to another day",
       cancelledTogether: "We agreed to cancel",
       iCouldNot: "I couldn't make it",
       theyDidNotCome: "They didn't come",
-    } satisfies Record<DateOutcome, string>,
-    bothLiked: "You both liked it",
-    bothLikedText: "This chat now has no end time.",
+    } satisfies Record<Exclude<DateOutcome, "liked" | "notForMe">, string>,
+    bothLiked: "You both want to meet again",
+    bothLikedText: "This chat has no end time now. Take it at your own pace.",
+    nextTime: "Next time",
     planNext: "Plan the next one",
     /** After some messages. */
     want: (name: string) => `Want to meet ${name}?`,
@@ -774,7 +785,7 @@ export const en = {
     title: "Add to the chat",
     date: "Ask for a date",
     yourDate: "Your date",
-    cancel: "Cancel",
+    cancel: "Not now",
   },
   /** Voice messages and round videos in a chat. */
   clips: {
@@ -810,10 +821,11 @@ export const en = {
   settings: {
     title: "Settings",
     signOut: "Sign out",
+    signOutText: "Your profile and chats stay as they are",
   },
   face: {
-    title: "Quick face check",
-    why: "Look at the camera and turn your head when we ask. Everyone does this.",
+    title: "Everyone you talk to has done this",
+    why: "A short face check, live on camera. No passport needed.",
     againTitle: "One more face check",
     againWhy:
       "A moderator needs to know that a real person uses this account. Until you pass, nobody sees you and your chats are closed.",
@@ -821,12 +833,13 @@ export const en = {
     mistake: "Is this a mistake?",
     askModerator: "Ask another moderator to look",
     lookingAgain: "We are looking at it again. You can also just do the check.",
-    privacy: "No ID needed. The scan stays on your phone.",
-    start: "Start face check",
+    privacy: "The scan stays on your phone.",
+    shows: "It shows someone is there, not who they are. If a profile feels wrong, report it.",
+    start: "Start the check",
     later: "Later, let me look around",
     fit: { title: "Fit your face in the circle", hint: "Find some light and take off sunglasses." },
     ready: "I'm ready",
-    closer: { title: "Move closer", hint: "Fill the dotted oval with your face." },
+    closer: { title: "A little closer", hint: "Fill the dotted oval with your face." },
     ahead: { title: "Look straight ahead", hint: "Hold still for a moment." },
     moves: {
       left: { title: "Turn your head left", hint: "Slowly, then hold." },
@@ -897,7 +910,7 @@ export const en = {
   },
   deleting: {
     title: "Delete my account",
-    short: "Your profile and chats go for good.",
+    short: "Your profile, photos and chats go for good",
     question: "Delete your account?",
     text: "Your profile and chats are deleted for good, also for the people you chat with. You can't open a new account with the same login for 30 days.",
     diamonds: "Diamonds you have left are gone too.",

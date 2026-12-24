@@ -15,7 +15,7 @@ export function BlurView({ blur, gone }: { blur: string | null; gone: boolean })
     <Animated.View
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: colors.deepBurgundy, pointerEvents: "none" },
+        { backgroundColor: colors.toCome, pointerEvents: "none" },
         fade,
       ]}
     >

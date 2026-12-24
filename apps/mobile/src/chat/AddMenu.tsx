@@ -1,9 +1,10 @@
+import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
-import { cameraDrawing, glassesDrawing } from "../dates/drawings.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
-import { Drawing, type Lines } from "../ui/Drawing.tsx"
+import { PhotoCameraIcon } from "../ui/icons.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
+import { Sticker } from "../ui/Sticker.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 
@@ -23,13 +24,13 @@ export function AddMenu({
   const texts = useTexts()
   return (
     <BottomSheet close={texts.addMenu.cancel} onClose={onClose}>
-      <Text look="title" accessibilityRole="header" style={{ marginBottom: 14 }}>
+      <Text look="step" accessibilityRole="header" style={{ marginBottom: 14 }}>
         {texts.addMenu.title}
       </Text>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Tile lines={cameraDrawing} label={texts.chatPhoto.take} onPress={onPhoto} />
-        <Tile
-          lines={glassesDrawing}
+        <Way picture={<PhotoCameraIcon />} label={texts.chatPhoto.take} onPress={onPhoto} />
+        <Way
+          picture={<Sticker name="glasses" height={56} />}
           label={hasDate ? texts.addMenu.yourDate : texts.addMenu.date}
           onPress={onDate}
         />
@@ -39,24 +40,32 @@ export function AddMenu({
   )
 }
 
-const Tile = ({ lines, label, onPress }: { lines: Lines; label: string; onPress: () => void }) => (
+const Way = ({
+  picture,
+  label,
+  onPress,
+}: {
+  picture: ReactNode
+  label: string
+  onPress: () => void
+}) => (
   <Pressable
     accessibilityRole="button"
     onPress={onPress}
     style={({ pressed }) => ({
       flex: 1,
-      minHeight: 144,
+      minHeight: 130,
       padding: 14,
-      gap: 14,
-      borderRadius: 20,
+      gap: 10,
+      borderRadius: 18,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.bubble,
+      backgroundColor: colors.mint,
       opacity: pressed ? 0.7 : 1,
     })}
   >
-    <Drawing lines={lines} size={48} />
-    <Text look="label" style={{ textAlign: "center" }}>
+    {picture}
+    <Text look="label" style={{ fontSize: 15, textAlign: "center" }}>
       {label}
     </Text>
   </Pressable>

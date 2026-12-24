@@ -10,11 +10,9 @@ import { useState } from "react"
 import { View } from "react-native"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { Choice, LinkButton } from "../ui/Button.tsx"
-import { Drawing } from "../ui/Drawing.tsx"
 import { Slider } from "../ui/Slider.tsx"
+import { Sticker, signSticker } from "../ui/Sticker.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
-import { signDrawings } from "./drawings.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import { spokenLanguageNames } from "./spokenLanguages.ts"
 import type { StepProps } from "./steps.ts"
@@ -53,7 +51,7 @@ export function BasicsStep({ profile, progress, onBack, onDone, onTakenBack }: S
       action={texts.basics.done}
     >
       <View style={[line, { marginTop: 18, marginBottom: 4 }]}>
-        <Text look="label">{texts.basics.speak}</Text>
+        <Text look="heading">{texts.basics.speak}</Text>
         {!showsAll && (
           <LinkButton
             label={texts.basics.more}
@@ -79,7 +77,7 @@ export function BasicsStep({ profile, progress, onBack, onDone, onTakenBack }: S
         })}
       </View>
 
-      <Text look="label" style={{ marginTop: 28, marginBottom: 12 }}>
+      <Text look="heading" style={{ marginTop: 28, marginBottom: 12 }}>
         {texts.basics.drinking}
       </Text>
       <View style={choices}>
@@ -94,29 +92,31 @@ export function BasicsStep({ profile, progress, onBack, onDone, onTakenBack }: S
         ))}
       </View>
 
-      <View style={[line, { marginTop: 20 }]}>
-        <Text look="label">{texts.basics.height}</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}>
-          {height !== null && (
-            <LinkButton label={texts.basics.leaveOut} onPress={() => setHeight(null)} />
-          )}
-          <Text look="label" color={height === null ? colors.quiet : colors.text}>
-            {height === null ? texts.basics.notSet : texts.basics.centimeters(height)}
-          </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 28 }}>
+        <Sticker name="height" height={84} />
+        <View style={{ flex: 1 }}>
+          <View style={[line, { minHeight: 44 }]}>
+            <Text look="step" color={height === null ? "soft" : "text"} style={{ flexShrink: 1 }}>
+              {height === null ? texts.basics.height : texts.basics.centimeters(height)}
+            </Text>
+            {height !== null && (
+              <LinkButton label={texts.basics.leaveOut} onPress={() => setHeight(null)} />
+            )}
+          </View>
+          <Slider
+            label={texts.basics.height}
+            value={height}
+            {...HEIGHT}
+            words={height === null ? texts.basics.notSet : texts.basics.centimeters(height)}
+            onChange={setHeight}
+          />
         </View>
       </View>
-      <Slider
-        label={texts.basics.height}
-        value={height}
-        {...HEIGHT}
-        words={height === null ? texts.basics.notSet : texts.basics.centimeters(height)}
-        onChange={setHeight}
-      />
 
       <View style={[line, { marginTop: 18 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Drawing lines={signDrawings[sign]} size={32} />
-          <Text look="label">{texts.basics.signs[sign]}</Text>
+          <Sticker name={signSticker(sign)} height={60} />
+          <Text look="heading">{texts.basics.signs[sign]}</Text>
         </View>
         <Choice
           label={showsSign ? texts.basics.signShown : texts.basics.showSign}

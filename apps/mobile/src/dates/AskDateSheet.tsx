@@ -1,19 +1,19 @@
 import { type ChatDate, DateId, DateIdea, MAX_PLACE_LENGTH } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ReactNode, useEffect, useState } from "react"
-import { Pressable, ScrollView, View } from "react-native"
+import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
-import { Drawing } from "../ui/Drawing.tsx"
-import { Field } from "../ui/Field.tsx"
+import { PlainField } from "../ui/Field.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
+import { Sticker, type StickerName } from "../ui/Sticker.tsx"
+import { useSurface } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { askTitle, DAY_PARTS, nextDays, partOf, startOf, TIMES, timeText } from "./days.ts"
-import { ideaDrawings, partDrawings } from "./drawings.ts"
+import { ideaStickers, partStickers } from "./stickers.ts"
 
 type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
 
@@ -24,12 +24,15 @@ const FIRST = { part: "evening", time: "19:00" } as const
 export function AskDateSheet({
   thread,
   before,
+  idea: first,
   onAsk,
   onClose,
 }: {
   thread: Thread
   /** An own question that they change. */
   before: ChatDate | null
+  /** What they picked already, before this opened. */
+  idea: DateIdea | null
   onAsk: (ask: Ask) => void
   onClose: () => void
 }) {
@@ -37,13 +40,13 @@ export function AskDateSheet({
   const now = useNow()
   // Midnight can pass while this is open. The days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
-  const first = days.findIndex(
+  const firstDay = days.findIndex(
     (day) => before !== null && day.toDateString() === new Date(before.startsAt).toDateString(),
   )
-  const [day, setDay] = useState(first < 0 ? (days[1] as Date) : (days[first] as Date))
+  const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
   const [part, setPart] = useState(before === null ? FIRST.part : partOf(before.startsAt))
   const [time, setTime] = useState<string>(before === null ? FIRST.time : timeText(before.startsAt))
-  const [idea, setIdea] = useState(before?.idea ?? null)
+  const [idea, setIdea] = useState(before?.idea ?? first)
   const [place, setPlace] = useState(before?.place ?? "")
   const [sent, setSent] = useState<Ask | null>(null)
 
@@ -81,7 +84,7 @@ export function AskDateSheet({
 
   return (
     <BottomSheet close={texts.dates.notNow} onClose={onClose}>
-      <Text look="title" accessibilityRole="header" style={{ marginBottom: 14 }}>
+      <Text look="step" accessibilityRole="header" style={{ marginBottom: 14 }}>
         {askTitle(startsAt, idea && texts.dates.forIdeas[idea], texts)}
       </Text>
       <ScrollView
@@ -90,7 +93,7 @@ export function AskDateSheet({
         accessibilityLabel={texts.dates.whichDay}
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -24, flexGrow: 0 }}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}
+        contentContainerStyle={{ gap: 6, paddingHorizontal: 24 }}
       >
         {days.map((each) => (
           <Tile
@@ -101,13 +104,17 @@ export function AskDateSheet({
             }
             label={texts.dates.day(texts.dates.weekdays[each.getDay()] ?? "", each.getDate())}
             onPress={() => pick(each, part)}
-            style={{ width: 62, height: 66 }}
+            style={{ width: 62, height: 66, flexGrow: 0, flexBasis: "auto", borderRadius: 16 }}
           >
-            <Text style={{ fontSize: 13, lineHeight: 18 }}>
+            <Text
+              look="label"
+              color={each === day ? "onMain" : "text"}
+              style={{ fontSize: 13, lineHeight: 17 }}
+            >
               {texts.dates.shortWeekdays[each.getDay()]}
             </Text>
-            <Text look="strong" style={{ fontSize: 20, lineHeight: 27 }}>
-              {each.getDate()}
+            <Text look="heading" color={each === day ? "onMain" : "text"} style={{ marginTop: -4 }}>
+              {String(each.getDate())}
             </Text>
           </Tile>
         ))}
@@ -120,11 +127,8 @@ export function AskDateSheet({
             disabled={TIMES[each].every(isGone)}
             label={texts.dates.parts[each]}
             onPress={() => pick(day, each)}
-            style={{ height: 88 }}
-          >
-            <Drawing lines={partDrawings[each]} size={36} />
-            <Caption>{texts.dates.parts[each]}</Caption>
-          </Tile>
+            sticker={partStickers[each]}
+          />
         ))}
       </Four>
       <Four label={texts.dates.whichTime}>
@@ -135,37 +139,20 @@ export function AskDateSheet({
             disabled={isGone(each)}
             label={each}
             onPress={() => setTime(each)}
-            style={{ height: 44, borderRadius: 22 }}
-          >
-            <Text look="label" style={{ fontSize: 15 }}>
-              {each}
-            </Text>
-          </Tile>
+            style={{ height: 44 }}
+          />
         ))}
       </Four>
-      <Four label={texts.dates.whichIdea}>
-        {DateIdea.literals.map((each) => (
-          <Tile
-            key={each}
-            picked={each === idea}
-            label={texts.dates.ideas[each]}
-            // A second tap takes it off again, because it can be left out.
-            onPress={() => setIdea(each === idea ? null : each)}
-            style={{ height: 88 }}
-          >
-            <Drawing lines={ideaDrawings[each]} size={36} />
-            <Caption>{texts.dates.ideas[each]}</Caption>
-          </Tile>
-        ))}
-      </Four>
-      <Field
+      <Ideas picked={idea} onPick={setIdea} />
+      <Text look="label" style={{ fontSize: 15, marginTop: 4 }}>
+        {texts.dates.place}
+      </Text>
+      <PlainField
         accessibilityLabel={texts.dates.place}
-        placeholder={texts.dates.place}
         value={place}
         onChangeText={setPlace}
         maxLength={MAX_PLACE_LENGTH}
         returnKeyType="done"
-        style={{ height: 52, fontSize: 16, marginTop: 6 }}
       />
       <Problem text={reason === null || reason === "taken" ? null : texts.dates.problems[reason]} />
       <MainButton
@@ -188,29 +175,46 @@ export function AskDateSheet({
   )
 }
 
+/** What to do on a date. It can be left out. */
+export function Ideas({
+  picked,
+  onPick,
+}: {
+  picked: DateIdea | null
+  onPick: (idea: DateIdea | null) => void
+}) {
+  const texts = useTexts()
+  return (
+    <Four label={texts.dates.whichIdea}>
+      {DateIdea.literals.map((each) => (
+        <Tile
+          key={each}
+          picked={each === picked}
+          label={texts.dates.ideas[each]}
+          // A second tap takes it off again.
+          onPress={() => onPick(each === picked ? null : each)}
+          sticker={ideaStickers[each]}
+        />
+      ))}
+    </Four>
+  )
+}
+
 const Four = ({ label, children }: { label: string; children: ReactNode }) => (
   <View
     accessibilityRole="radiogroup"
     accessibilityLabel={label}
-    style={{ flexDirection: "row", gap: 8 }}
+    style={{ flexDirection: "row", gap: 6 }}
   >
     {children}
   </View>
 )
 
-const Caption = ({ children }: { children: string }) => (
-  <Text
-    numberOfLines={1}
-    adjustsFontSizeToFit
-    style={{ fontSize: 13, lineHeight: 18, marginTop: 4, maxWidth: "100%" }}
-  >
-    {children}
-  </Text>
-)
-
+/** With a picture they are white until they are picked, and otherwise light green. */
 function Tile({
   picked,
   disabled = false,
+  sticker,
   label,
   onPress,
   style,
@@ -218,11 +222,16 @@ function Tile({
 }: {
   picked: boolean
   disabled?: boolean
+  /** Stands over the label. */
+  sticker?: StickerName
   label: string
   onPress: () => void
-  style: { width?: number; height: number; borderRadius?: number }
-  children: ReactNode
+  style?: ViewStyle
+  /** Instead of the label. */
+  children?: ReactNode
 }) {
+  const surface = useSurface()
+  const plain = sticker === undefined ? surface.tile : undefined
   return (
     <Pressable
       accessibilityRole="radio"
@@ -233,20 +242,33 @@ function Tile({
       onPress={onPress}
       style={[
         {
+          flexGrow: 1,
+          flexBasis: 0,
+          minWidth: 0,
           alignItems: "center",
           justifyContent: "center",
+          gap: 4,
+          paddingVertical: sticker === undefined ? 0 : 8,
           paddingHorizontal: 4,
-          borderWidth: 1,
-          borderRadius: 16,
-          borderColor: picked ? colors.burgundyLine : colors.choiceLine,
-          backgroundColor: picked ? colors.burgundy : colors.field,
+          borderRadius: 14,
+          backgroundColor: picked ? surface.main : plain,
           opacity: disabled ? 0.4 : 1,
         },
-        style.width === undefined && { flex: 1, minWidth: 0 },
         style,
       ]}
     >
-      {children}
+      {sticker !== undefined && <Sticker fill name={sticker} height={54} />}
+      {children ?? (
+        <Text
+          look="label"
+          color={picked ? "onMain" : "text"}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{ fontSize: 14, lineHeight: 18, maxWidth: "100%" }}
+        >
+          {label}
+        </Text>
+      )}
     </Pressable>
   )
 }

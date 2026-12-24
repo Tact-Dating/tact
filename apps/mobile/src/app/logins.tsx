@@ -26,12 +26,13 @@ import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { surfaces } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useAsk } from "../useAsk.ts"
 import { useBack } from "../useBack.ts"
@@ -155,7 +156,7 @@ export default function Logins() {
         {loaded.value === undefined ? (
           <WhileLoading loaded={loaded} />
         ) : (
-          <Text look="small" color={colors.quiet} style={{ marginTop: 18 }}>
+          <Text look="small" color="soft" style={{ marginTop: 18 }}>
             {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
           </Text>
         )}
@@ -267,25 +268,24 @@ function LoginRow({
         alignItems: "center",
         gap: 12,
         borderBottomWidth: 1,
-        borderColor: colors.hairline,
+        borderColor: surfaces.white.line,
       }}
     >
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
-        <Text look="label">{name}</Text>
+        <Text look="item">{name}</Text>
         {logins === undefined ? (
           <View style={{ height: 20, justifyContent: "center" }}>
             <TextBar width={140} height={11} />
           </View>
         ) : (
-          <Text look="small" color={colors.quiet}>
+          <Text look="small" color="soft">
             {login ? (login.label ?? texts.logins.hiddenEmail) : texts.logins.notConnected}
           </Text>
         )}
       </View>
       {logins === undefined ? null : login === undefined ? (
         <LinkButton
-          underlined
           label={texts.logins.connect}
           accessibilityLabel={`${texts.logins.connect}: ${name}`}
           onPress={() => onChange({ kind, what: "connect" })}
@@ -294,7 +294,6 @@ function LoginRow({
         <>
           {kind === "phone" && (
             <LinkButton
-              underlined
               label={texts.logins.change}
               accessibilityLabel={texts.logins.changeNumber}
               onPress={() => onChange({ kind, what: "replace" })}
@@ -302,7 +301,6 @@ function LoginRow({
           )}
           {logins.length > 1 && (
             <LinkButton
-              underlined
               label={texts.logins.disconnect}
               accessibilityLabel={`${texts.logins.disconnect}: ${name}`}
               onPress={() => onChange({ kind, what: "disconnect" })}
@@ -316,17 +314,10 @@ function LoginRow({
 
 function Done({ text }: { text: string }) {
   return (
-    <View
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={{
-        paddingVertical: 14,
-        paddingHorizontal: 18,
-        borderRadius: 20,
-        backgroundColor: colors.bubble,
-      }}
-    >
-      <Text style={{ textAlign: "center" }}>{text}</Text>
+    <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Paper surface="butter" seed={13} style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
+        <Text style={{ textAlign: "center" }}>{text}</Text>
+      </Paper>
     </View>
   )
 }
@@ -339,7 +330,7 @@ function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void 
         <Text look="title" accessibilityRole="header">
           {texts.logins.takenTitle}
         </Text>
-        <Text look="lead" color={colors.soft}>
+        <Text look="lead" color="soft">
           {texts.logins.takenText}
         </Text>
       </View>

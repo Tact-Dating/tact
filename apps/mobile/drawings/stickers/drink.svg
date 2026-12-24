@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -10 136 116">
+<path d="M66 30 L78 -6 L92 -8" fill="none" stroke="#FFFAEE" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 22 H88 L80 96 H36 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31 44 H85 L80 94 H36 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M74 26 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 26 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 14 V38 M80 26 H104 M83.5 17.500 L100.500 34.500 M100.500 17.500 L83.500 34.500" fill="none" stroke="#FFFAEE" stroke-width="9.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M45 78 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M58 66 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z M51.5 56 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 Z M65.5 82 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M66 30 L78 -6 L92 -8" fill="none" stroke="#12131C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 22 H88 L80 96 H36 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31 44 H85 L80 94 H36 Z" fill="#A9E4FF" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M74 26 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="#F6D860" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 26 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 14 V38 M80 26 H104 M83.5 17.500 L100.500 34.500 M100.500 17.500 L83.500 34.500" fill="none" stroke="#12131C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M45 78 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M58 66 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z M51.5 56 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 Z M65.5 82 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -2,12 +2,11 @@ import { Badge, MAX_BADGES } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import { QuestionScreen } from "../dates/QuestionScreen.tsx"
+import { badgeStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
-import { Pebbles } from "../ui/Pebbles.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
-import { badgeDrawings } from "./drawings.ts"
+import { Tiles } from "../ui/Tiles.tsx"
 
 /** After a date that they liked. It is asked once, and picking nothing is fine. */
 export function PickBadges({
@@ -22,28 +21,24 @@ export function PickBadges({
   const texts = useTexts()
   const [picked, setPicked] = useState<ReadonlyArray<Badge>>([])
   return (
-    <QuestionScreen
-      background={colors.ground}
-      onClose={() => onDone([])}
-      top={
-        <View style={{ marginTop: 10 }}>
-          <Text look="title" accessibilityRole="header">
-            {texts.badges.title(name)}
-          </Text>
-          <Text color={colors.soft} style={{ marginTop: 10 }}>
-            {texts.badges.hint}
-          </Text>
-          <Pebbles
-            offered={Badge.literals}
-            picked={picked}
-            max={MAX_BADGES}
-            drawings={badgeDrawings}
-            words={texts.badges.names}
-            onPick={setPicked}
-          />
-        </View>
-      }
-    >
+    <QuestionScreen onClose={() => onDone([])}>
+      <View>
+        <Text look="title" accessibilityRole="header">
+          {texts.badges.title(name)}
+        </Text>
+        <Text look="lead" color="soft" style={{ marginTop: 12 }}>
+          {texts.badges.hint}
+        </Text>
+        <Tiles
+          columns={3}
+          offered={Badge.literals}
+          picked={picked}
+          max={MAX_BADGES}
+          stickers={badgeStickers}
+          words={texts.badges.names}
+          onPick={setPicked}
+        />
+      </View>
       <MainButton
         label={texts.badges.done}
         disabled={!connected && picked.length > 0}

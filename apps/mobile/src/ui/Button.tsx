@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 import { Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from "react-native"
 import { EdgeLine } from "./EdgeLine.tsx"
+import { type Color, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
-import { colors } from "./theme.ts"
 
 interface ButtonProps extends Omit<PressableProps, "style" | "children"> {
   readonly label: string
@@ -26,21 +26,17 @@ function LargeButton({
   icon,
   style,
   main,
-  danger = false,
   waiting = false,
   ...props
-}: LargeButtonProps & { main: boolean; danger?: boolean }) {
+}: LargeButtonProps & { main: boolean }) {
+  const surface = useSurface()
   const isWaiting = waiting !== false
   const disabled = isWaiting || props.disabled === true
-  const [background, border, text] = disabled
-    ? [colors.off, colors.off, colors.onOff]
+  const [background, text] = disabled
+    ? [surface.off, "onOff" as const]
     : main
-      ? [colors.white, colors.white, colors.onWhite]
-      : [
-          colors.outlined,
-          danger ? colors.rose : colors.fieldLine,
-          danger ? colors.rose : colors.text,
-        ]
+      ? [surface.main, "onMain" as const]
+      : [surface.second, "onSecond" as const]
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,10 +45,8 @@ function LargeButton({
       accessibilityState={{ disabled, busy: isWaiting }}
       style={({ pressed }) => [
         {
-          minHeight: 54,
-          borderWidth: 1,
-          borderColor: border,
-          borderRadius: 27,
+          minHeight: 56,
+          borderRadius: 28,
           paddingHorizontal: 20,
           paddingVertical: 8,
           flexDirection: "row",
@@ -74,14 +68,14 @@ function LargeButton({
       >
         {isWaiting ? waiting : label}
       </Text>
-      {isWaiting && <RunningLine radius={27} />}
+      {isWaiting && <RunningLine radius={28} />}
     </Pressable>
   )
 }
 
-/** Goes on the edge of a button that waits, over its border. */
+/** Goes on the edge of a button that waits, over what is behind it. */
 const RunningLine = ({ radius }: { radius: number }) => (
-  <View style={{ position: "absolute", inset: -1, pointerEvents: "none" }}>
+  <View style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
     <EdgeLine radius={radius} thickness={2} />
   </View>
 )
@@ -90,33 +84,43 @@ const RunningLine = ({ radius }: { radius: number }) => (
 export const MainButton = (props: LargeButtonProps) => <LargeButton {...props} main />
 
 /** Another way forward, next to the main one or instead of it. */
-export const SecondButton = (props: LargeButtonProps & { danger?: boolean }) => (
-  <LargeButton {...props} main={false} />
-)
+export const SecondButton = (props: LargeButtonProps) => <LargeButton {...props} main={false} />
 
-/** An action that belongs to one line of a list. */
+/** An action that belongs to one line of a list, or to a note. */
 export function SmallButton({
   label,
   waiting = false,
+  main = true,
+  style,
   ...props
-}: Omit<ButtonProps, "style"> & { waiting?: boolean }) {
+}: ButtonProps & { waiting?: boolean; main?: boolean }) {
+  const surface = useSurface()
+  const off = waiting || props.disabled === true
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ busy: waiting, disabled: waiting }}
-      disabled={waiting}
+      accessibilityState={{ busy: waiting, disabled: off }}
       {...props}
-      style={({ pressed }) => ({
-        minHeight: 44,
-        borderRadius: 22,
-        paddingHorizontal: 18,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: waiting ? colors.off : colors.white,
-        opacity: pressedOpacity(pressed),
-      })}
+      disabled={off}
+      style={({ pressed }) => [
+        {
+          minHeight: 46,
+          borderRadius: 23,
+          paddingHorizontal: 18,
+          paddingVertical: 6,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: off ? surface.off : main ? surface.main : surface.second,
+          opacity: pressedOpacity(pressed),
+        },
+        style,
+      ]}
     >
-      <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
+      <Text
+        look="label"
+        color={off ? "onOff" : main ? "onMain" : "onSecond"}
+        style={{ textAlign: "center" }}
+      >
         {label}
       </Text>
       {waiting && <RunningLine radius={23} />}
@@ -124,15 +128,14 @@ export function SmallButton({
   )
 }
 
-/** Leaves or skips. Underlined where it stands in a line of a list. */
+/** Leaves or skips, or does something less important than the buttons. */
 export function LinkButton({
   label,
   style,
   danger = false,
-  underlined = false,
-  color = danger ? colors.rose : colors.text,
+  color = danger ? "danger" : "text",
   ...props
-}: ButtonProps & { danger?: boolean; underlined?: boolean; color?: string }) {
+}: ButtonProps & { danger?: boolean; color?: Color }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -147,30 +150,38 @@ export function LinkButton({
         style,
       ]}
     >
-      <Text
-        look="label"
-        color={color}
-        style={{ fontSize: 15, textDecorationLine: underlined ? "underline" : "none" }}
-      >
+      <Text look="label" color={color} style={{ fontSize: 15, textDecorationLine: "underline" }}>
         {label}
       </Text>
     </Pressable>
   )
 }
 
-/** Something to pick, alone or with others. Burgundy once it is picked. */
+/** Something to pick, alone or with others. */
 export function Choice({
   label,
   picked,
   one = false,
+  wide = false,
   onPress,
 }: {
   label: string
   picked: boolean
   /** Only one of the group can be picked. */
   one?: boolean
+  /** A whole sentence, on a line of its own. */
+  wide?: boolean
   onPress: () => void
 }) {
+  const surface = useSurface()
+  // A sentence that is picked stands on white paper, so that the main button stays the only yellow one.
+  const onPaper = wide && surface.dark
+  const [background, ink] = !picked
+    ? [surface.choice, "text" as const]
+    : onPaper
+      ? [surface.second, "onSecond" as const]
+      : [surface.main, "onMain" as const]
+  const line = picked ? background : onPaper ? "rgba(255,255,255,0.5)" : surface.choiceLine
   return (
     <Pressable
       accessibilityRole={one ? "radio" : "checkbox"}
@@ -178,17 +189,17 @@ export function Choice({
       aria-checked={picked}
       onPress={onPress}
       style={{
-        minHeight: 44,
-        paddingHorizontal: 17,
-        paddingVertical: 6,
+        minHeight: wide ? 54 : 44,
+        paddingHorizontal: wide ? 20 : 16,
+        paddingVertical: wide ? 10 : 6,
         borderWidth: 1,
-        borderColor: picked ? colors.burgundyLine : colors.choiceLine,
-        borderRadius: 22,
-        backgroundColor: picked ? colors.burgundy : colors.field,
+        borderColor: line,
+        borderRadius: wide ? 27 : 22,
+        backgroundColor: background,
         justifyContent: "center",
       }}
     >
-      <Text look="label" style={{ fontSize: 15 }}>
+      <Text look="label" color={ink} style={{ fontSize: 15 }}>
         {label}
       </Text>
     </Pressable>
@@ -197,6 +208,7 @@ export function Choice({
 
 /** Something that only exists in development. Dashed, so nobody takes it for the app. */
 export function TestButton({ label, style, ...props }: ButtonProps) {
+  const { soft } = useSurface()
   return (
     <Pressable
       accessibilityRole="button"
@@ -207,7 +219,7 @@ export function TestButton({ label, style, ...props }: ButtonProps) {
           paddingHorizontal: 14,
           borderWidth: 1.5,
           borderStyle: "dashed",
-          borderColor: colors.faint,
+          borderColor: soft,
           borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
@@ -215,7 +227,7 @@ export function TestButton({ label, style, ...props }: ButtonProps) {
         style,
       ]}
     >
-      <Text look="label" color={colors.soft} style={{ fontSize: 14 }}>
+      <Text look="label" color="soft" style={{ fontSize: 14 }}>
         {label}
       </Text>
     </Pressable>

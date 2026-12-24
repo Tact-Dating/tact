@@ -1,11 +1,10 @@
 import { useState } from "react"
 import { StepScreen } from "../profile/StepScreen.tsx"
 import type { StepProps } from "../profile/steps.ts"
+import { badgeStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { Pebbles } from "../ui/Pebbles.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
-import { badgeDrawings } from "./drawings.ts"
+import { Tiles } from "../ui/Tiles.tsx"
 
 /** The own badges. Those that are not picked stay hidden from others. */
 export function BadgesPart({
@@ -26,13 +25,14 @@ export function BadgesPart({
       onTakenBack={onTakenBack}
       change={{ hiddenBadges: badges.filter((badge) => !shown.includes(badge)) }}
     >
-      <Text color={colors.soft} style={{ marginTop: 10 }}>
+      <Text look="lead" color="soft" style={{ marginTop: 12 }}>
         {texts.badges.yoursHint}
       </Text>
-      <Pebbles
+      <Tiles
+        columns={3}
         offered={badges}
         picked={shown}
-        drawings={badgeDrawings}
+        stickers={badgeStickers}
         words={texts.badges.names}
         onPick={(next) => setShown([...next])}
       />

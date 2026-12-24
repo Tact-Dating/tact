@@ -1,13 +1,24 @@
+import { StatusBar } from "expo-status-bar"
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 /** Who someone is talking to, at the top of a chat. */
-export function ChatHeader({
+export function ChatHeader(props: Parameters<typeof Header>[0]) {
+  return (
+    <On surface="pine">
+      <StatusBar style="light" />
+      <Header {...props} />
+    </On>
+  )
+}
+
+function Header({
   picture,
   name,
   line,
@@ -25,14 +36,19 @@ export function ChatHeader({
   onPerson?: (() => void) | undefined
 }) {
   const texts = useTexts()
+  const { ground } = useSurface()
+  const insets = useSafeAreaInsets()
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        gap: 12,
+        paddingTop: insets.top + 6,
+        paddingBottom: 14,
+        paddingLeft: 24,
+        paddingRight: 16,
+        gap: 4,
+        backgroundColor: ground,
       }}
     >
       <BackButton label={texts.chat.back} onPress={onBack} />
@@ -53,15 +69,15 @@ export function ChatHeader({
         {picture}
         <View style={{ flex: 1 }}>
           {name === undefined ? (
-            <View style={{ height: 24, justifyContent: "center" }}>
+            <View style={{ height: 26, justifyContent: "center" }}>
               <TextBar width={96} />
             </View>
           ) : (
-            <Text look="strong" accessibilityRole="header" numberOfLines={1}>
+            <Text look="heading" accessibilityRole="header" numberOfLines={1}>
               {name}
             </Text>
           )}
-          <Text look="small" color={colors.quiet}>
+          <Text look="small" color="soft">
             {line}
           </Text>
         </View>

@@ -12,7 +12,7 @@ import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
 import { Composer } from "../../chat/Composer.tsx"
-import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
+import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
@@ -32,9 +32,11 @@ import { useTexts } from "../../texts/useTexts.ts"
 import { Appear } from "../../ui/Appear.tsx"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
-import { Portrait } from "../../ui/Portrait.tsx"
+import { RoundPhoto } from "../../ui/Person.tsx"
+import { Screen } from "../../ui/Screen.tsx"
+import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
-import { colors } from "../../ui/theme.ts"
+import { surfaces } from "../../ui/theme.ts"
 import { useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
@@ -127,157 +129,171 @@ function Chat({ id }: { id: ChatId }) {
   const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
-        <Text look="title">{texts.chat.goneTitle}</Text>
-        <Text color={colors.soft}>{texts.chat.goneText}</Text>
-        <MainButton label={texts.chat.back} onPress={goBack} style={{ marginTop: 10 }} />
-      </View>
+      <Screen surface="night" scene="night" topHeight={360}>
+        <View style={{ gap: 14 }}>
+          <Text look="title" accessibilityRole="header">
+            {texts.chat.goneTitle}
+          </Text>
+          <Text look="lead" color="soft">
+            {texts.chat.goneText}
+          </Text>
+        </View>
+        <MainButton label={texts.chat.back} onPress={goBack} />
+      </Screen>
     )
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1, paddingTop: insets.top, pointerEvents: goes ? "none" : "auto" }}
-    >
-      {peerId !== undefined && <KeepPerson id={peerId} />}
-      <View style={{ flex: 1 }}>
-        <ChatHeader
-          picture={<Portrait size={44} photo={photo} loading={name === undefined} />}
-          name={name}
-          onPerson={
-            peerId === undefined || quiet === "paused"
-              ? undefined
-              : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
-          }
-          line={
-            endsAt === undefined || (thread.phase === "connecting" && !opening)
-              ? texts.chat.connecting
-              : thread.status?.paused && isOnHold(thread.status.endsAt, now)
-                ? texts.chats.paused
-                : dates.ahead && thread.status?.endsAt !== null
-                  ? texts.dates.openUntil
-                  : timeLeft(endsAt, now, texts)
-          }
-          end={
-            thread.peer !== null && (
-              <ShieldButton label={texts.safety.open} onPress={() => setChoosing(true)} />
-            )
-          }
-          onBack={goBack}
-        />
-        {opening && thread.pending.length === 0 ? (
-          <OpeningChat onAgain={() => live && Effect.runFork(live.reconnect)} />
-        ) : isNew && listed ? (
-          <NewChat chat={listed} ownTastes={profile?.details.tastes ?? []} />
-        ) : (
-          <Messages
-            thread={thread}
-            isNew={isNewRow}
-            live={live}
-            dates={dates.actions}
-            playing={playing}
-            onPlaying={setPlaying}
+    <On surface="white">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{
+          flex: 1,
+          backgroundColor: surfaces.white.ground,
+          pointerEvents: goes ? "none" : "auto",
+        }}
+      >
+        {peerId !== undefined && <KeepPerson id={peerId} />}
+        <View style={{ flex: 1 }}>
+          <ChatHeader
+            picture={<RoundPhoto size={50} photo={photo} loading={name === undefined} />}
+            name={name}
+            onPerson={
+              peerId === undefined || quiet === "paused"
+                ? undefined
+                : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
+            }
+            line={
+              endsAt === undefined || (thread.phase === "connecting" && !opening)
+                ? texts.chat.connecting
+                : thread.status?.paused && isOnHold(thread.status.endsAt, now)
+                  ? texts.chats.paused
+                  : dates.ahead && thread.status?.endsAt !== null
+                    ? texts.dates.openUntil
+                    : timeLeft(endsAt, now, texts)
+            }
+            end={
+              thread.peer !== null && (
+                <View style={{ marginRight: -6 }}>
+                  <ShieldButton label={texts.safety.open} onPress={() => setChoosing(true)} />
+                </View>
+              )
+            }
+            onBack={goBack}
           />
-        )}
-        {filming !== null && (
-          <Appear style={StyleSheet.absoluteFill}>
-            <CircleWindow recording={filming} source={recorder.source} />
-          </Appear>
-        )}
-      </View>
-      <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-        {dates.notice}
-        {dates.notice === null && isLastCall(thread, now) && !answering && (
-          <LastCall
-            left={(thread.status?.endsAt ?? now) - now}
-            onGoodbye={() => setLeaving(true)}
-            onAnswer={() => {
-              setAnswering(true)
-              field.current?.focus()
+          {opening && thread.pending.length === 0 ? (
+            <OpeningChat onAgain={() => live && Effect.runFork(live.reconnect)} />
+          ) : isNew && listed ? (
+            <NewChat chat={listed} ownTastes={profile?.details.tastes ?? []} />
+          ) : (
+            <Messages
+              thread={thread}
+              isNew={isNewRow}
+              live={live}
+              dates={dates.actions}
+              playing={playing}
+              onPlaying={setPlaying}
+            />
+          )}
+          {filming !== null && (
+            <Appear style={StyleSheet.absoluteFill}>
+              <CircleWindow recording={filming} source={recorder.source} />
+            </Appear>
+          )}
+        </View>
+        <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
+          {dates.notice}
+          {dates.notice === null && isLastCall(thread, now) && !answering && (
+            <LastCall
+              left={(thread.status?.endsAt ?? now) - now}
+              onGoodbye={() => setLeaving(true)}
+              onAnswer={() => {
+                setAnswering(true)
+                field.current?.focus()
+              }}
+            />
+          )}
+          {quiet !== null ? (
+            <Text
+              color="soft"
+              accessibilityLiveRegion="polite"
+              style={{ textAlign: "center", paddingVertical: 10 }}
+            >
+              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
+            </Text>
+          ) : thread.limitedUntil !== null ? (
+            <LimitNote until={thread.limitedUntil} />
+          ) : dates.ahead ? (
+            <View style={{ minHeight: 12 }} />
+          ) : (
+            <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+          )}
+          <Composer
+            field={field}
+            recorder={{
+              ...recorder,
+              begin: (kind, free) => {
+                setPlaying(null)
+                recorder.begin(kind, free)
+              },
             }}
+            blocked={thread.limitedUntil !== null || quiet !== null}
+            onSend={(text) => live && Effect.runFork(live.send(text))}
+            onAdd={() => setAdding(true)}
+          />
+        </View>
+        {dates.over}
+        {adding && (
+          <AddMenu
+            hasDate={dates.ahead}
+            onPhoto={() => {
+              setAdding(false)
+              setTaking(true)
+            }}
+            onDate={() => {
+              setAdding(false)
+              dates.openDate()
+            }}
+            onClose={() => setAdding(false)}
           />
         )}
-        {quiet !== null ? (
-          <Text
-            color={colors.soft}
-            accessibilityLiveRegion="polite"
-            style={{ textAlign: "center", paddingVertical: 10 }}
-          >
-            {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
-          </Text>
-        ) : thread.limitedUntil !== null ? (
-          <LimitNote until={thread.limitedUntil} />
-        ) : dates.ahead ? (
-          <View style={{ minHeight: 12 }} />
-        ) : (
-          <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+        {choosing && !goes && thread.peer !== null && (
+          <SafetySheet
+            {...asking}
+            chatWith={thread.peer.name}
+            onGoodbye={() => {
+              setChoosing(false)
+              setLeaving(true)
+            }}
+            onBlock={async () => {
+              if (thread.peer === null) return
+              // The chat can end a moment before the server says that they are blocked.
+              setBlocking("asked")
+              setBlocking((await block(thread.peer.id)) ? "done" : "no")
+            }}
+            onReport={() => {
+              setChoosing(false)
+              router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
+            }}
+            onClose={() => setChoosing(false)}
+          />
         )}
-        <Composer
-          field={field}
-          recorder={{
-            ...recorder,
-            begin: (kind, free) => {
-              setPlaying(null)
-              recorder.begin(kind, free)
-            },
-          }}
-          blocked={thread.limitedUntil !== null || quiet !== null}
-          onSend={(text) => live && Effect.runFork(live.send(text))}
-          onAdd={() => setAdding(true)}
-        />
-      </View>
-      {dates.over}
-      {adding && (
-        <AddMenu
-          hasDate={dates.ahead}
-          onPhoto={() => {
-            setAdding(false)
-            setTaking(true)
-          }}
-          onDate={() => {
-            setAdding(false)
-            dates.openDate()
-          }}
-          onClose={() => setAdding(false)}
-        />
-      )}
-      {choosing && !goes && thread.peer !== null && (
-        <SafetySheet
-          {...asking}
-          chatWith={thread.peer.name}
-          onGoodbye={() => {
-            setChoosing(false)
-            setLeaving(true)
-          }}
-          onBlock={async () => {
-            if (thread.peer === null) return
-            // The chat can end a moment before the server says that they are blocked.
-            setBlocking("asked")
-            setBlocking((await block(thread.peer.id)) ? "done" : "no")
-          }}
-          onReport={() => {
-            setChoosing(false)
-            router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
-          }}
-          onClose={() => setChoosing(false)}
-        />
-      )}
-      {taking && (
-        <TakePhoto
-          onSend={(photo) => live && Effect.runFork(live.sendFile(photo))}
-          onClose={() => setTaking(false)}
-        />
-      )}
-      {leaving && !goes && (
-        <GoodbyeSheet
-          name={thread.peer?.name ?? ""}
-          sending={thread.leaving !== null}
-          onSend={(line) => live && Effect.runFork(live.leave(line))}
-          onClose={() => setLeaving(false)}
-        />
-      )}
-    </KeyboardAvoidingView>
+        {taking && (
+          <TakePhoto
+            onSend={(photo) => live && Effect.runFork(live.sendFile(photo))}
+            onClose={() => setTaking(false)}
+          />
+        )}
+        {leaving && !goes && (
+          <SayGoodbye
+            name={thread.peer?.name ?? ""}
+            sending={thread.leaving !== null}
+            onSend={(line) => live && Effect.runFork(live.leave(line))}
+            onClose={() => setLeaving(false)}
+          />
+        )}
+      </KeyboardAvoidingView>
+    </On>
   )
 }
 
@@ -291,22 +307,24 @@ function Closed() {
   const texts = useTexts()
   const router = useRouter()
   return (
-    <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
-      <Text look="title" accessibilityRole="header">
-        {texts.face.closed.title}
-      </Text>
-      <Text color={colors.soft}>{texts.face.closed.hint}</Text>
-      <MainButton
-        label={texts.face.startShort}
-        onPress={() => router.push("/face-check")}
-        style={{ marginTop: 10 }}
-      />
-      <LinkButton
-        label={texts.chat.back}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
-        style={{ alignSelf: "center" }}
-      />
-    </View>
+    <Screen scene="window">
+      <View style={{ gap: 14 }}>
+        <Text look="title" accessibilityRole="header">
+          {texts.face.closed.title}
+        </Text>
+        <Text look="lead" color="soft">
+          {texts.face.closed.hint}
+        </Text>
+      </View>
+      <View>
+        <MainButton label={texts.face.startShort} onPress={() => router.push("/face-check")} />
+        <LinkButton
+          label={texts.chat.back}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
+          style={{ alignSelf: "center", marginTop: 4 }}
+        />
+      </View>
+    </Screen>
   )
 }
 
@@ -340,7 +358,7 @@ function LimitNote({ until }: { until: number }) {
     <View style={{ minHeight: 44, justifyContent: "center" }}>
       <Text
         look="small"
-        color={colors.soft}
+        color="soft"
         accessibilityLiveRegion="polite"
         style={{ textAlign: "center" }}
       >

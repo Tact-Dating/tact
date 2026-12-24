@@ -11,7 +11,6 @@ import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen, ScreenCorner } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { AppealForm } from "./AppealForm.tsx"
 import { DecisionFacts } from "./DecisionFacts.tsx"
 
@@ -57,7 +56,7 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
     }
     if (at === "waiting") {
       return (
-        <Screen>
+        <Screen surface="night" scene="night" topHeight={300}>
           <Words title={texts.decision.waiting.title} lines={[texts.decision.waiting.text]} />
           {leave}
         </Screen>
@@ -65,7 +64,7 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
     }
     if (at === "final") {
       return (
-        <Screen>
+        <Screen surface="night" scene="night" topHeight={300}>
           <Words
             title={texts.closed.finalTitle}
             lines={[texts.closed.finalText, texts.closed.gone]}
@@ -75,14 +74,14 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
       )
     }
     return (
-      <Screen>
+      <Screen surface="night" scene="night" topHeight={300}>
         <View style={{ gap: 24 }}>
           <Words title={texts.closed.title} lines={[texts.closed.text, texts.closed.again]} />
           <DecisionFacts decision={decision} />
         </View>
         <View style={{ gap: 4 }}>
           {decision.appeal === "tooLate" ? (
-            <Text color={colors.quiet} style={{ textAlign: "center" }}>
+            <Text color="soft" style={{ textAlign: "center" }}>
               {texts.decision.tooLate}
             </Text>
           ) : (
@@ -108,15 +107,12 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
 }
 
 const Words = ({ title, lines }: { title: string; lines: ReadonlyArray<string> }) => (
-  <View style={{ gap: 14, marginTop: 14 }}>
-    <Text look="huge" accessibilityRole="header">
+  <View style={{ gap: 14 }}>
+    <Text look="title" accessibilityRole="header">
       {title}
     </Text>
     {lines.map((line, at) => (
-      <Text
-        key={line}
-        {...(at === 0 ? { look: "lead", color: colors.soft } : { color: colors.quiet })}
-      >
+      <Text key={line} look={at === 0 ? "lead" : "body"} color="soft">
         {line}
       </Text>
     ))}

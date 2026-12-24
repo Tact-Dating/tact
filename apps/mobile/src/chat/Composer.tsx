@@ -19,7 +19,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { Appear } from "../ui/Appear.tsx"
 import { Close, Lock, Microphone, Plus, SendArrow, VideoCamera } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors, fonts, surfaces } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { Bars } from "./Bars.tsx"
 import { clipSources } from "./ClipSource.tsx"
@@ -28,6 +28,10 @@ import type { RecorderState, Recording } from "./useRecorder.ts"
 
 /** A finger that stays this long on the button records. Shorter is a tap. In milliseconds. */
 const HOLD_FOR = 180
+
+const SOFT = surfaces.white.soft
+/** For a button that can't be pressed right now. */
+const OFF = surfaces.white.off
 
 const round = {
   width: 48,
@@ -92,15 +96,15 @@ export function Composer({
                 opacity: pressed || blocked ? 0.5 : 1,
               })}
             >
-              <Plus color={colors.text} />
+              <Plus />
             </Pressable>
             <TextInput
               ref={field}
               accessibilityLabel={texts.chat.message}
               placeholder={texts.chat.message}
-              placeholderTextColor={colors.quiet}
-              selectionColor={colors.gold}
-              keyboardAppearance="dark"
+              placeholderTextColor={SOFT}
+              selectionColor={colors.pine}
+              keyboardAppearance="light"
               value={draft}
               onChangeText={setDraft}
               maxLength={MAX_MESSAGE_LENGTH}
@@ -116,11 +120,15 @@ export function Composer({
                 maxHeight: 140,
                 paddingHorizontal: 18,
                 paddingVertical: 12,
+                borderWidth: 1,
+                borderColor: "#7D918F",
                 borderRadius: 24,
-                backgroundColor: colors.bubble,
+                backgroundColor: colors.white,
+                outlineStyle: "solid",
+                outlineWidth: 0,
                 fontFamily: fonts.text,
                 fontSize: 16,
-                color: colors.text,
+                color: colors.ink,
               }}
             />
           </Appear>
@@ -143,12 +151,12 @@ export function Composer({
             onPress={send}
             style={({ pressed }) => ({
               ...round,
-              backgroundColor: canSend ? colors.white : colors.off,
+              backgroundColor: canSend ? colors.pine : OFF,
               opacity: pressed ? 0.7 : 1,
             })}
           >
             <Appear scale={0.6}>
-              <SendArrow color={canSend ? colors.onWhite : colors.onOff} />
+              <SendArrow color={canSend ? colors.white : colors.ink} />
             </Appear>
           </Pressable>
         )}
@@ -190,10 +198,10 @@ function Note({ text, onPress }: { text: string; onPress: (() => void) | undefin
           paddingVertical: 10,
           paddingHorizontal: 18,
           borderRadius: 24,
-          backgroundColor: colors.text,
+          backgroundColor: colors.butter,
         }}
       >
-        <Text look="small" color={colors.onWhite} accessibilityLiveRegion="polite">
+        <Text look="small" accessibilityLiveRegion="polite">
           {text}
         </Text>
       </Pressable>
@@ -206,12 +214,12 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
   const texts = useTexts()
   const { free, seconds, levels, kind } = recording
   const time = (
-    <Text look="label" style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>
+    <Text look="label" color={colors.white} style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>
       {clock(seconds)}
     </Text>
   )
   const dot = (
-    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.rose }} />
+    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.peach }} />
   )
   return (
     <Appear
@@ -226,7 +234,7 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
             onPress={onCancel}
             style={({ pressed }) => ({
               ...round,
-              backgroundColor: colors.bubble,
+              backgroundColor: colors.mint,
               opacity: pressed ? 0.6 : 1,
             })}
           >
@@ -244,14 +252,14 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
           gap: 12,
           paddingHorizontal: 18,
           borderRadius: 24,
-          backgroundColor: colors.burgundy,
+          backgroundColor: colors.brick,
         }}
       >
         {free ? (
           <>
             {recording.after === null && dot}
             {kind === "voice" ? (
-              <Bars levels={levels.slice(-28)} color={colors.text} />
+              <Bars levels={levels.slice(-28)} color={colors.white} />
             ) : (
               <View style={{ flex: 1 }} />
             )}
@@ -261,9 +269,10 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
           <>
             {dot}
             {time}
-            {kind === "voice" && <Bars levels={levels.slice(-9)} color={colors.text} />}
+            {kind === "voice" && <Bars levels={levels.slice(-9)} color={colors.white} />}
             <Text
               look="label"
+              color={colors.white}
               numberOfLines={1}
               style={{ fontSize: 15, marginLeft: "auto", flexShrink: 0 }}
             >
@@ -358,7 +367,7 @@ function RecordButton({
   }, [])
 
   const off = disabled && !free
-  const ink = off ? colors.onOff : held ? colors.burgundy : colors.onWhite
+  const ink = off ? colors.ink : colors.white
   return (
     <View>
       {held && <SlideUp />}
@@ -378,7 +387,7 @@ function RecordButton({
           else if (free) recorder.send()
           else recorder.begin(kind, true)
         }}
-        style={[round, { backgroundColor: off ? colors.off : colors.white }, sized]}
+        style={[round, { backgroundColor: off ? OFF : colors.pine }, sized]}
         {...pan.panHandlers}
       >
         <Appear
@@ -413,7 +422,7 @@ const SlideUp = (): ReactNode => (
       gap: 10,
       alignItems: "center",
       borderRadius: 23,
-      backgroundColor: colors.bubble,
+      backgroundColor: colors.mint,
       pointerEvents: "none",
     }}
   >

@@ -40,7 +40,6 @@ export const pl: Texts = {
     cutting: "Przycinamy twoje wideo",
     video: "Zapisujemy twoje wideo",
     moment: "Chwileczkę",
-    profileOf: (name) => `Z profilu: ${name}`,
   },
   time: {
     minutes: (n) => `${n} min`,
@@ -68,7 +67,8 @@ export const pl: Texts = {
     tooYoung: "Tact jest od 18 lat.",
   },
   welcome: {
-    title: "Dla ludzi, którzy naprawdę chcą się\u00a0spotkać",
+    title: "Mniej znikania. Więcej poznawania.",
+    text: "Powiedz, czego chcesz, spotkajcie się i razem zdecydujcie, co dalej.",
     start: "Zaczynamy",
     known: "Mam już konto",
   },
@@ -109,8 +109,9 @@ export const pl: Texts = {
   },
   signIn: {
     title: "Jedna osoba, jedno\u00a0konto",
-    text: "Dzięki logowaniu trudniej wrócić jako ktoś nowy. Twój e-mail pozostaje ukryty.",
-    terms: "Przechodząc dalej, akceptujesz nasz Regulamin i Politykę prywatności.",
+    text: "Trudniej zniknąć i wrócić jako ktoś nowy.",
+    terms:
+      "Nikt w Tact nie widzi twojego e-maila ani numeru. Przechodząc dalej, akceptujesz nasz Regulamin i Politykę prywatności.",
     with: (provider) => `Kontynuuj z ${providerNames[provider]}`,
     withPhone: "Użyj numeru telefonu",
   },
@@ -125,8 +126,8 @@ export const pl: Texts = {
   },
   code: {
     title: "Wpisz kod",
-    sentTo: (number) => `Wysłaliśmy sześć cyfr na ${number}.`,
-    label: "Sześciocyfrowy kod",
+    sentTo: (number) => `Wysłaliśmy go na ${number}.`,
+    label: "Sześć cyfr",
     again: "Wyślij jeszcze raz",
     sentAgain: "Wysłano ponownie",
   },
@@ -141,6 +142,7 @@ export const pl: Texts = {
   },
   who: {
     title: "Ty i osoby, które lubisz",
+    text: "Dzięki temu poznajesz tylko tych, którzy chcą poznać ciebie.",
     me: "Ja",
     meOptions: { woman: "Kobieta", man: "Mężczyzna", "non-binary": "Osoba niebinarna" },
     them: "Chcę poznać",
@@ -176,7 +178,8 @@ export const pl: Texts = {
   },
   video: {
     film: "Przywitaj się na wideo",
-    offer: "Do 30 sekund",
+    add: "Dodaj wideo",
+    offer: "Jeśli chcesz, do 30 sekund",
     yours: "Twoje wideo",
     change: "Zmień",
     seconds: (n) => `${n} s`,
@@ -226,6 +229,7 @@ export const pl: Texts = {
   },
   line: {
     title: "Powiedz to po swojemu",
+    text: "Na coś prawdziwego łatwiej odpisać niż na coś sprytnego.",
     look: "Twój kolor",
     looks: {
       burgundy: "Burgund",
@@ -242,12 +246,14 @@ export const pl: Texts = {
   },
   attracts: {
     title: "Co cię pociąga?",
+    text: "Wybierz kilka. Widzą je wszyscy.",
     showHot: "Pokaż te gorące",
     showCalm: "Wróć do pierwszych",
     tastes,
   },
   hereFor: {
     title: "Czego tu szukasz?",
+    text: "Inni widzą twoją odpowiedź, zanim cię polubią.",
     options: {
       date: "Randki",
       longTerm: "Czegoś na dłużej",
@@ -287,7 +293,7 @@ export const pl: Texts = {
     },
     showSign: "Pokaż",
     signShown: "Widoczny",
-    done: "Gotowe",
+    done: "Zacznij przeglądać",
   },
   you: {
     title: "Ty",
@@ -295,8 +301,8 @@ export const pl: Texts = {
     needsCheck: "Przejdź test twarzy, żeby inni cię widzieli.",
     needsPhoto: "Dodaj zdjęcie, żeby inni cię widzieli.",
     photoChecked: "Jeszcze sprawdzamy twoje zdjęcie.",
-    start: "Zacznij",
-    addPhoto: "Dodaj",
+    checked: "Test twarzy zaliczony",
+    scanStayed: "Skan nie opuścił twojego telefonu",
     edit: "Edytuj profil",
   },
   edit: {
@@ -326,6 +332,7 @@ export const pl: Texts = {
     },
     drinking: { never: "Nie pije", sometimes: "Pije czasami", often: "Pije często" },
     attracts: "Co mnie pociąga",
+    said: "Mówią o mnie",
     tapToSee: "Dotknij, żeby zobaczyć",
     like: "Polub",
     liked: "Polubienie wysłane",
@@ -345,9 +352,9 @@ export const pl: Texts = {
   },
   diamonds: {
     title: "Diamenty",
-    left: (n) => `${n}, dokup`,
+    forNote: "Na wiadomość bez czekania",
     open: "Wyślij diament",
-    noteTitle: "Prosto do\u00a0czatu",
+    noteTitle: "Napisz pierwszą wiadomość",
     noteText:
       "Nie trzeba czekać na wzajemne polubienie. Wiadomość dojdzie od razu. Kolejną wyślesz, gdy przyjdzie odpowiedź.",
     note: "Twoja wiadomość",
@@ -357,17 +364,17 @@ export const pl: Texts = {
     notPossible: "Teraz nie można napisać do tej osoby. Twój diament został u Ciebie.",
     notSent:
       "Nie wiemy, czy wiadomość doszła. Spróbuj ponownie, to nie będzie kosztować kolejnego diamentu.",
-    shopTitle: "Bez czekania",
-    shopText: "Jeden diament i Twoja wiadomość od razu trafia do czatu.",
+    shopTitle: "Napisz pierwszą wiadomość",
+    shopText: "Jeden diament to jedna wiadomość, jeszcze przed wzajemnym polubieniem.",
     pack: (n) => `${n} ${polishForm(n, "diament", "diamenty", "diamentów")}`,
     buy: "Kup",
     testPrices: "Ceny testowe. Nic nie zapłacisz.",
     closed: "Diamentów nie można jeszcze kupić.",
   },
   match: {
-    title: "To działa w obie strony",
-    text: (name) => `To ${name}. Macie 24 godziny na rozmowę, potem czat zniknie.`,
-    talk: "Zacznij rozmowę",
+    title: (name) => `Ty i ${name} podobacie się\u00a0sobie`,
+    text: "Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie.",
+    talk: "Przywitaj się",
     browse: "Przeglądaj dalej",
   },
   filters: {
@@ -415,7 +422,7 @@ export const pl: Texts = {
   },
   tact: {
     about: "Wiadomości od aplikacji",
-    first: "Witaj. Zobacz, jak działają czaty.",
+    first: "Jak czaty się zaczynają, trwają i kończą",
     welcome: (name) => `${name}, witaj w Tact.`,
     howChats:
       "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Trwa 24 godziny, chyba że obie strony go zachowają.",
@@ -434,7 +441,8 @@ export const pl: Texts = {
   },
   goodbye: {
     title: (name) => `Pożegnanie: ${name}`,
-    text: "Wyślemy od Ciebie jedno zdanie. Potem czat zniknie po obu stronach.",
+    text: (name) =>
+      `${name} dostanie od ciebie jedno zdanie i nie będzie czekać. Potem czat zniknie po obu stronach.`,
     lines: {
       noMatch: "Miło się rozmawiało, ale to nie to.",
       metSomeone: "Mam już kogoś. Dzięki za rozmowę.",
@@ -575,7 +583,7 @@ export const pl: Texts = {
     undoKeep: "Czekamy na drugą osobę. Cofnij",
     theyKeep: (name) => `${name} chce zachować ten czat. Zachowaj`,
     tooMany: (wait) => `Za dużo wiadomości. Za ${wait} napiszesz więcej.`,
-    message: "Wiadomość",
+    message: "Napisz wiadomość",
     send: "Wyślij",
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
     waits: (name) => `Znowu możesz pisać, gdy ${name} odpisze.`,
@@ -674,21 +682,24 @@ export const pl: Texts = {
     bothComing: (name) => `${name} też będzie`,
     youAreComing: "Do zobaczenia na miejscu",
     notAnswered: (name) => `${name} jeszcze nie odpowiada.`,
-    howTitle: "Jak poszło?",
+    howTitle: () => "Chcesz spotkać się jeszcze\u00a0raz?",
+    howText: (name) =>
+      `${name} dostaje to samo pytanie. „Tak” zobaczycie tylko wtedy, gdy padnie z obu stron.`,
+    yesAgain: { title: "Tak, chcę", text: "Wasz czat zostaje otwarty." },
+    notAgain: { title: "To nie dla mnie", text: "Możesz się miło pożegnać." },
     onlyWe: (name) => `Widzimy to tylko my. ${name} też dostaje to pytanie.`,
-    itDidNot: "Nie doszło do spotkania",
+    itDidNot: { title: "Nie doszło do spotkania", text: "Powiedz nam, dlaczego." },
     feltWrong: "Coś było nie tak? Zablokuj lub zgłoś",
     whyTitle: "Dlaczego nie doszło do spotkania?",
     outcomes: {
-      liked: "Spotkanie było udane",
-      notForMe: "Spotkanie było, ale to nie to",
       moved: "Przełożone na inny dzień",
       cancelledTogether: "Wspólnie odwołane",
       iCouldNot: "Coś mi wypadło",
       theyDidNotCome: "Druga osoba nie przyszła",
     },
-    bothLiked: "Podobało się obu stronom",
-    bothLikedText: "Ten czat nie ma już limitu czasu.",
+    bothLiked: "Chcecie się znów spotkać",
+    bothLikedText: "Ten czat nie ma już limitu czasu. Bez pośpiechu.",
+    nextTime: "Następnym razem",
     planNext: "Zaplanuj następną",
     want: (name) => `${name}: może się spotkacie?`,
     notYet: "Jeszcze nie",
@@ -722,7 +733,7 @@ export const pl: Texts = {
     title: "Dodaj do czatu",
     date: "Zaproś na randkę",
     yourDate: "Wasza randka",
-    cancel: "Anuluj",
+    cancel: "Nie teraz",
   },
   clips: {
     record: { voice: "Nagraj wiadomość głosową", circle: "Nagraj okrągłe wideo" },
@@ -764,10 +775,11 @@ export const pl: Texts = {
   settings: {
     title: "Ustawienia",
     signOut: "Wyloguj się",
+    signOutText: "Profil i czaty zostają, jak są",
   },
   face: {
-    title: "Szybki test twarzy",
-    why: "Patrz w kamerę i obracaj głowę, kiedy poprosimy. Robi to każdy.",
+    title: "Przechodzi to każdy, z kim rozmawiasz",
+    why: "Krótki test twarzy, na żywo przed kamerą. Bez dowodu.",
     againTitle: "Jeszcze jeden test twarzy",
     againWhy:
       "Moderacja musi wiedzieć, że z tego konta korzysta prawdziwa osoba. Do tego czasu nikt cię nie widzi, a twoje czaty są zamknięte.",
@@ -775,7 +787,9 @@ export const pl: Texts = {
     mistake: "To pomyłka?",
     askModerator: "Poproś kogoś innego z moderacji o sprawdzenie",
     lookingAgain: "Sprawdzamy to jeszcze raz. Możesz też po prostu zrobić test.",
-    privacy: "Bez dowodu. Skan zostaje w twoim telefonie.",
+    privacy: "Skan zostaje w twoim telefonie.",
+    shows:
+      "Test pokazuje, że ktoś tam jest, a nie kim jest. Jeśli profil budzi wątpliwości, zgłoś go.",
     start: "Zacznij test",
     later: "Później, najpierw się rozejrzę",
     fit: {
@@ -853,7 +867,7 @@ export const pl: Texts = {
   },
   deleting: {
     title: "Usuń moje konto",
-    short: "Profil i czaty znikną na zawsze.",
+    short: "Profil, zdjęcia i czaty znikną na zawsze",
     question: "Usunąć konto?",
     text: "Twój profil i czaty znikną na zawsze, także u osób, z którymi piszesz. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
     diamonds: "Znikną też Twoje niewykorzystane diamenty.",

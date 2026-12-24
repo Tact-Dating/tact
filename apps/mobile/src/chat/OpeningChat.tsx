@@ -38,7 +38,7 @@ export function OpeningChat({ onAgain }: { onAgain: () => void }) {
                 height,
                 borderRadius: 20,
                 [mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 6,
-                backgroundColor: mine ? colors.burgundy : colors.bubble,
+                backgroundColor: mine ? "#B9CEC8" : colors.mint,
               }}
             />
           ))}
