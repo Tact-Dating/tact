@@ -1,0 +1,107 @@
+import { type ChatDate, isAhead } from "@tact/api"
+import { useEffect, useState } from "react"
+import { View } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
+import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { BottomSheet } from "../ui/Sheet.tsx"
+import { Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
+import { useNow } from "../useNow.ts"
+import { longWhen } from "./days.ts"
+
+/** What both agreed on. The way to cancel is here, and nowhere in the chat itself. */
+export function DateDetails({
+  date,
+  name,
+  kept,
+  connected,
+  startsWithCancel,
+  onCancel,
+  onClose,
+}: {
+  date: ChatDate
+  name: string
+  /** The chat has no end. */
+  kept: boolean
+  connected: boolean
+  /** They already said that they can't make it. */
+  startsWithCancel: boolean
+  onCancel: (another: boolean) => void
+  onClose: () => void
+}) {
+  const texts = useTexts()
+  const now = useNow()
+  const [cancelling, setCancelling] = useState(startsWithCancel)
+  // The other person cancelled it meanwhile, which stands in the chat.
+  const isOver = date.state !== "agreed"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it is over
+  useEffect(() => {
+    if (isOver) onClose()
+  }, [isOver])
+
+  if (cancelling) {
+    return (
+      <BottomSheet close={texts.dates.keepIt} onClose={onClose}>
+        <Text look="title" accessibilityRole="header">
+          {texts.dates.cancelTitle}
+        </Text>
+        <Text color={colors.quiet} style={{ marginBottom: 14 }}>
+          {texts.dates.cancelText(name)}
+        </Text>
+        <MainButton
+          label={texts.dates.cancelAndAsk}
+          disabled={!connected}
+          onPress={() => onCancel(true)}
+        />
+        <SecondButton
+          label={texts.dates.onlyCancel}
+          disabled={!connected}
+          onPress={() => onCancel(false)}
+        />
+        <LinkButton label={texts.dates.keepIt} onPress={onClose} style={{ alignSelf: "center" }} />
+      </BottomSheet>
+    )
+  }
+
+  const lines = [
+    [texts.dates.when, longWhen(date.startsAt, now, texts)],
+    ...(date.idea === null ? [] : [[texts.dates.idea, texts.dates.ideas[date.idea]]]),
+    ...(date.place === "" ? [] : [[texts.dates.where, date.place]]),
+    [texts.dates.thisChat, kept ? texts.chat.noLimit : texts.dates.openAfter],
+  ]
+  return (
+    <BottomSheet close={texts.dates.back} onClose={onClose}>
+      <Text look="title" accessibilityRole="header" style={{ marginBottom: 6 }}>
+        {texts.dates.detailsTitle(name)}
+      </Text>
+      {lines.map(([label, value]) => (
+        <View
+          key={label}
+          accessible
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            gap: 20,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderColor: colors.hairline,
+          }}
+        >
+          <Text color={colors.quiet}>{label}</Text>
+          <Text style={{ flexShrink: 1, textAlign: "right" }}>{value}</Text>
+        </View>
+      ))}
+      <Text look="small" color={colors.quiet} style={{ marginTop: 6, marginBottom: 12 }}>
+        {texts.dates.safety}
+      </Text>
+      <MainButton label={texts.dates.back} onPress={onClose} />
+      {isAhead(date, now) && (
+        <LinkButton
+          label={texts.dates.cancel}
+          onPress={() => setCancelling(true)}
+          style={{ alignSelf: "center" }}
+        />
+      )}
+    </BottomSheet>
+  )
+}

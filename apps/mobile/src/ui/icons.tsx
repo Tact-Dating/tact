@@ -263,7 +263,9 @@ export const TabIcon = ({
   </View>
 )
 
-export const Plus = () => <Line d="M12 5V19M5 12H19" color={colors.quiet} width={1.6} />
+export const Plus = ({ color = colors.quiet }: { color?: string }) => (
+  <Line d="M12 5V19M5 12H19" color={color} width={1.6} />
+)
 
 /** Leads to another screen. */
 export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
@@ -273,12 +275,6 @@ export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
 export const DotsButton = (props: IconButtonProps) => (
   <IconButton {...props} path="M5 12h0.010M12 12h0.010M19 12h0.010" width={3} />
-)
-export const PhotoCamera = () => (
-  <Line
-    d="M3 7.500H7.500L9 5H15L16.500 7.500H21V19H3ZM12 9.300a3.700 3.700 0 1 0 0.010 0Z"
-    width={1.7}
-  />
 )
 export const Microphone = ({ color }: { color: string }) => (
   <Line

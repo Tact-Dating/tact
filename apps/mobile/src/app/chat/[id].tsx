@@ -7,6 +7,7 @@ import { type ComponentRef, useCallback, useEffect, useRef, useState } from "rea
 import { KeyboardAvoidingView, Platform, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
+import { AddMenu } from "../../chat/AddMenu.tsx"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
@@ -18,6 +19,7 @@ import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
+import { useChatDates } from "../../dates/useChatDates.tsx"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
@@ -44,8 +46,8 @@ function Chat({ id }: { id: ChatId }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const now = useNow()
   const thread = useAtomValue(threadAtom(id))
+  const now = useNow(thread.status?.endsAt)
   const connected = useAtomValue(liveChatAtom(id))
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
@@ -56,6 +58,7 @@ function Chat({ id }: { id: ChatId }) {
   const [choosing, setChoosing] = useState(false)
   const { block, ...asking } = useLeaving()
   const [taking, setTaking] = useState(false)
+  const [adding, setAdding] = useState(false)
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
   const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
@@ -63,6 +66,16 @@ function Chat({ id }: { id: ChatId }) {
 
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
+
+  const sayGoodbye = useCallback(() => setLeaving(true), [])
+  const dates = useChatDates({
+    id,
+    thread,
+    live,
+    photo,
+    onGoodbye: sayGoodbye,
+    onWrong: () => setChoosing(true),
+  })
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
 
@@ -108,7 +121,9 @@ function Chat({ id }: { id: ChatId }) {
           line={
             thread.phase === "connecting"
               ? texts.chat.connecting
-              : timeLeft(thread.status?.endsAt ?? null, now, texts)
+              : dates.ahead && thread.status?.endsAt !== null
+                ? texts.dates.openUntil
+                : timeLeft(thread.status?.endsAt ?? null, now, texts)
           }
           end={
             thread.peer !== null && (
@@ -117,11 +132,18 @@ function Chat({ id }: { id: ChatId }) {
           }
           onBack={goBack}
         />
-        <Messages thread={thread} live={live} playing={playing} onPlaying={setPlaying} />
+        <Messages
+          thread={thread}
+          live={live}
+          dates={dates.actions}
+          playing={playing}
+          onPlaying={setPlaying}
+        />
         {filming !== null && <CircleWindow recording={filming} source={recorder.source} />}
       </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-        {isLastCall(thread, now) && !answering && (
+        {dates.notice}
+        {dates.notice === null && isLastCall(thread, now) && !answering && (
           <LastCall
             left={(thread.status?.endsAt ?? now) - now}
             onGoodbye={() => setLeaving(true)}
@@ -139,6 +161,8 @@ function Chat({ id }: { id: ChatId }) {
           >
             {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
+        ) : dates.ahead ? (
+          <View style={{ minHeight: 12 }} />
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
         )}
@@ -154,9 +178,24 @@ function Chat({ id }: { id: ChatId }) {
           }}
           blocked={thread.limitedUntil !== null || quiet !== null}
           onSend={(text) => live && Effect.runFork(live.send(text))}
-          onPhoto={() => setTaking(true)}
+          onAdd={() => setAdding(true)}
         />
       </View>
+      {dates.over}
+      {adding && (
+        <AddMenu
+          hasDate={dates.ahead}
+          onPhoto={() => {
+            setAdding(false)
+            setTaking(true)
+          }}
+          onDate={() => {
+            setAdding(false)
+            dates.openDate()
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
       {choosing && thread.peer !== null && (
         <SafetySheet
           {...asking}

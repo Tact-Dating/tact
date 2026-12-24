@@ -44,8 +44,9 @@ const opened: ChatEvent = {
   _tag: "Opened",
   me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
-  status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null },
+  status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
   messages: [],
+  outcome: null,
 }
 
 const settle = TestClock.adjust(1)
@@ -153,7 +154,7 @@ it.effect("holds a message back while the chat is paused", () =>
   Effect.gen(function* () {
     const { live, sockets, open } = yield* start
     const socket = yield* open
-    const status = { endsAt: 1000, keptBy: [], paused: true, waitsFor: null }
+    const status = { endsAt: 1000, keptBy: [], paused: true, waitsFor: null, date: null }
     yield* live.send("Hi")
     socket.deliver({ _tag: "StatusChanged", status })
     yield* TestClock.adjust("1 hour")
@@ -250,6 +251,7 @@ it.effect("sends nothing after a note until the other person answered", () =>
       endsAt: 1000,
       keptBy: [],
       paused: false,
+      date: null,
       waitsFor: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
     }
     socket.deliver({ _tag: "StatusChanged", status })
