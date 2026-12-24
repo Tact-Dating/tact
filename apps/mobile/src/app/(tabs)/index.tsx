@@ -50,11 +50,15 @@ import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { loadAhead } from "../../ui/PhotoView.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
 import { colors } from "../../ui/theme.ts"
+import { useReducedMotion } from "../../ui/useReducedMotion.ts"
 import { useLinger } from "../../useLinger.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
 /** How long the first people take to come through the drawing, in milliseconds. */
 const APPEAR = 400
+
+/** Until the next person has taken the place of someone who was blocked, in milliseconds. */
+const GO_ON = 500
 
 /** How much of the last person stays above the end of the feed. */
 const LAST_PART = 0.43
@@ -101,10 +105,12 @@ function People({ checked }: { checked: boolean }) {
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
   const blocked = useAtomValue(blockedAtom)
-  const people = useMemo(() => {
+  const [held, setHeld] = useState<ReadonlyArray<FeedPerson> | null>(null)
+  const allowed = useMemo(() => {
     const gone = AsyncResult.isSuccess(blocked) ? blocked.value.map(({ id }) => id) : []
     return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
   }, [everyone, blocked])
+  const people = held ?? allowed
   const [leaving, setLeaving] = useState<FeedPerson | null>(null)
   const { block, ...asking } = useLeaving()
 
@@ -124,6 +130,7 @@ function People({ checked }: { checked: boolean }) {
     if (at === -1) return
     loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
   }, [people, front])
+  const fades = useReducedMotion()
   const isLoading = useLinger(people === null, APPEAR)
 
   const focused = useIsFocused()
@@ -200,6 +207,21 @@ function People({ checked }: { checked: boolean }) {
     if (error.reason === "noDiamonds") refreshDiamonds()
     else showMissing(error.reason)
     return null
+  }
+
+  const onBlock = async (person: FeedPerson) => {
+    // Otherwise they are gone before the next one can move in.
+    setHeld(people)
+    if (!(await block(person.id))) return setHeld(null)
+    setLeaving(null)
+    // Part of the last person would stay in sight above the end, so nobody glides there.
+    if (fades || people?.at(-1)?.id === person.id) {
+      setHeld(null)
+      row.current?.fadeIn()
+      return
+    }
+    row.current?.goOn()
+    setTimeout(() => setHeld(null), GO_ON)
   }
 
   const show = async (filters: Filters) => {
@@ -337,9 +359,7 @@ function People({ checked }: { checked: boolean }) {
       {leaving !== null && (
         <SafetySheet
           {...asking}
-          onBlock={async () => {
-            if (await block(leaving.id)) setLeaving(null)
-          }}
+          onBlock={() => void onBlock(leaving)}
           onReport={() => {
             setLeaving(null)
             router.push({ pathname: "/report/[id]", params: { id: leaving.id } })
