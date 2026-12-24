@@ -1,5 +1,5 @@
 import type { LoginKind } from "@tact/api"
-import { Pressable } from "react-native"
+import { Pressable, View } from "react-native"
 import Svg, { Path } from "react-native-svg"
 import { colors } from "./theme.ts"
 
@@ -156,17 +156,43 @@ const TABS = {
   you: "M12 4 a4 4 0 1 0 0.01 0 Z M4 21 C5 15 19 15 20 21",
 } as const
 
-export const TabIcon = ({ tab, focused }: { tab: keyof typeof TABS; focused: boolean }) => (
-  <Line d={TABS[tab]} color={focused ? colors.text : colors.faint} size={26} width={1.6} />
+export const TabIcon = ({
+  tab,
+  focused,
+  hasNews = false,
+}: {
+  tab: keyof typeof TABS
+  focused: boolean
+  hasNews?: boolean
+}) => (
+  <View>
+    <Line d={TABS[tab]} color={focused ? colors.text : colors.faint} size={26} width={1.6} />
+    {hasNews && (
+      <View
+        style={{
+          position: "absolute",
+          top: -1,
+          right: -3,
+          width: 12,
+          height: 12,
+          borderRadius: 6,
+          borderWidth: 2,
+          borderColor: colors.ground,
+          backgroundColor: colors.rose,
+        }}
+      />
+    )}
+  </View>
 )
 
 export const Plus = () => <Line d="M12 5V19M5 12H19" color={colors.quiet} width={1.6} />
 
 /** Leads to another screen. */
 export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
-export const Shield = () => (
-  <Line d="M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z" color={colors.gold} size={20} />
-)
+const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
+
+export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
+export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )

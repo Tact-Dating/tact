@@ -1,0 +1,55 @@
+import { CHAT_SUBPROTOCOL, INBOX_PATH, INBOX_PING, INBOX_PONG, InboxEventJson } from "@tact/api"
+import { Duration, Effect, Ref, Schema, SubscriptionRef } from "effect"
+import * as Socket from "effect/socket/Socket"
+import { ConnectionLost, keepConnected } from "../keepConnected.ts"
+import { emptyInbox, type Inbox, receive } from "./news.ts"
+
+/** How often the app asks whether the server is still there, and how long that may take. */
+const ASK_EVERY = Duration.seconds(30)
+
+const decodeEvent = Schema.decodeUnknownEffect(InboxEventJson)
+
+export interface LiveInbox {
+  readonly inbox: SubscriptionRef.SubscriptionRef<Inbox>
+  readonly reconnect: Effect.Effect<void>
+}
+
+/** Stays connected to the own inbox until the scope closes. */
+export const connectInbox = Effect.fnUntraced(function* (options: {
+  readonly serverUrl: string
+  readonly token: string
+}) {
+  const inbox = yield* SubscriptionRef.make(emptyInbox)
+  const socket = yield* Socket.makeWebSocket(options.serverUrl + INBOX_PATH, {
+    protocols: [CHAT_SUBPROTOCOL, options.token],
+  })
+
+  const { reconnect } = yield* keepConnected(
+    Effect.fnUntraced(function* (connected) {
+      const reader = yield* socket.reader
+      const writer = yield* socket.writer
+      const heard = yield* Ref.make(true)
+
+      const readAll = Effect.gen(function* () {
+        while (true) {
+          for (const data of yield* reader.pull) {
+            yield* Ref.set(heard, true)
+            if (data === INBOX_PONG) continue
+            const event = yield* decodeEvent(data)
+            yield* SubscriptionRef.update(inbox, (now) => receive(now, event))
+            yield* connected
+          }
+        }
+      })
+      // A phone can lose its network without noticing.
+      const askAgain = Effect.gen(function* () {
+        if (!(yield* Ref.getAndSet(heard, false))) return yield* new ConnectionLost()
+        yield* writer.write(INBOX_PING)
+        yield* Effect.sleep(ASK_EVERY)
+      }).pipe(Effect.forever)
+
+      yield* Effect.raceFirst(readAll, askAgain)
+    }),
+  )
+  return { inbox, reconnect } satisfies LiveInbox
+})

@@ -2,7 +2,9 @@ import {
   type ChatCommand,
   type ChatEvent,
   ChatId,
+  type ChatNews,
   type ChatStatus,
+  GoodbyeLine,
   MESSAGE_LIMITS,
   Message,
   MessageId,
@@ -15,7 +17,7 @@ import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 
 export const CHAT_LIFETIME = Duration.hours(24)
 
-/** How long to wait before another try when the chat list could not be updated. */
+/** How long to wait before another try when the chat list or an inbox could not be updated. */
 export const RETRY_AFTER = Duration.minutes(1)
 
 /** Older messages stay stored, but the app can't load them yet. */
@@ -27,11 +29,10 @@ export class ChatHost extends Context.Service<
   {
     /** Runs `ChatRoom.onAlarm` at this time. Replaces the previous alarm. */
     readonly setAlarm: (at: number) => Effect.Effect<void>
-    readonly clearAlarm: Effect.Effect<void>
-    /** Sends to both people, on every phone that has the chat open. */
-    readonly broadcast: (event: ChatEvent) => Effect.Effect<void>
-    /** Tells everyone that the chat is over and disconnects them. */
-    readonly disconnect: Effect.Effect<void>
+    /** Sends to every phone that has the chat open, of both people or only of one. */
+    readonly broadcast: (event: ChatEvent, only?: UserId) => Effect.Effect<void>
+    /** Tells both people, or only one, that the chat is over and disconnects them. */
+    readonly disconnect: (only?: UserId) => Effect.Effect<void>
     /** Deletes everything this chat has stored. */
     readonly wipe: Effect.Effect<void>
   }
@@ -45,6 +46,16 @@ export class AllChats extends Context.Service<
     readonly countMessage: (userId: UserId) => Effect.Effect<number>
   }
 >()("@tact/server/AllChats") {}
+
+/** The inbox of each person, where the app sees what is new without opening a chat. */
+export class Inboxes extends Context.Service<
+  Inboxes,
+  {
+    /** An inbox ignores news with a lower number than it already has. */
+    readonly tell: (userId: UserId, news: ChatNews, number: number) => Effect.Effect<void>
+    readonly remove: (userId: UserId, id: ChatId) => Effect.Effect<void>
+  }
+>()("@tact/server/Inboxes") {}
 
 /**
  * There is no such chat for this person: it ended, never existed, or is someone
@@ -64,7 +75,12 @@ const ChatRow = Schema.Struct({
   id: ChatId,
   ends_at: Schema.NullOr(Schema.Int),
   paused: Schema.BooleanFromBit,
+  /** Set once one of the two has said goodbye. */
+  left_by: Schema.NullOr(UserId),
+  line: Schema.NullOr(GoodbyeLine),
+  left_at: Schema.NullOr(Schema.Int),
 })
+type ChatRow = typeof ChatRow.Type
 
 const MessageRow = Schema.Struct({
   id: Message.fields.id,
@@ -77,6 +93,19 @@ const MessageRow = Schema.Struct({
 const decodeChats = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 const decodeMessages = Schema.decodeUnknownEffect(Schema.Array(MessageRow))
 const decodeKeeps = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
+
+const decodeLast = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
+)
+const decodeUnread = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ unread: Schema.Int, opened: Schema.BooleanFromBit })),
+)
+const decodeTold = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ news: Schema.String, number: Schema.Int })),
+)
+
+/** Stands for the chat list among those who are told about changes. */
+const CHAT_LIST = "list"
 
 const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 
@@ -114,10 +143,15 @@ export class ChatRoom extends Context.Service<
         const host = yield* ChatHost
         const directory = yield* ChatDirectory
         const allChats = yield* AllChats
+        const inboxes = yield* Inboxes
+        const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
         // a "keep" could overtake the message before it.
         const oneAtATime = yield* Semaphore.make(1)
+        // Its own queue, so that a slow inbox doesn't hold up the messages.
+        const tellingInTurn = yield* Semaphore.make(1)
 
+        let hasAllTables = false
         const createTables = Effect.gen(function* () {
           yield* sql`CREATE TABLE IF NOT EXISTS chat (
             id TEXT PRIMARY KEY, people TEXT NOT NULL, ends_at INTEGER,
@@ -129,6 +163,12 @@ export class ChatRoom extends Context.Service<
             seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
             sender TEXT NOT NULL, nth INTEGER NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, UNIQUE (sender, nth))`
+          yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
+            left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
+          // What each inbox and the chat list heard last, to tell them only what changed.
+          yield* sql`CREATE TABLE IF NOT EXISTS told (
+            who TEXT PRIMARY KEY, news TEXT NOT NULL, number INTEGER NOT NULL)`
         })
 
         // An ended chat has no tables. Creating them here would store something
@@ -137,9 +177,12 @@ export class ChatRoom extends Context.Service<
           const tables =
             yield* sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat'`
           if (tables.length === 0) return Option.none()
-          const [chat] = yield* sql`SELECT id, people, ends_at, paused FROM chat`.pipe(
-            Effect.flatMap(decodeChats),
-          )
+          // Chats from before there were goodbyes don't have all tables.
+          if (!hasAllTables) yield* createTables
+          hasAllTables = true
+          const [chat] = yield* sql`
+            SELECT id, people, ends_at, paused, left_by, line, left_at
+            FROM chat LEFT JOIN goodbye`.pipe(Effect.flatMap(decodeChats))
           return Option.fromUndefinedOr(chat)
         }).pipe(Effect.orDie)
 
@@ -149,7 +192,8 @@ export class ChatRoom extends Context.Service<
           const now = yield* Clock.currentTimeMillis
           // The alarm can come late, so an ended chat is refused before it is deleted.
           const over = chat === undefined || (chat.ends_at !== null && chat.ends_at <= now)
-          if (over || !chat.people.some((person) => person.id === userId)) {
+          const isIn = chat?.people.some((person) => person.id === userId)
+          if (over || !isIn || chat.left_by === userId) {
             return yield* new ChatNotFound()
           }
           return { ...chat, now }
@@ -164,16 +208,24 @@ export class ChatRoom extends Context.Service<
           const existing = Option.getOrUndefined(yield* stored)
           if (existing !== undefined) return { endsAt: existing.ends_at }
           const now = yield* Clock.currentTimeMillis
-          const endsAt = now + Duration.toMillis(options.lifetime)
+          const endsAt = now + LIFETIME_MS
           yield* host.setAlarm(endsAt)
           yield* createTables.pipe(Effect.orDie)
           yield* sql`INSERT INTO chat (id, people, ends_at)
             VALUES (${chat.id}, ${JSON.stringify(chat.people)}, ${endsAt})`.pipe(Effect.orDie)
           yield* directory.add(chat, now, endsAt)
+          yield* tellAll
           return { endsAt }
         })
 
-        const statusOf = (chat: Pick<typeof ChatRow.Type, "ends_at" | "paused">) =>
+        /** The other person's goodbye, when that is all that is left of the chat. */
+        const goodbyeIn = (chat: Pick<ChatRow, "people" | "left_by" | "line">) => {
+          const peer = chat.people.find((person) => person.id === chat.left_by)
+          if (peer === undefined || chat.line === null) return undefined
+          return { _tag: "SaidGoodbye", peer, line: chat.line } as const
+        }
+
+        const statusOf = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
           keptBy.pipe(
             Effect.map(
               (people): ChatStatus => ({
@@ -184,7 +236,7 @@ export class ChatRoom extends Context.Service<
             ),
             Effect.orDie,
           )
-        const announce = (chat: Pick<typeof ChatRow.Type, "ends_at" | "paused">) =>
+        const announce = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
           Effect.flatMap(statusOf(chat), (status) =>
             host.broadcast({ _tag: "StatusChanged", status }),
           )
@@ -199,13 +251,18 @@ export class ChatRoom extends Context.Service<
             // that this object stops halfway.
             yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
             yield* sql`UPDATE chat SET ends_at = ${now}`.pipe(Effect.orDie)
-            return yield* onAlarm
+            yield* onAlarm
+            return
           }
           const paused = standing === "paused"
           if (paused === chat.paused) return
           yield* sql`UPDATE chat SET paused = ${paused ? 1 : 0}`.pipe(Effect.orDie)
           yield* announce({ ...chat, paused })
-        }).pipe(oneAtATime.withPermit, Effect.withSpan("ChatRoom.lookAgain"))
+        }).pipe(
+          oneAtATime.withPermit,
+          Effect.andThen(Effect.suspend(() => tellAll)),
+          Effect.withSpan("ChatRoom.lookAgain"),
+        )
 
         const enter = Effect.fn("ChatRoom.enter")(function* (userId: UserId) {
           yield* chatFor(userId)
@@ -214,6 +271,8 @@ export class ChatRoom extends Context.Service<
             Effect.catchCause((cause) => Effect.logError("Could not look up both people", cause)),
           )
           const chat = yield* chatFor(userId)
+          const goodbye = goodbyeIn(chat)
+          if (goodbye !== undefined) return goodbye
           const messages = yield* sql`
             SELECT * FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN})
             ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
@@ -267,6 +326,8 @@ export class ChatRoom extends Context.Service<
           command: Extract<ChatCommand, { _tag: "Send" }>,
         ) {
           const chat = yield* chatFor(userId)
+          const goodbye = goodbyeIn(chat)
+          if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           // The phone keeps the message and sends it again when the chat goes on.
           if (chat.paused) return yield* announce(chat)
           yield* store(userId, command)
@@ -281,9 +342,10 @@ export class ChatRoom extends Context.Service<
           }
         })
 
-        /** Returns the chat's id when this made both people keep it. */
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
           const chat = yield* chatFor(userId)
+          const goodbye = goodbyeIn(chat)
+          if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           // Once both agreed, the chat stays. Nobody can take that back alone.
           if (chat.ends_at === null) return
           if (chat.paused) return yield* announce(chat)
@@ -301,25 +363,151 @@ export class ChatRoom extends Context.Service<
             .pipe(Effect.orDie)
           const kept = people.length === chat.people.length
           yield* announce({ ...chat, ends_at: kept ? null : chat.ends_at })
-          if (kept) return chat.id
         })
 
-        // The alarm stays set until the chat list knows, so a failure here is
-        // tried again when the alarm runs.
-        const syncKept = (id: ChatId) =>
-          Effect.andThen(directory.keep(id), host.clearAlarm).pipe(
-            Effect.catchCause((cause) => Effect.logError("Kept chat not listed yet", cause)),
+        const read = Effect.fn("ChatRoom.read")(function* (userId: UserId, seq: number) {
+          const chat = yield* chatFor(userId)
+          const goodbye = goodbyeIn(chat)
+          if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
+          yield* sql`INSERT INTO reads (person, seq) VALUES (${userId}, ${seq})
+            ON CONFLICT (person) DO UPDATE SET seq = MAX(seq, excluded.seq)`.pipe(Effect.orDie)
+        })
+
+        /**
+         * Deletes what was said and leaves only the line. It stays as long as a new
+         * chat, also when this one was about to end or had no end.
+         */
+        const sayGoodbye = Effect.fn("ChatRoom.sayGoodbye")(function* (
+          userId: UserId,
+          line: GoodbyeLine,
+        ) {
+          const chat = yield* chatFor(userId)
+          // Both left at the same moment. This one learns it from the other's line.
+          const goodbye = goodbyeIn(chat)
+          if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
+          const endsAt = chat.now + LIFETIME_MS
+          yield* host.setAlarm(endsAt)
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                yield* sql`INSERT INTO goodbye (left_by, line, left_at)
+                  VALUES (${userId}, ${line}, ${chat.now})`
+                yield* sql`DELETE FROM messages`
+                yield* sql`DELETE FROM keeps`
+                yield* sql`DELETE FROM reads`
+                yield* sql`UPDATE chat SET ends_at = ${endsAt}`
+              }),
+            )
+            .pipe(Effect.orDie)
+          for (const { id } of chat.people) {
+            const left = goodbyeIn({ ...chat, left_by: userId, line })
+            if (id !== userId && left !== undefined) yield* host.broadcast(left, id)
+          }
+          yield* host.disconnect(userId)
+        })
+
+        /** Once the line was read, the rest goes too. */
+        const forgetGoodbye = Effect.fn("ChatRoom.forgetGoodbye")(function* (userId: UserId) {
+          const chat = yield* chatFor(userId)
+          if (goodbyeIn(chat) === undefined) return
+          yield* host.setAlarm(chat.now + Duration.toMillis(RETRY_AFTER))
+          yield* sql`UPDATE chat SET ends_at = ${chat.now}`.pipe(Effect.orDie)
+          yield* onAlarm
+        })
+
+        /** What someone's inbox should say about this chat. Null after they left it. */
+        const newsFor = Effect.fnUntraced(function* (chat: ChatRow, userId: UserId) {
+          if (chat.left_by === userId) return null
+          const [last] = yield* sql`
+            SELECT sender, sent_at FROM messages ORDER BY seq DESC LIMIT 1`.pipe(
+            Effect.flatMap(decodeLast),
           )
+          const [count] = yield* sql`
+            SELECT EXISTS (SELECT 1 FROM reads WHERE person = ${userId}) AS opened,
+              COUNT(*) AS unread FROM messages WHERE sender <> ${userId}
+                AND seq > COALESCE((SELECT seq FROM reads WHERE person = ${userId}), 0)`.pipe(
+            Effect.flatMap(decodeUnread),
+          )
+          const saidGoodbye = chat.left_by !== null
+          const openedAt = chat.ends_at === null ? 0 : chat.ends_at - LIFETIME_MS
+          return {
+            id: chat.id,
+            unread: count?.unread ?? 0,
+            isNew: !saidGoodbye && count?.opened === false,
+            yourTurn: !chat.paused && last !== undefined && last.sender !== userId,
+            saidGoodbye,
+            changedAt: chat.left_at ?? last?.sent_at ?? openedAt,
+            endsAt: chat.ends_at,
+          } satisfies ChatNews
+        })
+
+        const tellIfNew = Effect.fnUntraced(function* (
+          who: string,
+          news: unknown,
+          tell: (number: number) => Effect.Effect<void>,
+        ) {
+          const json = JSON.stringify(news)
+          const [told] = yield* sql`SELECT news, number FROM told WHERE who = ${who}`.pipe(
+            Effect.flatMap(decodeTold),
+          )
+          if (told?.news === json) return
+          // The number goes up before anything is sent. A message that arrives late
+          // can then never replace a newer one.
+          const number = (told?.number ?? 0) + 1
+          yield* sql`INSERT INTO told (who, news, number) VALUES (${who}, '', ${number})
+            ON CONFLICT (who) DO UPDATE SET news = '', number = ${number}`
+          yield* tell(number)
+          yield* sql`UPDATE told SET news = ${json} WHERE who = ${who}`
+        })
+
+        const tellEveryone = Effect.gen(function* () {
+          const chat = Option.getOrUndefined(yield* stored)
+          if (chat === undefined) return
+          const { left_by: leftBy, ends_at: endsAt } = chat
+          if (leftBy !== null && endsAt !== null) {
+            yield* tellIfNew(CHAT_LIST, "left", () => directory.leave(chat.id, leftBy, endsAt))
+          } else if (endsAt === null) {
+            yield* tellIfNew(CHAT_LIST, "kept", () => directory.keep(chat.id))
+          }
+          for (const { id } of chat.people) {
+            const news = yield* newsFor(chat, id)
+            yield* tellIfNew(id, news, (number) =>
+              news === null ? inboxes.remove(id, chat.id) : inboxes.tell(id, news, number),
+            )
+          }
+        }).pipe(tellingInTurn.withPermit)
+
+        /** The change itself is already made, so a failure only sets the alarm for another try. */
+        const tellAll: Effect.Effect<void> = tellEveryone.pipe(
+          Effect.catchCause((cause) =>
+            Effect.gen(function* () {
+              yield* Effect.logError("The chat list or an inbox was not told", cause)
+              const chat = Option.getOrUndefined(yield* stored)
+              if (chat === undefined) return
+              const again = (yield* Clock.currentTimeMillis) + Duration.toMillis(RETRY_AFTER)
+              yield* host.setAlarm(Math.min(again, chat.ends_at ?? again))
+            }),
+          ),
+        )
 
         const onAlarm = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
-          if (chat.ends_at === null) return yield* directory.keep(chat.id)
           const now = yield* Clock.currentTimeMillis
-          if (chat.ends_at > now) return yield* host.setAlarm(chat.ends_at)
-          yield* host.disconnect
-          yield* directory.remove(chat.id)
-          yield* host.wipe
+          if (chat.ends_at === null || chat.ends_at > now) {
+            // Back to the real end first. Telling them sets an earlier alarm if it fails.
+            if (chat.ends_at !== null) yield* host.setAlarm(chat.ends_at)
+            return yield* tellAll
+          }
+          // Nothing about it may still be on its way to an inbox when it is taken out there.
+          yield* tellingInTurn.withPermit(
+            Effect.gen(function* () {
+              yield* host.disconnect()
+              yield* directory.remove(chat.id)
+              for (const { id } of chat.people) yield* inboxes.remove(id, chat.id)
+              yield* host.wipe
+            }),
+          )
         }).pipe(
           Effect.catchCause((cause) =>
             Effect.gen(function* () {
@@ -335,12 +523,22 @@ export class ChatRoom extends Context.Service<
           open,
           enter,
           handle: Effect.fnUntraced(function* (userId, command) {
-            if (command._tag === "Send") {
-              return yield* oneAtATime.withPermit(send(userId, command))
+            const work = () => {
+              switch (command._tag) {
+                case "Send":
+                  return send(userId, command)
+                case "Keep":
+                  return setKeep(userId, command.keep)
+                case "Read":
+                  return read(userId, command.seq)
+                case "Goodbye":
+                  return sayGoodbye(userId, command.line)
+                case "GoodbyeSeen":
+                  return forgetGoodbye(userId)
+              }
             }
-            const kept = yield* oneAtATime.withPermit(setKeep(userId, command.keep))
-            // Outside the queue, so a slow chat list doesn't hold up the messages.
-            if (kept !== undefined) yield* syncKept(kept)
+            yield* oneAtATime.withPermit(Effect.suspend(work))
+            yield* tellAll
           }),
           lookAgain,
           onAlarm,

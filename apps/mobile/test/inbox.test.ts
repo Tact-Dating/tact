@@ -1,0 +1,123 @@
+import { assert, it } from "@effect/vitest"
+import { ChatId, type ChatNews, type InboxEvent, InboxEventJson, UserId } from "@tact/api"
+import { Effect, Layer, Schema, SubscriptionRef } from "effect"
+import * as Socket from "effect/socket/Socket"
+import { TestClock } from "effect/testing"
+import { connectInbox } from "../src/inbox/liveInbox.ts"
+import {
+  countOf,
+  emptyInbox,
+  hasNews,
+  lineOf,
+  listChats,
+  notListed,
+  receive,
+} from "../src/inbox/news.ts"
+import { en } from "../src/texts/en.ts"
+
+const HOUR = 3_600_000
+const idOf = (n: number) => ChatId.make(`eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a0${n}`)
+const news = (n: number, more: Partial<ChatNews> = {}): ChatNews => ({
+  id: idOf(n),
+  unread: 0,
+  isNew: false,
+  yourTurn: false,
+  saidGoodbye: false,
+  changedAt: n,
+  endsAt: 24 * HOUR,
+  ...more,
+})
+const summary = (n: number, endsAt: number | null = 24 * HOUR) => ({
+  id: idOf(n),
+  peer: { id: UserId.make(`eu_a0000000-0000-4000-8000-00000000000${n}`), name: `Person ${n}` },
+  photo: null,
+  endsAt,
+})
+const inboxWith = (...chats: Array<ChatNews>) => receive(emptyInbox, { _tag: "Inbox", chats })
+
+it("puts the chat with the latest change first, and leaves out what is over", () => {
+  const inbox = receive(
+    inboxWith(news(1, { changedAt: 9 }), news(2), news(3, { endsAt: 5 }), news(4)),
+    { _tag: "ChatGone", id: idOf(4) },
+  )
+  const all = [1, 2, 3, 4, 5].map((n) => summary(n))
+  assert.deepStrictEqual(
+    listChats(all, inbox, 10).map(({ chat }) => chat.id),
+    [idOf(1), idOf(2), idOf(5)],
+  )
+  assert.deepStrictEqual(notListed([summary(1)], inbox), [idOf(2), idOf(3)])
+})
+
+it("counts what there is to see", () => {
+  assert.strictEqual(countOf(undefined), 0)
+  assert.strictEqual(countOf(news(1, { unread: 3, isNew: true })), 3)
+  assert.strictEqual(countOf(news(1, { isNew: true })), 1)
+  assert.strictEqual(countOf(news(1, { saidGoodbye: true })), 1)
+  assert.isFalse(hasNews(inboxWith(news(1, { yourTurn: true })), 0))
+  assert.isTrue(hasNews(inboxWith(news(1), news(2, { unread: 1 })), 0))
+  assert.isFalse(hasNews(inboxWith(news(1, { unread: 1 })), 24 * HOUR))
+})
+
+it("says what a chat waits for", () => {
+  const line = (more: Partial<ChatNews>) => {
+    const its = news(1, more)
+    return lineOf({ chat: summary(1), news: its, endsAt: its.endsAt }, 0, en)
+  }
+  assert.strictEqual(line({ yourTurn: true }), "Your turn, 24 h left")
+  assert.strictEqual(line({ yourTurn: true, endsAt: null }), "Your turn")
+  assert.strictEqual(line({ endsAt: null }), "You both keep this chat")
+  assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
+  assert.strictEqual(line({}), "Disappears in 24 h")
+})
+
+class FakeSocket extends EventTarget {
+  readyState = 0
+  pings = 0
+  accept() {
+    this.readyState = 1
+    this.dispatchEvent(new Event("open"))
+  }
+  deliver(data: string) {
+    this.dispatchEvent(new MessageEvent("message", { data }))
+  }
+  tell(event: InboxEvent) {
+    this.deliver(Schema.encodeSync(InboxEventJson)(event))
+  }
+  send() {
+    this.pings += 1
+  }
+  close(code = 1000) {
+    if (this.readyState === 3) return
+    this.readyState = 3
+    this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }))
+  }
+}
+
+it.effect("stays connected while the server answers, and starts over when it doesn't", () =>
+  Effect.gen(function* () {
+    const sockets: Array<FakeSocket> = []
+    const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket as unknown as WebSocket
+    })
+    const live = yield* connectInbox({ serverUrl: "ws://server", token: "token" }).pipe(
+      Effect.provide(webSockets),
+    )
+    yield* TestClock.adjust(1)
+    const [first] = sockets as [FakeSocket]
+    first.accept()
+    first.tell({ _tag: "Inbox", chats: [news(1)] })
+    for (let n = 0; n < 5; n++) {
+      yield* TestClock.adjust("30 seconds")
+      first.deliver("pong")
+    }
+    assert.strictEqual(sockets.length, 1)
+    assert.isAbove(first.pings, 3)
+
+    yield* TestClock.adjust("90 seconds")
+    assert.isAbove(sockets.length, 1)
+    // What was known stays on the screen in the meantime.
+    assert.strictEqual((yield* SubscriptionRef.get(live.inbox)).news.size, 1)
+  }).pipe(Effect.scoped),
+)

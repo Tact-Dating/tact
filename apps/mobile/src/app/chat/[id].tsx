@@ -3,17 +3,21 @@ import { ChatId, type ChatSummary, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tac
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
-import { useCallback, useState } from "react"
+import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
-import { keeping, type Thread } from "../../chat/thread.ts"
+import { Bubble } from "../../chat/Bubble.tsx"
+import { ChatHeader } from "../../chat/ChatHeader.tsx"
+import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
+import { LastCall } from "../../chat/LastCall.tsx"
+import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
-import { BackButton, SendArrow } from "../../ui/icons.tsx"
+import { SendArrow, ShieldButton } from "../../ui/icons.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -40,10 +44,31 @@ function Chat({ id }: { id: ChatId }) {
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
 
+  const field = useRef<ComponentRef<typeof TextInput>>(null)
+  const [answering, setAnswering] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
+
+  // Their own goodbye went through.
+  const hasLeft = thread.phase === "ended" && thread.leaving !== null
+  useEffect(() => {
+    if (hasLeft) router.dismissTo("/chats")
+  }, [hasLeft, router])
+  if (hasLeft) return null
+
+  if (thread.phase === "goodbye" && thread.goodbye !== null) {
+    return (
+      <SaidGoodbye
+        name={thread.peer?.name ?? ""}
+        line={thread.goodbye}
+        onClose={() => router.dismissTo("/")}
+      />
+    )
+  }
 
   if (thread.phase === "ended") {
     return (
@@ -60,30 +85,33 @@ function Chat({ id }: { id: ChatId }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, paddingTop: insets.top }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingVertical: 8,
-          paddingHorizontal: 24,
-          gap: 12,
-        }}
-      >
-        <BackButton label={texts.chat.back} onPress={goBack} />
-        <Portrait size={44} photo={photo} />
-        <View style={{ flex: 1 }}>
-          <Text look="strong" accessibilityRole="header">
-            {thread.peer?.name ?? " "}
-          </Text>
-          <Text look="small" color={colors.quiet}>
-            {thread.phase === "connecting"
-              ? texts.chat.connecting
-              : timeLeft(thread.status?.endsAt ?? null, now, texts)}
-          </Text>
-        </View>
-      </View>
+      <ChatHeader
+        picture={<Portrait size={44} photo={photo} />}
+        name={thread.peer?.name ?? " "}
+        line={
+          thread.phase === "connecting"
+            ? texts.chat.connecting
+            : timeLeft(thread.status?.endsAt ?? null, now, texts)
+        }
+        end={
+          thread.peer !== null && (
+            <ShieldButton label={texts.lastCall.goodbye} onPress={() => setLeaving(true)} />
+          )
+        }
+        onBack={goBack}
+      />
       <Messages thread={thread} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
+        {isLastCall(thread, now) && !answering && (
+          <LastCall
+            left={(thread.status?.endsAt ?? now) - now}
+            onGoodbye={() => setLeaving(true)}
+            onAnswer={() => {
+              setAnswering(true)
+              field.current?.focus()
+            }}
+          />
+        )}
         {thread.status?.paused ? (
           <Text
             color={colors.soft}
@@ -97,10 +125,19 @@ function Chat({ id }: { id: ChatId }) {
         )}
         {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
+          field={field}
           blocked={thread.limitedUntil !== null || thread.status?.paused === true}
           onSend={(text) => live && Effect.runFork(live.send(text))}
         />
       </View>
+      {leaving && (
+        <GoodbyeSheet
+          name={thread.peer?.name ?? ""}
+          sending={thread.leaving !== null}
+          onSend={(line) => live && Effect.runFork(live.leave(line))}
+          onClose={() => setLeaving(false)}
+        />
+      )}
     </KeyboardAvoidingView>
   )
 }
@@ -147,20 +184,9 @@ function Messages({ thread }: { thread: Thread }) {
       keyExtractor={(message) => message.id}
       contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
       renderItem={({ item }) => (
-        <View
-          style={{
-            alignSelf: item.mine ? "flex-end" : "flex-start",
-            maxWidth: "78%",
-            paddingVertical: 11,
-            paddingHorizontal: 16,
-            borderRadius: 20,
-            [item.mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 6,
-            backgroundColor: item.mine ? colors.burgundy : colors.bubble,
-            opacity: item.sent ? 1 : 0.55,
-          }}
-        >
-          <Text>{item.text}</Text>
-        </View>
+        <Bubble mine={item.mine} sent={item.sent}>
+          {item.text}
+        </Bubble>
       )}
     />
   )
@@ -202,7 +228,15 @@ function LimitNote({ until }: { until: number }) {
 }
 
 /** While blocked, typing still works and the text stays. */
-function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string) => void }) {
+function Composer({
+  field,
+  blocked,
+  onSend,
+}: {
+  field: RefObject<ComponentRef<typeof TextInput> | null>
+  blocked: boolean
+  onSend: (text: string) => void
+}) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
   const text = draft.trim()
@@ -215,6 +249,7 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
       <TextInput
+        ref={field}
         accessibilityLabel={texts.chat.message}
         placeholder={texts.chat.message}
         placeholderTextColor={colors.quiet}
@@ -230,6 +265,7 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
         onSubmitEditing={send}
         style={{
           flex: 1,
+          minWidth: 0,
           minHeight: 48,
           maxHeight: 140,
           paddingHorizontal: 18,

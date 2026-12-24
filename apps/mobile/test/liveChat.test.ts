@@ -5,6 +5,7 @@ import {
   type ChatEvent,
   ChatEventJson,
   ChatId,
+  MessageId,
   UserId,
 } from "@tact/api"
 import { Effect, Layer, Schema, SubscriptionRef } from "effect"
@@ -15,6 +16,8 @@ import { connectChat } from "../src/chat/liveChat.ts"
 class FakeSocket extends EventTarget {
   readyState = 0
   readonly commands: Array<ChatCommand> = []
+  /** Up to where the phone said that messages were seen. */
+  readonly read: Array<number> = []
 
   accept() {
     this.readyState = 1
@@ -25,7 +28,9 @@ class FakeSocket extends EventTarget {
     this.dispatchEvent(new MessageEvent("message", { data }))
   }
   send(data: string) {
-    this.commands.push(Schema.decodeUnknownSync(ChatCommandJson)(data))
+    const command = Schema.decodeUnknownSync(ChatCommandJson)(data)
+    if (command._tag === "Read") this.read.push(command.seq)
+    else this.commands.push(command)
   }
   close(code = 1000) {
     if (this.readyState === 3) return
@@ -51,11 +56,13 @@ const start = Effect.gen(function* () {
     sockets.push(socket)
     return socket as unknown as WebSocket
   })
+  const screen = { visible: true }
   const live = yield* connectChat({
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
     newId: () => crypto.randomUUID(),
+    isVisible: () => screen.visible,
   }).pipe(Effect.provide(webSockets))
   yield* settle
   const open = Effect.gen(function* () {
@@ -67,7 +74,7 @@ const start = Effect.gen(function* () {
     return socket
   })
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
-  return { live, sockets, open, phase }
+  return { live, sockets, open, phase, screen }
 })
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
@@ -152,6 +159,68 @@ it.effect("stops for good when the chat ends", () =>
     socket.deliver({ _tag: "Ended" })
     yield* TestClock.adjust("1 hour")
     assert.strictEqual(yield* phase, "ended")
+    assert.strictEqual(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)
+
+const theirs = (seq: number): ChatEvent => ({
+  _tag: "MessageAdded",
+  message: {
+    id: MessageId.make(crypto.randomUUID()),
+    seq,
+    from: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
+    text: "Hi",
+    sentAt: seq,
+  },
+})
+
+it.effect("tells the server what was seen, but not with the phone in a pocket", () =>
+  Effect.gen(function* () {
+    const { open, screen } = yield* start
+    const socket = yield* open
+    socket.deliver(theirs(1))
+    yield* settle
+    assert.deepStrictEqual(socket.read, [0, 1])
+    screen.visible = false
+    socket.deliver(theirs(2))
+    yield* settle
+    assert.deepStrictEqual(socket.read, [0, 1])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("says goodbye again after the connection drops, until the chat is over", () =>
+  Effect.gen(function* () {
+    const { live, open } = yield* start
+    const first = yield* open
+    first.close(1006)
+    yield* settle
+    yield* live.leave("badTime")
+    yield* TestClock.adjust("1 second")
+    const second = yield* open
+    assert.deepStrictEqual(second.commands, [{ _tag: "Goodbye", line: "badTime" }])
+    second.deliver({ _tag: "Ended" })
+    yield* settle
+    assert.deepInclude(yield* SubscriptionRef.get(live.thread), {
+      phase: "ended",
+      leaving: "badTime",
+    })
+  }).pipe(Effect.scoped),
+)
+
+it.effect("shows a goodbye also after the chat is gone", () =>
+  Effect.gen(function* () {
+    const { live, open, sockets } = yield* start
+    const socket = yield* open
+    const peer = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
+    socket.deliver({ _tag: "SaidGoodbye", peer, line: "noMatch" })
+    yield* settle
+    assert.deepStrictEqual(socket.commands, [{ _tag: "GoodbyeSeen" }])
+    socket.deliver({ _tag: "Ended" })
+    yield* TestClock.adjust("1 hour")
+    assert.deepInclude(yield* SubscriptionRef.get(live.thread), {
+      phase: "goodbye",
+      goodbye: "noMatch",
+    })
     assert.strictEqual(sockets.length, 1)
   }).pipe(Effect.scoped),
 )

@@ -1,9 +1,15 @@
 import { readFileSync } from "node:fs"
 import {
+  CHAT_SUBPROTOCOL,
+  ChatCommandJson,
+  ChatEventJson,
+  type ChatId,
+  chatSocketPath,
   type HereFor,
   LikeRefused,
   type Look,
   type Matching,
+  MessageId,
   PhoneNumber,
   photoUploadPath,
   type SeenBy,
@@ -13,7 +19,7 @@ import {
   videoUploadPath,
 } from "@tact/api"
 import { DevRpcs } from "@tact/api/dev"
-import { Console, Effect, Layer } from "effect"
+import { Console, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { testProof } from "./testProof.ts"
@@ -172,16 +178,41 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   yield* client.FinishProfile()
   yield* client.SetSquare({ square: squareOf(...person.place) })
   yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
-  return [{ name: person.name, client }]
+  return [{ name: person.name, client, token }]
 })
+
+/** Writes first in a chat where nobody has said anything, so there is something new to see. */
+const greet = (id: ChatId, token: string) =>
+  Effect.callback<void>((resume) => {
+    const socket = new WebSocket(`${url.replace(/^http/, "ws")}${chatSocketPath(id)}`, [
+      CHAT_SUBPROTOCOL,
+      token,
+    ])
+    const done = () => {
+      socket.close()
+      resume(Effect.void)
+    }
+    socket.addEventListener("error", done)
+    socket.addEventListener("message", ({ data }) => {
+      const event = Schema.decodeUnknownSync(ChatEventJson)(data)
+      if (event._tag !== "Opened" || event.messages.length > 0) return done()
+      const text = "hi, I am a test, so I never answer. how is your day?"
+      const hello = { _tag: "Send", id: MessageId.make(crypto.randomUUID()), text } as const
+      socket.send(Schema.encodeSync(ChatCommandJson)(hello))
+    })
+  }).pipe(
+    Effect.timeout("10 seconds"),
+    Effect.catchTag("TimeoutError", () => Console.log("A chat did not answer")),
+  )
 
 const main = Effect.gen(function* () {
   const all = yield* Effect.forEach(people, add)
-  for (const { name, client } of all.flat()) {
+  for (const { name, client, token } of all.flat()) {
     const feed = yield* client.GetFeed()
     for (const { id } of feed.people) {
       yield* client.Like({ id }).pipe(Effect.catchIf((e) => e instanceof LikeRefused, Effect.die))
     }
+    for (const { id } of yield* client.ListChats()) yield* greet(id, token)
     yield* Console.log(`${name} is there and likes ${feed.people.length} people`)
   }
 }).pipe(Effect.scoped)
