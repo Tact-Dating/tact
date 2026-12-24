@@ -7,6 +7,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { fonts, type Look, looks } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { formatPhone } from "./phoneFormat.ts"
 
 const FillInCode: ComponentType<{
   ending: string
@@ -102,6 +103,5 @@ export function CodeStep({
   )
 }
 
-/** "+48512345678" reads better as "+48 512 345 678". It never breaks in two lines. */
-const spaced = (to: string) =>
-  to.replace(/^(\+48)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4").replaceAll(" ", "\u00a0")
+/** Groups a whole number; a hidden one is grouped already. It never breaks in two lines. */
+const spaced = (to: string) => (/^\+\d+$/.test(to) ? formatPhone(to) : to).replaceAll(" ", "\u00a0")
