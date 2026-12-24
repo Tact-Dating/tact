@@ -125,8 +125,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
-- **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
-  bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
+- **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
+  (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
+  camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.

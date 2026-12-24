@@ -443,7 +443,7 @@ export const es: Texts = {
     failures: {
       notSeen: {
         title: "No te vemos bien",
-        hint: "Quizá está muy oscuro. Ponte de cara a una ventana o una lámpara, con toda la cara en el círculo.",
+        hint: "Quizá está muy oscuro. Enciende «Luz» o ponte de cara a una ventana, con toda la cara en el círculo.",
       },
       notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
       noMove: {
