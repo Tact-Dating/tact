@@ -863,6 +863,10 @@ export const de: Texts = {
       "Um Tact auch aus deinem Apple Account zu entfernen, such in deinen Apple-Einstellungen nach „Mit Apple anmelden“.",
     keep: "Konto behalten",
     action: "Für immer löschen",
+    sure: "Bist du wirklich sicher?",
+    sureText: (diamonds) =>
+      `Dein Profil, deine Fotos${diamonds ? ", Chats und Diamanten" : " und Chats"} sind sofort weg, wenn du löschst. Niemand kann sie zurückholen, auch wir nicht.`,
+    blocked: (seconds) => `Löschen geht in ${seconds} s`,
   },
   language: {
     title: "Sprache",

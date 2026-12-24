@@ -861,6 +861,10 @@ export const pl: Texts = {
       "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
     keep: "Zostaw moje konto",
     action: "Usuń na zawsze",
+    sure: "Na pewno usunąć?",
+    sureText: (diamonds) =>
+      `Twój profil, zdjęcia${diamonds ? ", czaty i diamenty" : " i czaty"} znikną od razu po usunięciu konta. Nikt ich nie przywróci, nawet my.`,
+    blocked: (seconds) => `Usunąć można za ${seconds} s`,
   },
   language: {
     title: "Język",
