@@ -1,6 +1,13 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { BlockedPerson } from "@tact/api"
+import { useState } from "react"
 import { View } from "react-native"
+import Animated, {
+  LinearTransition,
+  ReduceMotion,
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated"
 import { useAhead } from "../ahead.ts"
 import { BLOCKED_KEY, blockedAhead, blockedAtom, FEED_KEY, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
@@ -31,9 +38,11 @@ export default function BlockedPeople() {
           {people.map((person) => (
             <Person key={person.id} person={person} onUnblock={() => free(person)} />
           ))}
-          <Text color={colors.quiet} style={{ fontSize: 15, marginTop: 18 }}>
-            {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
-          </Text>
+          <Animated.View layout={MOVE_UP}>
+            <Text color={colors.quiet} style={{ fontSize: 15, marginTop: 18 }}>
+              {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
+            </Text>
+          </Animated.View>
         </>
       ) : (
         <WhileLoading loaded={blocked}>
@@ -48,6 +57,10 @@ export default function BlockedPeople() {
     </SettingsScreen>
   )
 }
+
+/** How long someone who is unblocked takes to fade, in milliseconds. Then the others move up. */
+const FADES = 200
+const MOVE_UP = LinearTransition.duration(240)
 
 const row = {
   flexDirection: "row",
@@ -65,8 +78,12 @@ function Person({ person, onUnblock }: { person: BlockedPerson; onUnblock: () =>
   const texts = useTexts()
   // There is no name to show for someone from the feed.
   const who = person.name ?? String(person.age)
+  const [going, setGoing] = useState(false)
+  const fade = useAnimatedStyle(() => ({
+    opacity: withTiming(going ? 0 : 1, { duration: FADES, reduceMotion: ReduceMotion.Never }),
+  }))
   return (
-    <View style={row}>
+    <Animated.View style={[row, fade]} layout={MOVE_UP}>
       <Portrait size={54} photo={person.photo} />
       <Text look="label" style={{ flex: 1, fontSize: 17 }}>
         {who}
@@ -74,9 +91,13 @@ function Person({ person, onUnblock }: { person: BlockedPerson; onUnblock: () =>
       <SecondButton
         label={texts.blocked.unblock}
         accessibilityLabel={texts.blocked.unblockWho(who)}
-        onPress={onUnblock}
+        disabled={going}
+        onPress={() => {
+          setGoing(true)
+          setTimeout(onUnblock, FADES)
+        }}
         style={{ minHeight: 44, paddingHorizontal: 16 }}
       />
-    </View>
+    </Animated.View>
   )
 }

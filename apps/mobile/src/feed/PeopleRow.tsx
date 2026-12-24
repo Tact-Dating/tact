@@ -11,6 +11,7 @@ import {
 import { StyleSheet } from "react-native"
 import { GestureDetector } from "react-native-gesture-handler"
 import Animated, {
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -24,6 +25,8 @@ export interface PeopleHandle {
   /** To whoever is below, or to the end. */
   readonly goOn: () => void
   readonly toFirst: () => void
+  /** For when someone else is in front all of a sudden. */
+  readonly fadeIn: () => void
 }
 
 /**
@@ -97,22 +100,25 @@ export function PeopleRow({
 
   const shown = useSharedValue(1)
   const fade = useAnimatedStyle(() => ({ opacity: shown.value }))
-  useImperativeHandle(
-    ref,
-    () => ({
+  useImperativeHandle(ref, () => {
+    const fadeIn = () => {
+      "worklet"
+      shown.value = 0
+      shown.value = withTiming(1, { duration: 300, reduceMotion: ReduceMotion.Never })
+    }
+    return {
       goOn: () => scheduleOnUI(swipes.step, 1),
+      fadeIn: () => scheduleOnUI(fadeIn),
       toFirst: () => {
         // Too far to go past everyone.
         scheduleOnUI(() => {
           "worklet"
           swipes.jump(first)
-          shown.value = 0
-          shown.value = withTiming(1, { duration: 300 })
+          fadeIn()
         })
       },
-    }),
-    [swipes, shown, first],
-  )
+    }
+  }, [swipes, shown, first])
 
   const slot = (key: string, at: number, content: () => ReactNode) =>
     Math.abs(at - front) <= 1 && (
