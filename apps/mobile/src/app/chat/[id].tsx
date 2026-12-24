@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
-import { KeyboardAvoidingView, Platform, type TextInput, View } from "react-native"
+import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
@@ -18,12 +18,14 @@ import { Messages } from "../../chat/Messages.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
+import { Appear } from "../../ui/Appear.tsx"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
@@ -61,6 +63,7 @@ function Chat({ id }: { id: ChatId }) {
   const [adding, setAdding] = useState(false)
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
+  const isNewRow = useNewRows(thread)
   const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
@@ -136,12 +139,17 @@ function Chat({ id }: { id: ChatId }) {
         />
         <Messages
           thread={thread}
+          isNew={isNewRow}
           live={live}
           dates={dates.actions}
           playing={playing}
           onPlaying={setPlaying}
         />
-        {filming !== null && <CircleWindow recording={filming} source={recorder.source} />}
+        {filming !== null && (
+          <Appear style={StyleSheet.absoluteFill}>
+            <CircleWindow recording={filming} source={recorder.source} />
+          </Appear>
+        )}
       </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
         {dates.notice}

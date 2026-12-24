@@ -6,7 +6,9 @@ import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { isShown, placeOf } from "../dates/place.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
+import { Arriving } from "./Arriving.tsx"
 import { Bubble } from "./Bubble.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
@@ -32,8 +34,16 @@ export function Messages({
   thread,
   live,
   dates,
+  isNew,
   ...hearing
-}: { thread: Thread; live: LiveChat | null; dates: DateActions } & Hearing) {
+}: {
+  thread: Thread
+  live: LiveChat | null
+  dates: DateActions
+  /** Whether a message or a date came while the chat was open. */
+  isNew: (id: string) => boolean
+} & Hearing) {
+  const fades = useReducedMotion()
   const now = useNow()
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set())
   // A list never takes another function for this.
@@ -52,6 +62,34 @@ export function Messages({
     const at = date.state === "asked" ? 0 : newestFirst.length - placeOf(date, thread.messages)
     newestFirst.splice(at, 0, { id: date.id, date })
   }
+  const rowOf = (item: Listed) => {
+    if ("date" in item) {
+      return (
+        <DateCard
+          date={item.date}
+          me={thread.me}
+          name={thread.peer?.name ?? ""}
+          connected={thread.phase === "open"}
+          {...dates}
+        />
+      )
+    }
+    const shared = {
+      visible: visible.has(item.id),
+      playing: hearing.playing === item.id,
+      onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
+    }
+    if (item.isPending) return <Pending message={item} live={live} {...shared} />
+    const mine = item.from === thread.me
+    if (item.photo !== null) return <PhotoBubble photo={item.photo} mine={mine} />
+    if (item.clip === null) return <Bubble mine={mine}>{item.text}</Bubble>
+    const uri = `${SERVER_URL}${item.clip.path}`
+    return item.clip.kind === "voice" ? (
+      <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
+    ) : (
+      <CircleBubble {...item.clip} {...shared} uri={uri} mine={mine} />
+    )
+  }
   return (
     <FlatList
       inverted
@@ -59,39 +97,15 @@ export function Messages({
       extraData={[visible, hearing.playing]}
       keyExtractor={(message) => message.id}
       onViewableItemsChanged={onViewableItemsChanged}
-      contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
-      renderItem={({ item }) => {
-        if ("date" in item) {
-          return (
-            <DateCard
-              date={item.date}
-              me={thread.me}
-              name={thread.peer?.name ?? ""}
-              connected={thread.phase === "open"}
-              {...dates}
-            />
-          )
-        }
-        const shared = {
-          visible: visible.has(item.id),
-          playing: hearing.playing === item.id,
-          onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
-        }
-        if (item.isPending) return <Pending message={item} live={live} {...shared} />
-        const mine = item.from === thread.me
-        if (item.photo !== null) return <PhotoBubble photo={item.photo} mine={mine} />
-        if (item.clip === null) return <Bubble mine={mine}>{item.text}</Bubble>
-        const uri = `${SERVER_URL}${item.clip.path}`
-        return item.clip.kind === "voice" ? (
-          <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
-        ) : (
-          <CircleBubble {...item.clip} {...shared} uri={uri} mine={mine} />
-        )
-      }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
+      renderItem={({ item }) => (
+        <Arriving isNew={isNew(item.id)} fades={fades}>
+          {rowOf(item)}
+        </Arriving>
+      )}
     />
   )
 }
-
 function Pending({
   message: { id, text, file, trouble },
   live,

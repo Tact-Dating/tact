@@ -9,7 +9,14 @@ import {
   useState,
 } from "react"
 import { Linking, PanResponder, Platform, Pressable, TextInput, View } from "react-native"
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
 import { useTexts } from "../texts/useTexts.ts"
+import { Appear } from "../ui/Appear.tsx"
 import { Close, Lock, Microphone, Plus, SendArrow, VideoCamera } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
@@ -47,6 +54,9 @@ export function Composer({
   const texts = useTexts()
   const [draft, setDraft] = useState("")
   const [kind, setKind] = useState<ClipKind>("voice")
+  /** Before that everything is where it belongs, and nothing has to appear. */
+  const [used, setUsed] = useState(false)
+  if (!used && (draft !== "" || kind !== "voice" || recorder.recording !== null)) setUsed(true)
   const text = draft.trim()
   const canSend = text !== "" && !blocked
   const { recording, note } = recorder
@@ -64,7 +74,11 @@ export function Composer({
       )}
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
         {recording === null ? (
-          <>
+          <Appear
+            still={!used}
+            x={-12}
+            style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-end", gap: 8 }}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={texts.addMenu.open}
@@ -109,12 +123,18 @@ export function Composer({
                 color: colors.text,
               }}
             />
-          </>
+          </Appear>
         ) : (
           <RecordingBar recording={recording} onCancel={recorder.cancel} />
         )}
         {draft === "" ? (
-          <RecordButton kind={kind} onKind={setKind} disabled={blocked} recorder={recorder} />
+          <RecordButton
+            kind={kind}
+            onKind={setKind}
+            disabled={blocked}
+            recorder={recorder}
+            used={used}
+          />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -127,7 +147,9 @@ export function Composer({
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <SendArrow color={canSend ? colors.onWhite : colors.onOff} />
+            <Appear scale={0.6}>
+              <SendArrow color={canSend ? colors.onWhite : colors.onOff} />
+            </Appear>
           </Pressable>
         )}
       </View>
@@ -147,29 +169,35 @@ export function Composer({
  */
 function Note({ text, onPress }: { text: string; onPress: (() => void) | undefined }) {
   return (
-    <Pressable
-      disabled={onPress === undefined}
-      accessibilityRole={onPress === undefined ? "text" : "link"}
-      onPress={onPress}
+    <Appear
+      y={8}
       style={{
         position: "absolute",
         left: 48,
         right: 56,
         bottom: 0,
-        minHeight: 48,
-        justifyContent: "center",
-        paddingVertical: 10,
-        paddingHorizontal: 18,
-        borderRadius: 24,
-        backgroundColor: colors.text,
         // Whoever taps on a hint wants to write.
         pointerEvents: onPress === undefined ? "none" : "auto",
       }}
     >
-      <Text look="small" color={colors.onWhite} accessibilityLiveRegion="polite">
-        {text}
-      </Text>
-    </Pressable>
+      <Pressable
+        disabled={onPress === undefined}
+        accessibilityRole={onPress === undefined ? "text" : "link"}
+        onPress={onPress}
+        style={{
+          minHeight: 48,
+          justifyContent: "center",
+          paddingVertical: 10,
+          paddingHorizontal: 18,
+          borderRadius: 24,
+          backgroundColor: colors.text,
+        }}
+      >
+        <Text look="small" color={colors.onWhite} accessibilityLiveRegion="polite">
+          {text}
+        </Text>
+      </Pressable>
+    </Appear>
   )
 }
 
@@ -186,20 +214,25 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.rose }} />
   )
   return (
-    <>
+    <Appear
+      x={12}
+      style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-end", gap: 8 }}
+    >
       {free && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={texts.clips.cancel}
-          onPress={onCancel}
-          style={({ pressed }) => ({
-            ...round,
-            backgroundColor: colors.bubble,
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <Close />
-        </Pressable>
+        <Appear scale={0.6}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={texts.clips.cancel}
+            onPress={onCancel}
+            style={({ pressed }) => ({
+              ...round,
+              backgroundColor: colors.bubble,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Close />
+          </Pressable>
+        </Appear>
       )}
       <View
         style={{
@@ -239,7 +272,7 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
           </>
         )}
       </View>
-    </>
+    </Appear>
   )
 }
 
@@ -252,17 +285,25 @@ function RecordButton({
   onKind,
   disabled,
   recorder,
+  used,
 }: {
   kind: ClipKind
   onKind: (kind: ClipKind) => void
   disabled: boolean
   recorder: RecorderState
+  /** Whether a change of the button can be seen. */
+  used: boolean
 }) {
   const texts = useTexts()
   const { recording } = recorder
   const free = recording?.free === true
   const held = recording !== null && !free
   const other = kind === "voice" ? "circle" : "voice"
+  const size = useSharedValue(1)
+  useEffect(() => {
+    size.set(withTiming(held ? 1.25 : 1, { duration: 160, easing: Easing.out(Easing.cubic) }))
+  }, [held, size])
+  const sized = useAnimatedStyle(() => ({ transform: [{ scale: size.get() }] }))
   const change = () => {
     onKind(other)
     recorder.hint()
@@ -321,7 +362,7 @@ function RecordButton({
   return (
     <View>
       {held && <SlideUp />}
-      <View
+      <Animated.View
         accessible
         accessibilityRole="button"
         accessibilityLabel={free ? texts.chat.send : texts.clips.record[kind]}
@@ -337,14 +378,15 @@ function RecordButton({
           else if (free) recorder.send()
           else recorder.begin(kind, true)
         }}
-        style={{
-          ...round,
-          backgroundColor: off ? colors.off : colors.white,
-          transform: [{ scale: held ? 1.25 : 1 }],
-        }}
+        style={[round, { backgroundColor: off ? colors.off : colors.white }, sized]}
         {...pan.panHandlers}
       >
-        <View style={{ pointerEvents: "none" }}>
+        <Appear
+          key={free ? "send" : kind}
+          still={!used}
+          scale={0.6}
+          style={{ pointerEvents: "none" }}
+        >
           {free ? (
             <SendArrow color={ink} />
           ) : kind === "voice" ? (
@@ -352,15 +394,16 @@ function RecordButton({
           ) : (
             <VideoCamera color={ink} />
           )}
-        </View>
-      </View>
+        </Appear>
+      </Animated.View>
     </View>
   )
 }
 
 /** Shows where the finger can go to be free. */
 const SlideUp = (): ReactNode => (
-  <View
+  <Appear
+    y={16}
     style={{
       position: "absolute",
       right: 1,
@@ -375,5 +418,5 @@ const SlideUp = (): ReactNode => (
     }}
   >
     <Lock />
-  </View>
+  </Appear>
 )
