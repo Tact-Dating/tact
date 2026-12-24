@@ -132,21 +132,25 @@ function People({ checked }: { checked: boolean }) {
           keyExtractor={(person) => person.id}
           extraData={[liked, ownTastes, location.invites]}
           renderItem={({ item, index }) => (
-            <View>
-              <PersonPages
-                person={item}
-                ownTastes={ownTastes}
-                width={width}
-                height={height}
-                inset={insets.top}
-                liked={liked.has(item.id)}
-                onLike={pressLike}
-                onFilters={openFilters}
-              />
-              {index === 0 && location.invites && (
-                <LocationInvitation top={insets.top + 60} onContinue={() => void location.ask()} />
-              )}
-            </View>
+            <PersonPages
+              person={item}
+              ownTastes={ownTastes}
+              width={width}
+              height={height}
+              inset={insets.top}
+              liked={liked.has(item.id)}
+              onLike={pressLike}
+              onFilters={openFilters}
+              note={
+                index === 0 &&
+                location.invites && (
+                  <LocationInvitation
+                    top={insets.top + 60}
+                    onContinue={() => void location.ask()}
+                  />
+                )
+              }
+            />
           )}
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           initialNumToRender={2}

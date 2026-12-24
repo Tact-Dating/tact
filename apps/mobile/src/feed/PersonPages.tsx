@@ -35,6 +35,8 @@ interface PersonPagesProps {
   readonly liked: boolean
   readonly onLike: (person: FeedPerson) => void
   readonly onFilters: () => void
+  /** Lies on the first page only, so that it hides nothing about the person. */
+  readonly note?: ReactNode
 }
 
 /**
@@ -51,6 +53,7 @@ export const PersonPages = memo(function PersonPages({
   liked,
   onLike,
   onFilters,
+  note,
 }: PersonPagesProps) {
   const texts = useTexts()
   const { photos, details, age, online } = person
@@ -268,6 +271,7 @@ export const PersonPages = memo(function PersonPages({
         </View>
         <FilterButton label={texts.filters.open} onPress={onFilters} />
       </View>
+      {page === 0 && note}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={liked ? texts.feed.liked : texts.feed.like}
