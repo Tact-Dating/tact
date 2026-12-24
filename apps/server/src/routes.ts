@@ -10,7 +10,7 @@ import {
 } from "@tact/api"
 import { Effect, Layer, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Accounts, personOf } from "./accounts/Accounts.ts"
+import { Accounts, checkedPersonOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
@@ -45,6 +45,8 @@ export const TactHandlers = TactRpcs.toLayer(
       SetName: ({ name }) => Effect.flatMap(CurrentAccount, ({ me }) => accounts.setName(me, name)),
       SetMatching: ({ matching }) =>
         Effect.flatMap(CurrentAccount, ({ me }) => accounts.setMatching(me, matching)),
+      PassFaceCheck: ({ result }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) => accounts.passFaceCheck(me, result)),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
@@ -73,7 +75,7 @@ const liveChat = Effect.fn("liveChat")(function* (
     .split(",")
     .map((part) => part.trim())
   if (protocol !== CHAT_SUBPROTOCOL) return HttpServerResponse.empty({ status: 400 })
-  const me = yield* Effect.flatMap(accounts.verify(token), personOf)
+  const me = yield* Effect.flatMap(accounts.verify(token), checkedPersonOf)
   // Replaces whatever the phone put in this header, and drops its token.
   const headers = { ...request.headers, [USER_ID_HEADER]: me.id }
   return yield* chats
@@ -108,6 +110,9 @@ export const makeFetch = (options: {
       }).pipe(
         Effect.catchTag(["Unauthorized", "SignUpUnfinished"], () =>
           Effect.succeed(HttpServerResponse.empty({ status: 401 })),
+        ),
+        Effect.catchTag("FaceCheckNeeded", () =>
+          Effect.succeed(HttpServerResponse.empty({ status: 403 })),
         ),
       )
 

@@ -1,10 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { CurrentUser, Person, type PhoneNumber } from "@tact/api"
+import { CurrentAccount, CurrentUser, Person, type PhoneNumber } from "@tact/api"
 import { DevRpcs, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
 import { Config, Effect, Layer, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SqlClient } from "effect/sql"
+import { Accounts } from "../accounts/Accounts.ts"
 import { SignInSettings } from "../accounts/Auth.ts"
 import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
@@ -54,9 +55,11 @@ export default Cloudflare.Worker(
     const testHandlers = TestRpcs.toLayer(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
+        const accounts = yield* Accounts
         const othersThan = (me: Person) =>
-          sql`SELECT user_id AS id, name FROM profiles
-              WHERE birth_date IS NOT NULL AND name IS NOT NULL AND sex IS NOT NULL
+          sql`SELECT user_id AS id, name FROM profiles JOIN face_checks USING (user_id)
+              WHERE passed_at IS NOT NULL AND asked_again_at IS NULL
+                AND birth_date IS NOT NULL AND name IS NOT NULL AND sex IS NOT NULL
                 AND user_id <> ${me.id}
               ORDER BY created_at DESC LIMIT 50`.pipe(Effect.flatMap(decodePeople), Effect.orDie)
         return {
@@ -72,6 +75,8 @@ export default Cloudflare.Worker(
               const { endsAt } = yield* chats.getByName(id).open({ id, people: [me, peer] })
               return { id, peer, endsAt }
             }),
+          AskMeForFaceCheck: () =>
+            Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),
         }
       }),
     )

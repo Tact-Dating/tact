@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { FaceCheck } from "./faceCheck.ts"
 import { UserId } from "./ids.ts"
 import { nameProblem } from "./name.ts"
 import { PhoneCode, PhoneNumber } from "./phone.ts"
@@ -78,6 +79,7 @@ export const Me = Schema.Struct({
   id: UserId,
   name: Schema.NullOr(Schema.String),
   next: Schema.NullOr(SignUpStep),
+  faceCheck: FaceCheck,
 })
 export type Me = typeof Me.Type
 

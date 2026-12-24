@@ -2,12 +2,13 @@ import {
   type Account,
   AccountAuthentication,
   Authentication,
+  CheckedAuthentication,
   CurrentAccount,
   CurrentUser,
 } from "@tact/api"
 import { Effect, Layer } from "effect"
 import type { Headers } from "effect/http"
-import { Accounts, personOf } from "./accounts/Accounts.ts"
+import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 
 /** The token a phone sent with a call, or "" without one. */
 export const bearerToken = (headers: Headers.Headers) => {
@@ -44,4 +45,21 @@ const PersonAuthenticationLive = Layer.effect(
   ),
 )
 
-export const AuthenticationLive = Layer.merge(AccountAuthenticationLive, PersonAuthenticationLive)
+/** The same, with a passed face check. */
+const CheckedAuthenticationLive = Layer.effect(
+  CheckedAuthentication,
+  Effect.map(Accounts, (accounts) =>
+    CheckedAuthentication.of((effect, { headers }) =>
+      accounts.verify(bearerToken(headers)).pipe(
+        Effect.flatMap(checkedPersonOf),
+        Effect.flatMap((person) => Effect.provideService(effect, CurrentUser, person)),
+      ),
+    ),
+  ),
+)
+
+export const AuthenticationLive = Layer.mergeAll(
+  AccountAuthenticationLive,
+  PersonAuthenticationLive,
+  CheckedAuthenticationLive,
+)

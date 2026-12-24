@@ -14,6 +14,7 @@ import {
 import { AccountAuthentication, Authentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
+import { FaceCheckResult } from "./faceCheck.ts"
 import { PhoneNumber } from "./phone.ts"
 
 /** Calls that work without being signed in. */
@@ -35,6 +36,8 @@ class AccountRpcs extends RpcGroup.make(
   }),
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
+  /** Works at any time after signing in, and again when a moderator asks for it. */
+  Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
   Rpc.make("SignOut"),
 
   Rpc.make("ListLogins", { success: Schema.Array(Login) }),

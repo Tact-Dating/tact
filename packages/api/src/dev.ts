@@ -4,8 +4,8 @@
  */
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { Provider } from "./account.ts"
-import { Authentication } from "./auth.ts"
+import { Me, Provider } from "./account.ts"
+import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { ChatSummary, Person } from "./chat.ts"
 import { UserId } from "./ids.ts"
 import { TactRpcs } from "./rpcs.ts"
@@ -22,13 +22,20 @@ class TestTextRpcs extends RpcGroup.make(
 ) {}
 
 class TestChatRpcs extends RpcGroup.make(
-  /** Everyone else who finished sign-up on this computer. */
-  Rpc.make("ListTestPeople", { success: Schema.Array(Person) }),
+  /** Everyone else on this computer whom people may see. */
+  Rpc.make("ListTestPeople", { success: Schema.Array(Person) }).middleware(Authentication),
   /** Opens a chat right away. In the real app a mutual like does this. */
-  Rpc.make("StartTestChat", { payload: { with: UserId }, success: ChatSummary }),
-).middleware(Authentication) {}
+  Rpc.make("StartTestChat", { payload: { with: UserId }, success: ChatSummary }).middleware(
+    CheckedAuthentication,
+  ),
+) {}
 
-export class TestRpcs extends TestTextRpcs.merge(TestChatRpcs) {}
+class TestFaceCheckRpcs extends RpcGroup.make(
+  /** Asks for a new face check. In the real app a moderator does this. */
+  Rpc.make("AskMeForFaceCheck", { success: Me }),
+).middleware(AccountAuthentication) {}
+
+export class TestRpcs extends TestTextRpcs.merge(TestChatRpcs).merge(TestFaceCheckRpcs) {}
 
 /** Everything the development server answers: the real calls and the test ones. */
 export class DevRpcs extends TactRpcs.merge(TestRpcs) {}

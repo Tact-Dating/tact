@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { ADULT_AGE } from "@tact/api"
 import { Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
-import { personOf } from "../src/accounts/Accounts.ts"
+import { checkedPersonOf, personOf } from "../src/accounts/Accounts.ts"
 import { networkOf } from "../src/accounts/network.ts"
 import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { dayInCountry } from "../src/country.ts"
@@ -22,7 +22,12 @@ describe("signing in", () => {
       const { signInWith, phoneProof, count, sql, now } = yield* startAccounts()
       const first = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.match(first.userId, /^eu_[0-9a-f-]{36}$/)
-      assert.deepStrictEqual(first.me, { id: first.userId, name: null, next: "birthDate" })
+      assert.deepStrictEqual(first.me, {
+        id: first.userId,
+        name: null,
+        next: "birthDate",
+        faceCheck: { state: "notDone", passedAt: null },
+      })
       yield* TestClock.adjust("1 minute")
       const second = yield* signInWith(yield* phoneProof(phoneOf(1)))
       assert.strictEqual(second.userId, first.userId)
@@ -259,4 +264,48 @@ it("counts a whole IPv6 network as one address", () => {
   assert.strictEqual(networkOf("2a02:a310:8000:0001:1:2:3:4"), "2a02:a310:8000:1")
   assert.strictEqual(networkOf("2a02:a310::1"), "2a02:a310:0:0")
   assert.strictEqual(networkOf("::1"), "0:0:0:0")
+})
+
+describe("the face check", () => {
+  it.effect("can wait, but nobody can act without it", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, sql, now } = yield* startAccounts()
+      const { token, me } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      yield* accounts.setBirthDate(me, ADULT)
+      yield* accounts.setName(me, "Ania")
+      yield* accounts.setMatching(me, { sex: "woman", wantsToMeet: ["man"], consent: 1 })
+      const tryToAct = Effect.flatMap(accounts.verify(token), checkedPersonOf)
+
+      // Signed up and able to look around.
+      assert.strictEqual((yield* Effect.flatMap(accounts.verify(token), personOf)).name, "Ania")
+      assert.strictEqual((yield* Effect.flip(tryToAct))._tag, "FaceCheckNeeded")
+
+      const passedAt = yield* now
+      const passed = yield* accounts.passFaceCheck(me, { _tag: "OnPhone" })
+      assert.deepStrictEqual(passed.faceCheck, { state: "passed", passedAt })
+      assert.strictEqual((yield* tryToAct).name, "Ania")
+
+      yield* TestClock.adjust("1 day")
+      const asked = yield* accounts.askForFaceCheck(me.id)
+      assert.deepStrictEqual(asked.faceCheck, { state: "neededAgain", passedAt })
+      assert.strictEqual((yield* Effect.flip(tryToAct))._tag, "FaceCheckNeeded")
+
+      const again = yield* accounts.passFaceCheck(me, { _tag: "OnPhone" })
+      assert.deepStrictEqual(again.faceCheck, { state: "passed", passedAt: yield* now })
+      assert.strictEqual((yield* tryToAct).name, "Ania")
+      assert.deepStrictEqual(yield* sql`SELECT * FROM face_checks`, [
+        { user_id: me.id, passed_at: yield* now, passed_with: "OnPhone", asked_again_at: null },
+      ])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("does not replace the steps of sign-up", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith } = yield* startAccounts()
+      const { token, me } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      yield* accounts.passFaceCheck(me, { _tag: "OnPhone" })
+      const refused = yield* Effect.flip(Effect.flatMap(accounts.verify(token), checkedPersonOf))
+      assert.strictEqual(refused._tag, "SignUpUnfinished")
+    }).pipe(Effect.scoped),
+  )
 })
