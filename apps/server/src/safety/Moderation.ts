@@ -11,6 +11,7 @@ import {
 import {
   type Case,
   type CaseReport,
+  CopiedDate,
   LOG_PAGE,
   LogEntry,
   NothingToDecide,
@@ -64,6 +65,7 @@ const ReportRow = Schema.Struct({
   copies_deleted_at: Schema.NullOr(Schema.Int),
   profile: Schema.String,
   messages: Schema.String,
+  dates: Schema.fromJsonString(Schema.Array(CopiedDate)),
   files: Schema.String,
 })
 const decodeReports = Schema.decodeUnknownEffect(Schema.Array(ReportRow))
@@ -244,6 +246,7 @@ export class Moderation extends Context.Service<
               clip: clip && { ...clip, path },
             }))
           }),
+          dates: row.dates,
           files: yield* shownFiles(yield* decodeFiles(row.files), id),
         }
         return { ...report, copy } satisfies CaseReport
@@ -430,8 +433,8 @@ export class Moderation extends Context.Service<
               ]
               if (ids.length > 0) yield* files.remove(row.id, ids)
               yield* sql`
-                UPDATE reports SET profile = '{}', messages = '[]', files = '[]', note = '',
-                  copies_deleted_at = ${yield* Clock.currentTimeMillis}
+                UPDATE reports SET profile = '{}', messages = '[]', dates = '[]', files = '[]',
+                  note = '', copies_deleted_at = ${yield* Clock.currentTimeMillis}
                 WHERE id = ${row.id}`
             }).pipe(
               // The next hour tries again.

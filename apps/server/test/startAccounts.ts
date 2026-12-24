@@ -21,7 +21,7 @@ import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
-import type { CopiedMessage } from "../src/chat/ChatRoom.ts"
+import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
@@ -88,7 +88,7 @@ export const startAccounts = (
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
-    const said = yield* Ref.make<ReadonlyArray<CopiedMessage>>([])
+    const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const services = yield* Layer.build(
       Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),

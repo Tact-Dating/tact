@@ -14,7 +14,16 @@ import { cn } from "./ui/cn.ts"
 import { Confirm } from "./ui/confirm.tsx"
 import { Badge, Card, CardTitle, Problem } from "./ui/parts.tsx"
 import { useDecision } from "./useDecision.ts"
-import { appealReasons, dayOf, measures, reasons, shortId, timeOf } from "./words.ts"
+import {
+  appealReasons,
+  dateStates,
+  dayOf,
+  ideas,
+  measures,
+  reasons,
+  shortId,
+  timeOf,
+} from "./words.ts"
 
 export function CasePage({ id }: { id: UserId }) {
   // Each opening is written into the log, so a decision doesn't load it again.
@@ -159,6 +168,7 @@ function Report({
             </div>
           </details>
           <Chat messages={copy.messages} about={about} />
+          <Dates dates={copy.dates} about={about} />
         </>
       )}
     </Card>
@@ -188,7 +198,7 @@ function Chat({
             )}
           >
             <span className="text-xs opacity-75">
-              {isAbout ? "Reported person" : "Who reported"}, {timeOf(message.sentAt)}
+              {whoIs(message.from, about)}, {timeOf(message.sentAt)}
             </span>
             {message.photo && <File file={{ ...message.photo, isVideo: false }} />}
             {message.clip?.kind === "circle" && <File file={{ ...message.clip, isVideo: true }} />}
@@ -208,6 +218,37 @@ function Chat({
         )
       })}
     </ol>
+  )
+}
+
+const whoIs = (id: UserId, about: UserId) => (id === about ? "Reported person" : "Who reported")
+
+/** They may have met, and the place is in their own words. */
+function Dates({
+  dates,
+  about,
+}: {
+  dates: NonNullable<CaseReport["copy"]>["dates"]
+  about: UserId
+}) {
+  if (dates.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">Dates they asked for</h3>
+      <ul className="flex flex-col divide-y divide-border text-sm">
+        {dates.map(({ askedBy, askedAt, startsAt, idea, place, state, endedBy }) => (
+          <li key={askedAt} className="flex flex-col gap-1 py-2">
+            <span className="break-words">
+              {[timeOf(startsAt), idea && ideas[idea], place].filter(Boolean).join(", ")}
+            </span>
+            <span className="text-muted-foreground">
+              Asked by: {whoIs(askedBy, about)}, {timeOf(askedAt)}. {dateStates[state]}
+              {endedBy !== null && ` by: ${whoIs(endedBy, about)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

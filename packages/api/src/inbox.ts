@@ -1,10 +1,11 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { DateQuestion } from "./dates.ts"
 import { ChatId } from "./ids.ts"
 
 /** What one person needs to know about one of their chats without opening it. */
 export const ChatNews = Schema.Struct({
   id: ChatId,
-  /** Messages from the other person that this person has not seen. */
+  /** What the other person wrote or did about a date, and this person has not seen. */
   unread: Schema.Int,
   /** They have never opened this chat. */
   isNew: Schema.Boolean,
@@ -12,6 +13,10 @@ export const ChatNews = Schema.Struct({
   yourTurn: Schema.Boolean,
   /** The other person left. Opening the chat shows their last line. */
   saidGoodbye: Schema.Boolean,
+  /** A date that is ahead, or that wants to know something. */
+  date: Schema.NullOr(
+    Schema.Struct({ startsAt: Schema.Int, asks: Schema.NullOr(DateQuestion) }),
+  ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** When something last happened, for the order of the list. */
   changedAt: Schema.Int,
   endsAt: Schema.NullOr(Schema.Int),

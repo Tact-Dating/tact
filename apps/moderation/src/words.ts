@@ -1,5 +1,5 @@
-import type { AppealReason, Measure, ReportReason } from "@tact/api"
-import type { LogEntry } from "@tact/api/moderation"
+import type { AppealReason, DateIdea, Measure, ReportReason } from "@tact/api"
+import type { CopiedDate, LogEntry } from "@tact/api/moderation"
 
 export const reasons: Record<ReportReason, string> = {
   threats: "Threats or insults",
@@ -22,6 +22,21 @@ export const appealReasons: Record<AppealReason, string> = {
   joke: "It was a joke",
   revenge: "Someone is getting back at me",
   other: "Something else",
+}
+
+export const ideas: Record<DateIdea, string> = {
+  coffee: "Coffee",
+  records: "Listening to records",
+  walk: "A walk",
+  dessert: "Dessert",
+}
+
+export const dateStates: Record<CopiedDate["state"], string> = {
+  asked: "No answer yet",
+  agreed: "They agreed",
+  declined: "Declined",
+  cancelled: "Cancelled",
+  takenBack: "Taken back",
 }
 
 export const deeds: Record<LogEntry["did"], string> = {

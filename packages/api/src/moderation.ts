@@ -3,6 +3,7 @@ import { Context, Schema } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
 import { Unauthorized } from "./auth.ts"
 import { Message } from "./chat.ts"
+import { ChatDate, DatePlan } from "./dates.ts"
 import { FaceCheck } from "./faceCheck.ts"
 import { DecisionId, ReportId, UserId } from "./ids.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
@@ -81,6 +82,17 @@ export const ProfileCopy = Schema.Struct({
 })
 export type ProfileCopy = typeof ProfileCopy.Type
 
+/** A date that someone asked for in the chat. How it went is only for the two themselves. */
+export const CopiedDate = Schema.Struct({
+  ...DatePlan.fields,
+  askedBy: UserId,
+  askedAt: Schema.Int,
+  state: Schema.Literals([...ChatDate.fields.state.literals, "takenBack"]),
+  /** Who said no, cancelled or took it back. */
+  endedBy: ChatDate.fields.endedBy,
+})
+export type CopiedDate = typeof CopiedDate.Type
+
 export const CaseReport = Schema.Struct({
   id: ReportId,
   reason: ReportReason,
@@ -94,6 +106,7 @@ export const CaseReport = Schema.Struct({
     Schema.Struct({
       profile: ProfileCopy,
       messages: Schema.Array(Message),
+      dates: Schema.Array(CopiedDate),
       files: Schema.Array(ShownFile),
     }),
   ),

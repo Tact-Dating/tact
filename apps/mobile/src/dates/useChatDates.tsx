@@ -1,0 +1,185 @@
+import {
+  type ChatId,
+  type DateId,
+  type DateQuestion,
+  dateQuestion,
+  isAhead,
+  type Photo,
+} from "@tact/api"
+import { Effect } from "effect"
+import { type ReactNode, useEffect, useState } from "react"
+import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
+import type { Thread } from "../chat/thread.ts"
+import { useTexts } from "../texts/useTexts.ts"
+import { useNow } from "../useNow.ts"
+import { AskDateSheet } from "./AskDateSheet.tsx"
+import type { DateActions } from "./DateCard.tsx"
+import { DateDetails } from "./DateDetails.tsx"
+import { DateNotice } from "./DateNotice.tsx"
+import { BothLiked, HowItWent } from "./HowItWent.tsx"
+import { saidNotYet, sayNotYet } from "./nudge.ts"
+import { StillOn } from "./StillOn.tsx"
+import { wantsNudge } from "./wantsNudge.ts"
+
+type Open = "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "bothLiked"
+
+/** Everything about dates that the screen of one chat shows. */
+export const useChatDates = ({
+  id,
+  thread,
+  live,
+  photo,
+  onGoodbye,
+  onWrong,
+}: {
+  id: ChatId
+  thread: Thread
+  live: LiveChat | null
+  photo: Photo | null | undefined
+  onGoodbye: () => void
+  onWrong: () => void
+}): {
+  readonly actions: DateActions
+  /** From the "+" menu: asks for a date, or shows the one there is. */
+  readonly openDate: () => void
+  /** They agreed on one, and it has not begun. */
+  readonly ahead: boolean
+  /** Goes above the field. */
+  readonly notice: ReactNode
+  /** Sheets and questions that lie over the chat. */
+  readonly over: ReactNode
+} => {
+  const texts = useTexts()
+  const now = useNow()
+  const { me, phase, status, outcome } = thread
+  const date = status?.date ?? null
+  const name = thread.peer?.name ?? ""
+  const connected = phase === "open"
+  const question: DateQuestion | null =
+    date === null || me === null || status?.paused ? null : dateQuestion(date, me, outcome, now)
+  const asks = question === "answer" ? null : question
+
+  const [open, setOpen] = useState<Open>("nothing")
+  // A question fills the screen only when they come in. It never interrupts what they write.
+  const [cameIn, setCameIn] = useState(false)
+  if (!cameIn && connected && now > 0) {
+    setCameIn(true)
+    if (asks !== null) setOpen(asks)
+  }
+  const [later, setLater] = useState<string | null>(null)
+  const [notYet, setNotYet] = useState(() => saidNotYet(id))
+  /** The date that they have said something about here, until the server has it. */
+  const [saying, setSaying] = useState<DateId | null>(null)
+
+  const close = () => setOpen("nothing")
+  const tell = (command: DateCommand) => live && Effect.runFork(live.aboutDate(command))
+
+  const said = saying !== null && saying === date?.id && outcome !== null
+  const bothLiked = date?.bothLiked === true
+  useEffect(() => {
+    if (!said) return
+    setSaying(null)
+    if (outcome === "liked" && bothLiked) return setOpen("bothLiked")
+    setOpen(outcome === "moved" || outcome === "iCouldNot" ? "ask" : "nothing")
+    if (outcome === "notForMe") onGoodbye()
+  }, [said, outcome, bothLiked, onGoodbye])
+
+  const actions: DateActions = {
+    onAnswer: (yes) => date && tell({ _tag: "AnswerDate", id: date.id, yes }),
+    onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
+    onAsk: () => setOpen("ask"),
+    onDetails: () => setOpen("details"),
+  }
+
+  const over = () => {
+    if (open === "ask") {
+      const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
+      return (
+        <AskDateSheet thread={thread} before={mine ? date : null} onAsk={tell} onClose={close} />
+      )
+    }
+    if (open === "bothLiked") return <BothLiked onPlan={() => setOpen("ask")} onClose={close} />
+    if (date === null || date.state !== "agreed") return null
+    if (open === "stillOn") {
+      return (
+        <StillOn
+          date={date}
+          me={me}
+          name={name}
+          connected={connected}
+          onComing={() => tell({ _tag: "ConfirmDate", id: date.id })}
+          onCancel={() => setOpen("cancel")}
+          onClose={close}
+        />
+      )
+    }
+    if (open === "howItWent") {
+      return (
+        <HowItWent
+          name={name}
+          photo={photo}
+          waiting={!connected}
+          onSay={(outcome) => {
+            setSaying(date.id)
+            tell({ _tag: "SayHowItWent", id: date.id, outcome })
+          }}
+          onWrong={() => {
+            close()
+            onWrong()
+          }}
+          onClose={close}
+        />
+      )
+    }
+    if (open === "nothing") return null
+    return (
+      <DateDetails
+        key={open}
+        date={date}
+        name={name}
+        kept={status?.endsAt === null}
+        connected={connected}
+        startsWithCancel={open === "cancel"}
+        onCancel={(another) => {
+          tell({ _tag: "CancelDate", id: date.id })
+          setOpen(another ? "ask" : "nothing")
+        }}
+        onClose={close}
+      />
+    )
+  }
+
+  const notice = () => {
+    if (date !== null && asks !== null && later !== `${date.id} ${asks}`) {
+      return (
+        <DateNotice
+          title={asks === "stillOn" ? texts.dates.stillOn : texts.dates.howTitle}
+          action={texts.dates.answer}
+          onAction={() => setOpen(asks)}
+          onLater={() => setLater(`${date.id} ${asks}`)}
+        />
+      )
+    }
+    if (notYet || !wantsNudge(thread)) return null
+    return (
+      <DateNotice
+        title={texts.dates.want(name)}
+        action={texts.addMenu.date}
+        onAction={() => setOpen("ask")}
+        onLater={() => {
+          sayNotYet(id)
+          setNotYet(true)
+        }}
+      />
+    )
+  }
+
+  const ahead = isAhead(date, now)
+  return {
+    actions,
+    openDate: () => setOpen(ahead ? "details" : "ask"),
+    ahead,
+    notice: notice(),
+    over: over(),
+  }
+}

@@ -62,8 +62,8 @@ export class ChatDirectory extends Context.Service<
   {
     readonly add: (chat: NewChat, createdAt: number, endsAt: number) => Effect.Effect<void>
     readonly keep: (id: ChatId) => Effect.Effect<void>
-    /** After the time stood still, or started again. */
-    readonly moveEnd: (id: ChatId, endsAt: number) => Effect.Effect<void>
+    /** The end has moved, because of a date or because the time stood still. */
+    readonly setEnd: (id: ChatId, endsAt: number) => Effect.Effect<void>
     /** One of the two said goodbye. The other one still sees the chat until `endsAt`. */
     readonly leave: (id: ChatId, by: UserId, endsAt: number) => Effect.Effect<void>
     /** The note that opened the chat has its answer. */
@@ -99,7 +99,7 @@ export class ChatDirectory extends Context.Service<
         keep: (id) =>
           sql`UPDATE chats SET ends_at = NULL WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
 
-        moveEnd: (id, endsAt) =>
+        setEnd: (id, endsAt) =>
           sql`UPDATE chats SET ends_at = ${endsAt} WHERE id = ${id} AND ends_at IS NOT NULL`.pipe(
             Effect.asVoid,
             Effect.orDie,

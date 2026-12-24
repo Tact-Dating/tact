@@ -20,13 +20,14 @@ import { REGION } from "../region.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import {
   AllChats,
+  type ChatCopy,
   ChatHost,
   ChatRoom,
-  type CopiedMessage,
   Inboxes,
   type NewChatClip,
   type NewChatPhoto,
 } from "./ChatRoom.ts"
+import type { DateTimes } from "./Dates.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
 import { TactPerson, tactPerson } from "./TactPerson.ts"
@@ -45,7 +46,7 @@ export class TactChat extends Cloudflare.DurableObject<
     readonly lookAgain: () => Effect.Effect<void>
     readonly play: (steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
     readonly end: () => Effect.Effect<void>
-    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<CopiedMessage>>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ChatCopy>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
       userId: UserId,
@@ -65,7 +66,7 @@ export class TactChat extends Cloudflare.DurableObject<
   }
 >()("TactChat") {}
 
-export const tactChat = (lifetime: Duration.Duration) =>
+export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
   TactChat.make(
     Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
@@ -132,7 +133,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
         const isTooFast = makeRequestLimit()
 
         const services = yield* Layer.build(
-          ChatRoom.layer({ lifetime }).pipe(
+          ChatRoom.layer({ lifetime, ...(dateTimes && { dateTimes }) }).pipe(
             Layer.provide([
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),

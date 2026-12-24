@@ -39,6 +39,8 @@ ALTER TABLE reports ADD COLUMN decision_id TEXT;
 ALTER TABLE reports ADD COLUMN read_at INTEGER;
 -- Copies of the photos and the video, in JSON. The pictures are kept under the report's id.
 ALTER TABLE reports ADD COLUMN files TEXT NOT NULL DEFAULT '[]';
+-- The dates that the two asked each other for, in JSON.
+ALTER TABLE reports ADD COLUMN dates TEXT NOT NULL DEFAULT '[]';
 -- Material for the authorities. Moderators no longer see it, and nothing deletes it.
 ALTER TABLE reports ADD COLUMN locked_at INTEGER;
 -- The copies are deleted 90 days after the case ends. The rest stays for 3 years.

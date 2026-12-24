@@ -2,7 +2,7 @@ import { ageOn, PhotoId, type ReportId, type ReportReason, type UserId } from "@
 import type { ProfileCopy } from "@tact/api/moderation"
 import { Clock, Context, Effect, Layer, Schema, Struct } from "effect"
 import { SqlClient } from "effect/sql"
-import type { CopiedMessage } from "../chat/ChatRoom.ts"
+import type { ChatCopy, CopiedMessage } from "../chat/ChatRoom.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { dayInCountry } from "../country.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
@@ -90,7 +90,7 @@ export class Reports extends Context.Service<
         from: UserId | typeof BY_MODERATOR,
         { about, reason, note }: NewReport,
         profile: ProfileCopy,
-        messages: ReadonlyArray<CopiedMessage>,
+        { messages, dates }: ChatCopy,
         shown: ReadonlyArray<ProfileFile>,
       ) {
         const id = newReportId()
@@ -98,9 +98,10 @@ export class Reports extends Context.Service<
         // The row comes first. Pictures without one would never be deleted.
         const added = yield* sql`
           INSERT INTO reports
-            (id, from_id, about_id, reason, note, reported_at, profile, messages, files)
+            (id, from_id, about_id, reason, note, reported_at, profile, messages, dates, files)
           VALUES (${id}, ${from}, ${about}, ${reason}, ${note.trim()}, ${now},
-            ${JSON.stringify(profile)}, ${JSON.stringify(messages)}, ${JSON.stringify(shown)})
+            ${JSON.stringify(profile)}, ${JSON.stringify(messages)}, ${JSON.stringify(dates)},
+            ${JSON.stringify(shown)})
           ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
         if (added.length === 0) return
         const copying = photos.copyTo(id, about, shown)
@@ -129,10 +130,10 @@ export class Reports extends Context.Service<
           if (profile !== undefined) {
             // Before blocking, which deletes the chat. If it can't be read, the whole
             // report fails, and the app asks to send it again.
-            const messages = yield* chatsOf.copyBetween(me, about)
+            const chat = yield* chatsOf.copyBetween(me, about)
             const all = yield* photos.filesOf(about)
             const shown = all.filter(({ state }) => state === "shown" || state === "blurred")
-            yield* store(me, report, profile, messages, shown)
+            yield* store(me, report, profile, chat, shown)
           }
           yield* blocks.add(me, about)
         }),
@@ -140,7 +141,13 @@ export class Reports extends Context.Service<
           const profile = yield* look(about)
           if (profile === undefined) return
           const report = { about, reason: "under18", note: "" } as const
-          yield* store(BY_MODERATOR, report, profile, [], yield* photos.filesOf(about))
+          yield* store(
+            BY_MODERATOR,
+            report,
+            profile,
+            { messages: [], dates: [] },
+            yield* photos.filesOf(about),
+          )
         }),
       })
     }),

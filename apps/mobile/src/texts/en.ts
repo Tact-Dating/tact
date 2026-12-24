@@ -1,4 +1,11 @@
-import type { AppealReason, GoodbyeLine, LoginKind, Provider, ReportReason } from "@tact/api"
+import type {
+  AppealReason,
+  DateOutcome,
+  GoodbyeLine,
+  LoginKind,
+  Provider,
+  ReportReason,
+} from "@tact/api"
 import type { Failure, Move } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
@@ -415,6 +422,8 @@ export const en = {
     welcome: (name: string) => `Welcome to Tact, ${name}.`,
     howChats:
       "A chat opens when you both like each other, or when you send a diamond. It lasts 24 hours, unless you both keep it.",
+    howDates:
+      "Want to meet? Tap the plus in a chat and ask for a date. After a yes, the chat stays open until a day after it.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
     faceCheck:
       "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
@@ -596,6 +605,113 @@ export const en = {
       gone: "This chat is over.",
       unreachable: "Not sent.",
     },
+  },
+  /** Dates that people agree on in a chat. */
+  dates: {
+    /** From Sunday on. */
+    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    /** The same, as they stand in "askTitle". */
+    onWeekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    /** The same, above the number of the day. */
+    shortWeekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    /** `weekday` is a short one, and `day` the day of the month. */
+    day: (weekday: string, day: number) => `${weekday} ${day}`,
+    /** `day` is a long weekday or the text above. */
+    at: (day: string, time: string) => `${day}, ${time}`,
+    parts: { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" },
+    ideas: { coffee: "Coffee", records: "Records", walk: "A walk", dessert: "Dessert" },
+    /** The same, as they stand in "askTitleFor". */
+    forIdeas: { coffee: "coffee", records: "records", walk: "a walk", dessert: "dessert" },
+    /** Starts with one of `onWeekdays`. */
+    askTitle: (on: string, time: string) => `${on} at ${time}?`,
+    askTitleFor: (on: string, time: string, idea: string) => `${on} at ${time}, ${idea}?`,
+    whichDay: "Day",
+    whichPart: "Part of the day",
+    whichTime: "Time",
+    whichIdea: "Idea",
+    place: "Your own idea or a place",
+    ask: (name: string) => `Ask ${name}`,
+    theyAsk: (name: string) => `${name} asks you out`,
+    youAsk: (name: string) => `You asked ${name} out`,
+    notNow: "Not now",
+    change: "Change it",
+    takeBack: "Take it back",
+    no: "Not this time",
+    yes: "Yes, let's",
+    /** Large on a card, when they left out what to do. */
+    justMeet: "A date",
+    /** Quiet lines in the chat. */
+    youSaidNo: "You said not this time.",
+    theySaidNo: (name: string) => `${name} can't this time.`,
+    youCancelled: "You cancelled the date.",
+    theyCancelled: (name: string) => `${name} cancelled the date.`,
+    itsADate: "It's a date",
+    details: "Details",
+    detailsTitle: (name: string) => `Your date with ${name}`,
+    when: "When",
+    idea: "Idea",
+    where: "Place",
+    thisChat: "This chat",
+    openAfter: "Open until 24 h after",
+    openUntil: "Open until after your date",
+    safety: "Meet somewhere public, and tell a friend where you are.",
+    back: "Back to the chat",
+    cancel: "Cancel this date",
+    cancelTitle: "Cancel the date?",
+    cancelText: (name: string) =>
+      `${name} sees it right away. Your chat stays open for another 24 hours.`,
+    cancelAndAsk: "Cancel and pick another day",
+    onlyCancel: "Just cancel",
+    keepIt: "Keep the date",
+    /** In the list of chats. `when` is a short day and a time. */
+    listed: (when: string) => `Date on ${when}`,
+    asksYouOut: "Asks you out",
+    stillOn: "Still on?",
+    howWasIt: "How did it go?",
+    stillOnFor: {
+      morning: "Still on for this morning?",
+      noon: "Still on for this afternoon?",
+      evening: "Still on for this evening?",
+      night: "Still on for tonight?",
+    },
+    sameQuestion: (name: string) => `${name} gets the same question.`,
+    coming: "I'll be there",
+    notComing: "I can't make it",
+    bothComing: (name: string) => `${name} will be there too`,
+    youAreComing: "See you there",
+    notAnswered: (name: string) => `${name} hasn't answered yet.`,
+    howTitle: "How did it go?",
+    onlyWe: (name: string) => `Only we see this. ${name} is asked too.`,
+    itDidNot: "It didn't happen",
+    feltWrong: "Something felt wrong? Block or report",
+    whyTitle: "Why didn't it happen?",
+    outcomes: {
+      liked: "We met and I liked it",
+      notForMe: "We met, not for me",
+      moved: "We moved it to another day",
+      cancelledTogether: "We agreed to cancel",
+      iCouldNot: "I couldn't make it",
+      theyDidNotCome: "They didn't come",
+    } satisfies Record<DateOutcome, string>,
+    bothLiked: "You both liked it",
+    bothLikedText: "This chat now has no end time.",
+    planNext: "Plan the next one",
+    /** After some messages. */
+    want: (name: string) => `Want to meet ${name}?`,
+    notYet: "Not yet",
+    answer: "Answer",
+    problems: {
+      time: "That time is over. Pick another one.",
+      tooMany: "You asked a lot today. Try again tomorrow.",
+    },
+  },
+  /** Behind the "+" in a chat. */
+  addMenu: {
+    open: "Add something",
+    title: "Add to the chat",
+    date: "Ask for a date",
+    yourDate: "Your date",
+    cancel: "Cancel",
   },
   /** Voice messages and round videos in a chat. */
   clips: {

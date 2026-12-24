@@ -64,6 +64,14 @@ To see a chat end without waiting a day:
 TACT_DEV_CHAT_LIFETIME="2 minutes" pnpm server
 ```
 
+### The questions about a date
+
+To be asked "Still on?" a minute after agreeing on a date, and "How did it go?" a minute later:
+
+```sh
+TACT_DEV_DATE_QUESTIONS="1 minute" pnpm server
+```
+
 ## Check it
 
 ```sh
@@ -133,7 +141,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Blocking** works in both directions and ends the chat without a goodbye. Whatever lets one person reach
   another must look at the `blocks` table, like the feed, likes and `ChatDirectory.standingOf` do. Nobody is
   told that they were blocked.
-- **Reporting** blocks too. `Reports.add` first copies the profile and the newest messages with their photos,
+- **Reporting** blocks too. `Reports.add` first copies the profile, the dates and the newest messages with their photos,
   voices and videos, because the chat is deleted right after. The files are kept under the report's own id. Reports
   stay when either account is deleted, so nobody gets rid of one by leaving. They hold random ids and a chosen
   name, no login. Never show anyone who reported them.
@@ -147,6 +155,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   is deleted when the time for an appeal is over, or 30 days after we said no. Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
+  An end that is weeks away can also mean a date, so the app checks that the chat is paused too.
 - **What moderation keeps:** copies in a report for 90 days after the case and any appeal, decisions and the log
   for three years. Sexual material with someone under 18 is locked: nobody sees it on the page, and nothing
   deletes it, because the police may need it.
@@ -197,6 +206,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
+- **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open
+  until 24 hours after the date, and cancelling gives it 24 hours from then on. A goodbye still wins. The
+  server works out when both are asked "Still on?" (6 hours before) and how it went (3 hours after the
+  start). How it went for one person is never sent to the other, in no form: only when both liked it do both
+  learn that, and the chat stays. Nothing about a date outlives the chat, so a block ends the date too.
+  Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a

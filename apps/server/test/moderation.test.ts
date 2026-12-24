@@ -99,10 +99,22 @@ describe("the queue and a case", () => {
       } as const
       const filmed = MessageId.make(crypto.randomUUID())
       const each = { from: ola.id, text: "", sentAt: 1 }
-      yield* Ref.set(said, [
-        { ...each, id, seq: 1, photo, clip: null },
-        { ...each, id: filmed, seq: 2, photo: null, clip },
-      ])
+      const date = {
+        askedBy: ola.id,
+        askedAt: 2,
+        state: "declined",
+        endedBy: marek.id,
+        startsAt: 3,
+        idea: null,
+        place: "At my place",
+      } as const
+      yield* Ref.set(said, {
+        messages: [
+          { ...each, id, seq: 1, photo, clip: null },
+          { ...each, id: filmed, seq: 2, photo: null, clip },
+        ],
+        dates: [date],
+      })
       yield* reports.add(marek.id, { about: ola.id, reason: "sexual", note: "" })
       yield* accounts.deleteAccount(ola.id)
       yield* photos.deleteFiles(ola.id)
@@ -110,6 +122,7 @@ describe("the queue and a case", () => {
       assert.isNull(now)
       const copy = found[0]?.copy
       assert.deepStrictEqual(yield* load(copy?.messages[0]?.photo?.path ?? ""), new Uint8Array([1]))
+      assert.deepStrictEqual(copy?.dates, [date])
       const circle = yield* load(copy?.messages[1]?.clip?.path ?? "", "openVideo")
       assert.strictEqual(circle?.length, 1_500_000)
       assert.isNotNull(yield* load(copy?.files[0]?.path ?? ""))
