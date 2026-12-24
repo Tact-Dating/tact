@@ -6,20 +6,25 @@ import * as Crypto from "expo-crypto"
 import { AppState } from "react-native"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
+import { forgetFile } from "../video/sendVideo.ts"
+import { uploadChatPhoto } from "./chatPhoto.ts"
 import { connectChat } from "./liveChat.ts"
 import { emptyThread } from "./thread.ts"
 
 /** The connection to one chat. It lives for as long as a screen uses it. */
 export const liveChatAtom = Atom.family((chatId: ChatId) =>
-  Atom.make((get) =>
-    connectChat({
+  Atom.make((get) => {
+    const token = get(tokenAtom)
+    return connectChat({
       serverUrl: SOCKET_URL,
       chatId,
-      token: get(tokenAtom),
+      token,
       newId: Crypto.randomUUID,
       isVisible: () => AppState.currentState === "active",
-    }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)),
-  ),
+      uploadPhoto: (id, photo) => uploadChatPhoto(chatId, id, photo, token),
+      forgetPhoto: ({ uri }) => forgetFile(uri),
+    }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal))
+  }),
 )
 
 export const threadAtom = Atom.family((chatId: ChatId) =>
