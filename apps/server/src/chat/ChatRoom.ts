@@ -21,6 +21,7 @@ import {
 import type { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
+import { Badges } from "../profiles/Badges.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { DATE_TIMES, type DateTimes, makeDates, type StoredDate } from "./Dates.ts"
 
@@ -282,6 +283,7 @@ export class ChatRoom extends Context.Service<
         const directory = yield* ChatDirectory
         const allChats = yield* AllChats
         const inboxes = yield* Inboxes
+        const badges = yield* Badges
         const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
@@ -804,6 +806,19 @@ export class ChatRoom extends Context.Service<
           yield* announce(after, stored?.date.bothLiked ? undefined : userId)
         })
 
+        const pickBadges = Effect.fn("ChatRoom.pickBadges")(function* (
+          userId: UserId,
+          command: Extract<ChatCommand, { _tag: "PickBadges" }>,
+        ) {
+          const chat = yield* chatFor(userId)
+          const peer = chat.people.find((person) => person.id !== userId)
+          if (chat.paused || chat.left_by !== null || peer === undefined) return
+          if (!(yield* dates.mayPick(userId, command.id).pipe(Effect.orDie))) return
+          // Storing them twice does nothing, so it is safe when this stops in between.
+          yield* badges.pick(userId, peer.id, command.badges)
+          yield* dates.hasPicked(userId, command.id).pipe(Effect.orDie)
+        })
+
         /**
          * Deletes what was said and leaves only the line. It stays as long as a new
          * chat, also when this one was about to end or had no end.
@@ -984,6 +999,8 @@ export class ChatRoom extends Context.Service<
                   return sayGoodbye(userId, command.line)
                 case "GoodbyeSeen":
                   return forgetGoodbye(userId)
+                case "PickBadges":
+                  return pickBadges(userId, command)
                 default:
                   return aboutDate(userId, command)
               }

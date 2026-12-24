@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
 import {
+  type Badge,
   CHAT_PHOTOS_A_DAY,
   type ChatCommand,
   type ChatEvent,
@@ -29,6 +30,7 @@ import {
   type NewChatClip,
   STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
+import { Badges } from "../src/profiles/Badges.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
 const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
@@ -47,7 +49,7 @@ const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
-  ...["stop", "note", "told", "dates", "date_people"],
+  ...["stop", "note", "told", "dates", "date_people", "date_badges"],
 ]
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -87,6 +89,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
   const standing = yield* Ref.make<Standing>("open")
   const waitInAllChats = yield* Ref.make(0)
   const countingTakes = yield* Ref.make(0)
+  /** Who picked badges for whom. */
+  const picks = yield* Ref.make<ReadonlyArray<readonly [UserId, UserId, ReadonlyArray<Badge>]>>([])
   const scope = yield* Effect.scope
 
   const whenListUp = (update: Effect.Effect<void>) =>
@@ -145,6 +149,11 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
             remove: (userId) => Effect.sync(() => void inboxes.delete(userId)),
           }),
           Layer.succeed(SqlClient.SqlClient, sql),
+          Layer.succeed(Badges, {
+            pick: (by, about, badges) =>
+              Ref.update(picks, (all) => [...all, [by, about, badges] as const]),
+            earnedBy: () => Effect.succeed(new Map()),
+          }),
           Layer.succeed(ChatDirectory, {
             ...directory,
             keep: (id) => whenListUp(directory.keep(id)),
@@ -189,6 +198,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
     waitInAllChats,
     countingTakes,
     messagesFor,
+    picks,
     storedTables,
   }
 })
@@ -834,6 +844,7 @@ describe("an inbox", () => {
               remove: nothing,
             }),
             Layer.succeed(ChatDirectory, directory),
+            Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
           ]),
         ),
@@ -1102,6 +1113,24 @@ describe("a date", () => {
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.bothLiked", false)
       yield* TestClock.adjust("21 hours")
       assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets someone who liked it pick badges once, and tells nobody", () =>
+    Effect.gen(function* () {
+      const { room, id, picks, events, sentTo } = yield* agreeOnDate
+      const pick = (badges: ReadonlyArray<Badge>) => ({ _tag: "PickBadges", id, badges }) as const
+      yield* room.handle(ania.id, pick(["funny"]))
+      yield* TestClock.adjust("51 hours")
+      yield* room.handle(ania.id, pick(["funny"]))
+      yield* room.handle(ania.id, { _tag: "SayHowItWent", id, outcome: "liked" })
+      yield* room.handle(marek.id, { _tag: "SayHowItWent", id, outcome: "notForMe" })
+      const before = [yield* Ref.get(events), yield* Ref.get(sentTo)]
+      yield* room.handle(marek.id, pick(["kind"]))
+      yield* room.handle(ania.id, pick(["funny", "onTime"]))
+      yield* room.handle(ania.id, pick(["smart"]))
+      assert.deepStrictEqual(yield* Ref.get(picks), [[ania.id, marek.id, ["funny", "onTime"]]])
+      assert.deepStrictEqual([yield* Ref.get(events), yield* Ref.get(sentTo)], before)
     }).pipe(Effect.scoped),
   )
 

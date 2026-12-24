@@ -676,6 +676,25 @@ export const es: Texts = {
       tooMany: "Son muchas propuestas para un día. Inténtalo mañana.",
     },
   },
+  badges: {
+    title: (name) => `¿Qué tal con ${name}?`,
+    hint: "Elige hasta tres. Una insignia aparece cuando la han elegido tres citas, y nadie sabrá quién fue.",
+    done: "Listo",
+    yours: "Tus insignias",
+    yoursHint:
+      "Las eligieron tus citas. Los demás ven hasta tres en tu perfil. Toca una para ocultarla.",
+    allHidden: "Todas ocultas",
+    names: {
+      funny: "Sentido del humor",
+      sexy: "Sexy",
+      kind: "Amabilidad",
+      smart: "Inteligencia",
+      listener: "Sabe escuchar",
+      stories: "Buenas historias",
+      onTime: "Puntualidad",
+      likePhotos: "Como en las fotos",
+    },
+  },
   addMenu: {
     open: "Añadir algo",
     title: "Añadir al chat",

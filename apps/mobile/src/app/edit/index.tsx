@@ -21,13 +21,20 @@ export default function EditProfile() {
   if (!AsyncResult.isSuccess(result)) {
     return <NotLoaded failed={AsyncResult.isFailure(result)} onBack={back} onAgain={refresh} />
   }
-  const { details, photos } = result.value
+  const { badges, details, photos } = result.value
   const { height, languages, tastes, hereFor, line, sex } = details
 
   const parts = {
     photos: [texts.edit.photos, photos.length > 0 && texts.edit.photoCount(photos.length)],
     line: [texts.edit.line, line.replaceAll("\n", " ")],
     attracts: [texts.edit.attracts, tastes.map((taste) => texts.attracts.tastes[taste]).join(", ")],
+    badges: [
+      texts.badges.yours,
+      badges
+        .filter((badge) => !details.hiddenBadges.includes(badge))
+        .map((badge) => texts.badges.names[badge])
+        .join(", ") || texts.badges.allHidden,
+    ],
     hereFor: [texts.edit.hereFor, hereFor && texts.hereFor.options[hereFor]],
     basics: [
       texts.edit.basics,
@@ -38,9 +45,13 @@ export default function EditProfile() {
     ],
     who: [texts.who.title, `${me?.name}, ${texts.who.meOptions[sex]}`],
   } as const
+  // Nothing to say about badges before there is one.
+  const shown = (Object.keys(parts) as Array<keyof typeof parts>).filter(
+    (part) => part !== "badges" || badges.length > 0,
+  )
   return (
     <SettingsScreen title={texts.you.edit}>
-      {(Object.keys(parts) as Array<keyof typeof parts>).map((part) => (
+      {shown.map((part) => (
         <Row
           key={part}
           drawing={<Drawing lines={partDrawings[part]} size={36} />}

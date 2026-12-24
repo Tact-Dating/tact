@@ -147,6 +147,7 @@ export const signDrawings: Record<Sign, Lines> = {
 
 /** For the list of what can be edited. */
 export const partDrawings = {
+  badges: ["M9 24 a15 15 0 1 0 30 0 a15 15 0 1 0 -30 0", "M17 25 L22 30 L32 19"],
   photos: [
     "M6 9 H42 V39 H6 Z M6 34 L18 22 L28 32 L33 27 L42 35",
     "M28.5 17 a3.5 3.5 0 1 0 7 0 a3.5 3.5 0 1 0 -7 0",

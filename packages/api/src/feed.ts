@@ -1,5 +1,6 @@
 import { Duration, Schema, Struct } from "effect"
 import { WantsToMeet } from "./account.ts"
+import { Badge } from "./badges.ts"
 import { ChatSummary } from "./chat.ts"
 import { UserId } from "./ids.ts"
 import { Photo } from "./photo.ts"
@@ -27,9 +28,11 @@ export const FeedPerson = Schema.Struct({
   online: Schema.Boolean,
   /** Whole kilometers. Null when we don't know where one of the two is. */
   distance: Schema.NullOr(Schema.Int),
-  details: ProfileDetails.mapFields(Struct.omit(["wantsToMeet", "showsSign"])),
+  details: ProfileDetails.mapFields(Struct.omit(["wantsToMeet", "showsSign", "hiddenBadges"])),
   /** Null unless they chose to show it. */
   sign: Schema.NullOr(Sign),
+  /** At most MAX_BADGES, and none that they hide. */
+  badges: Schema.Array(Badge),
   photos: Schema.Array(Photo),
   video: Schema.NullOr(Video),
   /** They have photos, but show them and the video only after a match. */

@@ -214,6 +214,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   start). How it went for one person is never sent to the other, in no form: only when both liked it do both
   learn that, and the chat stays. Nothing about a date outlives the chat, so a block ends the date too.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
+- **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
+  shows when three different people have picked it. A pick counts only one to four days later, so that a new
+  badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
+  can hide their badges, and others see at most three.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
@@ -338,6 +342,7 @@ fine, the next sign-in makes a new one.
   only blocks them, so moderators never see such a case.
 - **Demo people** have "Demo" in their name, never answer, and nobody can sign in as one. Their pictures are
   drawings of ours. Never use photos of real people there.
+- **Badges** of demo people are set there too, and "Demo Adam" asks for a date.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.
 - **In development** the number is +48 101 234 567 and the code 123456.

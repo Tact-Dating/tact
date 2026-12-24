@@ -1,5 +1,6 @@
 export * from "./account.ts"
 export * from "./auth.ts"
+export * from "./badges.ts"
 export * from "./birthDate.ts"
 export * from "./chat.ts"
 export * from "./dates.ts"

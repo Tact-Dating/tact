@@ -8,7 +8,7 @@ import {
   ProfileDetails,
   type UserId,
 } from "@tact/api"
-import { ConfigProvider, Effect, Redacted, Ref, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { REVIEWER_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { DEMO_CHATS, DEMO_PEOPLE, LIKING, REVIEWER } from "../src/demo/demoPeople.ts"
@@ -109,7 +109,8 @@ describe("the demo account", () => {
 
   it.effect("is ready to use, and never meets real people", () =>
     Effect.gen(function* () {
-      const { accounts, likes, opened, photos, played, realPerson, review, seenIn } = yield* start
+      const { accounts, badges, likes, opened, photos, played, realPerson, review, seenIn } =
+        yield* start
       const ania = yield* realPerson
       const me = yield* review
       assert.deepStrictEqual(yield* seenIn(ania), [])
@@ -133,6 +134,16 @@ describe("the demo account", () => {
         LIKING.map(({ id }) => id),
       )
       assert.lengthOf(yield* photos.listFor(feed[0] as UserId, "others"), 1)
+      const badgesOf = yield* badges.earnedBy([me.id, ...feed])
+      for (const { id, badges: has } of [{ ...REVIEWER, id: me.id }, ...LIKING]) {
+        assert.sameMembers([...(badgesOf.get(id) ?? [])], [...has])
+      }
+      const asked = [...played.values()].flat().flatMap(([, step]) => {
+        return step._tag === "AskForDate" ? [step.startsAt] : []
+      })
+      const now = yield* Clock.currentTimeMillis
+      assert.lengthOf(asked, 1)
+      for (const at of asked) assert.isTrue(at > now && at < now + 5 * 24 * 60 * 60 * 1000)
       const match = yield* likes.like(me, feed[0] as UserId)
       assert.strictEqual(match?.peer.name, LIKING.find(({ id }) => id === feed[0])?.name)
       assert.isNull(yield* likes.like(me, feed.at(-1) as UserId))
@@ -175,6 +186,7 @@ describe("the demo account", () => {
       const { accounts, blocks, count, feeds, likes, opened, photos, review, seenIn } = yield* start
       const me = yield* review
       const feed = yield* seenIn(me.id)
+      const picks = yield* count("badge_picks")
       yield* blocks.add(me.id, feed[0] as UserId)
       assert.lengthOf(yield* blocks.list(me.id), 1)
       for (const id of feed) yield* likes.like(me, id)
@@ -193,6 +205,7 @@ describe("the demo account", () => {
       assert.lengthOf(yield* blocks.list(me.id), 0)
       assert.lengthOf([...opened], DEMO_CHATS.length)
       assert.strictEqual(yield* count("profiles"), DEMO_PEOPLE.length + 1)
+      assert.strictEqual(yield* count("badge_picks"), picks)
       assert.strictEqual(yield* count("photos"), DEMO_PEOPLE.length + 1)
 
       // Apple's reviewers try deleting. The number doesn't rest, so the next one gets in.
