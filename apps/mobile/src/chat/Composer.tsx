@@ -59,12 +59,6 @@ export function Composer({
 
   return (
     <View>
-      {note !== null && recording === null && (
-        <Note
-          text={note === "hold" ? texts.clips.hold[kind] : texts.clips[note][kind]}
-          onPress={note === "notAllowed" ? () => void Linking.openSettings() : undefined}
-        />
-      )}
       {recording?.kind === "voice" && recording.clip === null && VoiceSource && (
         <VoiceSource stop={recording.after !== null} facing="front" {...recorder.source} />
       )}
@@ -137,11 +131,20 @@ export function Composer({
           </Pressable>
         )}
       </View>
+      {note !== null && recording === null && draft === "" && (
+        <Note
+          text={note === "hold" ? texts.clips.hold[kind] : texts.clips[note][kind]}
+          onPress={note === "notAllowed" ? () => void Linking.openSettings() : undefined}
+        />
+      )}
     </View>
   )
 }
 
-/** Says for a moment how the button works, or what is wrong. */
+/**
+ * Says for a moment how the button works, or what is wrong. It lies over the empty
+ * text field, so that nothing in the chat moves. A long one grows upwards.
+ */
 function Note({ text, onPress }: { text: string; onPress: (() => void) | undefined }) {
   return (
     <Pressable
@@ -149,14 +152,18 @@ function Note({ text, onPress }: { text: string; onPress: (() => void) | undefin
       accessibilityRole={onPress === undefined ? "text" : "link"}
       onPress={onPress}
       style={{
-        alignSelf: "flex-end",
-        marginBottom: 10,
-        minHeight: 44,
+        position: "absolute",
+        left: 48,
+        right: 56,
+        bottom: 0,
+        minHeight: 48,
         justifyContent: "center",
         paddingVertical: 10,
-        paddingHorizontal: 14,
-        borderRadius: 16,
+        paddingHorizontal: 18,
+        borderRadius: 24,
         backgroundColor: colors.text,
+        // Whoever taps on a hint wants to write.
+        pointerEvents: onPress === undefined ? "none" : "auto",
       }}
     >
       <Text look="small" color={colors.onWhite} accessibilityLiveRegion="polite">

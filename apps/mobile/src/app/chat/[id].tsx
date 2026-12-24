@@ -159,16 +159,17 @@ function Chat({ id }: { id: ChatId }) {
           <Text
             color={colors.soft}
             accessibilityLiveRegion="polite"
-            style={{ textAlign: "center", paddingVertical: 14 }}
+            style={{ textAlign: "center", paddingVertical: 10 }}
           >
             {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
+        ) : thread.limitedUntil !== null ? (
+          <LimitNote until={thread.limitedUntil} />
         ) : dates.ahead ? (
           <View style={{ minHeight: 12 }} />
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
         )}
-        {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
           field={field}
           recorder={{
@@ -276,18 +277,23 @@ function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => v
   )
 }
 
-/** Reads the time when it appears. The screen's own time can be seconds old. */
+/**
+ * Stands in place of the line about keeping the chat, so that nothing moves. Reads the
+ * time when it appears. The screen's own time can be seconds old.
+ */
 function LimitNote({ until }: { until: number }) {
   const texts = useTexts()
   const now = useNow()
   return (
-    <Text
-      look="small"
-      color={colors.soft}
-      accessibilityLiveRegion="polite"
-      style={{ textAlign: "center", paddingBottom: 8 }}
-    >
-      {limitNote(until, now, texts)}
-    </Text>
+    <View style={{ minHeight: 44, justifyContent: "center" }}>
+      <Text
+        look="small"
+        color={colors.soft}
+        accessibilityLiveRegion="polite"
+        style={{ textAlign: "center" }}
+      >
+        {limitNote(until, now, texts)}
+      </Text>
+    </View>
   )
 }
