@@ -1,0 +1,116 @@
+import { useAtomValue } from "@effect/atom-react"
+import { hasWithdrawn, UserId } from "@tact/api"
+import { Schema } from "effect"
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
+import { useState } from "react"
+import { View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
+import { OnePerson } from "../../feed/OnePerson.tsx"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
+import { sessionAtom } from "../../session.ts"
+import { useTexts } from "../../texts/useTexts.ts"
+import { MainButton } from "../../ui/Button.tsx"
+import { Text } from "../../ui/Text.tsx"
+import { colors } from "../../ui/theme.ts"
+import { useLoaded } from "../../useLoaded.ts"
+
+const isUserId = Schema.is(UserId)
+
+/** The profile of someone they have a chat with. */
+export default function PersonRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const session = useAtomValue(sessionAtom)
+  if (session === null || hasWithdrawn(session.me) || !isUserId(id)) return <Redirect href="/" />
+  return <Person id={id} />
+}
+
+function Person({ id }: { id: UserId }) {
+  const texts = useTexts()
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const focused = useIsFocused()
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const { value: newest, failed, again } = useLoaded(personAtom(id), { fresh: true })
+  const { value: profile } = useLoaded(profileAtom)
+  const started = useAtomValue(startedChatsAtom)
+  const { value: chats = [] } = useLoaded(chatsAtom)
+  const listed = [...chats, ...started].find(({ peer }) => peer.id === id)?.peer.name
+  const [choosing, setChoosing] = useState(false)
+  const { block, ...asking } = useLeaving()
+  const [blocking, setBlocking] = useState(false)
+
+  // After a block the server has nothing more to show, but this screen still slides away.
+  const [last, setLast] = useState({ person: newest, name: listed })
+  if (!blocking && (last.person !== newest || last.name !== listed)) {
+    setLast({ person: newest, name: listed })
+  }
+  const { person, name } = blocking ? last : { person: newest, name: listed }
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
+  if (person === null) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
+        <Text look="title" accessibilityRole="header">
+          {texts.person.goneTitle}
+        </Text>
+        <Text color={colors.soft}>{texts.person.goneText}</Text>
+        <MainButton label={texts.common.back} onPress={goBack} style={{ marginTop: 10 }} />
+      </View>
+    )
+  }
+  const { width, height } = size
+  return (
+    <View
+      style={{ flex: 1, pointerEvents: blocking ? "none" : "auto" }}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setSize({ width: layout.width, height: Math.round(layout.height) })
+      }
+    >
+      {height > 0 &&
+        (person === undefined ? (
+          <LoadingFeed
+            width={width}
+            height={height}
+            failed={failed}
+            onAgain={again}
+            onFilters={null}
+            onBack={goBack}
+          />
+        ) : (
+          <OnePerson
+            // The pages are made for one size.
+            key={`${width} ${height}`}
+            person={person}
+            name={name}
+            ownTastes={profile?.details.tastes ?? []}
+            width={width}
+            height={height}
+            inset={insets.top}
+            active={focused && !choosing}
+            onBack={goBack}
+            onSafety={() => setChoosing(true)}
+          />
+        ))}
+      {choosing && (
+        <SafetySheet
+          {...asking}
+          hasChat
+          onBlock={async () => {
+            setBlocking(true)
+            if (!(await block(id))) return setBlocking(false)
+            setChoosing(false)
+            router.dismissTo("/chats")
+          }}
+          onReport={() => {
+            setChoosing(false)
+            router.push({ pathname: "/report/[id]", params: { id } })
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
+    </View>
+  )
+}

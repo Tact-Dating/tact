@@ -556,6 +556,11 @@ export const ru: Texts = {
     unblockWho: (who) => `Разблокировать: ${who}`,
     footer: "Они не видят тебя, а ты не видишь их.",
   },
+  person: {
+    open: (name) => `Открыть профиль: ${name}`,
+    goneTitle: "Этот профиль сейчас не виден",
+    goneText: "Чат закончился, или профиль скрыт.",
+  },
   chat: {
     back: "Назад к чатам",
     connecting: "Соединяем",

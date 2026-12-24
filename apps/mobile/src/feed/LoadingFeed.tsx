@@ -1,7 +1,7 @@
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
-import { FilterButton } from "../ui/icons.tsx"
+import { BackButton, FilterButton } from "../ui/icons.tsx"
 import { SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
 import { DrawnPortrait } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
@@ -14,6 +14,7 @@ export function LoadingFeed({
   failed,
   onAgain,
   onFilters,
+  onBack,
 }: {
   width: number
   height: number
@@ -21,6 +22,8 @@ export function LoadingFeed({
   onAgain: () => void
   /** Null for as long as we don't know the filters. */
   onFilters: (() => void) | null
+  /** For a profile that is a screen of its own. */
+  onBack?: () => void
 }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
@@ -62,6 +65,11 @@ export function LoadingFeed({
           </>
         )}
       </View>
+      {onBack && (
+        <View style={{ position: "absolute", top: insets.top + 8, left: 24 }}>
+          <BackButton label={texts.common.back} onPress={onBack} />
+        </View>
+      )}
       {onFilters && (
         <View style={{ position: "absolute", top: insets.top + 8, left: 24 }}>
           <FilterButton label={texts.filters.open} onPress={onFilters} />

@@ -560,6 +560,11 @@ export const es: Texts = {
     unblockWho: (who) => `Desbloquear: ${who}`,
     footer: "No te ven, y tú no las ves.",
   },
+  person: {
+    open: (name) => `Abrir el perfil de ${name}`,
+    goneTitle: "Este perfil no se puede ver ahora",
+    goneText: "El chat ha terminado o el perfil está oculto.",
+  },
   chat: {
     back: "Volver a los chats",
     connecting: "Conectando",

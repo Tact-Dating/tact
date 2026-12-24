@@ -558,6 +558,11 @@ export const pl: Texts = {
     unblockWho: (who) => `Odblokuj: ${who}`,
     footer: "Te osoby nie widzą ciebie, a ty nie widzisz ich.",
   },
+  person: {
+    open: (name) => `Otwórz profil: ${name}`,
+    goneTitle: "Tego profilu nie można teraz zobaczyć",
+    goneText: "Czat się skończył albo profil jest ukryty.",
+  },
   chat: {
     back: "Wróć do czatów",
     connecting: "Łączenie",

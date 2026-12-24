@@ -77,6 +77,11 @@ export class ChatDirectory extends Context.Service<
     readonly answer: (id: ChatId) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
     readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ListedChat>>
+    /** Null unless the two can write to each other in a chat right now. */
+    readonly openWith: (
+      me: UserId,
+      other: UserId,
+    ) => Effect.Effect<Pick<ListedChat, "unanswered"> | null>
     /** All of their chats, or only those with one person. */
     readonly idsFor: (userId: UserId, only?: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
     readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
@@ -142,6 +147,21 @@ export class ChatDirectory extends Context.Service<
             endsAt: row.ends_at,
             unanswered: row.note_from === userId,
           }))
+        }),
+
+        openWith: Effect.fn("ChatDirectory.openWith")(function* (me, other) {
+          const now = yield* Clock.currentTimeMillis
+          const rows = yield* sql`
+            SELECT id, person_a, name_a, person_b, name_b, ends_at, note_from FROM chats
+            WHERE ((person_a = ${me} AND person_b = ${other})
+                OR (person_a = ${other} AND person_b = ${me}))
+              AND left_by IS NULL
+              AND (ends_at IS NULL OR ends_at > ${now}) AND NOT ${isOver}`.pipe(
+            Effect.flatMap(decodeRows),
+            Effect.orDie,
+          )
+          if (rows.length === 0) return null
+          return { unanswered: rows.every((row) => row.note_from === me) }
         }),
 
         idsFor: (userId, only) =>

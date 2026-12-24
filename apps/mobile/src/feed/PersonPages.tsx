@@ -11,7 +11,7 @@ import { scheduleOnUI } from "react-native-worklets"
 import { tasteDrawings } from "../profile/drawings.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
-import { Diamond, DotsButton, Eye, FilterButton } from "../ui/icons.tsx"
+import { BackButton, Diamond, DotsButton, Eye, FilterButton } from "../ui/icons.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
@@ -27,22 +27,27 @@ const BUTTONS_ROOM = 58 + 10 + 58 + 14
 
 interface PersonPagesProps {
   readonly person: FeedPerson
+  /** Only for someone they have a chat with. */
+  readonly name?: string | undefined
   readonly ownTastes: ReadonlyArray<Taste>
   readonly width: number
   readonly height: number
   /** The phone's own bar above. */
   readonly inset: number
-  readonly liked: boolean
+  readonly liked?: boolean
   /** On the screen, with nothing over them. */
   readonly active: boolean
-  /** Moves the feed to the people above and below. */
-  readonly people: Swipes
+  /** Moves the feed to the people above and below, where there are any. */
+  readonly people?: Swipes
   /** Where they are among them. */
   readonly slot: number
   readonly sideways: SharedValue<Sideways>
-  readonly onLike: (person: FeedPerson) => void
-  readonly onDiamond: (person: FeedPerson) => void
-  readonly onFilters: () => void
+  /** Without these there are no buttons for them, because the two have a chat already. */
+  readonly onLike?: (person: FeedPerson) => void
+  readonly onDiamond?: (person: FeedPerson) => void
+  readonly onFilters?: () => void
+  /** For a profile that is a screen of its own. */
+  readonly onBack?: () => void
   /** To block or report them. */
   readonly onSafety: (person: FeedPerson) => void
   /** Lies on the first page only, so that it hides nothing about the person. */
@@ -56,11 +61,12 @@ interface PersonPagesProps {
  */
 export const PersonPages = memo(function PersonPages({
   person,
+  name,
   ownTastes,
   width,
   height,
   inset,
-  liked,
+  liked = false,
   active,
   people,
   slot,
@@ -68,6 +74,7 @@ export const PersonPages = memo(function PersonPages({
   onLike,
   onDiamond,
   onFilters,
+  onBack,
   onSafety,
   note,
 }: PersonPagesProps) {
@@ -108,6 +115,7 @@ export const PersonPages = memo(function PersonPages({
 
   const top = inset + 8
   const about = [
+    ...(name === undefined ? [] : [name]),
     String(age),
     ...(person.distance === null ? [] : [texts.feed.away(person.distance)]),
     ...(online ? [texts.feed.online] : []),
@@ -117,6 +125,8 @@ export const PersonPages = memo(function PersonPages({
     photo.state === "blurred" && !seen.includes(photo.id)
   const press = (photo: Pick<Photo, "id" | "state"> | undefined) =>
     photo && isHidden(photo) ? setSeen([...seen, photo.id]) : next()
+
+  const paddingRight = onLike ? BUTTONS_ROOM : 0
 
   const words = (
     <>
@@ -139,7 +149,7 @@ export const PersonPages = memo(function PersonPages({
           {details.line}
         </Text>
       )}
-      <View style={{ minHeight: 58, justifyContent: "center", paddingRight: BUTTONS_ROOM }}>
+      <View style={{ minHeight: 58, justifyContent: "center", paddingRight }}>
         <Text look="label" style={{ fontSize: 15 }}>
           {about}
         </Text>
@@ -153,7 +163,7 @@ export const PersonPages = memo(function PersonPages({
   )
 
   const inShort = (
-    <View style={{ minHeight: 58, justifyContent: "center", paddingRight: BUTTONS_ROOM }}>
+    <View style={{ minHeight: 58, justifyContent: "center", paddingRight }}>
       <Text look="label" style={{ fontSize: 15 }}>
         {about}
       </Text>
@@ -267,12 +277,16 @@ export const PersonPages = memo(function PersonPages({
           // Screen readers take the swipes for themselves.
           accessibilityActions={[
             { name: "nextPage", label: texts.feed.nextPage },
-            { name: "nextPerson", label: texts.feed.nextPerson },
-            { name: "personBefore", label: texts.feed.personBefore },
+            ...(people
+              ? [
+                  { name: "nextPerson", label: texts.feed.nextPerson },
+                  { name: "personBefore", label: texts.feed.personBefore },
+                ]
+              : []),
           ]}
           onAccessibilityAction={({ nativeEvent: { actionName } }) => {
             if (actionName === "nextPage") next()
-            else scheduleOnUI(people.step, actionName === "nextPerson" ? 1 : -1)
+            else if (people) scheduleOnUI(people.step, actionName === "nextPerson" ? 1 : -1)
           }}
           style={{
             position: "absolute",
@@ -298,7 +312,8 @@ export const PersonPages = memo(function PersonPages({
             />
           ))}
         </View>
-        <FilterButton label={texts.filters.open} onPress={onFilters} />
+        {onFilters && <FilterButton label={texts.filters.open} onPress={onFilters} />}
+        {onBack && <BackButton label={texts.common.back} onPress={onBack} />}
         {page === count - 1 && (
           <View style={{ marginRight: -10 }}>
             <DotsButton label={texts.safety.more} onPress={() => onSafety(person)} />
@@ -316,14 +331,16 @@ export const PersonPages = memo(function PersonPages({
           pointerEvents: "box-none",
         }}
       >
-        <RoundButton
-          label={texts.diamonds.open}
-          color={colors.label}
-          onPress={() => onDiamond(person)}
-        >
-          <Diamond />
-        </RoundButton>
-        <LikeButton liked={liked} onPress={() => onLike(person)} />
+        {onDiamond && (
+          <RoundButton
+            label={texts.diamonds.open}
+            color={colors.label}
+            onPress={() => onDiamond(person)}
+          >
+            <Diamond />
+          </RoundButton>
+        )}
+        {onLike && <LikeButton liked={liked} onPress={() => onLike(person)} />}
       </View>
     </View>
   )

@@ -18,7 +18,7 @@ import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
-import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
+import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
@@ -127,6 +127,14 @@ class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
 ).middleware(Authentication) {}
 
+class PersonRpcs extends RpcGroup.make(
+  /**
+   * The profile of someone they have an open chat with. Null without one, and while the
+   * other person is hidden from everyone, for example without the consent.
+   */
+  Rpc.make("GetPerson", { payload: { id: UserId }, success: Schema.NullOr(FeedPerson) }),
+).middleware(CheckedAuthentication) {}
+
 /** Calls about others, and about who sees whom. */
 class FeedRpcs extends RpcGroup.make(
   Rpc.make("GetFeed", { success: Feed }),
@@ -176,6 +184,7 @@ class SafetyRpcs extends RpcGroup.make(
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
   .merge(ChatRpcs)
+  .merge(PersonRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
   .merge(DiamondRpcs)
