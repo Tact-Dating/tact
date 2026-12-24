@@ -1,29 +1,59 @@
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton } from "../ui/Button.tsx"
-import { Screen } from "../ui/Screen.tsx"
+import { Breathing, TextBar } from "../ui/Loading.tsx"
+import { type Progress, Screen } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { WhileLoading } from "../ui/WhileLoading.tsx"
+import type { Loaded } from "../useLoaded.ts"
+import { PhotoGrid } from "./PhotoGrid.tsx"
 
-/** Instead of the own profile, while it loads or when it can't. */
+const nothing = () => {}
+
+/** Instead of a part of the own profile, while it loads or when it can't. */
 export function NotLoaded({
-  failed,
+  loaded,
+  photos,
+  progress,
   onBack,
-  onAgain,
 }: {
-  failed: boolean
+  loaded: Loaded<unknown>
+  /** It will be the screen with the photos. */
+  photos: boolean
+  progress?: Progress
   onBack?: () => void
-  onAgain: () => void
 }) {
   const texts = useTexts()
   return (
-    <Screen onBack={onBack}>
-      {failed && (
-        <View style={{ alignItems: "flex-start" }}>
-          <Text color={colors.quiet}>{texts.common.unreachable}</Text>
-          <LinkButton label={texts.common.tryAgain} onPress={onAgain} style={{ marginLeft: -8 }} />
-        </View>
-      )}
+    <Screen progress={progress} onBack={onBack}>
+      <View>
+        {photos && (
+          <Text look="title" accessibilityRole="header" style={{ marginBottom: 24 }}>
+            {texts.photos.title}
+          </Text>
+        )}
+        <WhileLoading loaded={loaded}>
+          {photos ? (
+            <PhotoGrid
+              ids={NO_IDS}
+              photo={() => null}
+              empty={(at) => <Breathing after={at * 120} style={{ flex: 1, ...PLACE }} />}
+              onOrder={nothing}
+            />
+          ) : (
+            <View style={{ gap: 14 }}>
+              <TextBar width="80%" height={28} style={{ marginTop: 6, marginBottom: 18 }} />
+              {[0, 1, 2].map((at) => (
+                <Breathing key={at} after={at * 150} style={{ height: 64, ...PLACE }} />
+              ))}
+            </View>
+          )}
+        </WhileLoading>
+      </View>
     </Screen>
   )
 }
+
+const NO_IDS = [] as const
+
+const PLACE = { borderRadius: 18, backgroundColor: colors.field }

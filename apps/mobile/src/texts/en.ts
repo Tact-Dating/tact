@@ -26,6 +26,23 @@ export const en = {
     tryAgain: "Try again",
     unreachable: "Can't reach Tact right now.",
   },
+  /** What a button says while it does it, and what else people read while they wait. */
+  loading: {
+    /** Only for screen readers. */
+    now: "Loading",
+    slow: "Your connection is slow",
+    slowText: "We keep trying. You don't have to do anything.",
+    code: "Checking the code",
+    sendCode: "Sending the code",
+    signIn: "Signing you in",
+    saving: "Saving",
+    sending: "Sending",
+    cutting: "Cutting your video",
+    video: "Saving your video",
+    moment: "One moment",
+    /** Under someone's own words, in a chat where nobody has written yet. */
+    profileOf: (name: string) => `From ${name}'s profile`,
+  },
   /** Other languages end these with a dot, so never put one at the end of a sentence there. */
   time: {
     minutes: (n: number) => `${n} min`,

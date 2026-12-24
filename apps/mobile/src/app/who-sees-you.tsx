@@ -1,47 +1,37 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet } from "@effect/atom-react"
 import { SeenBy } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
 import type { ReactNode } from "react"
-import { Image, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { useAhead } from "../ahead.ts"
 import { profileAtom, SEEN_BY_KEY, seenByAhead, seenByAtom, TactApi } from "../api.ts"
-import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton } from "../ui/Button.tsx"
+import { PhotoView } from "../ui/PhotoView.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { WhileLoading } from "../ui/WhileLoading.tsx"
+import { useLoaded } from "../useLoaded.ts"
 
 export default function WhoSeesYou() {
   const texts = useTexts()
-  const result = useAtomValue(seenByAtom)
-  const refresh = useAtomRefresh(seenByAtom)
-  const profile = useAtomValue(profileAtom)
+  const seen = useLoaded(seenByAtom)
+  const { value: profile } = useLoaded(profileAtom)
   const save = useAtomSet(TactApi.mutation("SetSeenBy"), { mode: "promiseExit" })
   const change = useAhead(seenByAhead)
-  const main = AsyncResult.isSuccess(profile) ? profile.value.photos[0] : undefined
+  const main = profile?.photos[0]
 
   const pictures: Record<SeenBy, ReactNode> = {
-    everyone: main ? (
-      <Image
-        accessible={false}
-        source={{ uri: `${SERVER_URL}${main.path}` }}
-        resizeMode="cover"
-        style={{ width: 72, height: 92 }}
-      />
-    ) : (
-      <PortraitLines width={62} />
-    ),
+    everyone: main ? <PhotoView photo={main} /> : <PortraitLines width={62} />,
     withoutPhotos: <PortraitLines width={62} />,
     nobody: null,
   }
   return (
     <SettingsScreen title={texts.seenBy.title}>
-      {AsyncResult.isSuccess(result) ? (
+      {!seen.failed && (
         <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 10 }}>
           {SeenBy.literals.map((seenBy) => {
-            const picked = result.value === seenBy
+            const picked = seen.value === seenBy
             const { title, text } = texts.seenBy.options[seenBy]
             return (
               <Pressable
@@ -49,6 +39,7 @@ export default function WhoSeesYou() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: picked }}
                 aria-checked={picked}
+                disabled={seen.value === undefined}
                 onPress={() => {
                   if (picked) return
                   change(
@@ -94,18 +85,8 @@ export default function WhoSeesYou() {
             )
           })}
         </View>
-      ) : (
-        AsyncResult.isFailure(result) && (
-          <View style={{ alignItems: "flex-start" }}>
-            <Text color={colors.quiet}>{texts.common.unreachable}</Text>
-            <LinkButton
-              label={texts.common.tryAgain}
-              onPress={refresh}
-              style={{ marginLeft: -8 }}
-            />
-          </View>
-        )
       )}
+      {seen.value === undefined && <WhileLoading loaded={seen} />}
     </SettingsScreen>
   )
 }

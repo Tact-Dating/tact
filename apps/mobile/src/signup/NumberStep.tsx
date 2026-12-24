@@ -53,7 +53,12 @@ export function NumberStep({
         />
         <Problem text={number === "foreign" ? texts.number.onlyPolish : problem} />
       </View>
-      <MainButton label={texts.number.send} disabled={!isNumber || waiting} onPress={send} />
+      <MainButton
+        label={texts.number.send}
+        disabled={!isNumber}
+        waiting={waiting && texts.loading.sendCode}
+        onPress={send}
+      />
     </Screen>
   )
 }

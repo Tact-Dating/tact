@@ -4,6 +4,9 @@ const segment = (marker: number, content: ReadonlyArray<number>) => {
 }
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0))
 
+/** What phones make of one of our test pictures. */
+export const TEST_BLUR = "HMgVBQCId4+HeIdoiIiHd3eLgMf3"
+
 export const SECRET_PLACE = "52.2297N 21.0122E"
 
 /**

@@ -54,6 +54,8 @@ export const colors = {
   /** An outlined button. A photo behind it shows through a little. */
   outlined: "rgba(38,36,37,0.72)",
   shade: "rgba(5,5,6,0.72)",
+  /** Where words will stand on a photo or a large area of color. */
+  barOnPhoto: "rgba(255,248,238,0.13)",
   /** Behind a few words that stand on a photo. */
   label: "rgba(28,24,24,0.86)",
 } as const

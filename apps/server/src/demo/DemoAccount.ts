@@ -28,7 +28,7 @@ import {
   REVIEWER,
   squareFor,
 } from "./demoPeople.ts"
-import { demoPictures } from "./demoPictures.ts"
+import { demoBlurs, demoPictures } from "./demoPictures.ts"
 
 /** Everyone, so that no filter in the app leaves the feed empty by surprise. */
 const EVERYONE: ProfileDetails["wantsToMeet"] = ["woman", "man", "non-binary"]
@@ -84,8 +84,8 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
       const from = idOf[who]
       if (typeof said === "string") return [[from, { _tag: "Send", id, text: said }]]
       if ("photo" in said) {
-        const { jpeg, width, height } = demoPhotos[said.photo]
-        const photo = { id, jpeg: bytesOf(jpeg), width, height, state: "shown" } as const
+        const { jpeg, width, height, blur } = demoPhotos[said.photo]
+        const photo = { id, jpeg: bytesOf(jpeg), width, height, blur, state: "shown" } as const
         return [[from, { _tag: "Photo", photo }]]
       }
       const { mp4, words, seconds, bars } = demoVoices[said.voice]
@@ -95,6 +95,7 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
         state: "shown",
         seconds,
         bars,
+        blur: null,
         bytes: bytesOf(mp4),
       } as const
       return [
@@ -178,9 +179,15 @@ export class DemoAccount extends Context.Service<
         if (added.length === 0) return
         // Hidden until the picture is really there.
         yield* sql`
-          INSERT INTO photos (id, user_id, place, state, added_at)
-          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}
-          FROM ${eachOf(added.map(({ id, person }) => ({ id, user_id: person.id })))}`
+          INSERT INTO photos (id, user_id, place, state, added_at, blur)
+          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}, value->>'blur'
+          FROM ${eachOf(
+            added.map(({ id, person }) => ({
+              id,
+              user_id: person.id,
+              blur: demoBlurs[person.picture],
+            })),
+          )}`
         yield* Effect.forEach(
           added,
           ({ id, person }) => {

@@ -63,7 +63,8 @@ export function AppealForm({
         <Problem text={problem} />
         <MainButton
           label={texts.appeal.send}
-          disabled={reason === null || waiting}
+          disabled={reason === null}
+          waiting={waiting && texts.loading.sending}
           onPress={() => reason !== null && void send(reason)}
         />
         <LinkButton

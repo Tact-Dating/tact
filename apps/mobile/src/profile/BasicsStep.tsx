@@ -49,7 +49,8 @@ export function BasicsStep({ profile, progress, onBack, onDone }: StepProps) {
       title={texts.basics.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting}
+      disabled={false}
+      waiting={waiting}
       action={progress && texts.basics.done}
       problem={problem}
       onAction={() => ask(() => onDone({ languages, drinking, height, showsSign }))}

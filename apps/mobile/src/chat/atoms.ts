@@ -1,4 +1,4 @@
-import { type ChatId, MAX_CLIP_WORDS } from "@tact/api"
+import { type ChatId, MAX_CLIP_WORDS, type MessageId } from "@tact/api"
 import { Effect, type SubscriptionRef } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
@@ -14,6 +14,9 @@ import { connectChat } from "./liveChat.ts"
 import { sendChatFile } from "./sendChatFile.ts"
 import { emptyThread } from "./thread.ts"
 
+/** How much of a file in a chat is sent, from 0 to 1. */
+export const sentAtom = Atom.family((_: MessageId) => Atom.make(0))
+
 /** The connection to one chat. It lives for as long as a screen uses it. */
 export const liveChatAtom = Atom.family((chatId: ChatId) =>
   Atom.make((get) => {
@@ -24,7 +27,8 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       token,
       newId: Crypto.randomUUID,
       isVisible: () => AppState.currentState === "active",
-      uploadFile: (id, file) => sendChatFile(chatId, id, file, token),
+      uploadFile: (id, file) =>
+        sendChatFile(chatId, id, file, token, (sent) => get.set(sentAtom(id), sent)),
       wordsIn: async ({ uri }) => {
         const said = textOf((await writeDown(uri, languageNow())) ?? []).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said

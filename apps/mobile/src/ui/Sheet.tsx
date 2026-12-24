@@ -21,6 +21,7 @@ import {
   useWindowDimensions,
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
 import { LinkButton, MainButton } from "./Button.tsx"
 import { Problem, Text } from "./Text.tsx"
@@ -192,6 +193,7 @@ export function Sheet({
   /** The action can't be undone, so staying is the main button. */
   danger?: boolean
 }) {
+  const texts = useTexts()
   return (
     <BottomSheet close={keep} onClose={onClose}>
       <Text look="title" accessibilityRole="header">
@@ -206,7 +208,7 @@ export function Sheet({
           <MainButton label={keep} disabled={waiting} onPress={onClose} />
           <LinkButton
             danger
-            label={action}
+            label={waiting ? texts.loading.moment : action}
             disabled={waiting}
             onPress={onAction}
             style={{ alignSelf: "center" }}
@@ -214,7 +216,7 @@ export function Sheet({
         </>
       ) : (
         <>
-          <MainButton label={action} disabled={waiting} onPress={onAction} />
+          <MainButton label={action} waiting={waiting && texts.loading.moment} onPress={onAction} />
           <LinkButton label={keep} onPress={onClose} style={{ alignSelf: "center" }} />
         </>
       )}

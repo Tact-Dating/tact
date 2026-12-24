@@ -19,7 +19,8 @@ export function HereForStep({ profile: { details }, progress, onBack, onDone }: 
       title={texts.hereFor.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting || hereFor === null}
+      disabled={hereFor === null}
+      waiting={waiting}
       problem={problem}
       onAction={() => ask(() => onDone({ hereFor }))}
     >

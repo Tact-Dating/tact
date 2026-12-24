@@ -32,6 +32,7 @@ const summary = (n: number, endsAt: number | null = 24 * HOUR) => ({
   id: idOf(n),
   peer: { id: UserId.make(`eu_a0000000-0000-4000-8000-00000000000${n}`), name: `Person ${n}` },
   photo: null,
+  about: null,
   endsAt,
 })
 const inboxWith = (...chats: Array<ChatNews>) => receive(emptyInbox, { _tag: "Inbox", chats })
