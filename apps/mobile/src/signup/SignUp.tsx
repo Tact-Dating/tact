@@ -10,6 +10,7 @@ import { sessionAtom } from "../session.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { ScreenCorner } from "../ui/Screen.tsx"
+import { Slides } from "../ui/Slides.tsx"
 import { useBack } from "../useBack.ts"
 import { Born } from "./Born.tsx"
 import { CodeStep } from "./CodeStep.tsx"
@@ -21,6 +22,10 @@ import { isTurnedAway, turnAway } from "./turnedAway.ts"
 import { Welcome } from "./Welcome.tsx"
 import { Who } from "./Who.tsx"
 import { Young } from "./Young.tsx"
+
+const PARTS = ["before", "after", "young"] as const
+const BEFORE = ["welcome", "born", "signIn", "number", "code"] as const
+const AFTER = ["birthDate", "face", "name", "who"] as const
 
 type Step =
   | { readonly at: "welcome" | "born" | "signIn" | "number" }
@@ -42,26 +47,30 @@ export function SignUp() {
     setTooYoung(true)
   }, [setSession])
 
-  if (tooYoung) return <Young />
-  if (session === null) {
-    return (
-      <BeforeSignIn
-        birthDate={birthDate}
-        onBirthDate={(date) => {
-          // Someone too young never gets as far as the server, and neither does the date.
-          if (ageOn(localDay(), date) < ADULT_AGE) refuse()
-          else setBirthDate(date)
-        }}
-      />
-    )
-  }
   return (
-    <AfterSignIn
-      me={session.me}
-      birthDate={birthDate}
-      onTooYoung={refuse}
-      onDeleted={() => setBirthDate(null)}
-    />
+    <Slides order={PARTS} at={tooYoung ? "young" : session === null ? "before" : "after"}>
+      {tooYoung ? (
+        <Young />
+      ) : session === null ? (
+        <BeforeSignIn
+          birthDate={birthDate}
+          onBirthDate={(date) => {
+            // Someone too young never gets as far as the server, and neither does the date.
+            const adult = ageOn(localDay(), date) >= ADULT_AGE
+            if (adult) setBirthDate(date)
+            else refuse()
+            return adult
+          }}
+        />
+      ) : (
+        <AfterSignIn
+          me={session.me}
+          birthDate={birthDate}
+          onTooYoung={refuse}
+          onDeleted={() => setBirthDate(null)}
+        />
+      )}
+    </Slides>
   )
 }
 
@@ -70,7 +79,8 @@ function BeforeSignIn({
   onBirthDate,
 }: {
   birthDate: string | null
-  onBirthDate: (date: string) => void
+  /** Says whether they are old enough to go on. */
+  onBirthDate: (date: string) => boolean
 }) {
   const texts = useTexts()
   const language = useLanguage()
@@ -97,51 +107,57 @@ function BeforeSignIn({
   useBack(goBack)
   const back = goBack ?? (() => undefined)
 
-  switch (step.at) {
-    case "welcome":
-      return (
-        <Welcome
-          onStart={() => setStep({ at: "born" })}
-          onKnown={() => setStep({ at: "signIn" })}
-        />
-      )
-    case "born":
-      return (
-        <Born
-          known={birthDate}
-          onBack={back}
-          onDone={async (date) => {
-            onBirthDate(date)
-            setStep({ at: "signIn" })
-            return null
-          }}
-        />
-      )
-    case "signIn":
-      return <SignIn onBack={back} onProof={enter} onPhone={() => setStep({ at: "number" })} />
-    case "number":
-      return (
-        <NumberStep
-          on="dark"
-          onBack={back}
-          onDone={async (phone) => {
-            const problem = await send(phone)
-            if (problem === null) setStep({ at: "code", phone })
-            return problem
-          }}
-        />
-      )
-    case "code":
-      return (
-        <CodeStep
-          on="dark"
-          to={step.phone}
-          onBack={back}
-          onAgain={() => send(step.phone)}
-          onDone={(code) => enter({ _tag: "Phone", phone: step.phone, code })}
-        />
-      )
+  const screen = () => {
+    switch (step.at) {
+      case "welcome":
+        return (
+          <Welcome
+            onStart={() => setStep({ at: "born" })}
+            onKnown={() => setStep({ at: "signIn" })}
+          />
+        )
+      case "born":
+        return (
+          <Born
+            known={birthDate}
+            onBack={back}
+            onDone={async (date) => {
+              if (onBirthDate(date)) setStep({ at: "signIn" })
+              return null
+            }}
+          />
+        )
+      case "signIn":
+        return <SignIn onBack={back} onProof={enter} onPhone={() => setStep({ at: "number" })} />
+      case "number":
+        return (
+          <NumberStep
+            on="dark"
+            onBack={back}
+            onDone={async (phone) => {
+              const problem = await send(phone)
+              if (problem === null) setStep({ at: "code", phone })
+              return problem
+            }}
+          />
+        )
+      case "code":
+        return (
+          <CodeStep
+            on="dark"
+            to={step.phone}
+            onBack={back}
+            onAgain={() => send(step.phone)}
+            onDone={(code) => enter({ _tag: "Phone", phone: step.phone, code })}
+          />
+        )
+    }
   }
+  return (
+    <Slides order={BEFORE} at={step.at}>
+      {screen()}
+    </Slides>
+  )
 }
 
 /** The steps, with a way to delete the account for someone who stops halfway. */
@@ -206,35 +222,48 @@ function Steps({
   const onName = me.next === "name" || renaming
   useBack(me.next === "birthDate" ? leave : onName ? undefined : () => setRenaming(true))
 
-  if (me.next === "birthDate") {
-    return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
-  }
-  if (checksFace) {
-    return <FaceCheck standing={me.faceCheck} onLater={() => setPostponed(true)} onDone={update} />
-  }
-  if (onName) {
+  const at = me.next === "birthDate" ? "birthDate" : checksFace ? "face" : onName ? "name" : "who"
+  const screen = () => {
+    if (at === "birthDate") {
+      return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
+    }
+    if (at === "face") {
+      return (
+        <FaceCheck standing={me.faceCheck} onLater={() => setPostponed(true)} onDone={update} />
+      )
+    }
+    if (at === "name") {
+      return (
+        <NameStep
+          known={me.name}
+          onDone={async (name) => {
+            const exit = await saveName({ payload: { name } })
+            if (exit._tag === "Success") {
+              update(exit.value)
+              setRenaming(false)
+            }
+            return problemOf(exit, texts)
+          }}
+        />
+      )
+    }
     return (
-      <NameStep
-        known={me.name}
-        onDone={async (name) => {
-          const exit = await saveName({ payload: { name } })
-          if (exit._tag === "Success") {
-            update(exit.value)
-            setRenaming(false)
-          }
+      <Who
+        onBack={() => setRenaming(true)}
+        onDone={async (matching) => {
+          const exit = await saveMatching({ payload: { matching } })
+          if (exit._tag === "Success") update(exit.value)
           return problemOf(exit, texts)
         }}
       />
     )
   }
+  // A date chosen before signing in is only being sent, while this part still moves
+  // in. So it gives way to the face check without a movement of its own.
+  const sendsDate = at === "birthDate" && birthDate !== null
   return (
-    <Who
-      onBack={() => setRenaming(true)}
-      onDone={async (matching) => {
-        const exit = await saveMatching({ payload: { matching } })
-        if (exit._tag === "Success") update(exit.value)
-        return problemOf(exit, texts)
-      }}
-    />
+    <Slides order={AFTER} at={sendsDate ? "face" : at}>
+      {screen()}
+    </Slides>
   )
 }

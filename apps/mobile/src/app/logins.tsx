@@ -29,6 +29,7 @@ import { LoginIcon } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
+import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
@@ -40,6 +41,8 @@ type Step =
   | { readonly at: "ask" | "ownCode" | "newProvider" | "newNumber"; readonly change: Change }
   | { readonly at: "newCode"; readonly change: Change; readonly phone: PhoneNumber }
   | { readonly at: "taken"; readonly change: Change }
+
+const ORDER = ["list", "ownCode", "newNumber", "newCode", "taken"] as const
 
 const LIST: Step = { at: "list" }
 
@@ -96,74 +99,89 @@ export default function Logins() {
 
   useBack(step.at === "list" ? undefined : stop)
 
-  if (step.at === "ownCode") {
-    const own = logins.find((login) => login.kind === "phone")
+  const screen = () => {
+    if (step.at === "ownCode") {
+      const own = logins.find((login) => login.kind === "phone")
+      return (
+        <CodeStep
+          key="own"
+          on="light"
+          to={own?.label ?? texts.logins.yourPhone}
+          onBack={stop}
+          onAgain={async () => problemOf(await sendOwnCode({ payload: { language } }), texts)}
+          onDone={(code) => confirmed(step.change, { _tag: "OwnPhone", code })}
+        />
+      )
+    }
+    if (step.at === "newNumber") {
+      return (
+        <NumberStep
+          on="light"
+          title={texts.number.newTitle}
+          onBack={stop}
+          onDone={async (phone) => {
+            const exit = await sendCode({ payload: { phone, language } })
+            if (exit._tag === "Success") setStep({ at: "newCode", change: step.change, phone })
+            return problemOf(exit, texts)
+          }}
+        />
+      )
+    }
+    if (step.at === "newCode") {
+      const { change, phone } = step
+      return (
+        <CodeStep
+          key="new"
+          on="light"
+          to={phone}
+          onBack={() => setStep({ at: "newNumber", change })}
+          onAgain={async () => problemOf(await sendCode({ payload: { phone, language } }), texts)}
+          onDone={(code) => add(change, { _tag: "Phone", phone, code })}
+        />
+      )
+    }
+    if (step.at === "taken") {
+      return (
+        <Taken onOther={() => setStep({ at: "newNumber", change: step.change })} onLeave={stop} />
+      )
+    }
+
     return (
-      <CodeStep
-        key="own"
-        on="light"
-        to={own?.label ?? texts.logins.yourPhone}
-        onBack={stop}
-        onAgain={async () => problemOf(await sendOwnCode({ payload: { language } }), texts)}
-        onDone={(code) => confirmed(step.change, { _tag: "OwnPhone", code })}
-      />
-    )
-  }
-  if (step.at === "newNumber") {
-    return (
-      <NumberStep
-        on="light"
-        title={texts.number.newTitle}
-        onBack={stop}
-        onDone={async (phone) => {
-          const exit = await sendCode({ payload: { phone, language } })
-          if (exit._tag === "Success") setStep({ at: "newCode", change: step.change, phone })
-          return problemOf(exit, texts)
-        }}
-      />
-    )
-  }
-  if (step.at === "newCode") {
-    const { change, phone } = step
-    return (
-      <CodeStep
-        key="new"
-        on="light"
-        to={phone}
-        onBack={() => setStep({ at: "newNumber", change })}
-        onAgain={async () => problemOf(await sendCode({ payload: { phone, language } }), texts)}
-        onDone={(code) => add(change, { _tag: "Phone", phone, code })}
-      />
-    )
-  }
-  if (step.at === "taken") {
-    return (
-      <Taken onOther={() => setStep({ at: "newNumber", change: step.change })} onLeave={stop} />
+      <SettingsScreen title={texts.logins.title} footer={done !== null && <Done text={done} />}>
+        {AsyncResult.isFailure(result) && logins.length === 0 ? (
+          <View style={{ alignItems: "flex-start" }}>
+            <Text color={colors.soft}>{texts.common.unreachable}</Text>
+            <LinkButton
+              label={texts.common.tryAgain}
+              onPress={refresh}
+              style={{ marginLeft: -8 }}
+            />
+          </View>
+        ) : (
+          logins.length > 0 && (
+            <>
+              {LoginKind.literals.map((kind) => (
+                <LoginRow key={kind} kind={kind} logins={logins} onChange={start} />
+              ))}
+              <Text color={colors.soft} style={{ marginTop: 18 }}>
+                {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
+              </Text>
+            </>
+          )
+        )}
+      </SettingsScreen>
     )
   }
 
   const change = step.at === "list" ? null : step.change
   const confirming = change && confirmingLogin(logins, change)
+  // These two are sheets over the list.
+  const at = step.at === "ask" || step.at === "newProvider" ? "list" : step.at
   return (
-    <SettingsScreen title={texts.logins.title} footer={done !== null && <Done text={done} />}>
-      {AsyncResult.isFailure(result) && logins.length === 0 ? (
-        <View style={{ alignItems: "flex-start" }}>
-          <Text color={colors.soft}>{texts.common.unreachable}</Text>
-          <LinkButton label={texts.common.tryAgain} onPress={refresh} style={{ marginLeft: -8 }} />
-        </View>
-      ) : (
-        logins.length > 0 && (
-          <>
-            {LoginKind.literals.map((kind) => (
-              <LoginRow key={kind} kind={kind} logins={logins} onChange={start} />
-            ))}
-            <Text color={colors.soft} style={{ marginTop: 18 }}>
-              {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
-            </Text>
-          </>
-        )
-      )}
-
+    <>
+      <Slides order={ORDER} at={at}>
+        {screen()}
+      </Slides>
       {step.at === "ask" && change && confirming && (
         <Sheet
           title={questionFor(change, texts)}
@@ -204,7 +222,7 @@ export default function Logins() {
           }
         />
       )}
-    </SettingsScreen>
+    </>
   )
 }
 
