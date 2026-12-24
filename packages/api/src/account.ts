@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { FaceCheck } from "./faceCheck.ts"
 import { UserId } from "./ids.ts"
+import { Language } from "./language.ts"
 import { nameProblem } from "./name.ts"
 import { PhoneCode, PhoneNumber } from "./phone.ts"
 
@@ -37,8 +38,8 @@ export type OwnProof = typeof OwnProof.Type
 
 export const Login = Schema.Struct({
   kind: LoginKind,
-  /** Partly hidden, like "+48 ••• ••• 123". */
-  label: Schema.String,
+  /** Partly hidden, like "+48 ••• ••• 123". Null when the provider hides the email. */
+  label: Schema.NullOr(Schema.String),
 })
 export type Login = typeof Login.Type
 
@@ -50,12 +51,20 @@ export const ProfileName = Schema.String.check(
 )
 
 /**
- * The privacy policy uses these exact words. A change needs a new version, and
- * everyone has to be asked again.
+ * The privacy policy uses these exact words in Polish and English. The other
+ * languages are translations of them. A change needs a new version in all
+ * languages, and everyone has to be asked again.
  */
 export const MATCHING_CONSENT = {
   version: 1,
-  text: "I agree that Tact uses my sex, who I want to meet, and anything sensitive I choose to share in my profile and chats. Tact uses it to match me with people, show them my profile, deliver my messages and keep the app safe. It can reveal my sexual orientation or sex life. I can withdraw this consent in Settings at any time.",
+  text: {
+    pl: "Zgadzam się, aby Tact używał informacji o mojej płci, o tym, kogo chcę poznać, oraz wrażliwych informacji, które z własnej woli podam w profilu i na czacie. Tact używa ich, aby dopasowywać mnie do innych osób, pokazywać im mój profil, dostarczać moje wiadomości i dbać o bezpieczeństwo w aplikacji. Mogą one ujawniać moją orientację seksualną lub życie seksualne. Mogę wycofać tę zgodę w ustawieniach w każdej chwili.",
+    en: "I agree that Tact uses my sex, who I want to meet, and anything sensitive I choose to share in my profile and chats. Tact uses it to match me with people, show them my profile, deliver my messages and keep the app safe. It can reveal my sexual orientation or sex life. I can withdraw this consent in Settings at any time.",
+    uk: "Я даю згоду на те, щоб Tact використовував відомості про мою стать, про те, з ким я хочу познайомитися, і будь-які чутливі відомості, якими я вирішу поділитися у профілі та чатах. Tact використовує їх, щоб підбирати мені людей, показувати їм мій профіль, доставляти мої повідомлення та дбати про безпеку застосунку. Вони можуть розкривати мою сексуальну орієнтацію або статеве життя. Я можу будь-коли відкликати цю згоду в налаштуваннях.",
+    ru: "Я даю согласие на то, чтобы Tact использовал сведения о моём поле, о том, с кем я хочу познакомиться, и любые чувствительные сведения, которыми я решу поделиться в профиле и чатах. Tact использует их, чтобы подбирать мне людей, показывать им мой профиль, доставлять мои сообщения и заботиться о безопасности приложения. Они могут раскрывать мою сексуальную ориентацию или половую жизнь. Я могу в любой момент отозвать это согласие в настройках.",
+    de: "Ich willige ein, dass Tact mein Geschlecht, wen ich kennenlernen möchte und alle sensiblen Angaben verwendet, die ich freiwillig in meinem Profil und in Chats teile. Tact verwendet sie, um mich mit Menschen zusammenzubringen, ihnen mein Profil zu zeigen, meine Nachrichten zuzustellen und die App sicher zu halten. Sie können meine sexuelle Orientierung oder mein Sexualleben offenbaren. Ich kann diese Einwilligung jederzeit in den Einstellungen widerrufen.",
+    es: "Acepto que Tact use mi sexo, a quién quiero conocer y cualquier dato sensible que yo decida compartir en mi perfil y en los chats. Tact los usa para ponerme en contacto con otras personas, mostrarles mi perfil, entregar mis mensajes y mantener segura la app. Pueden revelar mi orientación sexual o mi vida sexual. Puedo retirar este consentimiento en Ajustes en cualquier momento.",
+  },
 } as const
 
 /** The version of the terms and the privacy policy that people accept. */
@@ -67,7 +76,8 @@ export const Matching = Schema.Struct({
     Schema.isMinLength(1),
     Schema.makeFilter((all: ReadonlyArray<Sex>) => new Set(all).size === all.length || "Repeated"),
   ),
-  consent: Schema.Literal(MATCHING_CONSENT.version),
+  /** The language shows which of the words they saw. */
+  consent: Schema.Struct({ version: Schema.Literal(MATCHING_CONSENT.version), language: Language }),
 })
 export type Matching = typeof Matching.Type
 

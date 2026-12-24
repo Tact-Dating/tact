@@ -1,26 +1,13 @@
-import { MATCHING_CONSENT, type Matching, type Sex } from "@tact/api"
+import { MATCHING_CONSENT, type Matching, Sex } from "@tact/api"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
+import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Tick } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, fonts, night } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
-
-const ME: ReadonlyArray<[Sex, string]> = [
-  ["woman", "Woman"],
-  ["man", "Man"],
-  ["non-binary", "Non-binary"],
-]
-const THEM: ReadonlyArray<[Sex, string]> = [
-  ["woman", "Women"],
-  ["man", "Men"],
-  ["non-binary", "Non-binary people"],
-]
-
-// The first sentence stands out. The words themselves are the ones in the privacy policy.
-const [first = "", ...rest] = MATCHING_CONSENT.text.split(/(?<=\.) /)
 
 export function Who({
   onBack,
@@ -29,6 +16,10 @@ export function Who({
   onBack: () => void
   onDone: (matching: Matching) => Promise<string | null>
 }) {
+  const texts = useTexts()
+  const language = useLanguage()
+  // The first sentence stands out. The words themselves are the ones in the privacy policy.
+  const [first = "", ...rest] = MATCHING_CONSENT.text[language].split(/(?<=\.) /)
   const [sex, setSex] = useState<Sex | null>(null)
   const [wantsToMeet, setWantsToMeet] = useState<ReadonlyArray<Sex>>([])
   const [agreed, setAgreed] = useState(false)
@@ -40,16 +31,20 @@ export function Who({
       <View style={{ gap: 28 }}>
         <View style={{ gap: 12 }}>
           <Text look="big" color={night.text} accessibilityRole="header">
-            You, and who you like
+            {texts.who.title}
           </Text>
-          <Text color={night.quiet}>
-            We ask so that you only meet people who would like to meet you too.
-          </Text>
+          <Text color={night.quiet}>{texts.who.text}</Text>
         </View>
-        <Tiles title="I am" options={ME} chosen={sex === null ? [] : [sex]} onPick={setSex} one />
         <Tiles
-          title="I want to meet"
-          options={THEM}
+          title={texts.who.me}
+          options={texts.who.meOptions}
+          chosen={sex === null ? [] : [sex]}
+          onPick={setSex}
+          one
+        />
+        <Tiles
+          title={texts.who.them}
+          options={texts.who.themOptions}
           chosen={wantsToMeet}
           onPick={(picked) =>
             setWantsToMeet((all) =>
@@ -96,16 +91,22 @@ export function Who({
           </Text>
         </Pressable>
         <Text look="small" color={night.quiet}>
-          Your profile shows your sex, but not who you want to meet.
+          {texts.who.shown}
         </Text>
         <Problem dark text={problem} />
         <MainButton
-          label="Continue"
+          label={texts.common.continue}
           on="dark"
           disabled={!ready || waiting}
           onPress={() =>
             sex !== null &&
-            ask(() => onDone({ sex, wantsToMeet, consent: MATCHING_CONSENT.version }))
+            ask(() =>
+              onDone({
+                sex,
+                wantsToMeet,
+                consent: { version: MATCHING_CONSENT.version, language },
+              }),
+            )
           }
         />
       </View>
@@ -121,7 +122,7 @@ function Tiles({
   one = false,
 }: {
   title: string
-  options: ReadonlyArray<[Sex, string]>
+  options: Record<Sex, string>
   chosen: ReadonlyArray<Sex>
   onPick: (picked: Sex) => void
   /** Only one can be chosen. */
@@ -132,8 +133,8 @@ function Tiles({
       <Text look="strong" color={night.text}>
         {title}
       </Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {options.map(([value, label]) => {
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {Sex.literals.map((value) => {
           const on = chosen.includes(value)
           return (
             <Pressable
@@ -143,9 +144,10 @@ function Tiles({
               aria-checked={on}
               onPress={() => onPick(value)}
               style={{
-                flex: 1,
+                flexGrow: 1,
+                minWidth: "28%",
                 minHeight: 52,
-                paddingHorizontal: 8,
+                paddingHorizontal: 14,
                 paddingVertical: 6,
                 borderWidth: 1,
                 borderColor: on ? colors.lilac : night.tileLine,
@@ -164,7 +166,7 @@ function Tiles({
                   textAlign: "center",
                 }}
               >
-                {label}
+                {options[value]}
               </Text>
             </Pressable>
           )

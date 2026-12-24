@@ -1,6 +1,7 @@
-import { AccountError, CODE_LENGTH, type PhoneNumber } from "@tact/api"
+import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import { codeText } from "./codeText.ts"
 import { networkOf } from "./network.ts"
 import { Scrambler } from "./Scrambler.ts"
 import { TextMessages } from "./TextMessages.ts"
@@ -45,6 +46,7 @@ export class PhoneCodes extends Context.Service<
     /** `address` is the internet address asking, if the server knows it. */
     readonly send: (
       phone: PhoneNumber,
+      language: Language,
       address: string | undefined,
     ) => Effect.Effect<void, AccountError>
     /** Succeeds once for each code. */
@@ -88,7 +90,7 @@ export class PhoneCodes extends Context.Service<
       })
 
       const send = Effect.fn("PhoneCodes.send")(
-        function* (number: PhoneNumber, from: string | undefined) {
+        function* (number: PhoneNumber, language: Language, from: string | undefined) {
           const now = yield* Clock.currentTimeMillis
           const phone = yield* scramble("phone", number)
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
@@ -110,7 +112,7 @@ export class PhoneCodes extends Context.Service<
             return yield* failure("tooManyCodes", retryAfter)
           }
           yield* texts
-            .send(number, `Tact code: ${code}. Don't share it with anyone.`)
+            .send(number, codeText[language](code))
             .pipe(
               Effect.catchTag("TextNotSent", ({ why }) =>
                 Effect.logError("A code was not sent", why).pipe(

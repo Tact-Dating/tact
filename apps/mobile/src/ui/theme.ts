@@ -47,6 +47,8 @@ export type Look = keyof typeof looks
 
 export const fonts = {
   title: "Newsreader_400Regular",
+  /** Newsreader has no Cyrillic letters. */
+  cyrillicTitle: "Spectral_400Regular",
   text: "Inter_400Regular",
   strong: "Inter_600SemiBold",
 } as const

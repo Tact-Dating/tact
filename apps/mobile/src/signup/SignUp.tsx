@@ -5,6 +5,7 @@ import { failureOf, problemOf } from "../account/problems.ts"
 import { TactApi } from "../api.ts"
 import { FaceCheck } from "../face/FaceCheck.tsx"
 import { sessionAtom } from "../session.ts"
+import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
 import { Born } from "./Born.tsx"
 import { CodeStep } from "./CodeStep.tsx"
@@ -60,6 +61,8 @@ function BeforeSignIn({
   birthDate: string | null
   onBirthDate: (date: string) => void
 }) {
+  const texts = useTexts()
+  const language = useLanguage()
   const [step, setStep] = useState<Step>({ at: "welcome" })
   const setSession = useAtomSet(sessionAtom)
   const signIn = useAtomSet(TactApi.mutation("SignIn"), { mode: "promiseExit" })
@@ -68,9 +71,10 @@ function BeforeSignIn({
   const enter = async (proof: LoginProof) => {
     const exit = await signIn({ payload: { proof } })
     if (exit._tag === "Success") setSession(exit.value)
-    return problemOf(exit)
+    return problemOf(exit, texts)
   }
-  const send = async (phone: PhoneNumber) => problemOf(await sendCode({ payload: { phone } }))
+  const send = async (phone: PhoneNumber) =>
+    problemOf(await sendCode({ payload: { phone, language } }), texts)
 
   const goBack = {
     welcome: undefined,
@@ -138,6 +142,7 @@ function AfterSignIn({
   birthDate: string | null
   onTooYoung: () => void
 }) {
+  const texts = useTexts()
   const [session, setSession] = useAtom(sessionAtom)
   const [renaming, setRenaming] = useState(false)
   const [postponed, setPostponed] = useState(false)
@@ -158,7 +163,7 @@ function AfterSignIn({
     const failure = failureOf(exit)
     if (failure !== null && failure !== "other" && failure.reason === "tooYoung") onTooYoung()
     if (exit._tag === "Success") update(exit.value)
-    return problemOf(exit)
+    return problemOf(exit, texts)
   }
 
   // It belongs after the date of birth. Later the settings offer it.
@@ -182,7 +187,7 @@ function AfterSignIn({
             update(exit.value)
             setRenaming(false)
           }
-          return problemOf(exit)
+          return problemOf(exit, texts)
         }}
       />
     )
@@ -193,7 +198,7 @@ function AfterSignIn({
       onDone={async (matching) => {
         const exit = await saveMatching({ payload: { matching } })
         if (exit._tag === "Success") update(exit.value)
-        return problemOf(exit)
+        return problemOf(exit, texts)
       }}
     />
   )

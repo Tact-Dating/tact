@@ -1,0 +1,33 @@
+import { useAtomValue } from "@effect/atom-react"
+import { Language } from "@tact/api"
+import { Option, Schema } from "effect"
+import { Atom } from "effect/reactivity"
+import { useLocales } from "expo-localization"
+import { storage } from "../storage.ts"
+import { pickLanguage, type Texts, textsOf } from "./languages.ts"
+
+const KEY = "tact-language"
+const decode = Schema.decodeUnknownOption(Language)
+
+const current = Atom.make<Language | null>(Option.getOrNull(decode(storage.read(KEY)))).pipe(
+  Atom.keepAlive,
+)
+
+/** The language someone picked in the settings. Null follows the phone. */
+export const pickedLanguageAtom = Atom.writable(
+  (get) => get(current),
+  (ctx, language: Language | null) => {
+    if (language === null) storage.remove(KEY)
+    else storage.write(KEY, language)
+    ctx.set(current, language)
+  },
+)
+
+export const useLanguage = (): Language => {
+  const picked = useAtomValue(pickedLanguageAtom)
+  const phone = useLocales().map(({ languageCode }) => languageCode)
+  return picked ?? pickLanguage(phone)
+}
+
+/** Every text of the app in the person's language. */
+export const useTexts = (): Texts => textsOf[useLanguage()]

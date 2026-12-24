@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ADULT_AGE } from "@tact/api"
+import { ADULT_AGE, Language } from "@tact/api"
 import { Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { checkedPersonOf, personOf } from "../src/accounts/Accounts.ts"
+import { codeText } from "../src/accounts/codeText.ts"
 import { networkOf } from "../src/accounts/network.ts"
 import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { dayInCountry } from "../src/country.ts"
@@ -151,16 +152,16 @@ describe("phone codes", () => {
       const { codes, texts } = yield* startAccounts()
       const phone = phoneOf(1)
       for (let n = 1; n <= 5; n++) {
-        yield* codes.send(phone, undefined)
-        const refused = yield* Effect.flip(codes.send(phone, undefined))
+        yield* codes.send(phone, "en", undefined)
+        const refused = yield* Effect.flip(codes.send(phone, "en", undefined))
         if (n < 5) assert.deepInclude(refused, { reason: "tooManyCodes", retryAfter: 60_000 })
         yield* TestClock.adjust("1 minute")
       }
-      const refused = yield* Effect.flip(codes.send(phone, undefined))
+      const refused = yield* Effect.flip(codes.send(phone, "en", undefined))
       const day = Duration.toMillis("1 day")
       assert.deepInclude(refused, { reason: "tooManyCodes", retryAfter: day - 5 * 60_000 })
       assert.strictEqual((yield* Ref.get(texts)).length, 5)
-      yield* codes.send(phoneOf(2), undefined)
+      yield* codes.send(phoneOf(2), "en", undefined)
     }).pipe(Effect.scoped),
   )
 
@@ -169,11 +170,11 @@ describe("phone codes", () => {
       const { codes, texts } = yield* startAccounts()
       const tries = Array.from({ length: 30 }, (_, n) =>
         // One home has many IPv6 addresses.
-        Effect.exit(codes.send(phoneOf(n), `2a02:a310:8000:1::${n + 1}`)),
+        Effect.exit(codes.send(phoneOf(n), "en", `2a02:a310:8000:1::${n + 1}`)),
       )
       yield* Effect.all(tries, { concurrency: "unbounded" })
       assert.strictEqual((yield* Ref.get(texts)).length, 20)
-      yield* codes.send(phoneOf(100), "2a02:a310:8000:2::1")
+      yield* codes.send(phoneOf(100), "en", "2a02:a310:8000:2::1")
     }).pipe(Effect.scoped),
   )
 
@@ -181,11 +182,14 @@ describe("phone codes", () => {
     Effect.gen(function* () {
       const { codes, texts } = yield* startAccounts()
       const { codes: most } = CODE_LIMITS[3]
-      for (let n = 0; n < most; n++) yield* codes.send(phoneOf(n), undefined)
-      assert.strictEqual(yield* reasonOf(codes.send(phoneOf(most), undefined)), "tooManyCodes")
+      for (let n = 0; n < most; n++) yield* codes.send(phoneOf(n), "en", undefined)
+      assert.strictEqual(
+        yield* reasonOf(codes.send(phoneOf(most), "en", undefined)),
+        "tooManyCodes",
+      )
       assert.strictEqual((yield* Ref.get(texts)).length, most)
       yield* TestClock.adjust("1 day")
-      yield* codes.send(phoneOf(most), undefined)
+      yield* codes.send(phoneOf(most), "en", undefined)
     }).pipe(Effect.scoped),
   )
 
@@ -193,9 +197,9 @@ describe("phone codes", () => {
     Effect.gen(function* () {
       const { codes, textsDown } = yield* startAccounts()
       yield* Ref.set(textsDown, true)
-      assert.strictEqual(yield* reasonOf(codes.send(phoneOf(1), undefined)), "unavailable")
+      assert.strictEqual(yield* reasonOf(codes.send(phoneOf(1), "en", undefined)), "unavailable")
       yield* Ref.set(textsDown, false)
-      yield* codes.send(phoneOf(1), undefined)
+      yield* codes.send(phoneOf(1), "en", undefined)
     }).pipe(Effect.scoped),
   )
 })
@@ -215,19 +219,20 @@ describe("sign-up", () => {
       const done = yield* accounts.setMatching(named, {
         sex: "woman",
         wantsToMeet: ["man", "woman"],
-        consent: 1,
+        consent: { version: 1, language: "uk" },
       })
       assert.strictEqual(done.next, null)
       assert.deepStrictEqual(yield* personOf(yield* accounts.verify(token)), {
         id: me.id,
         name: "Paper Lantern",
       })
-      const consents = yield* sql`SELECT about, version, withdrawn_at FROM consents ORDER BY about`
+      const consents =
+        yield* sql`SELECT about, version, language, withdrawn_at FROM consents ORDER BY about`
       assert.deepStrictEqual(
         consents.map((row) => ({ ...row })),
         [
-          { about: "matching", version: 1, withdrawn_at: null },
-          { about: "terms", version: 1, withdrawn_at: null },
+          { about: "matching", version: 1, language: "uk", withdrawn_at: null },
+          { about: "terms", version: 1, language: null, withdrawn_at: null },
         ],
       )
     }).pipe(Effect.scoped),
@@ -273,7 +278,11 @@ describe("the face check", () => {
       const { token, me } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
       yield* accounts.setBirthDate(me, ADULT)
       yield* accounts.setName(me, "Ania")
-      yield* accounts.setMatching(me, { sex: "woman", wantsToMeet: ["man"], consent: 1 })
+      yield* accounts.setMatching(me, {
+        sex: "woman",
+        wantsToMeet: ["man"],
+        consent: { version: 1, language: "pl" },
+      })
       const tryToAct = Effect.flatMap(accounts.verify(token), checkedPersonOf)
 
       // Signed up and able to look around.
@@ -308,4 +317,15 @@ describe("the face check", () => {
       assert.strictEqual(refused._tag, "SignUpUnfinished")
     }).pipe(Effect.scoped),
   )
+})
+
+it("a code's text is in the person's language and costs one price", () => {
+  // Beyond the basic letters, one text holds only 70.
+  const basic = /^[\w .:'-]*$/
+  for (const language of Language.literals) {
+    const text = codeText[language]("123456")
+    assert.include(text, "123456")
+    assert.isAtMost(text.length, basic.test(text) ? 160 : 70, language)
+  }
+  assert.match(codeText.pl("123456"), basic)
 })

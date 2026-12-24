@@ -1,18 +1,16 @@
 import { type PhoneNumber, readPhoneNumber } from "@tact/api"
 import { useState } from "react"
 import { TextInput, View } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { fonts, type Look, looks } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 
-const ONLY_POLISH =
-  "For now we can only text Polish numbers, the ones that start with +48. Google and Apple work from anywhere."
-
 export function NumberStep({
   on,
-  title = "What's your number?",
+  title,
   onBack,
   onDone,
 }: {
@@ -21,6 +19,7 @@ export function NumberStep({
   onBack: () => void
   onDone: (phone: PhoneNumber) => Promise<string | null>
 }) {
+  const texts = useTexts()
   const [typed, setTyped] = useState("+48 ")
   const { waiting, problem, ask, forget } = useAsk()
   const { text, soft, field, line } = looks[on]
@@ -33,16 +32,16 @@ export function NumberStep({
     <Screen on={on} onBack={onBack}>
       <View style={{ gap: 14 }}>
         <Text look="big" color={text} accessibilityRole="header">
-          {title}
+          {title ?? texts.number.title}
         </Text>
         <Text look="lead" color={soft}>
-          We send a code to check it's yours. Nobody in Tact sees your number.
+          {texts.number.text}
         </Text>
         <Text color={text} style={{ marginTop: 10, fontFamily: fonts.strong, fontSize: 15 }}>
-          Phone number
+          {texts.number.label}
         </Text>
         <TextInput
-          accessibilityLabel="Phone number"
+          accessibilityLabel={texts.number.label}
           value={typed}
           onChangeText={(next) => {
             setTyped(next.replace(/[^+\d ]/g, ""))
@@ -65,9 +64,17 @@ export function NumberStep({
             fontSize: 24,
           }}
         />
-        <Problem dark={on === "dark"} text={number === "foreign" ? ONLY_POLISH : problem} />
+        <Problem
+          dark={on === "dark"}
+          text={number === "foreign" ? texts.number.onlyPolish : problem}
+        />
       </View>
-      <MainButton label="Send code" on={on} disabled={!isNumber || waiting} onPress={send} />
+      <MainButton
+        label={texts.number.send}
+        on={on}
+        disabled={!isNumber || waiting}
+        onPress={send}
+      />
     </Screen>
   )
 }

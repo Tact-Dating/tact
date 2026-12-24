@@ -33,7 +33,12 @@
     "web": {
       "output": "single"
     },
-    "plugins": ["expo-router", "expo-font", "./plugins/appleSignIn.js"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-localization", { "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"] }],
+      "./plugins/appleSignIn.js"
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

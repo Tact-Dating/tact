@@ -17,7 +17,7 @@ const startAnia = Effect.gen(function* () {
   )
   const confirmWithPhone = Effect.gen(function* () {
     yield* TestClock.adjust("1 minute")
-    yield* logins.sendOwnCode(ania.userId, undefined)
+    yield* logins.sendOwnCode(ania.userId, "en", undefined)
     yield* logins.confirm(ania, { _tag: "OwnPhone", code: (yield* lastCode) ?? "" })
   })
   yield* confirmWithGoogle

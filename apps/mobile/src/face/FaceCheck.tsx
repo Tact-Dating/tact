@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar"
 import { useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
+import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -11,7 +12,6 @@ import { night } from "../ui/theme.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { Scan } from "./Scan.tsx"
 import { RING, ScanLayout } from "./ScanLayout.tsx"
-import { texts } from "./texts.ts"
 
 type Step =
   | { readonly at: "intro" | "scan" }
@@ -28,6 +28,7 @@ export function FaceCheck({
   onLater: () => void
   onDone: (me: Me) => void
 }) {
+  const texts = useTexts()
   const [step, setStep] = useState<Step>({ at: "intro" })
   const pass = useAtomSet(TactApi.mutation("PassFaceCheck"), { mode: "promiseExit" })
 
@@ -54,14 +55,22 @@ export function FaceCheck({
         <Scan onPassed={save} onBack={goBack} />
       ) : (
         <ScanLayout
-          {...{ saving: texts.saving, notSaved: texts.notSaved, done: texts.done }[step.at]}
+          {...{
+            saving: { title: texts.face.saving, hint: " " },
+            notSaved: texts.face.notSaved,
+            done: texts.face.done,
+          }[step.at]}
           done={RING}
           passed={step.at === "done"}
           footer={
             step.at === "done" ? (
-              <MainButton label={texts.goOn} on="dark" onPress={() => onDone(step.me)} />
+              <MainButton label={texts.common.continue} on="dark" onPress={() => onDone(step.me)} />
             ) : step.at === "notSaved" ? (
-              <MainButton label={texts.again} on="dark" onPress={() => void save(step.result)} />
+              <MainButton
+                label={texts.common.tryAgain}
+                on="dark"
+                onPress={() => void save(step.result)}
+              />
             ) : undefined
           }
         >
@@ -81,24 +90,25 @@ function Intro({
   onStart: () => void
   onLater: () => void
 }) {
+  const texts = useTexts()
   return (
     <Screen on="dark">
       <View style={{ gap: 16 }}>
         <Text look="big" color={night.text} accessibilityRole="header">
-          {again ? texts.againTitle : texts.title}
+          {again ? texts.face.againTitle : texts.face.title}
         </Text>
         <Text look="lead" color={night.soft}>
-          {again ? texts.againWhy : texts.why}
+          {again ? texts.face.againWhy : texts.face.why}
         </Text>
-        <Text color={night.quiet}>{again ? texts.againMore : texts.more}</Text>
+        <Text color={night.quiet}>{again ? texts.face.againMore : texts.face.more}</Text>
         <Text look="small" color={night.quiet}>
-          {texts.privacy}
+          {texts.face.privacy}
         </Text>
       </View>
       <View style={{ gap: 12 }}>
-        <MainButton label={texts.start} on="dark" onPress={onStart} />
+        <MainButton label={texts.face.start} on="dark" onPress={onStart} />
         <LinkButton
-          label={texts.later}
+          label={texts.face.later}
           on="dark"
           onPress={onLater}
           style={{ alignSelf: "center" }}

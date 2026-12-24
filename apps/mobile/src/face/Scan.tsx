@@ -3,6 +3,7 @@ import { isRunningInExpoGo } from "expo"
 import type { ComponentType } from "react"
 import { useCallback, useEffect, useState } from "react"
 import { Linking, Platform } from "react-native"
+import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { useBack } from "../useBack.ts"
 import { useOnReturn } from "../useOnReturn.ts"
@@ -10,7 +11,6 @@ import type { CameraTrouble, FaceSourceProps } from "./FaceCamera.tsx"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { begin, type Check, type Look, pickMoves, see, wait } from "./moves.ts"
 import { ScanLayout } from "./ScanLayout.tsx"
-import { texts } from "./texts.ts"
 
 // Browsers and Expo Go don't have the camera part. Loading it there would crash.
 const FaceCamera: ComponentType<FaceSourceProps> | null =
@@ -30,6 +30,7 @@ export function Scan({
   onPassed: (result: FaceCheckResult) => void
   onBack: () => void
 }) {
+  const texts = useTexts()
   const [check, setCheck] = useState<Check | null>(null)
   const [trouble, setTrouble] = useState<CameraTrouble | null>(null)
   useBack(onBack)
@@ -63,12 +64,12 @@ export function Scan({
     const notAllowed = trouble === "notAllowed"
     return (
       <ScanLayout
-        {...(notAllowed ? texts.noCamera : texts.brokenCamera)}
+        {...(notAllowed ? texts.face.noCamera : texts.face.brokenCamera)}
         onBack={onBack}
         done={0}
         footer={
           <MainButton
-            label={notAllowed ? texts.openSettings : texts.again}
+            label={notAllowed ? texts.face.openSettings : texts.common.tryAgain}
             on="dark"
             onPress={() => {
               if (notAllowed) void Linking.openSettings()
@@ -87,10 +88,12 @@ export function Scan({
   if (check?.step === "failed") {
     return (
       <ScanLayout
-        {...texts.failures[check.failure ?? "notSeen"]}
+        {...texts.face.failures[check.failure ?? "notSeen"]}
         onBack={onBack}
         done={0}
-        footer={<MainButton label={texts.again} on="dark" onPress={() => setCheck(null)} />}
+        footer={
+          <MainButton label={texts.common.tryAgain} on="dark" onPress={() => setCheck(null)} />
+        }
       >
         <FaceDrawing sad />
       </ScanLayout>
@@ -99,16 +102,16 @@ export function Scan({
 
   const words =
     check === null
-      ? texts.fit
+      ? texts.face.fit
       : check.step === "closer"
-        ? texts.closer
+        ? texts.face.closer
         : move === undefined
-          ? texts.ahead
-          : texts.moves[move]
+          ? texts.face.ahead
+          : texts.face.moves[move]
   return (
     <ScanLayout
       title={words.title}
-      hint={check?.wrongWay ? texts.wrongWay : words.hint}
+      hint={check?.wrongWay ? texts.face.wrongWay : words.hint}
       onBack={onBack}
       oval={check?.step === "closer"}
       arrow={move}
@@ -118,7 +121,7 @@ export function Scan({
       footer={
         <>
           {TestFace && <TestFace check={check} onLook={onLook} />}
-          {check === null && <MainButton label={texts.ready} on="dark" onPress={start} />}
+          {check === null && <MainButton label={texts.face.ready} on="dark" onPress={start} />}
         </>
       }
     >

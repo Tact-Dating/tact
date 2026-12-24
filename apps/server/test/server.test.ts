@@ -59,7 +59,7 @@ const clientFor = (url: string, token: string) =>
 
 const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
   const client = yield* clientFor(url, "")
-  yield* client.SendCode({ phone })
+  yield* client.SendCode({ phone, language: "pl" })
   const text = yield* client.ReadTestText({ ending: phone.slice(-3) })
   const code = /\d{6}/.exec(text ?? "")?.[0] ?? ""
   return yield* client.SignIn({ proof: { _tag: "Phone", phone, code } })
@@ -74,7 +74,7 @@ const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck
   yield* client.SetBirthDate({ birthDate: "1995-04-23" })
   yield* client.SetName({ name })
   const me = yield* client.SetMatching({
-    matching: { sex: "woman", wantsToMeet: ["man"], consent: 1 },
+    matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "pl" } },
   })
   expect(me).toMatchObject({ name, next: null })
   if (faceCheck) yield* client.PassFaceCheck({ result: { _tag: "OnPhone" } })
