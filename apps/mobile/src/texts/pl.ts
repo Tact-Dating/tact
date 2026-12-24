@@ -328,6 +328,27 @@ export const pl: Texts = {
     toFirst: "Wróć do pierwszej osoby",
     changeFilters: "Zmień filtry",
   },
+  diamonds: {
+    title: "Diamenty",
+    left: (n) => `${n}, dokup`,
+    open: "Wyślij diament",
+    noteTitle: "Prosto do\u00a0czatu",
+    noteText:
+      "Nie trzeba czekać na wzajemne polubienie. Wiadomość dojdzie od razu. Kolejną wyślesz, gdy przyjdzie odpowiedź.",
+    note: "Twoja wiadomość",
+    send: "Wyślij",
+    buyMore: "Kup diamenty",
+    notNow: "Nie teraz",
+    notPossible: "Teraz nie można napisać do tej osoby. Twój diament został u Ciebie.",
+    notSent:
+      "Nie wiemy, czy wiadomość doszła. Spróbuj ponownie, to nie będzie kosztować kolejnego diamentu.",
+    shopTitle: "Bez czekania",
+    shopText: "Jeden diament i Twoja wiadomość od razu trafia do czatu.",
+    pack: (n) => `${n} ${polishForm(n, "diament", "diamenty", "diamentów")}`,
+    buy: "Kup",
+    testPrices: "Ceny testowe. Nic nie zapłacisz.",
+    closed: "Diamentów nie można jeszcze kupić.",
+  },
   match: {
     title: "To działa w obie strony",
     text: (name) => `To ${name}. Macie 24 godziny na rozmowę, potem czat zniknie.`,
@@ -379,7 +400,7 @@ export const pl: Texts = {
     first: "Witaj. Zobacz, jak działają czaty.",
     welcome: (name) => `${name}, witaj w Tact.`,
     howChats:
-      "Czat otwiera się, gdy polubicie się nawzajem. Trwa 24 godziny, chyba że obie strony go zachowają.",
+      "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Trwa 24 godziny, chyba że obie strony go zachowają.",
     howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
     faceCheck:
       "Brakuje jednej rzeczy: testu twarzy. Do tego czasu nikt Cię nie widzi i nie możesz nikogo polubić ani pisać.",
@@ -405,6 +426,45 @@ export const pl: Texts = {
     gotText: "Czat zniknął po obu stronach.",
     toPeople: "Wróć do osób w pobliżu",
   },
+  safety: {
+    open: "Bezpieczeństwo",
+    more: "Zablokuj lub zgłoś",
+    title: "Możesz odejść w każdej chwili",
+    text: (name) => `${name} dostanie od ciebie jedno zdanie, a potem czat zniknie.`,
+    wrong: "Coś było nie tak?",
+    block: "Zablokuj",
+    blockHint: "Bez pożegnania. Ta osoba już cię nie zobaczy.",
+    report: "Zgłoś",
+    reportHint: "Blokuje tę osobę i wysyła nam kopię czatu.",
+    personTitle: "Nie chcesz widzieć tej osoby?",
+    personBlockHint: "Już się nie zobaczycie.",
+    personReportHint: "Blokuje tę osobę i wysyła nam kopię profilu.",
+  },
+  report: {
+    title: "Co się stało?",
+    text: "Dostaniemy kopię profilu tej osoby i waszego czatu, jeśli był. Nie dowie się, że zgłoszenie jest od ciebie.",
+    reasons: {
+      threats: "Groźby lub obelgi",
+      sexual: "Niechciane treści seksualne",
+      fake: "Podaje się za kogoś innego",
+      money: "Chce pieniędzy lub coś sprzedaje",
+      under18: "Wygląda na mniej niż 18 lat",
+      other: "Coś innego",
+    },
+    note: "Chcesz coś dodać?",
+    send: "Zgłoś i zablokuj",
+    doneTitle: "Dzięki za zgłoszenie",
+    doneText: "Przeczyta je człowiek. Ty i ta osoba już się nie zobaczycie.",
+    done: "Gotowe",
+  },
+  blocked: {
+    title: "Zablokowane osoby",
+    nobody: "Nikt",
+    count: (n) => `${n} ${polishForm(n, "osoba", "osoby", "osób")}`,
+    unblock: "Odblokuj",
+    unblockWho: (who) => `Odblokuj: ${who}`,
+    footer: "Te osoby nie widzą ciebie, a ty nie widzisz ich.",
+  },
   chat: {
     back: "Wróć do czatów",
     connecting: "Łączenie",
@@ -420,6 +480,7 @@ export const pl: Texts = {
     message: "Wiadomość",
     send: "Wyślij",
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
+    waits: (name) => `Znowu możesz pisać, gdy ${name} odpisze.`,
   },
   chatPhoto: {
     take: "Zrób zdjęcie",
@@ -440,6 +501,43 @@ export const pl: Texts = {
       refused:
         "Wygląda na to, że pokazuje seks lub nagość. Nie pokazujemy ani jednego, ani drugiego.",
       notNow: "Teraz nie można wysłać tego zdjęcia.",
+      gone: "Ten czat się skończył.",
+      unreachable: "Nie wysłano.",
+    },
+  },
+  clips: {
+    record: { voice: "Nagraj wiadomość głosową", circle: "Nagraj okrągłe wideo" },
+    changeTo: { voice: "Zmień na wiadomości głosowe", circle: "Zmień na okrągłe wideo" },
+    hold: {
+      voice: "Przytrzymaj, żeby nagrać głos",
+      circle: "Przytrzymaj, żeby nagrać okrągłe wideo",
+    },
+    slide: "Anuluj",
+    cancel: "Usuń nagranie",
+    tooShort: {
+      voice: "Trzymaj przycisk, kiedy mówisz",
+      circle: "Trzymaj przycisk, kiedy nagrywasz",
+    },
+    notAllowed: {
+      voice: "Zezwól na mikrofon w ustawieniach telefonu",
+      circle: "Zezwól na aparat i mikrofon w ustawieniach telefonu",
+    },
+    broken: {
+      voice: "Mikrofon teraz nie działa. Spróbuj jeszcze raz.",
+      circle: "Aparat teraz nie działa. Spróbuj jeszcze raz.",
+    },
+    yours: { voice: "Twoja wiadomość głosowa", circle: "Twoje okrągłe wideo" },
+    theirs: { voice: "Wiadomość głosowa", circle: "Okrągłe wideo" },
+    all: "Czytaj całość",
+    less: "Pokaż mniej",
+    checking: "Sprawdzamy to wideo",
+    problems: {
+      unreadable: "To nagranie się nie udało. Zrób inne.",
+      tooSmall: "To nagranie się nie udało. Zrób inne.",
+      tooManyToday: "Dużo jak na jeden dzień. Spróbuj jutro.",
+      refused:
+        "Wygląda na to, że pokazuje seks lub nagość. Nie pokazujemy ani jednego, ani drugiego.",
+      notNow: "Teraz nie można tego wysłać.",
       gone: "Ten czat się skończył.",
       unreachable: "Nie wysłano.",
     },
@@ -477,7 +575,7 @@ export const pl: Texts = {
     failures: {
       notSeen: {
         title: "Słabo cię widać",
-        hint: "Może jest za ciemno. Stań przodem do okna albo lampy i trzymaj całą twarz w kółku.",
+        hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {
@@ -536,6 +634,7 @@ export const pl: Texts = {
     short: "Profil i czaty znikną na zawsze.",
     question: "Usunąć konto?",
     text: "Twój profil i czaty znikną na zawsze, także u osób, z którymi piszesz. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
+    diamonds: "Znikną też Twoje niewykorzystane diamenty.",
     apple:
       "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
     keep: "Zostaw moje konto",

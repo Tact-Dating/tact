@@ -17,25 +17,27 @@ import {
   disconnected,
   drop,
   emptyThread,
-  type LocalPhoto,
+  fileTrouble,
+  type LocalFile,
   lastSeq,
   leave,
   limitOver,
   type PendingMessage,
   pendingTexts,
-  photoTrouble,
   receive,
+  silence,
   type Thread,
+  withoutWords,
   write,
 } from "./thread.ts"
 
 export interface LiveChat {
   readonly thread: SubscriptionRef.SubscriptionRef<Thread>
   readonly send: (text: string) => Effect.Effect<void>
-  /** Shows the photo at once, and says there if it could not be sent. */
-  readonly sendPhoto: (photo: LocalPhoto) => Effect.Effect<void>
-  readonly retryPhoto: (id: MessageId) => Effect.Effect<void>
-  readonly dropPhoto: (id: MessageId) => Effect.Effect<void>
+  /** Shows the file at once, and says there if it could not be sent. */
+  readonly sendFile: (file: LocalFile) => Effect.Effect<void>
+  readonly retryFile: (id: MessageId) => Effect.Effect<void>
+  readonly dropFile: (id: MessageId) => Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
   readonly leave: (line: GoodbyeLine) => Effect.Effect<void>
@@ -46,8 +48,8 @@ export interface LiveChat {
 /** A phone can lose its network without noticing. An unanswered message shows it. */
 const ANSWER_WITHIN = Duration.seconds(10)
 
-/** How long a photo that was sent stays on the phone if the server doesn't show it to us. */
-const PHOTO_SHOWN_WITHIN = Duration.minutes(5)
+/** How long a file that was sent stays on the phone if the server doesn't show it to us. */
+const FILE_SHOWN_WITHIN = Duration.minutes(5)
 
 const sendOf = ({ id, text }: PendingMessage) => ({ _tag: "Send", id, text }) as const
 
@@ -62,15 +64,28 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   readonly newId: () => string
   /** Whether someone can see the chat, so that what arrives counts as read. */
   readonly isVisible: () => boolean
-  /** Says why the server didn't take the photo, or null when it did. */
-  readonly uploadPhoto: (id: MessageId, photo: LocalPhoto) => Promise<ChatPhotoRefusal | null>
-  /** Deletes the photo from the phone. */
-  readonly forgetPhoto: (photo: LocalPhoto) => void
+  /** Says why the server didn't take the file, or null when it did. */
+  readonly uploadFile: (id: MessageId, file: LocalFile) => Promise<ChatPhotoRefusal | null>
+  /** What is said in a voice message, or null when the phone can't tell. */
+  readonly wordsIn: (file: LocalFile) => Promise<string | null>
+  /** Deletes the file from the phone. */
+  readonly forgetFile: (file: LocalFile) => void
 }) {
   const thread = yield* SubscriptionRef.make(emptyThread)
   const outgoing = yield* Queue.unbounded<ChatCommand>()
+  /** What was said in the own voice messages, for as long as the server may not know it. */
+  const words = new Map<MessageId, string>()
   const socket = yield* Socket.makeWebSocket(options.serverUrl + chatSocketPath(options.chatId), {
     protocols: [CHAT_SUBPROTOCOL, options.token],
+  })
+
+  const sendWords = Effect.gen(function* () {
+    const now = yield* SubscriptionRef.get(thread)
+    if (now.phase !== "open") return
+    for (const { id } of withoutWords(now)) {
+      const said = words.get(id)
+      if (said !== undefined) yield* Queue.offer(outgoing, { _tag: "Words", id, words: said })
+    }
   })
 
   /** Runs one connection. Succeeds when the chat ended, fails when it was lost. */
@@ -81,8 +96,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
 
     const sendPending = Effect.gen(function* () {
       const now = yield* SubscriptionRef.get(thread)
-      const { leaving, status } = now
-      if (!status?.paused) yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
+      if (silence(now) === null) {
+        yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
+      }
+      const { leaving } = now
       if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
     })
 
@@ -106,10 +123,11 @@ export const connectChat = Effect.fnUntraced(function* (options: {
           if (event._tag === "Opened") {
             yield* connected
             yield* sendPending
+            yield* sendWords
           }
           if (event._tag === "SaidGoodbye") yield* connected
           if (options.isVisible()) yield* confirmSeen(event)
-          if (event._tag === "StatusChanged" && before.status?.paused) yield* sendPending
+          if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
           if (event._tag === "SendRefused" && before.limitedUntil === null) {
             yield* Effect.sleep(event.retryAfter).pipe(
@@ -130,7 +148,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const unanswered = SubscriptionRef.get(thread).pipe(
       Effect.map((now) => {
         if (now.leaving !== null) return now.leaving
-        const waits = now.limitedUntil !== null || now.status?.paused
+        const waits = now.limitedUntil !== null || silence(now) !== null
         return waits ? undefined : pendingTexts(now)[0]?.id
       }),
     )
@@ -156,51 +174,69 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (phase === "open") yield* Queue.offer(outgoing, command)
     })
 
-  const upload = Effect.fnUntraced(function* (id: MessageId, photo: LocalPhoto) {
-    const trouble = yield* Effect.tryPromise(() => options.uploadPhoto(id, photo)).pipe(
-      Effect.tapError((error) => Effect.logWarning("A photo was not sent", error)),
-      Effect.orElseSucceed(() => "unreachable" as const),
+  /** Writing it down can take longer than sending it, so the words follow the voice message. */
+  const writeDown = Effect.fnUntraced(function* (id: MessageId, file: LocalFile) {
+    if (file.kind !== "voice" || words.has(id)) return
+    const said = yield* Effect.tryPromise(() => options.wordsIn(file)).pipe(
+      Effect.tapError((error) => Effect.logWarning("A voice message was not written down", error)),
+      Effect.orElseSucceed(() => null),
     )
-    if (trouble !== null) {
-      return yield* SubscriptionRef.update(thread, (now) => photoTrouble(now, id, trouble))
-    }
-    // The chat shows the one on the phone until it has the one from the server.
-    yield* SubscriptionRef.changes(thread).pipe(
+    if (said === null) return
+    words.set(id, said)
+    yield* sendWords
+  })
+
+  /** The chat shows the file on the phone until it has the one from the server. */
+  const isShown = (id: MessageId) =>
+    SubscriptionRef.changes(thread).pipe(
       Stream.filter(({ pending }) => pending.every((message) => message.id !== id)),
       Stream.take(1),
       Stream.runDrain,
-      Effect.timeoutOption(PHOTO_SHOWN_WITHIN),
+      Effect.timeoutOption(FILE_SHOWN_WITHIN),
     )
-    options.forgetPhoto(photo)
+
+  const upload = Effect.fnUntraced(function* (id: MessageId, file: LocalFile) {
+    const trouble = yield* Effect.tryPromise(() => options.uploadFile(id, file)).pipe(
+      Effect.tapError((error) => Effect.logWarning("A file was not sent", error)),
+      Effect.orElseSucceed(() => "unreachable" as const),
+    )
+    if (trouble !== null) {
+      return yield* SubscriptionRef.update(thread, (now) => fileTrouble(now, id, trouble))
+    }
+    yield* Effect.all([isShown(id), writeDown(id, file)], { concurrency: "unbounded" })
+    yield* sendWords
+    options.forgetFile(file)
   })
-  const pendingPhoto = (id: MessageId) =>
+  const pendingMessage = (id: MessageId) =>
     SubscriptionRef.get(thread).pipe(
-      Effect.map(({ pending }) => pending.find((message) => message.id === id)?.photo ?? null),
+      Effect.map(({ pending }) => pending.find((message) => message.id === id)),
     )
 
   const live: LiveChat = {
     thread,
     send: Effect.fnUntraced(function* (text) {
-      const message = { id: MessageId.make(options.newId()), text, photo: null }
-      yield* SubscriptionRef.update(thread, (now) => write(now, message))
-      yield* whenOpen(sendOf(message))
+      const message = { id: MessageId.make(options.newId()), text, file: null, trouble: null }
+      const now = yield* SubscriptionRef.updateAndGet(thread, (now) => write(now, message))
+      // It goes out when this person can write again.
+      if (silence(now) === null) yield* whenOpen(sendOf(message))
     }),
-    sendPhoto: Effect.fnUntraced(function* (photo) {
+    sendFile: Effect.fnUntraced(function* (file) {
       const id = MessageId.make(options.newId())
-      const message = { id, text: "", photo: { ...photo, trouble: null } }
-      yield* SubscriptionRef.update(thread, (now) => write(now, message))
-      yield* upload(id, photo)
+      yield* SubscriptionRef.update(thread, (now) =>
+        write(now, { id, text: "", file, trouble: null }),
+      )
+      yield* upload(id, file)
     }),
-    retryPhoto: Effect.fnUntraced(function* (id) {
-      const photo = yield* pendingPhoto(id)
-      if (photo === null || photo.trouble === null) return
-      yield* SubscriptionRef.update(thread, (now) => photoTrouble(now, id, null))
-      yield* upload(id, photo)
+    retryFile: Effect.fnUntraced(function* (id) {
+      const message = yield* pendingMessage(id)
+      if (!message?.file || message.trouble === null) return
+      yield* SubscriptionRef.update(thread, (now) => fileTrouble(now, id, null))
+      yield* upload(id, message.file)
     }),
-    dropPhoto: Effect.fnUntraced(function* (id) {
-      const photo = yield* pendingPhoto(id)
+    dropFile: Effect.fnUntraced(function* (id) {
+      const message = yield* pendingMessage(id)
       yield* SubscriptionRef.update(thread, (now) => drop(now, id))
-      if (photo !== null) options.forgetPhoto(photo)
+      if (message?.file) options.forgetFile(message.file)
     }),
     setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
     leave: Effect.fnUntraced(function* (line) {

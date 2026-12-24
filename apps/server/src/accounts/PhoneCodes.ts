@@ -1,5 +1,5 @@
 import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { SignInSettings } from "./Auth.ts"
 import { codeText } from "./codeText.ts"
@@ -16,6 +16,12 @@ export const CODE_LIMITS = [
   { each: "address", codes: 20, within: Duration.hours(1) },
   { each: "everyone", codes: 250, within: Duration.days(1) },
 ] as const
+
+/**
+ * The reviewers' code is always the same, so this is what stops guessing: with five
+ * tries for each, 150 a day out of a million.
+ */
+export const REVIEWER_LIMITS = [{ each: "phone", codes: 30, within: Duration.days(1) }] as const
 
 const CODE_WORKS_FOR = Duration.minutes(5)
 const TRIES = 5
@@ -63,7 +69,7 @@ export class PhoneCodes extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const texts = yield* TextMessages
       const { scramble } = yield* Scrambler
-      const { testNumbers } = yield* SignInSettings
+      const { reviewer, testNumbers } = yield* SignInSettings
       const isTest = (phone: PhoneNumber) => testNumbers === true && isTestNumber(phone)
 
       /** How long until `request` is within all limits. 0 means it is now. */
@@ -72,9 +78,10 @@ export class PhoneCodes extends Context.Service<
         readonly phone: string
         readonly address: string | null
         readonly now: number
+        readonly limits: typeof CODE_LIMITS | typeof REVIEWER_LIMITS
       }) {
         let wait = 0
-        for (const { each, codes, within } of CODE_LIMITS) {
+        for (const { each, codes, within } of request.limits) {
           if (each === "address" && request.address === null) continue
           const same = {
             phone: sql`phone = ${request.phone} AND`,
@@ -99,8 +106,9 @@ export class PhoneCodes extends Context.Service<
         function* (number: PhoneNumber, language: Language, from: string | undefined) {
           const now = yield* Clock.currentTimeMillis
           const phone = yield* scramble("phone", number)
+          const fixedCode = number === reviewer?.phone ? Redacted.value(reviewer.code) : null
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
-          const code = newCode()
+          const code = fixedCode ?? newCode()
           // Counted first and checked after. The other way round, many requests at
           // the same moment would all find room.
           const [row] = yield* sql`
@@ -110,11 +118,18 @@ export class PhoneCodes extends Context.Service<
           if (row === undefined) return yield* Effect.die("The code was not stored")
           const forget = sql`DELETE FROM phone_codes WHERE id = ${row.id}`
 
-          const retryAfter = yield* waitFor({ id: row.id, phone, address, now })
+          const retryAfter = yield* waitFor({
+            id: row.id,
+            phone,
+            address,
+            now,
+            limits: fixedCode === null ? CODE_LIMITS : REVIEWER_LIMITS,
+          })
           if (retryAfter > 0) {
             yield* forget
             return yield* failure("tooManyCodes", retryAfter)
           }
+          if (fixedCode !== null) return
           yield* texts
             .send(number, codeText[language](code))
             .pipe(

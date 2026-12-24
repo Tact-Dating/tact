@@ -10,8 +10,8 @@
     "ios": {
       "bundleIdentifier": "dating.tact.development",
       "infoPlist": {
-        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. The camera is also there for photos in chats, and for a video on your profile, if you want one.",
-        "NSMicrophoneUsageDescription": "Tact records sound only while you film a video for your profile.",
+        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. The camera is also there for photos and videos in chats, and for a video on your profile, if you want one.",
+        "NSMicrophoneUsageDescription": "Tact records sound only while you record a voice message or film a video.",
         "NSSpeechRecognitionUsageDescription": "Tact writes down what you say, so that people can read it. This happens on your phone."
       },
       "icon": {
@@ -66,7 +66,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Tact shows only the photos you pick on your profile.",
-          "microphonePermission": "Tact records sound only while you film a video for your profile."
+          "microphonePermission": "Tact records sound only while you record a voice message or film a video."
         }
       ],
       [
@@ -77,6 +77,13 @@
           "locationFullAccuracyPermission": false,
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Tact records sound only while you record a voice message or film a video.",
+          "enableBackgroundPlayback": false
         }
       ],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],

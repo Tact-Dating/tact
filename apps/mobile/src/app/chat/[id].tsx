@@ -1,29 +1,32 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ChatId, type ChatSummary, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
+import { ChatId, type ChatSummary, hasWithdrawn, type MessageId } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
-import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react"
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
+import { KeyboardAvoidingView, Platform, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
-import { Bubble } from "../../chat/Bubble.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
+import { CircleWindow } from "../../chat/CircleWindow.tsx"
+import { Composer } from "../../chat/Composer.tsx"
 import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
-import type { LiveChat } from "../../chat/liveChat.ts"
-import { PendingPhotoBubble, PhotoBubble } from "../../chat/PhotoBubble.tsx"
+import { Messages } from "../../chat/Messages.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { useRecorder } from "../../chat/useRecorder.ts"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
-import { PhotoCamera, SendArrow, ShieldButton } from "../../ui/icons.tsx"
+import { ShieldButton } from "../../ui/icons.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
 import { Text } from "../../ui/Text.tsx"
-import { colors, fonts } from "../../ui/theme.ts"
+import { colors } from "../../ui/theme.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
@@ -50,7 +53,13 @@ function Chat({ id }: { id: ChatId }) {
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const { block, ...asking } = useLeaving()
   const [taking, setTaking] = useState(false)
+  /** The one message that can be heard right now. */
+  const [playing, setPlaying] = useState<MessageId | null>(null)
+  const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
+  const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
@@ -63,6 +72,8 @@ function Chat({ id }: { id: ChatId }) {
     if (hasLeft) router.dismissTo("/chats")
   }, [hasLeft, router])
   if (hasLeft) return null
+  // The chat ends a moment before the server says that they are blocked.
+  if (thread.phase === "ended" && choosing) return null
 
   if (thread.phase === "goodbye" && thread.goodbye !== null) {
     return (
@@ -74,6 +85,7 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
@@ -89,22 +101,25 @@ function Chat({ id }: { id: ChatId }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, paddingTop: insets.top }}
     >
-      <ChatHeader
-        picture={<Portrait size={44} photo={photo} />}
-        name={thread.peer?.name ?? " "}
-        line={
-          thread.phase === "connecting"
-            ? texts.chat.connecting
-            : timeLeft(thread.status?.endsAt ?? null, now, texts)
-        }
-        end={
-          thread.peer !== null && (
-            <ShieldButton label={texts.lastCall.goodbye} onPress={() => setLeaving(true)} />
-          )
-        }
-        onBack={goBack}
-      />
-      <Messages thread={thread} live={live} />
+      <View style={{ flex: 1 }}>
+        <ChatHeader
+          picture={<Portrait size={44} photo={photo} />}
+          name={thread.peer?.name ?? " "}
+          line={
+            thread.phase === "connecting"
+              ? texts.chat.connecting
+              : timeLeft(thread.status?.endsAt ?? null, now, texts)
+          }
+          end={
+            thread.peer !== null && (
+              <ShieldButton label={texts.safety.open} onPress={() => setChoosing(true)} />
+            )
+          }
+          onBack={goBack}
+        />
+        <Messages thread={thread} live={live} playing={playing} onPlaying={setPlaying} />
+        {filming !== null && <CircleWindow recording={filming} source={recorder.source} />}
+      </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
         {isLastCall(thread, now) && !answering && (
           <LastCall
@@ -116,13 +131,13 @@ function Chat({ id }: { id: ChatId }) {
             }}
           />
         )}
-        {thread.status?.paused ? (
+        {quiet !== null ? (
           <Text
             color={colors.soft}
             accessibilityLiveRegion="polite"
             style={{ textAlign: "center", paddingVertical: 14 }}
           >
-            {texts.chat.paused}
+            {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
@@ -130,14 +145,39 @@ function Chat({ id }: { id: ChatId }) {
         {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
           field={field}
-          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
+          recorder={{
+            ...recorder,
+            begin: (kind, free) => {
+              setPlaying(null)
+              recorder.begin(kind, free)
+            },
+          }}
+          blocked={thread.limitedUntil !== null || quiet !== null}
           onSend={(text) => live && Effect.runFork(live.send(text))}
           onPhoto={() => setTaking(true)}
         />
       </View>
+      {choosing && thread.peer !== null && (
+        <SafetySheet
+          {...asking}
+          chatWith={thread.peer.name}
+          onGoodbye={() => {
+            setChoosing(false)
+            setLeaving(true)
+          }}
+          onBlock={async () => {
+            if (thread.peer && (await block(thread.peer.id))) router.dismissTo("/chats")
+          }}
+          onReport={() => {
+            setChoosing(false)
+            router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {taking && (
         <TakePhoto
-          onSend={(photo) => live && Effect.runFork(live.sendPhoto(photo))}
+          onSend={(photo) => live && Effect.runFork(live.sendFile(photo))}
           onClose={() => setTaking(false)}
         />
       )}
@@ -176,39 +216,6 @@ function Closed() {
   )
 }
 
-function Messages({ thread, live }: { thread: Thread; live: LiveChat | null }) {
-  const newestFirst = [
-    ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
-    ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
-  ]
-  return (
-    <FlatList
-      inverted
-      data={newestFirst}
-      keyExtractor={(message) => message.id}
-      contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
-      renderItem={({ item }) => {
-        const mine = item.isPending || item.from === thread.me
-        if (item.photo === null) {
-          return (
-            <Bubble mine={mine} sent={!item.isPending}>
-              {item.text}
-            </Bubble>
-          )
-        }
-        if (!item.isPending) return <PhotoBubble photo={item.photo} mine={mine} />
-        return (
-          <PendingPhotoBubble
-            photo={item.photo}
-            onRetry={() => live && Effect.runFork(live.retryPhoto(item.id))}
-            onDrop={() => live && Effect.runFork(live.dropPhoto(item.id))}
-          />
-        )
-      }}
-    />
-  )
-}
-
 function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => void }) {
   const texts = useTexts()
   if (thread.phase !== "open") return <View style={{ minHeight: 44 }} />
@@ -241,93 +248,5 @@ function LimitNote({ until }: { until: number }) {
     >
       {limitNote(until, now, texts)}
     </Text>
-  )
-}
-
-/** While blocked, typing still works and the text stays. */
-function Composer({
-  field,
-  blocked,
-  onSend,
-  onPhoto,
-}: {
-  field: RefObject<ComponentRef<typeof TextInput> | null>
-  blocked: boolean
-  onSend: (text: string) => void
-  onPhoto: () => void
-}) {
-  const texts = useTexts()
-  const [draft, setDraft] = useState("")
-  const text = draft.trim()
-  const canSend = text !== "" && !blocked
-  const send = () => {
-    if (!canSend) return
-    onSend(text)
-    setDraft("")
-  }
-  return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={texts.chatPhoto.take}
-        disabled={blocked}
-        onPress={onPhoto}
-        style={({ pressed }) => ({
-          width: 40,
-          height: 48,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: pressed || blocked ? 0.5 : 1,
-        })}
-      >
-        <PhotoCamera />
-      </Pressable>
-      <TextInput
-        ref={field}
-        accessibilityLabel={texts.chat.message}
-        placeholder={texts.chat.message}
-        placeholderTextColor={colors.quiet}
-        selectionColor={colors.gold}
-        keyboardAppearance="dark"
-        value={draft}
-        onChangeText={setDraft}
-        maxLength={MAX_MESSAGE_LENGTH}
-        // In a browser Enter only sends from a one-line field.
-        multiline={Platform.OS !== "web"}
-        submitBehavior="submit"
-        returnKeyType="send"
-        onSubmitEditing={send}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 48,
-          maxHeight: 140,
-          paddingHorizontal: 18,
-          paddingVertical: 12,
-          borderRadius: 24,
-          backgroundColor: colors.bubble,
-          fontFamily: fonts.text,
-          fontSize: 16,
-          color: colors.text,
-        }}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={texts.chat.send}
-        disabled={!canSend}
-        onPress={send}
-        style={({ pressed }) => ({
-          width: 48,
-          height: 48,
-          borderRadius: 24,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: canSend ? colors.white : colors.off,
-          opacity: pressed ? 0.7 : 1,
-        })}
-      >
-        <SendArrow color={canSend ? colors.onWhite : colors.onOff} />
-      </Pressable>
-    </View>
   )
 }

@@ -42,9 +42,9 @@ export function Details({
   ]
   const rows = Math.ceil(answers.length / 3) + Math.ceil(tastes.length / 3)
   // All of it has to fit, because a finger that moves up goes on to the next person.
-  // The heart stands where the last row would end.
-  const heart = tastes.length % 3 === 0 ? 72 : 20
-  const room = (height - top - 96 - 60 - heart) / Math.max(1, rows)
+  // The diamond and the heart stand where the last row would end.
+  const buttons = tastes.length % 3 === 1 ? 20 : 72
+  const room = (height - top - 96 - 60 - buttons) / Math.max(1, rows)
   const wordLines = rows > 4 ? 1 : 2
   const box = Math.max(26, Math.min(80, room - 14 - 17 * wordLines))
   return (

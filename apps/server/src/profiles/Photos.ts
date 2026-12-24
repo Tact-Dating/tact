@@ -60,6 +60,22 @@ export interface OpenVideo {
   readonly read: (first: number, last: number) => Stream.Stream<Uint8Array>
 }
 
+/** Reads from a file that is stored in parts of the same size. */
+export const readParts = (
+  size: number,
+  first: number,
+  last: number,
+  get: (part: number) => Effect.Effect<Uint8Array | null>,
+) =>
+  Stream.range(Math.floor(first / size), Math.floor(last / size)).pipe(
+    Stream.mapEffect((part) =>
+      Effect.map(get(part), (bytes) => {
+        const start = part * size
+        return (bytes ?? new Uint8Array()).subarray(Math.max(0, first - start), last - start + 1)
+      }),
+    ),
+  )
+
 /** Photos and videos on profiles: which ones there are, and who may load them. */
 export class Photos extends Context.Service<
   Photos,
@@ -400,17 +416,7 @@ export class Photos extends Context.Service<
           return {
             length: video.length,
             read: (first, last) =>
-              Stream.range(Math.floor(first / VIDEO_PART), Math.floor(last / VIDEO_PART)).pipe(
-                Stream.mapEffect((part) =>
-                  Effect.map(files.getVideoPart(owner, id, part), (bytes) => {
-                    const start = part * VIDEO_PART
-                    return (bytes ?? new Uint8Array()).subarray(
-                      Math.max(0, first - start),
-                      last - start + 1,
-                    )
-                  }),
-                ),
-              ),
+              readParts(VIDEO_PART, first, last, (part) => files.getVideoPart(owner, id, part)),
           }
         }),
       })

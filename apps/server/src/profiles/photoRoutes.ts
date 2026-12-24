@@ -12,7 +12,7 @@ import { Effect, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Accounts, personOf } from "../accounts/Accounts.ts"
 import { bearerToken } from "../Sessions.ts"
-import { type PhotoNotAdded, Photos } from "./Photos.ts"
+import { type OpenVideo, type PhotoNotAdded, Photos } from "./Photos.ts"
 
 const isPhotoId = Schema.is(PhotoId)
 
@@ -67,12 +67,12 @@ export const rangeOf = (header: string | undefined, length: number) => {
   return first <= last ? { first, last, whole: false } : null
 }
 
-/** iPhones play a video only from a server that can send parts of it. */
-const downloadVideo = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
+/** iPhones play a video or a sound only from a server that can send parts of it. */
+export const sendParts = Effect.fnUntraced(function* (
+  { length, read }: OpenVideo,
+  type: { readonly contentType: string; readonly headers: Record<string, string> },
+) {
   const { headers } = yield* HttpServerRequest.HttpServerRequest
-  const video = yield* (yield* Photos).openVideo(id, query)
-  if (video === null) return HttpServerResponse.empty({ status: 404 })
-  const { length } = video
   const range = rangeOf(headers.range, length)
   if (range === null) {
     return HttpServerResponse.empty({
@@ -81,16 +81,22 @@ const downloadVideo = Effect.fnUntraced(function* (id: PhotoId, query: URLSearch
     })
   }
   const { first, last, whole } = range
-  return HttpServerResponse.stream(video.read(first, last), {
+  return HttpServerResponse.stream(read(first, last), {
     status: whole ? 200 : 206,
-    contentType: "video/mp4",
+    contentType: type.contentType,
     contentLength: last - first + 1,
     headers: {
-      ...FILE_HEADERS,
+      ...type.headers,
       "accept-ranges": "bytes",
       ...(!whole && { "content-range": `bytes ${first}-${last}/${length}` }),
     },
   })
+})
+
+const downloadVideo = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
+  const video = yield* (yield* Photos).openVideo(id, query)
+  if (video === null) return HttpServerResponse.empty({ status: 404 })
+  return yield* sendParts(video, { contentType: "video/mp4", headers: FILE_HEADERS })
 })
 
 /** PUT adds a photo or video, GET loads one. Undefined for every other address. */
