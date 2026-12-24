@@ -415,6 +415,8 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
   store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
+  phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
