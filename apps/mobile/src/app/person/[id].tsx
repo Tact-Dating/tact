@@ -97,6 +97,7 @@ function Person({ id }: { id: UserId }) {
       {choosing && (
         <SafetySheet
           {...asking}
+          hasChat
           onBlock={async () => {
             setBlocking(true)
             if (!(await block(id))) return setBlocking(false)

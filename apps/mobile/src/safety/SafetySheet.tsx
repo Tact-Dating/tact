@@ -8,6 +8,7 @@ import { colors } from "../ui/theme.ts"
 /** The ways to leave someone: a goodbye in a chat, and blocking and reporting everywhere. */
 export function SafetySheet({
   chatWith,
+  hasChat = chatWith !== undefined,
   waiting,
   problem,
   onGoodbye,
@@ -17,6 +18,8 @@ export function SafetySheet({
 }: {
   /** Their name in a chat. Missing for someone from the feed. */
   chatWith?: string
+  /** There is a chat to lose, also when this opens somewhere else. */
+  hasChat?: boolean
   waiting: boolean
   problem: string | null
   onGoodbye?: () => void
@@ -46,14 +49,14 @@ export function SafetySheet({
       <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
         <Way
           label={texts.safety.block}
-          hint={inChat ? texts.safety.blockHint : texts.safety.personBlockHint}
+          hint={hasChat ? texts.safety.blockHint : texts.safety.personBlockHint}
           waiting={waiting && texts.loading.moment}
           onPress={onBlock}
         />
         <Way
           danger
           label={texts.safety.report}
-          hint={inChat ? texts.safety.reportHint : texts.safety.personReportHint}
+          hint={hasChat ? texts.safety.reportHint : texts.safety.personReportHint}
           disabled={waiting}
           onPress={onReport}
         />

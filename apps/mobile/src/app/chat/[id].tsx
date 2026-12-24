@@ -54,7 +54,7 @@ function Chat({ id }: { id: ChatId }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const newest = useAtomValue(threadAtom(id))
-  const [blocking, setBlocking] = useState(false)
+  const [blocking, setBlocking] = useState<"no" | "asked" | "done">("no")
   // The list of chats knows who this is before the chat is open.
   const started = useAtomValue(startedChatsAtom)
   const { value: chats = [] } = useLoaded(chatsAtom)
@@ -62,7 +62,9 @@ function Chat({ id }: { id: ChatId }) {
 
   // After their own goodbye or a block the chat is over, and this screen slides away with
   // everything that was on it.
-  const goes = newest.phase === "ended" && (newest.leaving !== null || blocking)
+  const goes =
+    blocking === "done" ||
+    (newest.phase === "ended" && (newest.leaving !== null || blocking === "asked"))
   const [last, setLast] = useState({ thread: newest, listed: inList })
   if (!goes && (last.thread !== newest || last.listed !== inList)) {
     setLast({ thread: newest, listed: inList })
@@ -251,9 +253,8 @@ function Chat({ id }: { id: ChatId }) {
           onBlock={async () => {
             if (thread.peer === null) return
             // The chat can end a moment before the server says that they are blocked.
-            setBlocking(true)
-            if (await block(thread.peer.id)) router.dismissTo("/chats")
-            else setBlocking(false)
+            setBlocking("asked")
+            setBlocking((await block(thread.peer.id)) ? "done" : "no")
           }}
           onReport={() => {
             setChoosing(false)
