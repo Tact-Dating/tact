@@ -1,11 +1,5 @@
 import type { ReactNode } from "react"
-import {
-  ActivityIndicator,
-  Pressable,
-  type PressableProps,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native"
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native"
 import { Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 
@@ -92,15 +86,13 @@ export function SmallButton({
         paddingHorizontal: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: colors.white,
+        backgroundColor: waiting ? colors.off : colors.white,
         opacity: pressedOpacity(pressed),
       })}
     >
-      {/* The words stay underneath, so that it keeps its width. */}
-      <Text look="strong" color={colors.onWhite} style={{ fontSize: 15, opacity: waiting ? 0 : 1 }}>
+      <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
         {label}
       </Text>
-      {waiting && <ActivityIndicator color={colors.onWhite} style={{ position: "absolute" }} />}
     </Pressable>
   )
 }
