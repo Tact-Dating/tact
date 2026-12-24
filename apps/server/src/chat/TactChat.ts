@@ -152,9 +152,15 @@ export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
           open: room.open,
           lookAgain: () => room.lookAgain,
           play: (steps: ReadonlyArray<ChatStep>) =>
-            Effect.forEach(steps, ([userId, command]) => room.handle(userId, command), {
-              discard: true,
-            }).pipe(Effect.orDie),
+            Effect.forEach(
+              steps,
+              ([userId, step]) => {
+                if (step._tag === "Photo") return room.addPhoto(userId, step.photo)
+                if (step._tag === "Clip") return room.addClip(userId, step.clip)
+                return room.handle(userId, step)
+              },
+              { discard: true },
+            ).pipe(Effect.orDie),
           end: () => room.end,
           copyFor: room.copyFor,
           openPhoto: room.openPhoto,
