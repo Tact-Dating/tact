@@ -500,7 +500,7 @@ export const pl: Texts = {
     failures: {
       notSeen: {
         title: "Słabo cię widać",
-        hint: "Może jest za ciemno. Stań przodem do okna albo lampy i trzymaj całą twarz w kółku.",
+        hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {
