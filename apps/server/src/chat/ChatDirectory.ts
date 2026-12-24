@@ -119,6 +119,7 @@ export class ChatDirectory extends Context.Service<
                 ? { id: row.person_b, name: row.name_b }
                 : { id: row.person_a, name: row.name_a },
             photo: null,
+            about: null,
             endsAt: row.ends_at,
             unanswered: row.note_from === userId,
           }))

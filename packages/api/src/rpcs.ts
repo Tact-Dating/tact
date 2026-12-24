@@ -14,6 +14,7 @@ import {
 } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
+import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
@@ -96,6 +97,8 @@ class ProfileRpcs extends RpcGroup.make(
     payload: { id: PhotoId, captions: Captions },
     success: MyProfile,
   }),
+  /** For a photo or video from before phones made these. One that is there stays. */
+  Rpc.make("BlurPhoto", { payload: { id: PhotoId, blur: Blur }, success: MyProfile }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
   /** After the last step. From then on others can see them. */

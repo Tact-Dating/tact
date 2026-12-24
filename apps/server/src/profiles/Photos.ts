@@ -5,10 +5,10 @@ import {
   MAX_PHOTOS,
   MAX_VIDEO_BYTES,
   PHOTOS_A_DAY,
-  type Photo,
+  Photo,
   PhotoId,
   type PhotoRefusal,
-  PhotoState,
+  type PhotoState,
   UserId,
   Video,
   type VideoTopic,
@@ -36,10 +36,10 @@ export class PhotoNotAdded extends Data.TaggedError("PhotoNotAdded")<{
 }> {}
 
 const decodePhotos = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState })),
+  Schema.Array(Schema.Struct(Struct.omit(Photo.fields, ["path"]))),
 )
 const decodeOwned = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState, user_id: UserId })),
+  Schema.Array(Schema.Struct({ ...Struct.omit(Photo.fields, ["path"]), user_id: UserId })),
 )
 const VideoRow = Schema.Struct({
   ...Struct.omit(Video.fields, ["path", "captions"]),
@@ -84,6 +84,7 @@ export class Photos extends Context.Service<
       owner: UserId,
       id: PhotoId,
       jpeg: Uint8Array,
+      blur?: string | null,
     ) => Effect.Effect<Photo, PhotoNotAdded>
     /** Takes the place of the last video. */
     readonly addVideo: (
@@ -91,7 +92,10 @@ export class Photos extends Context.Service<
       id: PhotoId,
       topic: VideoTopic,
       mp4: Uint8Array,
+      blur?: string | null,
     ) => Effect.Effect<Video, PhotoNotAdded>
+    /** Only where there is none yet. */
+    readonly blur: (owner: UserId, id: PhotoId, blur: string) => Effect.Effect<void>
     readonly caption: (
       owner: UserId,
       id: PhotoId,
@@ -145,7 +149,7 @@ export class Photos extends Context.Service<
         const query = new URLSearchParams({ for: viewer, until, key })
         return `/${kind}/${id}?${query}`
       })
-      const withPath = (photo: Pick<Photo, "id" | "state">, viewer: Viewer) =>
+      const withPath = (photo: Omit<Photo, "path">, viewer: Viewer) =>
         Effect.map(pathTo("photos", photo.id, viewer), (path): Photo => ({ ...photo, path }))
       const videoOf = (
         { user_id: _, length: __, captions, ...video }: typeof VideoRow.Type,
@@ -158,7 +162,7 @@ export class Photos extends Context.Service<
 
       const listFor = Effect.fn("Photos.listFor")(function* (owner: UserId, viewer: Viewer) {
         const rows = yield* sql`
-          SELECT id, state FROM photos WHERE user_id = ${owner} AND kind = 'photo'
+          SELECT id, state, blur FROM photos WHERE user_id = ${owner} AND kind = 'photo'
             ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
           ORDER BY place`.pipe(Effect.flatMap(decodePhotos), Effect.orDie)
         return yield* Effect.forEach(rows, (photo) => withPath(photo, viewer))
@@ -167,12 +171,12 @@ export class Photos extends Context.Service<
       const listForAll = Effect.fn("Photos.listForAll")(function* (owners: ReadonlyArray<UserId>) {
         // As one value, because a question can hold only a hundred.
         const rows = yield* sql`
-          SELECT id, state, user_id FROM photos
+          SELECT id, state, blur, user_id FROM photos
           WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
             AND kind = 'photo' AND state IN ('shown', 'blurred')
           ORDER BY place`.pipe(Effect.flatMap(decodeOwned), Effect.orDie)
-        const signed = yield* Effect.forEach(rows, ({ id, state, user_id }) =>
-          Effect.map(withPath({ id, state }, "others"), (photo) => ({ photo, user_id })),
+        const signed = yield* Effect.forEach(rows, ({ user_id, ...row }) =>
+          Effect.map(withPath(row, "others"), (photo) => ({ photo, user_id })),
         )
         return new Map(
           [...Map.groupBy(signed, (row) => row.user_id)].map(([owner, all]) => [
@@ -253,7 +257,7 @@ export class Photos extends Context.Service<
       })
 
       const stateOf = (owner: UserId, id: PhotoId) =>
-        sql`SELECT id, state FROM photos WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(
+        sql`SELECT id, state, blur FROM photos WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(
           Effect.flatMap(decodePhotos),
           Effect.map(([photo]) => photo),
           Effect.orDie,
@@ -279,7 +283,12 @@ export class Photos extends Context.Service<
         return state
       })
 
-      const add = Effect.fn("Photos.add")(function* (owner: UserId, id: PhotoId, jpeg: Uint8Array) {
+      const add = Effect.fn("Photos.add")(function* (
+        owner: UserId,
+        id: PhotoId,
+        jpeg: Uint8Array,
+        blur: string | null = null,
+      ) {
         if (jpeg.length > MAX_PHOTO_BYTES) return yield* new PhotoNotAdded({ reason: "unreadable" })
         const clean = cleanJpeg(jpeg)
         if (clean === null) return yield* new PhotoNotAdded({ reason: "unreadable" })
@@ -291,8 +300,8 @@ export class Photos extends Context.Service<
         // The row comes first. A picture without one would never be deleted.
         const now = yield* Clock.currentTimeMillis
         yield* sql`
-          INSERT INTO photos (id, user_id, place, state, added_at)
-          SELECT ${id}, ${owner}, COALESCE(MAX(place), 0) + 1, 'checking', ${now}
+          INSERT INTO photos (id, user_id, place, state, added_at, blur)
+          SELECT ${id}, ${owner}, COALESCE(MAX(place), 0) + 1, 'checking', ${now}, ${blur}
           FROM photos WHERE user_id = ${owner} AND kind = 'photo' HAVING COUNT(*) < ${MAX_PHOTOS}
           ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
         const added = yield* stateOf(owner, id)
@@ -306,7 +315,7 @@ export class Photos extends Context.Service<
           files.put(owner, id, clean.bytes),
           check.look(clean.bytes),
         )
-        return yield* withPath({ id, state }, "owner")
+        return yield* withPath({ ...added, state }, "owner")
       })
 
       const addVideo = Effect.fn("Photos.addVideo")(function* (
@@ -314,6 +323,7 @@ export class Photos extends Context.Service<
         id: PhotoId,
         topic: VideoTopic,
         mp4: Uint8Array,
+        blur: string | null = null,
       ) {
         const clean = mp4.length > MAX_VIDEO_BYTES ? null : cleanMp4(mp4)
         if (clean === null) return yield* new PhotoNotAdded({ reason: "unreadable" })
@@ -321,8 +331,9 @@ export class Photos extends Context.Service<
         const { bytes, seconds } = clean
         const now = yield* Clock.currentTimeMillis
         yield* sql`
-          INSERT INTO photos (id, user_id, kind, place, state, added_at, topic, seconds, length)
-          VALUES (${id}, ${owner}, 'video', 0, 'checking', ${now}, ${topic}, ${seconds}, ${bytes.length})
+          INSERT INTO photos (id, user_id, kind, place, state, added_at, topic, seconds, length, blur)
+          VALUES (${id}, ${owner}, 'video', 0, 'checking', ${now}, ${topic}, ${seconds},
+            ${bytes.length}, ${blur})
           ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
         const video = sql`
           SELECT * FROM photos WHERE ${isMine(owner, id)} AND kind = 'video'`.pipe(
@@ -392,6 +403,12 @@ export class Photos extends Context.Service<
           yield* sql`
             UPDATE photos SET captions = ${JSON.stringify(captions)}
             WHERE ${isMine(owner, id)} AND kind = 'video'`.pipe(Effect.orDie)
+        }),
+        blur: Effect.fn("Photos.blur")(function* (owner, id, blur) {
+          yield* sql`
+            UPDATE photos SET blur = ${blur} WHERE ${isMine(owner, id)} AND blur IS NULL`.pipe(
+            Effect.orDie,
+          )
         }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`

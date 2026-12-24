@@ -24,7 +24,7 @@ import {
   REVIEWER,
   squareFor,
 } from "./demoPeople.ts"
-import { demoPictures } from "./demoPictures.ts"
+import { demoBlurs, demoPictures } from "./demoPictures.ts"
 
 /** Everyone, so that no filter in the app leaves the feed empty by surprise. */
 const EVERYONE: ProfileDetails["wantsToMeet"] = ["woman", "man", "non-binary"]
@@ -130,9 +130,15 @@ export class DemoAccount extends Context.Service<
         if (added.length === 0) return
         // Hidden until the picture is really there.
         yield* sql`
-          INSERT INTO photos (id, user_id, place, state, added_at)
-          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}
-          FROM ${eachOf(added.map(({ id, person }) => ({ id, user_id: person.id })))}`
+          INSERT INTO photos (id, user_id, place, state, added_at, blur)
+          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}, value->>'blur'
+          FROM ${eachOf(
+            added.map(({ id, person }) => ({
+              id,
+              user_id: person.id,
+              blur: demoBlurs[person.picture],
+            })),
+          )}`
         yield* Effect.forEach(
           added,
           ({ id, person }) => {

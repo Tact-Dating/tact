@@ -1,7 +1,9 @@
-import { Duration, Effect, Schema } from "effect"
+import { Duration, Effect, Schema, Struct } from "effect"
+import { Blur, blurQuery } from "./blur.ts"
 import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
 import { Photo, PhotoRefusal } from "./photo.ts"
+import { ProfileDetails } from "./profile.ts"
 
 /** Made by the phone, so a message sent twice after a lost connection is stored once. */
 export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
@@ -43,6 +45,7 @@ export const ChatPhoto = Schema.Struct({
   height: Schema.Int,
   /** Where to load it from. It works for as long as the photo is there. */
   path: Schema.String,
+  blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type ChatPhoto = typeof ChatPhoto.Type
 
@@ -51,6 +54,8 @@ export const CHAT_PHOTOS_A_DAY = 30
 
 /** The message that a photo becomes gets the same id. */
 export const chatPhotoPath = (chat: ChatId, id: string) => `/chats/${chat}/photos/${id}`
+export const chatPhotoUploadPath = (chat: ChatId, id: string, blur: string | null) =>
+  [chatPhotoPath(chat, id), ...blurQuery(blur)].join("?")
 
 export const ChatPhotoRefusal = Schema.Literals([
   ...PhotoRefusal.literals.filter((reason) => reason !== "noRoom"),
@@ -95,13 +100,21 @@ export const ChatClip = Schema.Struct({
   words: Schema.NullOr(Schema.String),
   /** Like the one of a photo. */
   path: Schema.String,
+  /** Of the first picture of a round video. */
+  blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type ChatClip = typeof ChatClip.Type
 
 /** The message that it becomes gets the same id. Refusals are the same as for photos. */
 export const chatClipPath = (chat: ChatId, id: string) => `/chats/${chat}/clips/${id}`
-export const chatClipUploadPath = (chat: ChatId, id: string, kind: ClipKind, bars: string) =>
-  `${chatClipPath(chat, id)}?kind=${kind}&bars=${bars}`
+export const chatClipUploadPath = (
+  chat: ChatId,
+  id: string,
+  clip: { readonly kind: ClipKind; readonly bars: string; readonly blur: string | null },
+) =>
+  [`${chatClipPath(chat, id)}?kind=${clip.kind}&bars=${clip.bars}`, ...blurQuery(clip.blur)].join(
+    "&",
+  )
 
 export const Message = Schema.Struct({
   id: MessageId,
@@ -133,6 +146,10 @@ export const ChatSummary = Schema.Struct({
   peer: Person,
   /** The other person's main photo, once there is a match. */
   photo: Schema.NullOr(Photo).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** What they say on their profile, to have something to start with. Null when they are away. */
+  about: Schema.NullOr(ProfileDetails.mapFields(Struct.pick(["line", "tastes"]))).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
   endsAt: Schema.NullOr(Schema.Int),
 })
 export type ChatSummary = typeof ChatSummary.Type

@@ -98,7 +98,7 @@ export default Cloudflare.Worker(
               if (peer === undefined) return yield* Effect.die("Nobody here has this id")
               const id = newChatId()
               const { endsAt } = yield* chats.getByName(id).open({ id, people: [me, peer] })
-              return { id, peer, photo: null, endsAt }
+              return { id, peer, photo: null, about: null, endsAt }
             }),
           AskMeForFaceCheck: () =>
             Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),

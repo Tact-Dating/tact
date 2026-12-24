@@ -1,4 +1,5 @@
 import {
+  Blur,
   MAX_PHOTO_BYTES,
   MAX_VIDEO_BYTES,
   Photo,
@@ -17,6 +18,14 @@ import { type OpenVideo, type PhotoNotAdded, Photos } from "./Photos.ts"
 const isPhotoId = Schema.is(PhotoId)
 
 const isVideoTopic = Schema.is(VideoTopic)
+
+const isBlur = Schema.is(Blur)
+
+/** Null when there is none, or when it could not be drawn. The picture is fine without. */
+export const blurIn = (url: URL) => {
+  const blur = url.searchParams.get("blur")
+  return isBlur(blur) ? blur : null
+}
 
 /** Also when it doesn't say how long it is. */
 export const isLongerThan = (most: number, headers: Headers.Headers) =>
@@ -107,11 +116,12 @@ export const photoRoute = (method: string, url: URL) => {
   if (method === "GET") return (isVideo ? downloadVideo : download)(id, url.searchParams)
   if (method !== "PUT") return undefined
   const topic = url.searchParams.get("topic")
+  const blur = blurIn(url)
   if (isVideo && !isVideoTopic(topic)) return undefined
   return Effect.flatMap(Photos, (photos) =>
     isVideo && isVideoTopic(topic)
-      ? upload(MAX_VIDEO_BYTES, Video, (me, mp4) => photos.addVideo(me, id, topic, mp4))
-      : upload(MAX_PHOTO_BYTES, Photo, (me, jpeg) => photos.add(me, id, jpeg)),
+      ? upload(MAX_VIDEO_BYTES, Video, (me, mp4) => photos.addVideo(me, id, topic, mp4, blur))
+      : upload(MAX_PHOTO_BYTES, Photo, (me, jpeg) => photos.add(me, id, jpeg, blur)),
   ).pipe(
     Effect.catchTag(["HttpServerError", "HttpBodyError"], () =>
       Effect.succeed(HttpServerResponse.empty({ status: 400 })),

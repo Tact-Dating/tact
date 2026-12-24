@@ -1,11 +1,12 @@
 import {
   ageOn,
+  type ChatSummary,
   type MyProfile,
   type ProfileChange,
   ProfileDetails,
   ProfileUnfinished,
   signOf,
-  type UserId,
+  UserId,
 } from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -41,6 +42,15 @@ export const detailsOf = (row: typeof DetailsRow.Type): ProfileDetails => ({
   height: row.height,
   showsSign: row.shows_sign,
 })
+const decodeAbout = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      user_id: UserId,
+      line: Schema.String,
+      tastes: Schema.fromJsonString(fields.tastes),
+    }),
+  ),
+)
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(DetailsRow))
 
 /** What people say about themselves after sign-up. */
@@ -50,6 +60,10 @@ export class Profiles extends Context.Service<
     readonly mine: (id: UserId) => Effect.Effect<MyProfile>
     /** Changes only what is in `change`. */
     readonly save: (id: UserId, change: ProfileChange) => Effect.Effect<MyProfile>
+    /** What a chat shows of several people. Not of someone who took their consent back. */
+    readonly aboutAll: (
+      ids: ReadonlyArray<UserId>,
+    ) => Effect.Effect<ReadonlyMap<UserId, NonNullable<ChatSummary["about"]>>>
     /** From now on others can see them. */
     readonly finish: (id: UserId) => Effect.Effect<void, ProfileUnfinished>
   }
@@ -92,6 +106,17 @@ export class Profiles extends Context.Service<
             )
           }
           return yield* mine(id)
+        }),
+        aboutAll: Effect.fn("Profiles.aboutAll")(function* (ids) {
+          const rows = yield* sql`
+            SELECT user_id, line, tastes FROM profiles
+            WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+              AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
+                AND about = 'matching' AND withdrawn_at IS NULL)`.pipe(
+            Effect.flatMap(decodeAbout),
+            Effect.orDie,
+          )
+          return new Map(rows.map(({ user_id, ...about }) => [user_id, about]))
         }),
         finish: Effect.fn("Profiles.finish")(function* (id) {
           const { details, photos } = yield* mine(id)

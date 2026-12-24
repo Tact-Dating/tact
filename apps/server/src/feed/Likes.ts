@@ -144,7 +144,7 @@ export class Likes extends Context.Service<
         if (match.note_id !== null && match.opened_at === null) return null
         const { endsAt } = yield* chatsOf.open({ id: match.chat_id, people: [me, peer] })
         yield* opened(match)
-        return { id: match.chat_id, peer, photo: null, endsAt }
+        return { id: match.chat_id, peer, photo: null, about: null, endsAt }
       })
 
       const sendNote = Effect.fn("Likes.sendNote")(function* (
