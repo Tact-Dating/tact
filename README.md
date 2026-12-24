@@ -342,7 +342,9 @@ fine, the next sign-in makes a new one.
   only blocks them, so moderators never see such a case.
 - **Demo people** have "Demo" in their name, never answer, and nobody can sign in as one. Their pictures are
   drawings of ours. Never use photos of real people there.
-- **Badges** of demo people are set there too, and "Demo Adam" asks for a date.
+- **Badges** of demo people are set there too, and "Demo Adam" asks for a date. The account has five free
+  diamonds, also while the shop is closed.
+- **The photo and the voice message** in the chats are in `demoChatFiles.ts`: a drawing and a computer voice.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.
 - **In development** the number is +48 101 234 567 and the code 123456.

@@ -19,6 +19,8 @@ export class Purse extends Context.Service<
     /** Takes one diamond for a note, once for each `noteId`. False when there is none. */
     readonly pay: (id: UserId, noteId: string) => Effect.Effect<boolean>
     readonly giveBack: (noteId: string) => Effect.Effect<void>
+    /** Forgets every change so far, and gives this many for free. For the demo account. */
+    readonly startWith: (id: UserId, amount: number) => Effect.Effect<void>
     /** Gives diamonds back for notes that never opened a chat. */
     readonly cleanUp: Effect.Effect<void>
   }
@@ -67,6 +69,14 @@ export class Purse extends Context.Service<
             Effect.asVoid,
             Effect.orDie,
           ),
+        startWith: Effect.fn("Purse.startWith")(function* (id, amount) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`DELETE FROM diamonds WHERE user_id = ${id}`.pipe(Effect.orDie)
+          yield* sql`
+            INSERT INTO diamonds (why, id, user_id, amount, changed_at)
+            VALUES ('demo', ${id}, ${id}, ${amount}, ${now})
+            ON CONFLICT (why, id) DO NOTHING`.pipe(Effect.orDie)
+        }),
         cleanUp: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
           const late = now - Duration.toMillis(RETRY_NOTE_FOR)
