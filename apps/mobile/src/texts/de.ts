@@ -353,7 +353,44 @@ export const de: Texts = {
   },
   chats: {
     title: "Chats",
-    empty: "Hier ist noch nichts.",
+    titleNew: "Chats, es gibt Neues",
+    new: (n) => `${n} neu`,
+    yourTurn: "Du bist dran",
+    yourTurnFor: (wait) => `Du bist dran, noch ${wait}`,
+    kept: "Ihr behaltet beide diesen Chat",
+    saidGoodbye: "Hat sich verabschiedet",
+  },
+  tact: {
+    about: "Nachrichten von der App",
+    first: "Willkommen. So funktionieren Chats.",
+    welcome: (name) => `Willkommen bei Tact, ${name}.`,
+    howChats:
+      "Ein Chat öffnet sich, wenn ihr euch beide mögt. Er dauert 24 Stunden, außer ihr behaltet ihn beide.",
+    howGoodbye:
+      "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
+    faceCheck:
+      "Eins fehlt noch: der Gesichtscheck. Bis dahin sieht dich niemand, und du kannst weder liken noch schreiben.",
+    noReply: "Hier kannst du nicht antworten.",
+  },
+  lastCall: {
+    title: "Du bist dran",
+    text: (wait) => `Dieser Chat verschwindet in ${wait}`,
+    goodbye: "Verabschieden",
+    answer: "Antworten",
+  },
+  goodbye: {
+    title: (name) => `Abschied von ${name}`,
+    text: "Wir schicken einen Satz von dir. Dann wird der Chat für euch beide gelöscht.",
+    lines: {
+      noMatch: "War nett mit dir, aber es passt für mich nicht.",
+      metSomeone: "Ich habe jemanden kennengelernt. Danke für den Chat.",
+      badTime: "Gerade passt es bei mir nicht. Mach es gut.",
+    },
+    send: "Senden und Chat beenden",
+    back: "Zurück zum Chat",
+    gotTitle: (name) => `${name} verabschiedet sich`,
+    gotText: "Der Chat ist für euch beide gelöscht.",
+    toPeople: "Zurück zu Leuten in der Nähe",
   },
   chat: {
     back: "Zurück zu den Chats",

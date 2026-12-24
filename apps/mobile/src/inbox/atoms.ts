@@ -1,0 +1,53 @@
+import { useAtomValue } from "@effect/atom-react"
+import { Effect, type SubscriptionRef } from "effect"
+import { AsyncResult, Atom } from "effect/reactivity"
+import * as Socket from "effect/socket/Socket"
+import { useCallback } from "react"
+import { SOCKET_URL } from "../server.ts"
+import { sessionAtom, tokenAtom } from "../session.ts"
+import { storage } from "../storage.ts"
+import { useNow } from "../useNow.ts"
+import { useOnReturn } from "../useOnReturn.ts"
+import { connectInbox } from "./liveInbox.ts"
+import { emptyInbox, hasNews } from "./news.ts"
+
+/** The one connection for all chats. The tabs keep it, so it lives as long as they do. */
+const liveInboxAtom = Atom.make((get) =>
+  connectInbox({ serverUrl: SOCKET_URL, token: get(tokenAtom) }).pipe(
+    Effect.provide(Socket.layerWebSocketConstructorGlobal),
+  ),
+)
+
+export const inboxAtom = Atom.make((get) => {
+  const live = get(liveInboxAtom)
+  return AsyncResult.isSuccess(live) ? get(inboxOf(live.value.inbox)) : emptyInbox
+})
+
+const inboxOf = Atom.family((inbox: SubscriptionRef.SubscriptionRef<typeof emptyInbox>) =>
+  Atom.subscriptionRef(inbox),
+)
+
+const KEY = "tact-welcome-read"
+
+const welcomeReadBy = Atom.make(storage.read(KEY)).pipe(Atom.keepAlive)
+
+/** Whether this person has opened the messages from Tact on this phone. */
+export const welcomeReadAtom = Atom.writable(
+  (get) => get(welcomeReadBy) === get(sessionAtom)?.me.id,
+  (ctx, _: true) => {
+    const id = ctx.get(sessionAtom)?.me.id
+    if (id === undefined) return
+    storage.write(KEY, id)
+    ctx.set(welcomeReadBy, id)
+  },
+)
+
+/** Keeps the inbox connected, and says whether the chats have anything new. */
+export const useInbox = () => {
+  const inbox = useAtomValue(inboxAtom)
+  const connected = useAtomValue(liveInboxAtom)
+  const welcomeRead = useAtomValue(welcomeReadAtom)
+  const live = AsyncResult.isSuccess(connected) ? connected.value : null
+  useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
+  return hasNews(inbox, useNow()) || !welcomeRead
+}

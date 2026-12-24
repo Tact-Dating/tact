@@ -15,7 +15,7 @@ const allTexts = (texts: Texts) => {
     if (typeof value === "string") found.push([path, value])
     else if (typeof value === "function") {
       if (path === "time.date") return found.push([path, value(24, "May", 2026)])
-      const isWait = /tooManyCodes|endsIn|tooMany/.test(path)
+      const isWait = /tooManyCodes|endsIn|tooMany|yourTurnFor|lastCall/.test(path)
       if (isWait) {
         found.push([`${path} minutes`, value(texts.time.minutes(5))])
         found.push([`${path} hours`, value(texts.time.hours(5))])

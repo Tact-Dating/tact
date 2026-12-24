@@ -2,15 +2,23 @@ import { useAtomValue } from "@effect/atom-react"
 import { hasWithdrawn } from "@tact/api"
 import { Tabs } from "expo-router/js-tabs"
 import { Hidden } from "../../account/Hidden.tsx"
+import { useInbox } from "../../inbox/atoms.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { TabIcon } from "../../ui/icons.tsx"
 import { colors } from "../../ui/theme.ts"
 
 export default function TabsLayout() {
-  const texts = useTexts()
   const session = useAtomValue(sessionAtom)
   if (session !== null && hasWithdrawn(session.me)) return <Hidden />
+  // Signed out: the welcome screen is moving in, and there is no inbox any more.
+  return session === null ? <Bar hasNews={false} /> : <BarWithInbox />
+}
+
+const BarWithInbox = () => <Bar hasNews={useInbox()} />
+
+function Bar({ hasNews }: { hasNews: boolean }) {
+  const texts = useTexts()
   return (
     <Tabs
       screenOptions={{
@@ -32,8 +40,8 @@ export default function TabsLayout() {
         name="chats"
         options={{
           title: texts.chats.title,
-          tabBarAccessibilityLabel: texts.chats.title,
-          tabBarIcon: ({ focused }) => <TabIcon tab="chats" focused={focused} />,
+          tabBarAccessibilityLabel: hasNews ? texts.chats.titleNew : texts.chats.title,
+          tabBarIcon: ({ focused }) => <TabIcon tab="chats" focused={focused} hasNews={hasNews} />,
         }}
       />
       <Tabs.Screen

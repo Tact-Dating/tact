@@ -15,8 +15,9 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
-import { AllChats, ChatHost, ChatRoom } from "./ChatRoom.ts"
+import { AllChats, ChatHost, ChatRoom, Inboxes } from "./ChatRoom.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
+import { TactInbox, tactInbox } from "./TactInbox.ts"
 import { TactPerson, tactPerson } from "./TactPerson.ts"
 
 /** Set by the Worker after it checked who is connecting. */
@@ -41,22 +42,33 @@ export const tactChat = (lifetime: Duration.Duration) =>
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
       const directory = ChatDirectory.layer.pipe(Layer.provide(D1.D1Layer(d1)))
       const people = (yield* TactPerson).jurisdiction(REGION)
+      const inboxObjects = (yield* TactInbox).jurisdiction(REGION)
 
       return Effect.gen(function* () {
         const runtime = yield* Effect.context<RuntimeContext>()
 
+        /** The open connections of one person, or of both. */
+        const socketsOf = Effect.fnUntraced(function* (only: UserId | undefined) {
+          const all = yield* state.getWebSockets()
+          if (only === undefined) return all
+          return yield* Effect.filter(all, (socket) =>
+            socket.getAttachment(UserId).pipe(
+              Effect.map((userId) => userId === only),
+              Effect.orElseSucceed(() => false),
+            ),
+          )
+        })
+
         const host = ChatHost.of({
           setAlarm: (at) => state.storage.setAlarm(at).pipe(Effect.provideContext(runtime)),
-          clearAlarm: state.storage.deleteAlarm().pipe(Effect.provideContext(runtime)),
-          broadcast: (event) =>
+          broadcast: (event, only) =>
             Effect.gen(function* () {
-              for (const socket of yield* state.getWebSockets()) {
-                yield* sendTo(socket, event)
-              }
+              for (const socket of yield* socketsOf(only)) yield* sendTo(socket, event)
             }).pipe(Effect.provideContext(runtime)),
-          disconnect: Effect.gen(function* () {
-            for (const socket of yield* state.getWebSockets()) yield* endFor(socket)
-          }).pipe(Effect.provideContext(runtime)),
+          disconnect: (only) =>
+            Effect.gen(function* () {
+              for (const socket of yield* socketsOf(only)) yield* endFor(socket)
+            }).pipe(Effect.provideContext(runtime)),
           wipe: state.storage.deleteAll().pipe(Effect.provideContext(runtime)),
         })
 
@@ -74,6 +86,18 @@ export const tactChat = (lifetime: Duration.Duration) =>
                 Effect.provideContext(runtime),
               ),
         })
+        const inboxes = Inboxes.of({
+          tell: (userId, news, number) =>
+            inboxObjects
+              .getByName(userId)
+              .tell(news, number)
+              .pipe(Effect.timeout("5 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+          remove: (userId, id) =>
+            inboxObjects
+              .getByName(userId)
+              .remove(id)
+              .pipe(Effect.timeout("5 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+        })
         // Kept in memory: a flood never lets the chat fall asleep and forget it.
         const isTooFast = makeRequestLimit()
 
@@ -82,6 +106,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
             Layer.provide([
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),
+              Layer.succeed(Inboxes, inboxes),
               directory,
               SqliteClient.layer({ storage: state.raw.storage }),
             ]),
@@ -132,7 +157,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
         }
       })
     }).pipe(Effect.provide(Cloudflare.D1.QueryDatabaseBinding)),
-  ).pipe(Layer.provideMerge(tactPerson))
+  ).pipe(Layer.provideMerge(Layer.merge(tactPerson, tactInbox)))
 
 /** A phone can be gone before its close arrives. That must not stop the others. */
 const sendTo = (socket: Cloudflare.WebSocket, event: ChatEvent) =>

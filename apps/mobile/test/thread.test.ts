@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
   disconnected,
   emptyThread,
+  isLastCall,
   keeping,
+  LAST_CALL,
+  leave,
   receive as receiveAt,
   type Thread,
   write,
@@ -49,6 +52,17 @@ describe("a chat on the phone", () => {
     expect(ended.messages).toEqual([])
     expect(disconnected(ended).phase).toBe("ended")
     expect(write(ended, { id: uuid(2), text: "Hi" }).pending).toEqual([])
+  })
+
+  it("asks for an answer near the end, but only the one who owes it", () => {
+    const soon = 1000 - LAST_CALL
+    const theirs = receive(emptyThread, opened(message(1)))
+    expect(isLastCall(theirs, soon - 1)).toBe(false)
+    expect(isLastCall(theirs, soon)).toBe(true)
+    expect(isLastCall(write(theirs, { id: uuid(2), text: "Hi" }), soon)).toBe(false)
+    expect(isLastCall(leave(theirs, "noMatch"), soon)).toBe(false)
+    expect(isLastCall(receive(emptyThread, opened(message(1, me))), soon)).toBe(false)
+    expect(isLastCall(receive(emptyThread, opened()), soon)).toBe(false)
   })
 
   it("knows who asked to keep the chat", () => {

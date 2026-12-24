@@ -353,7 +353,44 @@ export const es: Texts = {
   },
   chats: {
     title: "Chats",
-    empty: "Aquí no hay nada todavía.",
+    titleNew: "Chats, hay algo nuevo",
+    new: (n) => `Nuevos: ${n}`,
+    yourTurn: "Te toca",
+    yourTurnFor: (wait) => `Te toca, quedan ${wait}`,
+    kept: "Conserváis este chat",
+    saidGoodbye: "Se ha despedido",
+  },
+  tact: {
+    about: "Mensajes de la app",
+    first: "Te damos la bienvenida. Así funcionan los chats.",
+    welcome: (name) => `Te damos la bienvenida a Tact, ${name}.`,
+    howChats:
+      "Un chat se abre cuando os gustáis. Dura 24 horas, salvo que ambas partes lo conservéis.",
+    howGoodbye:
+      "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando.",
+    faceCheck:
+      "Falta una cosa: la prueba facial. Hasta entonces nadie te ve, y no puedes dar me gusta ni escribir.",
+    noReply: "Aquí no se puede responder.",
+  },
+  lastCall: {
+    title: "Te toca",
+    text: (wait) => `Este chat desaparece en ${wait}.`,
+    goodbye: "Despedirse",
+    answer: "Responder",
+  },
+  goodbye: {
+    title: (name) => `Despedida de ${name}`,
+    text: "Recibirá una frase tuya. Después el chat se borra en ambos lados.",
+    lines: {
+      noMatch: "Ha sido un gusto hablar, pero no encajamos.",
+      metSomeone: "He conocido a alguien. Gracias por la charla.",
+      badTime: "No es buen momento para mí. Cuídate.",
+    },
+    send: "Enviar y terminar el chat",
+    back: "Volver al chat",
+    gotTitle: (name) => `${name} se despide`,
+    gotText: "El chat se ha borrado en ambos lados.",
+    toPeople: "Volver a la gente cercana",
   },
   chat: {
     back: "Volver a los chats",

@@ -1,4 +1,12 @@
-import type { ChatEvent, ChatStatus, Message, MessageId, Person, UserId } from "@tact/api"
+import type {
+  ChatEvent,
+  ChatStatus,
+  GoodbyeLine,
+  Message,
+  MessageId,
+  Person,
+  UserId,
+} from "@tact/api"
 
 export interface PendingMessage {
   readonly id: MessageId
@@ -7,7 +15,8 @@ export interface PendingMessage {
 
 /** What one phone knows about a chat. */
 export interface Thread {
-  readonly phase: "connecting" | "open" | "ended"
+  /** "goodbye" means that the other person left, and only their line is there. */
+  readonly phase: "connecting" | "open" | "goodbye" | "ended"
   readonly me: UserId | null
   readonly peer: Person | null
   readonly status: ChatStatus | null
@@ -16,6 +25,10 @@ export interface Thread {
   readonly pending: ReadonlyArray<PendingMessage>
   /** Set while the server takes no more messages from this person. */
   readonly limitedUntil: number | null
+  /** The other person's last line. */
+  readonly goodbye: GoodbyeLine | null
+  /** The own last line, sent again until the chat is over. */
+  readonly leaving: GoodbyeLine | null
 }
 
 export const emptyThread: Thread = {
@@ -26,6 +39,8 @@ export const emptyThread: Thread = {
   messages: [],
   pending: [],
   limitedUntil: null,
+  goodbye: null,
+  leaving: null,
 }
 
 const merge = (known: ReadonlyArray<Message>, arrived: ReadonlyArray<Message>) => {
@@ -63,19 +78,43 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
       return { ...thread, limitedUntil: thread.limitedUntil ?? now + event.retryAfter }
     case "StatusChanged":
       return { ...thread, status: event.status }
-    // The chat is deleted for both people, so the phone forgets it too.
+    case "SaidGoodbye":
+      return { ...emptyThread, phase: "goodbye", peer: event.peer, goodbye: event.line }
+    // The chat is deleted for both people, so the phone forgets it too. Only a
+    // goodbye stays on the screen until it is closed.
     case "Ended":
-      return { ...emptyThread, phase: "ended", peer: thread.peer }
+      if (thread.phase === "goodbye") return thread
+      return { ...emptyThread, phase: "ended", peer: thread.peer, leaving: thread.leaving }
   }
 }
 
+const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
+
 export const write = (thread: Thread, message: PendingMessage): Thread =>
-  thread.phase === "ended" ? thread : { ...thread, pending: [...thread.pending, message] }
+  isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
 
 export const limitOver = (thread: Thread): Thread => ({ ...thread, limitedUntil: null })
 
 export const disconnected = (thread: Thread): Thread =>
-  thread.phase === "ended" ? thread : { ...thread, phase: "connecting" }
+  isOver(thread) ? thread : { ...thread, phase: "connecting" }
+
+export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
+  isOver(thread) ? thread : { ...thread, leaving: line }
+
+/** The number of the newest message, or 0. */
+export const lastSeq = ({ messages }: Thread) => messages.at(-1)?.seq ?? 0
+
+/** From when on the chat asks for an answer or a goodbye, before it disappears. */
+export const LAST_CALL = 3 * 3_600_000
+
+/** The other person wrote last, and there is not much time left to answer. */
+export const isLastCall = (thread: Thread, now: number) => {
+  const { phase, me, status, messages, pending, leaving } = thread
+  if (phase !== "open" || status === null || status.endsAt === null || status.paused) return false
+  const last = messages.at(-1)
+  const theirs = last !== undefined && last.from !== me && pending.length === 0
+  return theirs && leaving === null && status.endsAt - now <= LAST_CALL
+}
 
 export type Keeping = "nobody" | "me" | "them" | "both"
 

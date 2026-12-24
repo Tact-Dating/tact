@@ -21,7 +21,8 @@ passed the face check, and two hearts open a chat. A browser and Expo Go have no
 so "Test" buttons make the moves there.
 
 To try the feed alone, run `pnpm test-people`. It adds five made-up people who like everyone they see, so
-a heart for them is a match. After three days they are gone from the feed until it runs again.
+a heart for them is a match. After three days they are gone from the feed until it runs again. Running it
+again also makes them write first in every chat where nobody has said anything.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
@@ -73,8 +74,13 @@ pnpm format          # fixes formatting
 | `apps/mobile`  | The Expo app                                                           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
-which is the only place that stores messages. Each person has a second kind of Durable Object that
-only counts what they send, for the limits over all their chats, and a third that holds their photos.
+which is the only place that stores messages. Each person has three more: one only counts what they
+send, for the limits over all their chats, one holds their photos, and `TactInbox` knows what is new.
+
+While the app is open it has one WebSocket to its inbox, whatever the number of chats. A chat works out
+what each of the two should know (how many messages are unread, whose turn it is) and tells their inbox when
+that has changed. If an inbox can't be reached, the chat's alarm tries again. An inbox holds nothing of what
+was said. The list of chats itself, with names, is in the database.
 
 The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
 an address with a key in it that works for a day or two. Which photos there are is in the database.
@@ -129,6 +135,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Names** are not in the feed. The first time someone sees one is a match.
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
+- **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
+  other person is never told.
+- **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
+  stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
+  Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
+- **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
+  too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,

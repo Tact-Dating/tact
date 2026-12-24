@@ -10,6 +10,10 @@ import {
   type ChatEvent,
   ChatEventJson,
   chatSocketPath,
+  INBOX_PATH,
+  INBOX_PING,
+  type InboxEvent,
+  InboxEventJson,
   MESSAGE_LIMITS,
   MessageId,
   type PhoneNumber,
@@ -245,6 +249,70 @@ test(
       expect(late.events).toEqual([{ _tag: "Ended" }])
     })
     expect((yield* ania.client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "the inbox tells the app live what is new, and what is over",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const listen = async (token: string) => {
+      const events: Array<InboxEvent> = []
+      const answers: Array<unknown> = []
+      const socket = new WebSocket(`${url.replace("http", "ws")}${INBOX_PATH}`, [
+        CHAT_SUBPROTOCOL,
+        token,
+      ])
+      socket.addEventListener("message", ({ data }) => {
+        if (String(data).startsWith("{")) {
+          events.push(Schema.decodeUnknownSync(InboxEventJson)(data))
+        } else answers.push(data)
+      })
+      await new Promise<void>((resolve, reject) => {
+        socket.addEventListener("open", () => resolve())
+        socket.addEventListener("error", () => reject(new Error("The server refused the socket")))
+      })
+      return { socket, events, answers }
+    }
+    yield* Effect.promise(() => expect(listen("someone-else")).rejects.toThrow())
+
+    const inbox = yield* Effect.promise(() => listen(marek.token))
+    yield* Effect.promise(() =>
+      expect.poll(() => inbox.events).toEqual([{ _tag: "Inbox", chats: [] }]),
+    )
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const last = () => expect.poll(() => inbox.events.at(-1))
+      await last().toMatchObject({ _tag: "ChatChanged", chat: { id: chat.id, isNew: true } })
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      // A slow computer needs longer than these chats last.
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      await last().toMatchObject({ chat: { endsAt: null } })
+      a.send(say("Hi Marek"))
+      await last().toMatchObject({ chat: { unread: 1, yourTurn: true } })
+      inbox.socket.send(INBOX_PING)
+      await expect.poll(() => inbox.answers).toEqual(["pong"])
+
+      const second = await listen(marek.token)
+      await expect
+        .poll(() => second.events)
+        .toMatchObject([{ _tag: "Inbox", chats: [{ id: chat.id, unread: 1 }] }])
+      b.send({ _tag: "Read", seq: 1 })
+      await last().toMatchObject({ chat: { unread: 0, isNew: false } })
+
+      a.send({ _tag: "Goodbye", line: "badTime" })
+      await b.next("SaidGoodbye")
+      await a.next("Ended")
+      await last().toMatchObject({ chat: { saidGoodbye: true } })
+      b.send({ _tag: "GoodbyeSeen" })
+      await last().toEqual({ _tag: "ChatGone", id: chat.id })
+      for (const { socket } of [a, b, inbox, second]) socket.close()
+    })
+    expect(yield* marek.client.ListChats()).toEqual([])
   }).pipe(Effect.scoped),
   60_000,
 )

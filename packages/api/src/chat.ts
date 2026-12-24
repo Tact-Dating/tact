@@ -62,10 +62,23 @@ export const ChatSummary = Schema.Struct({
 })
 export type ChatSummary = typeof ChatSummary.Type
 
+/**
+ * The one line that someone leaves behind when they end a chat. Only its name is
+ * sent, so that the other person reads it in their own language.
+ */
+export const GoodbyeLine = Schema.Literals(["noMatch", "metSomeone", "badTime"])
+export type GoodbyeLine = typeof GoodbyeLine.Type
+
 /** What the phone sends over a chat's WebSocket. */
 export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Send", { id: MessageId, text: MessageText }),
   Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
+  /** Everything up to this message was on the screen. 0 for a chat without messages. */
+  Schema.TaggedStruct("Read", { seq: Schema.Int }),
+  /** Deletes the chat for both people. The other one still gets to see the line. */
+  Schema.TaggedStruct("Goodbye", { line: GoodbyeLine }),
+  /** The other person's goodbye was on the screen, so nothing is left to keep. */
+  Schema.TaggedStruct("GoodbyeSeen", {}),
 ])
 export type ChatCommand = typeof ChatCommand.Type
 
@@ -84,6 +97,8 @@ export const ChatEvent = Schema.Union([
    */
   Schema.TaggedStruct("SendRefused", { id: MessageId, retryAfter: Schema.Int }),
   Schema.TaggedStruct("StatusChanged", { status: ChatStatus }),
+  /** Instead of "Opened", or while the chat is open. There are no messages any more. */
+  Schema.TaggedStruct("SaidGoodbye", { peer: Person, line: GoodbyeLine }),
   Schema.TaggedStruct("Ended", {}),
 ])
 export type ChatEvent = typeof ChatEvent.Type

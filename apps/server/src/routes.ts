@@ -6,6 +6,7 @@ import {
   CurrentAccount,
   CurrentUser,
   hasWithdrawn,
+  INBOX_PATH,
   type PhotoId,
   PROVIDER_RETURN_PATH,
   TactRpcs,
@@ -13,7 +14,7 @@ import {
 } from "@tact/api"
 import { Effect, Layer, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Accounts, checkedPersonOf } from "./accounts/Accounts.ts"
+import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
@@ -21,6 +22,7 @@ import { providerReturn } from "./accounts/providerReturn.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
+import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { Feeds } from "./feed/Feeds.ts"
@@ -145,11 +147,11 @@ export const TactHandlers = TactRpcs.toLayer(
   }),
 )
 
-/** Connects a signed-in person to one chat's Durable Object. */
-const liveChat = Effect.fn("liveChat")(function* (
-  chats: Effect.Success<typeof TactChat>,
-  chatId: ChatId,
-) {
+/**
+ * Reads who wants to open a WebSocket. A browser can't send headers with one, so the
+ * token comes as a second subprotocol. Answers with a refusal when it is no such request.
+ */
+const liveCaller = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const accounts = yield* Accounts
   if (request.headers.upgrade?.toLowerCase() !== "websocket") {
@@ -159,7 +161,26 @@ const liveChat = Effect.fn("liveChat")(function* (
     .split(",")
     .map((part) => part.trim())
   if (protocol !== CHAT_SUBPROTOCOL) return HttpServerResponse.empty({ status: 400 })
-  const me = yield* Effect.flatMap(accounts.verify(token), checkedPersonOf)
+  return { request, account: yield* accounts.verify(token) }
+})
+
+/** Connects the app to its own inbox. That needs no face check, just like the list of chats. */
+const liveInbox = Effect.fn("liveInbox")(function* (inboxes: Effect.Success<typeof TactInbox>) {
+  const caller = yield* liveCaller
+  if (!("account" in caller)) return caller
+  const me = yield* personOf(caller.account)
+  return yield* inboxes.jurisdiction(REGION).getByName(me.id).fetch(caller.request)
+})
+
+/** Connects a signed-in person to one chat's Durable Object. */
+const liveChat = Effect.fn("liveChat")(function* (
+  chats: Effect.Success<typeof TactChat>,
+  chatId: ChatId,
+) {
+  const caller = yield* liveCaller
+  if (!("account" in caller)) return caller
+  const { request, account } = caller
+  const me = yield* checkedPersonOf(account)
   // Replaces whatever the phone put in this header, and drops its token.
   const headers = { ...request.headers, [USER_ID_HEADER]: me.id }
   return yield* chats
@@ -176,6 +197,7 @@ export const makeFetch = (options: {
   Effect.gen(function* () {
     const chats = yield* TactChat
     const people = yield* TactPerson
+    const inboxes = yield* TactInbox
     const pictures = (yield* TactPhotos).jurisdiction(REGION)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
@@ -193,6 +215,7 @@ export const makeFetch = (options: {
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
+        if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
         return HttpServerResponse.empty({ status: 404 })
@@ -209,7 +232,11 @@ export const makeFetch = (options: {
     const chatsOf = ChatsOf.layer({
       open: (chat) => here.getByName(chat.id).open(chat),
       lookAgain: (id) => here.getByName(id).lookAgain(),
-      forget: (id) => people.jurisdiction(REGION).getByName(id).forget(),
+      forget: (id) =>
+        Effect.andThen(
+          people.jurisdiction(REGION).getByName(id).forget(),
+          inboxes.jurisdiction(REGION).getByName(id).forget(),
+        ),
     })
     const photoFiles = PhotoFiles.layer((owner) => pictures.getByName(owner))
     return { chats: here, chatsOf, database, fetch, photoFiles }

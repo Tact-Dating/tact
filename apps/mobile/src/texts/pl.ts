@@ -351,7 +351,43 @@ export const pl: Texts = {
   },
   chats: {
     title: "Czaty",
-    empty: "Na razie nic tu nie ma.",
+    titleNew: "Czaty, jest coś nowego",
+    new: (n) => `Nowe: ${n}`,
+    yourTurn: "Twoja kolej",
+    yourTurnFor: (wait) => `Twoja kolej, zostało ${wait}`,
+    kept: "Ten czat zostaje",
+    saidGoodbye: "Pożegnanie",
+  },
+  tact: {
+    about: "Wiadomości od aplikacji",
+    first: "Witaj. Zobacz, jak działają czaty.",
+    welcome: (name) => `${name}, witaj w Tact.`,
+    howChats:
+      "Czat otwiera się, gdy polubicie się nawzajem. Trwa 24 godziny, chyba że obie strony go zachowają.",
+    howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
+    faceCheck:
+      "Brakuje jednej rzeczy: testu twarzy. Do tego czasu nikt Cię nie widzi i nie możesz nikogo polubić ani pisać.",
+    noReply: "Tutaj nie można odpisać.",
+  },
+  lastCall: {
+    title: "Twoja kolej",
+    text: (wait) => `Ten czat zniknie za ${wait}`,
+    goodbye: "Pożegnaj się",
+    answer: "Odpowiedz",
+  },
+  goodbye: {
+    title: (name) => `Pożegnanie: ${name}`,
+    text: "Wyślemy od Ciebie jedno zdanie. Potem czat zniknie po obu stronach.",
+    lines: {
+      noMatch: "Miło się rozmawiało, ale to nie to.",
+      metSomeone: "Mam już kogoś. Dzięki za rozmowę.",
+      badTime: "To nie jest dla mnie dobry moment. Trzymaj się.",
+    },
+    send: "Wyślij i zakończ czat",
+    back: "Wróć do czatu",
+    gotTitle: (name) => `${name} się żegna`,
+    gotText: "Czat zniknął po obu stronach.",
+    toPeople: "Wróć do osób w pobliżu",
   },
   chat: {
     back: "Wróć do czatów",

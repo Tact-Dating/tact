@@ -1,0 +1,68 @@
+import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
+import { hoursOrMinutes, timeLeft } from "../chat/timeLeft.ts"
+import type { Texts } from "../texts/languages.ts"
+
+/** What the app knows about all chats without opening them. */
+export interface Inbox {
+  readonly news: ReadonlyMap<ChatId, ChatNews>
+  /** Chats that ended while the app was open. The list may still hold them. */
+  readonly gone: ReadonlySet<ChatId>
+}
+
+export const emptyInbox: Inbox = { news: new Map(), gone: new Set() }
+
+export const receive = ({ news, gone }: Inbox, event: InboxEvent): Inbox => {
+  switch (event._tag) {
+    case "Inbox":
+      return { gone, news: new Map(event.chats.map((chat) => [chat.id, chat])) }
+    case "ChatChanged":
+      return { gone, news: new Map(news).set(event.chat.id, event.chat) }
+    case "ChatGone": {
+      const rest = new Map(news)
+      rest.delete(event.id)
+      return { news: rest, gone: new Set(gone).add(event.id) }
+    }
+  }
+}
+
+const isOpen = (endsAt: number | null, now: number) => endsAt === null || endsAt > now
+
+/** The number next to a chat. A new chat and a goodbye count as one thing to see. */
+export const countOf = (news: ChatNews | undefined) =>
+  news === undefined ? 0 : Math.max(news.unread, news.isNew || news.saidGoodbye ? 1 : 0)
+
+export const hasNews = ({ news }: Inbox, now: number) =>
+  [...news.values()].some((chat) => isOpen(chat.endsAt, now) && countOf(chat) > 0)
+
+/** One line of the list. */
+export interface ListedChat {
+  readonly chat: ChatSummary
+  readonly news: ChatNews | undefined
+  readonly endsAt: number | null
+}
+
+/** The chats that are still open, those with the latest change first. */
+export const listChats = (
+  chats: ReadonlyArray<ChatSummary>,
+  { news, gone }: Inbox,
+  now: number,
+): ReadonlyArray<ListedChat> =>
+  chats
+    .map((chat) => {
+      const its = news.get(chat.id)
+      return { chat, news: its, endsAt: its === undefined ? chat.endsAt : its.endsAt }
+    })
+    .filter(({ chat, endsAt }) => isOpen(endsAt, now) && !gone.has(chat.id))
+    .sort((a, b) => (b.news?.changedAt ?? 0) - (a.news?.changedAt ?? 0))
+
+/** Chats that began after the list was loaded, so it has to be loaded again. */
+export const notListed = (chats: ReadonlyArray<ChatSummary>, { news }: Inbox) =>
+  [...news.keys()].filter((id) => !chats.some((chat) => chat.id === id))
+
+/** The line under the name. */
+export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) => {
+  if (news?.saidGoodbye) return texts.chats.saidGoodbye
+  if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : timeLeft(endsAt, now, texts)
+  if (endsAt === null) return texts.chats.yourTurn
+  return texts.chats.yourTurnFor(hoursOrMinutes(Math.max(endsAt - now, 1), texts))
+}

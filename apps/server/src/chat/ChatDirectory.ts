@@ -32,6 +32,8 @@ export class ChatDirectory extends Context.Service<
   {
     readonly add: (chat: NewChat, createdAt: number, endsAt: number) => Effect.Effect<void>
     readonly keep: (id: ChatId) => Effect.Effect<void>
+    /** One of the two said goodbye. The other one still sees the chat until `endsAt`. */
+    readonly leave: (id: ChatId, by: UserId, endsAt: number) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
     readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ChatSummary>>
     readonly idsFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
@@ -54,6 +56,12 @@ export class ChatDirectory extends Context.Service<
         keep: (id) =>
           sql`UPDATE chats SET ends_at = NULL WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
 
+        leave: (id, by, endsAt) =>
+          sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`.pipe(
+            Effect.asVoid,
+            Effect.orDie,
+          ),
+
         remove: (id) => sql`DELETE FROM chats WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
 
         listFor: Effect.fn("ChatDirectory.listFor")(function* (userId) {
@@ -61,6 +69,7 @@ export class ChatDirectory extends Context.Service<
           const rows = yield* sql`
             SELECT id, person_a, name_a, person_b, name_b, ends_at FROM chats
             WHERE (person_a = ${userId} OR person_b = ${userId})
+              AND (left_by IS NULL OR left_by <> ${userId})
               AND (ends_at IS NULL OR ends_at > ${now})
             ORDER BY created_at DESC`.pipe(Effect.flatMap(decodeRows), Effect.orDie)
           return rows.map((row) => ({

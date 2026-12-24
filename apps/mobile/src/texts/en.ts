@@ -1,4 +1,4 @@
-import type { LoginKind, Provider } from "@tact/api"
+import type { GoodbyeLine, LoginKind, Provider } from "@tact/api"
 import type { Failure, Move } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
@@ -376,7 +376,44 @@ export const en = {
   },
   chats: {
     title: "Chats",
-    empty: "Nothing here yet.",
+    titleNew: "Chats, something is new",
+    new: (n: number) => `${n} new`,
+    yourTurn: "Your turn",
+    yourTurnFor: (wait: string) => `Your turn, ${wait} left`,
+    kept: "You both keep this chat",
+    saidGoodbye: "Said goodbye",
+  },
+  /** The chat where only the app writes. */
+  tact: {
+    about: "Messages from the app",
+    first: "Welcome. Here is how chats work.",
+    welcome: (name: string) => `Welcome to Tact, ${name}.`,
+    howChats:
+      "A chat opens when you both like each other. It lasts 24 hours, unless you both keep it.",
+    howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
+    faceCheck:
+      "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
+    noReply: "You can't write back here.",
+  },
+  lastCall: {
+    title: "It's your turn",
+    text: (wait: string) => `This chat disappears in ${wait}.`,
+    goodbye: "Say goodbye",
+    answer: "Answer",
+  },
+  goodbye: {
+    title: (name: string) => `Say goodbye to ${name}`,
+    text: "They get one line from you. Then the chat is deleted for both of you.",
+    lines: {
+      noMatch: "Nice talking, but not a match for me.",
+      metSomeone: "I met someone. Thanks for the chat.",
+      badTime: "Not a good time for me. Take care.",
+    } satisfies Record<GoodbyeLine, string>,
+    send: "Send and end chat",
+    back: "Back to chat",
+    gotTitle: (name: string) => `${name} said goodbye`,
+    gotText: "The chat is deleted for both of you.",
+    toPeople: "Back to people nearby",
   },
   chat: {
     back: "Back to chats",

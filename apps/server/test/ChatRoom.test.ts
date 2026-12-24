@@ -1,12 +1,20 @@
 import { readFileSync } from "node:fs"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
-import { type ChatCommand, type ChatEvent, ChatId, MessageId, type Person, UserId } from "@tact/api"
+import {
+  type ChatCommand,
+  type ChatEvent,
+  ChatId,
+  type ChatNews,
+  MessageId,
+  type Person,
+  UserId,
+} from "@tact/api"
 import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory, type Standing } from "../src/chat/ChatDirectory.ts"
-import { AllChats, CHAT_LIFETIME, ChatHost, ChatRoom } from "../src/chat/ChatRoom.ts"
+import { AllChats, CHAT_LIFETIME, ChatHost, ChatRoom, Inboxes } from "../src/chat/ChatRoom.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
 const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
@@ -23,7 +31,9 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
 })
 const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
-const migration = readFileSync(new URL("../migrations/0001_chats.sql", import.meta.url), "utf8")
+const migration = ["0001_chats.sql", "0012_goodbyes.sql"]
+  .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
+  .join("\n")
 
 const directoryLayer = ChatDirectory.layer.pipe(
   Layer.provide(
@@ -45,6 +55,11 @@ const startChat = Effect.gen(function* () {
   const storage = yield* Layer.build(SqliteClient.layer({ filename: ":memory:" }))
   const sql = Context.get(storage, SqlClient.SqlClient)
   const events = yield* Ref.make<ReadonlyArray<ChatEvent>>([])
+  /** What was sent to only one of the two. */
+  const sentTo = yield* Ref.make<ReadonlyArray<readonly [UserId, ChatEvent]>>([])
+  const inboxes = new Map<UserId, ChatNews>()
+  const inboxesDown = yield* Ref.make(false)
+  const tellings = yield* Ref.make(0)
   const alarm = yield* Ref.make<Fiber.Fiber<void> | undefined>(undefined)
   const alarmsLate = yield* Ref.make(false)
   const listDown = yield* Ref.make(false)
@@ -53,10 +68,6 @@ const startChat = Effect.gen(function* () {
   const countingTakes = yield* Ref.make(0)
   const scope = yield* Effect.scope
 
-  const clearAlarm = Effect.gen(function* () {
-    const running = yield* Ref.getAndSet(alarm, undefined)
-    if (running) yield* Fiber.interrupt(running)
-  })
   const whenListUp = (update: Effect.Effect<void>) =>
     Effect.gen(function* () {
       if (yield* Ref.get(listDown)) return yield* Effect.die("chat list is down")
@@ -77,11 +88,17 @@ const startChat = Effect.gen(function* () {
         yield* Ref.set(alarm, next)
         if (previous) yield* Fiber.interrupt(previous)
       }),
-    clearAlarm,
-    broadcast: (event) => Ref.update(events, (all) => [...all, event]),
-    disconnect: Ref.update(events, (all) => [...all, { _tag: "Ended" as const }]),
+    broadcast: (event, only) =>
+      only === undefined
+        ? Ref.update(events, (all) => [...all, event])
+        : Ref.update(sentTo, (all) => [...all, [only, event] as const]),
+    disconnect: (only) =>
+      only === undefined
+        ? Ref.update(events, (all) => [...all, { _tag: "Ended" as const }])
+        : Ref.update(sentTo, (all) => [...all, [only, { _tag: "Ended" }] as const]),
     wipe: Effect.gen(function* () {
-      for (const table of ["chat", "keeps", "messages"]) yield* sql.unsafe(`DROP TABLE ${table}`)
+      for (const table of ["chat", "keeps", "messages", "reads", "goodbye", "told"])
+        yield* sql.unsafe(`DROP TABLE ${table}`)
     }).pipe(Effect.orDie),
   })
 
@@ -97,6 +114,15 @@ const startChat = Effect.gen(function* () {
                 if (time > 0) yield* Effect.sleep(time)
                 return yield* Ref.get(waitInAllChats)
               }),
+          }),
+          Layer.succeed(Inboxes, {
+            tell: (userId, news) =>
+              Effect.gen(function* () {
+                if (yield* Ref.get(inboxesDown)) return yield* Effect.die("inboxes are down")
+                yield* Ref.update(tellings, (count) => count + 1)
+                inboxes.set(userId, news)
+              }),
+            remove: (userId) => Effect.sync(() => void inboxes.delete(userId)),
           }),
           Layer.succeed(SqlClient.SqlClient, sql),
           Layer.succeed(ChatDirectory, {
@@ -132,6 +158,11 @@ const startChat = Effect.gen(function* () {
     room,
     directory,
     events,
+    sentTo,
+    inboxes,
+    inboxesDown,
+    tellings,
+    sql,
     alarmsLate,
     listDown,
     standing,
@@ -418,6 +449,143 @@ describe("when the chat list can't be reached", () => {
       yield* TestClock.adjust("1 minute")
       assert.strictEqual((yield* directory.listFor(ania.id))[0]?.endsAt, null)
       yield* room.enter(ania.id)
+    }).pipe(Effect.scoped),
+  )
+})
+
+const read = (seq: number): ChatCommand => ({ _tag: "Read", seq })
+
+describe("an inbox", () => {
+  it.effect("knows what is new, whose turn it is, and what was seen", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, tellings } = yield* startChat
+      assert.deepInclude(inboxes.get(ania.id), { unread: 0, isNew: true, yourTurn: false })
+      yield* room.handle(ania.id, read(0))
+      assert.deepInclude(inboxes.get(ania.id), { isNew: false })
+      assert.deepInclude(inboxes.get(marek.id), { isNew: true })
+
+      yield* TestClock.adjust("1 minute")
+      yield* room.handle(marek.id, say("Hi"))
+      yield* room.handle(marek.id, say("Are you there?"))
+      assert.deepInclude(inboxes.get(ania.id), { unread: 2, yourTurn: true, changedAt: 60_000 })
+      assert.deepInclude(inboxes.get(marek.id), { unread: 0, yourTurn: false })
+
+      yield* room.handle(ania.id, read(1))
+      assert.deepInclude(inboxes.get(ania.id), { unread: 1 })
+      yield* room.handle(ania.id, read(2))
+      assert.deepInclude(inboxes.get(ania.id), { unread: 0, yourTurn: true })
+      const before = yield* Ref.get(tellings)
+      yield* room.handle(ania.id, read(1))
+      yield* room.handle(ania.id, read(2))
+      assert.strictEqual(yield* Ref.get(tellings), before)
+
+      yield* room.handle(ania.id, say("Hello"))
+      assert.deepInclude(inboxes.get(ania.id), { yourTurn: false })
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1, yourTurn: true })
+      yield* TestClock.adjust("24 hours")
+      assert.strictEqual(inboxes.size, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("hears later what it missed, and the chat still ends on time", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, inboxesDown, storedTables } = yield* startChat
+      yield* Ref.set(inboxesDown, true)
+      yield* room.handle(ania.id, say("Hi"))
+      assert.deepInclude(inboxes.get(marek.id), { unread: 0 })
+      yield* TestClock.adjust("5 minutes")
+      yield* Ref.set(inboxesDown, false)
+      yield* TestClock.adjust("1 minute")
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1 })
+      yield* TestClock.adjust("24 hours")
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("works for chats from before there were inboxes", () =>
+    Effect.gen(function* () {
+      const { sql, directory } = yield* startChat
+      for (const table of ["reads", "goodbye", "told"]) yield* sql.unsafe(`DROP TABLE ${table}`)
+      const inboxes = new Map<UserId, ChatNews>()
+      const nothing = () => Effect.void
+      const services = yield* Layer.build(
+        ChatRoom.layer({ lifetime: CHAT_LIFETIME }).pipe(
+          Layer.provide([
+            Layer.succeed(ChatHost, {
+              setAlarm: nothing,
+              broadcast: nothing,
+              disconnect: nothing,
+              wipe: Effect.void,
+            }),
+            Layer.succeed(AllChats, { countMessage: () => Effect.succeed(0) }),
+            Layer.succeed(Inboxes, {
+              tell: (userId, news) => Effect.sync(() => void inboxes.set(userId, news)),
+              remove: nothing,
+            }),
+            Layer.succeed(ChatDirectory, directory),
+            Layer.succeed(SqlClient.SqlClient, sql),
+          ]),
+        ),
+      )
+      const room = Context.get(services, ChatRoom)
+      yield* room.handle(ania.id, say("Hi"))
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1 })
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a goodbye", () => {
+  const goodbye: ChatCommand = { _tag: "Goodbye", line: "metSomeone" }
+  const said = { _tag: "SaidGoodbye", peer: ania, line: "metSomeone" } as const
+
+  it.effect("deletes what was said, and stays a day for the other person only", () =>
+    Effect.gen(function* () {
+      const { room, directory, sentTo, inboxes, sql, storedTables } = yield* startChat
+      yield* room.handle(marek.id, say("Hi"))
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      yield* TestClock.adjust("40 days")
+      yield* room.handle(ania.id, goodbye)
+
+      assert.deepStrictEqual(yield* Ref.get(sentTo), [
+        [marek.id, said],
+        [ania.id, { _tag: "Ended" }],
+      ])
+      assert.strictEqual((yield* sql`SELECT 1 FROM messages`).length, 0)
+      assert.isUndefined(inboxes.get(ania.id))
+      assert.deepInclude(inboxes.get(marek.id), { saidGoodbye: true, unread: 0, yourTurn: false })
+      assert.deepStrictEqual(yield* directory.listFor(ania.id), [])
+      assert.strictEqual((yield* directory.listFor(marek.id)).length, 1)
+      yield* Effect.flip(room.enter(ania.id))
+      yield* Effect.flip(room.handle(ania.id, say("Wait")))
+
+      yield* TestClock.adjust("23 hours")
+      assert.deepStrictEqual(yield* room.enter(marek.id), said)
+      yield* TestClock.adjust("1 hour")
+      yield* Effect.flip(room.enter(marek.id))
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes for good once it was seen, and nobody can answer it", () =>
+    Effect.gen(function* () {
+      const { room, directory, sentTo, inboxes, storedTables } = yield* startChat
+      // Not a goodbye yet, so this does nothing.
+      yield* room.handle(marek.id, { _tag: "GoodbyeSeen" })
+      yield* room.handle(ania.id, goodbye)
+      yield* room.handle(marek.id, say("But why?"))
+      yield* room.handle(marek.id, keep(true))
+      yield* room.handle(marek.id, { _tag: "Goodbye", line: "noMatch" })
+      assert.deepStrictEqual((yield* Ref.get(sentTo)).slice(2), [
+        [marek.id, said],
+        [marek.id, said],
+        [marek.id, said],
+      ])
+      yield* room.handle(marek.id, { _tag: "GoodbyeSeen" })
+      assert.strictEqual(yield* storedTables, 0)
+      assert.strictEqual(inboxes.size, 0)
+      assert.deepStrictEqual(yield* directory.listFor(marek.id), [])
     }).pipe(Effect.scoped),
   )
 })
