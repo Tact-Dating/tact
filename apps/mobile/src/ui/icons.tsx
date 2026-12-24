@@ -1,7 +1,7 @@
 import type { LoginKind } from "@tact/api"
 import { Pressable } from "react-native"
 import Svg, { Path } from "react-native-svg"
-import { colors, type Look, looks } from "./theme.ts"
+import { colors } from "./theme.ts"
 
 const GOOGLE = [
   [
@@ -28,7 +28,7 @@ const APPLE =
 const PHONE =
   "M7.500 2.500h9a1.500 1.500 0 0 1 1.500 1.500v16a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 6 20V4a1.500 1.500 0 0 1 1.500-1.500z M10.500 18.500h3"
 
-export function LoginIcon({ kind }: { kind: LoginKind }) {
+export function LoginIcon({ kind, color = colors.text }: { kind: LoginKind; color?: string }) {
   if (kind === "google") {
     return (
       <Svg width={22} height={22} viewBox="0 0 48 48">
@@ -41,9 +41,9 @@ export function LoginIcon({ kind }: { kind: LoginKind }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {kind === "apple" ? (
-        <Path d={APPLE} fill={colors.ink} />
+        <Path d={APPLE} fill={color} />
       ) : (
-        <Path d={PHONE} fill="none" stroke={colors.ink} strokeWidth={1.8} strokeLinejoin="round" />
+        <Path d={PHONE} fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
       )}
     </Svg>
   )
@@ -52,13 +52,23 @@ export function LoginIcon({ kind }: { kind: LoginKind }) {
 const COG =
   "M19.1 10.0 L21.9 10.3 L21.9 13.7 L19.1 14.0 L18.4 15.6 L20.2 17.8 L17.8 20.2 L15.6 18.4 L14.0 19.1 L13.7 21.9 L10.3 21.9 L10.0 19.1 L8.4 18.4 L6.2 20.2 L3.8 17.8 L5.6 15.6 L4.9 14.0 L2.1 13.7 L2.1 10.3 L4.9 10.0 L5.6 8.4 L3.8 6.2 L6.2 3.8 L8.4 5.6 L10.0 4.9 L10.3 2.1 L13.7 2.1 L14.0 4.9 L15.6 5.6 L17.8 3.8 L20.2 6.2 L18.4 8.4 Z M12 8.8 a3.200 3.200 0 1 0 0 6.400 a3.200 3.200 0 1 0 0 -6.400 Z"
 
-const Line = ({ d, color }: { d: string; color: string }) => (
-  <Svg width={24} height={24} viewBox="0 0 24 24">
+const Line = ({
+  d,
+  color = colors.text,
+  size = 24,
+  width = 1.8,
+}: {
+  d: string
+  color?: string
+  size?: number
+  width?: number
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
     <Path
       d={d}
       fill="none"
       stroke={color}
-      strokeWidth={1.6}
+      strokeWidth={width}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -68,10 +78,9 @@ const Line = ({ d, color }: { d: string; color: string }) => (
 interface IconButtonProps {
   readonly label: string
   readonly onPress: () => void
-  readonly on?: Look
 }
 
-function IconButton({ path, label, onPress, on = "light" }: IconButtonProps & { path: string }) {
+function IconButton({ path, label, onPress }: IconButtonProps & { path: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -85,7 +94,7 @@ function IconButton({ path, label, onPress, on = "light" }: IconButtonProps & { 
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} color={looks[on].text} />
+      <Line d={path} />
     </Pressable>
   )
 }
@@ -95,13 +104,22 @@ export const BackButton = (props: IconButtonProps) => (
 )
 export const CogButton = (props: IconButtonProps) => <IconButton {...props} path={COG} />
 
+/** Leads to another screen. */
+export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
+export const Shield = () => (
+  <Line d="M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z" color={colors.gold} size={20} />
+)
+export const SendArrow = ({ color }: { color: string }) => (
+  <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
+)
+
 export const Tick = ({ size = 18 }: { size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path
       d="M5 12.5l4.5 4.5L19 7.5"
       fill="none"
-      stroke={colors.ink}
-      strokeWidth={3.2}
+      stroke={colors.text}
+      strokeWidth={2.6}
       strokeLinecap="round"
       strokeLinejoin="round"
     />

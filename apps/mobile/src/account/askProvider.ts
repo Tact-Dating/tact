@@ -32,7 +32,7 @@ const isReady = (provider: Provider) =>
   Boolean(clientIds[provider]) || isNativeApple(provider) || testPage !== null
 
 /** The ones that work in this build. */
-export const providers = (["google", "apple"] as const).filter(isReady)
+export const providers = (["apple", "google"] as const).filter(isReady)
 
 const wasCancelled = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ERR_REQUEST_CANCELED"

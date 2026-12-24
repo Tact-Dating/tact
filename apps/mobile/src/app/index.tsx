@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useRouter } from "expo-router"
 import type { ComponentType } from "react"
 import { useCallback } from "react"
-import { FlatList, Pressable, View } from "react-native"
+import { FlatList, Image, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Hidden } from "../account/Hidden.tsx"
 import { chatsAtom } from "../api.ts"
@@ -13,6 +13,7 @@ import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { CogButton } from "../ui/icons.tsx"
+import { Portrait } from "../ui/Portrait.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
@@ -22,8 +23,6 @@ const StartTestChat: ComponentType | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
     ? require("../dev/StartTestChat.tsx").StartTestChat
     : null
-
-const cardColors = [colors.coral, colors.lilac, colors.sky, colors.sun]
 
 export default function Home() {
   const session = useAtomValue(sessionAtom)
@@ -46,9 +45,9 @@ function Chats() {
   const open = chats.filter((chat) => chat.endsAt === null || chat.endsAt > now)
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top + 24, paddingHorizontal: 20 }}>
+    <View style={{ flex: 1, paddingTop: insets.top + 24, paddingHorizontal: 24 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text look="title" accessibilityRole="header">
+        <Text look="huge" accessibilityRole="header">
           {texts.chats.title}
         </Text>
         {/* Moves to the own profile once there is one. */}
@@ -57,16 +56,14 @@ function Chats() {
       <FlatList
         data={open}
         keyExtractor={(chat) => chat.id}
-        contentContainerStyle={{ gap: 14, paddingVertical: 20 }}
+        contentContainerStyle={{ paddingVertical: 16 }}
         refreshing={false}
         onRefresh={refresh}
-        renderItem={({ item, index }) => (
-          <ChatCard chat={item} now={now} color={cardColors[index % cardColors.length]} />
-        )}
+        renderItem={({ item }) => <ChatRow chat={item} now={now} />}
         ListEmptyComponent={
           AsyncResult.isFailure(result) ? (
             <View style={{ alignItems: "flex-start" }}>
-              <Text color={colors.soft}>{texts.common.unreachable}</Text>
+              <Text color={colors.quiet}>{texts.common.unreachable}</Text>
               <LinkButton
                 label={texts.common.tryAgain}
                 onPress={refresh}
@@ -74,7 +71,7 @@ function Chats() {
               />
             </View>
           ) : AsyncResult.isSuccess(result) ? (
-            <Text color={colors.soft}>{texts.chats.empty}</Text>
+            <NoChats />
           ) : undefined
         }
       />
@@ -87,15 +84,29 @@ function Chats() {
   )
 }
 
-function ChatCard({
-  chat,
-  now,
-  color,
-}: {
-  chat: ChatSummary
-  now: number
-  color: string | undefined
-}) {
+/** The same picture as on the icon, so that the first look at this screen is not an empty one. */
+function NoChats() {
+  const texts = useTexts()
+  return (
+    <View style={{ gap: 18, marginTop: 8 }}>
+      <View
+        accessible={false}
+        style={{
+          height: 236,
+          borderRadius: 26,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.deepBurgundy,
+        }}
+      >
+        <Image source={require("../../assets/hands.png")} style={{ width: 228, height: 172 }} />
+      </View>
+      <Text color={colors.soft}>{texts.chats.empty}</Text>
+    </View>
+  )
+}
+
+function ChatRow({ chat, now }: { chat: ChatSummary; now: number }) {
   const router = useRouter()
   const texts = useTexts()
   return (
@@ -103,15 +114,23 @@ function ChatCard({
       accessibilityRole="button"
       onPress={() => router.push({ pathname: "/chat/[id]", params: { id: chat.id } })}
       style={({ pressed }) => ({
-        padding: 18,
-        gap: 4,
-        borderRadius: 20,
-        backgroundColor: color,
-        opacity: pressed ? 0.75 : 1,
+        minHeight: 96,
+        paddingVertical: 14,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 16,
+        opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Text look="strong">{chat.peer.name}</Text>
-      <Text look="small">{timeLeft(chat.endsAt, now, texts)}</Text>
+      <Portrait size={68} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text look="strong" style={{ fontSize: 18, lineHeight: 24 }}>
+          {chat.peer.name}
+        </Text>
+        <Text look="small" color={colors.quiet}>
+          {timeLeft(chat.endsAt, now, texts)}
+        </Text>
+      </View>
     </Pressable>
   )
 }

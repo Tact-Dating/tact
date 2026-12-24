@@ -70,7 +70,6 @@ export function Scan({
         footer={
           <MainButton
             label={notAllowed ? texts.face.openSettings : texts.common.tryAgain}
-            on="dark"
             onPress={() => {
               if (notAllowed) void Linking.openSettings()
               else setTrouble(null)
@@ -91,9 +90,7 @@ export function Scan({
         {...texts.face.failures[check.failure ?? "notSeen"]}
         onBack={onBack}
         done={0}
-        footer={
-          <MainButton label={texts.common.tryAgain} on="dark" onPress={() => setCheck(null)} />
-        }
+        footer={<MainButton label={texts.common.tryAgain} onPress={() => setCheck(null)} />}
       >
         <FaceDrawing sad />
       </ScanLayout>
@@ -118,10 +115,11 @@ export function Scan({
       done={
         check === null || check.step === "closer" ? 0 : check.done + (move === undefined ? 0 : 1)
       }
+      now={check === null ? undefined : check.done + (move === undefined ? 0 : 1)}
       footer={
         <>
           {TestFace && <TestFace check={check} onLook={onLook} />}
-          {check === null && <MainButton label={texts.face.ready} on="dark" onPress={start} />}
+          {check === null && <MainButton label={texts.face.ready} onPress={start} />}
         </>
       }
     >

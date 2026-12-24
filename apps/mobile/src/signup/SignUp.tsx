@@ -132,7 +132,6 @@ function BeforeSignIn({
       case "number":
         return (
           <NumberStep
-            on="dark"
             onBack={back}
             onDone={async (phone) => {
               const problem = await send(phone)
@@ -144,7 +143,6 @@ function BeforeSignIn({
       case "code":
         return (
           <CodeStep
-            on="dark"
             to={step.phone}
             onBack={back}
             onAgain={() => send(step.phone)}
@@ -171,9 +169,7 @@ function AfterSignIn({
   return (
     <>
       <ScreenCorner
-        value={
-          <LinkButton on="dark" label={texts.deleting.title} onPress={() => setDeleting(true)} />
-        }
+        value={<LinkButton label={texts.deleting.title} onPress={() => setDeleting(true)} />}
       >
         <Steps {...steps} />
       </ScreenCorner>

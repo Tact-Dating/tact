@@ -1,54 +1,50 @@
+/** Every screen is dark. What a color stands for is part of the design, so use it only for that. */
 export const colors = {
-  ink: "#12131C",
-  soft: "#55586E",
-  line: "#7A7D90",
-  hairline: "#DAD6CB",
-  sand: "#EFEDE6",
+  /** Behind everything. */
+  ground: "#121214",
+  /** Behind a sheet that lies over a screen. */
+  sheet: "#19181A",
+
+  text: "#FFF8EE",
+  /** Longer texts under a title. */
+  soft: "#D6CFC8",
+  /** Explanations, and second lines in lists. */
+  quiet: "#B5B0AB",
+  faint: "#8F8A86",
+
+  /** The one main action on a screen. */
   white: "#FFFFFF",
-  sun: "#F6D860",
-  coral: "#FF9B82",
-  lilac: "#C3B4FF",
-  sky: "#A9E4FF",
-  /** Problems, and what can't be undone. On light backgrounds only. */
-  danger: "#A3202C",
-  /** Background of a main button that can't be pressed yet. */
-  off: "#8A8C9C",
+  onWhite: "#141416",
+  /** A main button that can't be pressed yet. */
+  off: "#3A393C",
+  onOff: "#CFC9C3",
+
+  /** What someone picked, and what they said. */
+  burgundy: "#6E1A2D",
+  burgundyLine: "#B5596B",
+  /** Large areas, and people without a photo. */
+  deepBurgundy: "#5E1826",
+  /** Things done well, badges and diamonds. */
+  gold: "#E3B77E",
+  /** Something needs the person, went wrong or can't be undone. */
+  rose: "#E58A9C",
+
+  /** What can still be picked or filled in. */
+  field: "#1D1D20",
+  fieldLine: "#77716E",
+  choiceLine: "#3C3C41",
+  /** What others said, and where people write. */
+  bubble: "#29282B",
+  hairline: "#2C2C30",
+  /** An outlined button. A photo behind it shows through a little. */
+  outlined: "rgba(38,36,37,0.72)",
+  shade: "rgba(5,5,6,0.72)",
 } as const
 
-/** For the dark screens of sign-up. */
-export const night = {
-  text: "#F2F1F6",
-  soft: "#D3D4DE",
-  quiet: "#B4B6C6",
-  field: "#20222F",
-  line: "#8A8C9C",
-  tileLine: "#55586E",
-} as const
-
-/** What a screen needs that exists in a dark and a light version. */
-export const looks = {
-  dark: {
-    background: colors.ink,
-    text: night.text,
-    soft: night.soft,
-    field: night.field,
-    line: night.line,
-  },
-  light: {
-    background: colors.white,
-    text: colors.ink,
-    soft: colors.soft,
-    field: colors.white,
-    line: colors.line,
-  },
-} as const
-
-export type Look = keyof typeof looks
-
+/** Both have Polish and Cyrillic letters. */
 export const fonts = {
-  title: "Newsreader_400Regular",
-  /** Newsreader has no Cyrillic letters. */
-  cyrillicTitle: "Spectral_400Regular",
-  text: "Inter_400Regular",
-  strong: "Inter_600SemiBold",
+  title: "Spectral_400Regular",
+  text: "Onest_400Regular",
+  medium: "Onest_500Medium",
+  strong: "Onest_600SemiBold",
 } as const

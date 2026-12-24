@@ -1,17 +1,16 @@
 import { ADULT_AGE, ageOn, isRealDate } from "@tact/api"
 import { useEffect, useRef, useState } from "react"
-import { View } from "react-native"
-import Svg, { Path } from "react-native-svg"
+import { useWindowDimensions, View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors, night } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { localDay } from "./today.ts"
-import { Wheel } from "./Wheel.tsx"
+import { ROW, WHEEL_HEIGHT, Wheel } from "./Wheel.tsx"
 
 const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1))
 const THIS_YEAR = new Date().getFullYear()
@@ -56,6 +55,7 @@ export function Born({
 }) {
   const texts = useTexts()
   const { sure } = texts.born
+  const small = useWindowDimensions().width < 360
   const [start] = useState(() => rowsOf(known))
   const [rows, setRows] = useState(start)
   const [confirming, setConfirming] = useState(false)
@@ -73,14 +73,14 @@ export function Born({
   })
 
   return (
-    <Screen on="dark" onBack={onBack}>
-      <Text look="big" color={night.text} accessibilityRole="header">
+    <Screen onBack={onBack}>
+      <Text look="title" accessibilityRole="header">
         {texts.born.title}
       </Text>
       <View style={{ gap: 24 }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Lines />
-          <View style={{ width: 60 }}>
+        <View style={{ flexDirection: "row" }}>
+          <Middle />
+          <View style={{ width: small ? 56 : 76 }}>
             <Wheel
               name={texts.born.day}
               rows={DAYS}
@@ -96,7 +96,7 @@ export function Born({
               onChange={(month) => setRows((rows) => ({ ...rows, month }))}
             />
           </View>
-          <View style={{ width: 84 }}>
+          <View style={{ width: small ? 64 : 92 }}>
             <Wheel
               name={texts.born.year}
               rows={YEARS}
@@ -105,15 +105,14 @@ export function Born({
             />
           </View>
         </View>
-        <Text color={night.quiet} accessibilityLiveRegion="polite" style={{ minHeight: 48 }}>
+        <Text color={colors.quiet} accessibilityLiveRegion="polite" style={{ minHeight: 48 }}>
           {noteFor(rows, date, texts)}
         </Text>
       </View>
       <View style={{ gap: 12 }}>
-        <Problem dark text={problem} />
+        <Problem text={problem} />
         <MainButton
           label={texts.common.continue}
-          on="dark"
           disabled={date === null || waiting}
           onPress={() => setConfirming(true)}
         />
@@ -139,24 +138,18 @@ export function Born({
   )
 }
 
-/** Two lines, as if drawn by hand, around the row in the middle. */
-function Lines() {
-  const line = {
-    fill: "none",
-    stroke: colors.sun,
-    strokeWidth: 2.5,
-    strokeLinecap: "round",
-  } as const
-  return (
-    <Svg
-      viewBox="0 0 334 60"
-      preserveAspectRatio="none"
-      width="100%"
-      height={60}
-      style={{ position: "absolute", top: 110, left: 0, pointerEvents: "none" }}
-    >
-      <Path d="M2 3 L70 1.5 L150 4 L236 1.5 L332 3" {...line} />
-      <Path d="M2 57 L92 58.5 L180 56 L262 58.5 L332 56.5" {...line} />
-    </Svg>
-  )
-}
+/** Behind the row in the middle, which is the one that is picked. */
+const Middle = () => (
+  <View
+    style={{
+      position: "absolute",
+      top: (WHEEL_HEIGHT - ROW) / 2,
+      left: 0,
+      right: 0,
+      height: ROW,
+      borderRadius: ROW / 2,
+      backgroundColor: colors.burgundy,
+      pointerEvents: "none",
+    }}
+  />
+)

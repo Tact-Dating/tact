@@ -43,10 +43,7 @@ export const en = {
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {
-    /** On the paper note in the picture, so very short. */
-    note: { title: "It's a date", what: "Dessert,", when: "Friday, 7 pm" },
-    title: "Less ghosting. More actual dates.",
-    text: "Agree on a date and your chat stays open. Not a match? You say goodbye.",
+    title: "For people who actually want to\u00a0meet",
     start: "Get started",
     known: "I already have an account",
   },
@@ -87,9 +84,8 @@ export const en = {
     text: "You need to be 18 to join, so we can't open an account for you. We don't keep the date you entered.",
   },
   signIn: {
-    title: "One person, one account",
-    text: "Signing in makes it harder to delete the app and come back as someone new.",
-    privacy: "Your email stays hidden. People see your name only in a chat with you.",
+    title: "One person, one\u00a0account",
+    text: "Signing in makes it harder to come back as someone new. Your email stays hidden.",
     terms: "By continuing you agree to our Terms of service and Privacy policy.",
     with: (provider: Provider) => `Continue with ${providerNames[provider]}`,
     withPhone: "Use my phone number",
@@ -111,7 +107,7 @@ export const en = {
     sentAgain: "Sent again",
   },
   name: {
-    title: "What should we call you?",
+    title: "What should we call\u00a0you?",
     placeholder: "Your name",
     surprise: "Surprise me",
     text: "Your real name or any other. The feed never shows it, only your chats do.",
@@ -121,7 +117,6 @@ export const en = {
   },
   who: {
     title: "You, and who you like",
-    text: "We ask so that you only meet people who would like to meet you too.",
     me: "I am",
     meOptions: { woman: "Woman", man: "Man", "non-binary": "Non-binary" },
     them: "I want to meet",
@@ -154,13 +149,12 @@ export const en = {
   },
   face: {
     title: "Quick face check",
-    why: "Everyone does this before they can like, chat or be seen. You'll look at the camera and turn your head when we ask.",
-    more: "It helps keep fake profiles out. No passport or ID needed.",
+    why: "Look at the camera and turn your head when we ask. Everyone does this.",
     againTitle: "One more face check",
     againWhy:
       "A moderator needs to know that a real person uses this account. Until you pass, nobody sees you and your chats are closed.",
     againMore: "We ask for this when something about an account raises doubts, such as a report.",
-    privacy: "The scan stays on your phone. We only learn if you passed.",
+    privacy: "No ID needed. The scan stays on your phone.",
     start: "Start face check",
     later: "Later, let me look around",
     fit: { title: "Fit your face in the circle", hint: "Find some light and take off sunglasses." },

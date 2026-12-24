@@ -21,7 +21,7 @@ export function SettingsScreen({
   const router = useRouter()
   return (
     <ScrollView
-      style={{ backgroundColor: colors.white }}
+      style={{ backgroundColor: colors.ground }}
       contentContainerStyle={{
         flexGrow: 1,
         width: "100%",
@@ -29,7 +29,7 @@ export function SettingsScreen({
         alignSelf: "center",
         paddingTop: insets.top + 8,
         paddingBottom: insets.bottom + 20,
-        paddingHorizontal: 20,
+        paddingHorizontal: 24,
       }}
     >
       <BackButton

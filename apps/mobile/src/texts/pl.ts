@@ -33,9 +33,7 @@ export const pl: Texts = {
     tooYoung: "Tact jest od 18 lat.",
   },
   welcome: {
-    note: { title: "To randka", what: "Deser,", when: "piątek, 19:00" },
-    title: "Mniej ghostingu. Więcej randek.",
-    text: "Umówcie się na randkę, a czat nie zniknie. To nie to? Czas na pożegnanie.",
+    title: "Dla ludzi, którzy naprawdę chcą się\u00a0spotkać",
     start: "Zaczynamy",
     known: "Mam już konto",
   },
@@ -75,9 +73,8 @@ export const pl: Texts = {
     text: "Trzeba mieć 18 lat, więc nie możemy założyć ci konta. Podanej daty nie zapisujemy.",
   },
   signIn: {
-    title: "Jedna osoba, jedno konto",
-    text: "Dzięki logowaniu trudniej usunąć aplikację i wrócić jako ktoś nowy.",
-    privacy: "Twój e-mail pozostaje ukryty. Imię widać tylko w czacie z tobą.",
+    title: "Jedna osoba, jedno\u00a0konto",
+    text: "Dzięki logowaniu trudniej wrócić jako ktoś nowy. Twój e-mail pozostaje ukryty.",
     terms: "Przechodząc dalej, akceptujesz nasz Regulamin i Politykę prywatności.",
     with: (provider) => `Kontynuuj z ${providerNames[provider]}`,
     withPhone: "Użyj numeru telefonu",
@@ -109,7 +106,6 @@ export const pl: Texts = {
   },
   who: {
     title: "Ty i osoby, które lubisz",
-    text: "Pytamy, żeby pokazywać ci tylko osoby, które też chcą poznać kogoś takiego jak ty.",
     me: "Ja",
     meOptions: { woman: "Kobieta", man: "Mężczyzna", "non-binary": "Osoba niebinarna" },
     them: "Chcę poznać",
@@ -142,13 +138,12 @@ export const pl: Texts = {
   },
   face: {
     title: "Szybki test twarzy",
-    why: "Robi go każdy, zanim zacznie lajkować, czatować i pokazywać się innym. Patrzysz w kamerę i obracasz głowę, kiedy poprosimy.",
-    more: "Dzięki temu jest mniej fałszywych profili. Bez paszportu i dowodu.",
+    why: "Patrz w kamerę i obracaj głowę, kiedy poprosimy. Robi to każdy.",
     againTitle: "Jeszcze jeden test twarzy",
     againWhy:
       "Moderacja musi wiedzieć, że z tego konta korzysta prawdziwa osoba. Do tego czasu nikt cię nie widzi, a twoje czaty są zamknięte.",
     againMore: "Prosimy o to, gdy coś na koncie budzi wątpliwości, na przykład po zgłoszeniu.",
-    privacy: "Skan zostaje w twoim telefonie. My wiemy tylko, czy test się udał.",
+    privacy: "Bez dowodu. Skan zostaje w twoim telefonie.",
     start: "Zacznij test",
     later: "Później, najpierw się rozejrzę",
     fit: {

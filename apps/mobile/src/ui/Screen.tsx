@@ -1,10 +1,9 @@
-import { StatusBar } from "expo-status-bar"
 import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
-import { type Look, looks } from "./theme.ts"
+import { colors } from "./theme.ts"
 
 /** What every screen inside shows at the top right, next to the way back. */
 export const ScreenCorner = createContext<ReactNode>(null)
@@ -14,13 +13,11 @@ export const ScreenCorner = createContext<ReactNode>(null)
  * forward at the bottom. On a small phone it scrolls instead of being cut off.
  */
 export function Screen({
-  on = "light",
-  background = looks[on].background,
+  background = colors.ground,
   behind,
   onBack,
   children,
 }: {
-  on?: Look
   background?: string
   /** A picture that fills the whole screen behind the content. */
   behind?: ReactNode
@@ -32,7 +29,6 @@ export function Screen({
   const corner = useContext(ScreenCorner)
   return (
     <View style={{ flex: 1, backgroundColor: background }}>
-      <StatusBar style={on === "dark" ? "light" : "dark"} />
       {behind}
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -48,12 +44,12 @@ export function Screen({
             alignSelf: "center",
             paddingTop: insets.top + (onBack || corner ? 8 : 24),
             paddingBottom: Math.max(insets.bottom + 8, 28),
-            paddingHorizontal: 26,
+            paddingHorizontal: 24,
           }}
         >
           {(onBack || corner) && (
             <View style={{ flexDirection: "row", minHeight: 44 }}>
-              {onBack && <BackButton label={texts.common.back} on={on} onPress={onBack} />}
+              {onBack && <BackButton label={texts.common.back} onPress={onBack} />}
               <View style={{ marginLeft: "auto", marginRight: -8 }}>{corner}</View>
             </View>
           )}

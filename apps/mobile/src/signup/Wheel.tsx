@@ -11,9 +11,9 @@ import {
 } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { Text } from "../ui/Text.tsx"
-import { colors, night } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 
-const ROW = 56
+export const ROW = 54
 export const WHEEL_HEIGHT = ROW * 5
 
 // Browsers don't know snapToInterval, but they can snap with styles.
@@ -36,7 +36,7 @@ export function Wheel({
   const texts = useTexts()
   const [middle, setMiddle] = useState(start)
   // "Septiembre" has to fit between the other two wheels.
-  const big = useWindowDimensions().width < 360 ? 21 : 32
+  const big = useWindowDimensions().width < 360 ? 18 : 22
   const list = useRef<ScrollViewInstance>(null)
   const [turned] = useState(() => new Animated.Value(start * ROW))
   const all = [name, ...rows]
@@ -98,8 +98,8 @@ export function Wheel({
 }
 
 /**
- * Grows and turns yellow little by little on its way to the middle. A phone can't
- * animate the color of a text smoothly, so a yellow copy fades in over the quiet one.
+ * Grows and gets brighter little by little on its way to the middle. A phone can't
+ * animate the color of a text smoothly, so a bright copy fades in over the quiet one.
  * It must not render again while the wheel turns: React would put old values back.
  */
 const RowText = memo(function RowText({
@@ -126,9 +126,9 @@ const RowText = memo(function RowText({
     })
   }
   const look = {
-    look: "title",
+    look: "label",
     numberOfLines: 1,
-    style: { fontSize: size, fontVariant: ["lining-nums"] },
+    style: { fontSize: size, lineHeight: size * 1.4 },
   } satisfies ComponentProps<typeof Text>
 
   return (
@@ -137,19 +137,19 @@ const RowText = memo(function RowText({
         opacity: byDistance([
           [0, 1],
           [1, 1],
-          [2, 0.35],
+          [2, 0.6],
         ]),
         transform: [
           {
             scale: byDistance([
               [0, 1],
-              [1, 0.78],
+              [1, 0.86],
             ]),
           },
         ],
       }}
     >
-      {/* Gone in the middle, or its edges would show around the yellow copy. */}
+      {/* Gone in the middle, or its edges would show around the bright copy. */}
       <Animated.View
         style={{
           opacity: byDistance([
@@ -158,7 +158,7 @@ const RowText = memo(function RowText({
           ]),
         }}
       >
-        <Text {...look} color={night.quiet}>
+        <Text {...look} color={colors.quiet}>
           {text}
         </Text>
       </Animated.View>
@@ -173,7 +173,7 @@ const RowText = memo(function RowText({
           ]),
         }}
       >
-        <Text {...look} color={colors.sun}>
+        <Text {...look} color={colors.text}>
           {text}
         </Text>
       </Animated.View>

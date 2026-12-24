@@ -51,10 +51,9 @@ export function TestFace({ check, onLook }: { check: Check | null; onLook: (look
   }
   return (
     <View style={{ gap: 10 }}>
-      <TestButton label="Test: do this" on="dark" onPress={doIt} />
+      <TestButton label="Test: do this" onPress={doIt} />
       <TestButton
         label="Test: leave the circle"
-        on="dark"
         onPress={() => {
           plan.current = [[NOBODY, 1]]
         }}

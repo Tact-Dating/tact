@@ -36,9 +36,7 @@ export const de: Texts = {
     tooYoung: "Tact ist ab 18.",
   },
   welcome: {
-    note: { title: "Ein Date", what: "Dessert,", when: "Fr., 19 Uhr" },
-    title: "Weniger Ghosting. Mehr echte Dates.",
-    text: "Macht ein Date aus und euer Chat bleibt offen. Passt nicht? Dann sagst du Tschüss.",
+    title: "Für Leute, die\u00a0sich\u00a0wirklich treffen\u00a0wollen",
     start: "Los geht’s",
     known: "Ich habe schon ein Konto",
   },
@@ -77,9 +75,8 @@ export const de: Texts = {
     text: "Du musst 18 sein, deshalb können wir dir kein Konto eröffnen. Das Datum speichern wir nicht.",
   },
   signIn: {
-    title: "Ein Mensch, ein Konto",
-    text: "Mit Anmeldung ist es schwerer, die App zu löschen und als jemand Neues zurückzukommen.",
-    privacy: "Deine E-Mail bleibt verborgen. Deinen Namen sieht man nur im Chat mit dir.",
+    title: "Ein Mensch, ein\u00a0Konto",
+    text: "Mit Anmeldung ist es schwerer, als jemand Neues zurückzukommen. Deine E-Mail bleibt verborgen.",
     terms:
       "Wenn du weitermachst, stimmst du unseren Nutzungsbedingungen und der Datenschutzerklärung zu.",
     with: (provider) => `Weiter mit ${providerNames[provider]}`,
@@ -112,7 +109,6 @@ export const de: Texts = {
   },
   who: {
     title: "Du und wen du magst",
-    text: "Wir fragen, damit du nur Leute triffst, die auch dich treffen möchten.",
     me: "Ich bin",
     meOptions: { woman: "Frau", man: "Mann", "non-binary": "Nichtbinär" },
     them: "Ich möchte kennenlernen",
@@ -145,14 +141,13 @@ export const de: Texts = {
   },
   face: {
     title: "Kurzer Gesichtscheck",
-    why: "Den machen alle, bevor sie liken, chatten oder gesehen werden. Du schaust in die Kamera und drehst den Kopf, wenn wir es sagen.",
-    more: "So bleiben Fake-Profile draußen. Ganz ohne Ausweis.",
+    why: "Schau in die Kamera und dreh den Kopf, wenn wir es sagen. Das machen alle.",
     againTitle: "Noch ein Gesichtscheck",
     againWhy:
       "Unsere Moderation muss wissen, dass hinter diesem Konto ein echter Mensch steckt. Bis dahin sieht dich niemand und deine Chats sind geschlossen.",
     againMore:
       "Darum bitten wir, wenn bei einem Konto Zweifel aufkommen, zum Beispiel nach einer Meldung.",
-    privacy: "Der Scan bleibt auf deinem Handy. Wir erfahren nur, ob es geklappt hat.",
+    privacy: "Ganz ohne Ausweis. Der Scan bleibt auf deinem Handy.",
     start: "Check starten",
     later: "Später, erst mal umsehen",
     fit: {

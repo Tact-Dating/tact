@@ -12,11 +12,11 @@ import { sessionAtom } from "../session.ts"
 import { Who } from "../signup/Who.tsx"
 import { dayText } from "../texts/dayText.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { useBack } from "../useBack.ts"
 
@@ -68,12 +68,11 @@ export default function Consent() {
               <View
                 style={{
                   padding: 20,
-                  backgroundColor: withdrawnAt === null ? colors.lilac : colors.sand,
+                  borderRadius: 24,
+                  backgroundColor: withdrawnAt === null ? colors.burgundy : colors.field,
                 }}
               >
-                <Text style={{ fontFamily: fonts.title, fontSize: 20, lineHeight: 25 }}>
-                  {MATCHING_CONSENT.text[language]}
-                </Text>
+                <Text>{MATCHING_CONSENT.text[language]}</Text>
               </View>
               <Text color={colors.soft}>
                 {withdrawnAt === null
@@ -87,11 +86,10 @@ export default function Consent() {
               <View style={{ flex: 1, justifyContent: "flex-end", gap: 6 }}>
                 <Problem text={problem} />
                 {withdrawnAt === null ? (
-                  <LinkButton
+                  <SecondButton
                     label={texts.consent.withdraw}
                     disabled={waiting}
                     onPress={() => ask(async () => update(await withdraw({ payload: undefined })))}
-                    style={{ alignSelf: "center" }}
                   />
                 ) : (
                   <>

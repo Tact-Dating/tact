@@ -110,6 +110,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Text limits:** how many codes are sent to a number, for an address and in a day are set in
   `apps/server/src/accounts/PhoneCodes.ts`. Texts cost money, so there is a limit for everyone together.
 
+## Look
+
+The app is dark, with burgundy for what is selected and white for the main button of a screen.
+
+- **Where:** colors, fonts and spacing are in `apps/mobile/src/ui/theme.ts`, and the shared parts, like
+  `MainButton`, `Row`, `Field` and `Sheet`, are next to it. Screens use these instead of colors of their own.
+- **Fonts:** Spectral for titles and Onest for everything else. Both have Polish and Cyrillic letters.
+- **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+- **People without a photo** get the line drawing in `Portrait`, never a made-up photo.
+
 ## Texts and languages
 
 The app speaks Polish, English, Ukrainian, Russian, German and Spanish. It follows the phone, and
@@ -180,3 +190,5 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
+- Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
+  it must not reach a store.
