@@ -103,7 +103,7 @@ export function MakeVideo({
             action={texts.video.captions.put}
             waiting={waiting}
             problem={problem}
-            onSave={(captions) => void send(piece, captions)}
+            onSave={(captions) => send(piece, captions)}
             onBack={back}
           />
         ) : (

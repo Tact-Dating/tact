@@ -36,6 +36,7 @@ export const uk: Texts = {
   problems: {
     unreachable: "Зараз немає зв’язку з Tact. Спробуй за мить.",
     notSaved: "Не вдалося це зберегти, тому все як було. Спробуй за мить.",
+    dropped: (why) => `Це не збереглося. ${why}`,
     unknown: "Щось пішло не так. Спробуй ще раз.",
     wrongCode: "Це не той код. Перевір його і спробуй ще раз.",
     codeExpired: "Цей код уже не діє. Надішли новий.",
@@ -133,7 +134,6 @@ export const uk: Texts = {
   },
   steps: {
     at: (step, all) => `Крок ${step} з ${all}`,
-    save: "Зберегти",
   },
   photos: {
     title: "Покажи себе",
@@ -292,6 +292,7 @@ export const uk: Texts = {
     basics: "Основне",
     name: "Твоє ім'я",
     nothing: "Ще нічого",
+    pickOne: "Вибери хоча б один варіант.",
   },
   feed: {
     title: "Люди",

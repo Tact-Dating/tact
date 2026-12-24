@@ -36,6 +36,7 @@ export const ru: Texts = {
   problems: {
     unreachable: "Сейчас нет связи с Tact. Попробуй чуть позже.",
     notSaved: "Не удалось это сохранить, поэтому всё как было. Попробуй чуть позже.",
+    dropped: (why) => `Это не сохранилось. ${why}`,
     unknown: "Что-то пошло не так. Попробуй ещё раз.",
     wrongCode: "Это не тот код. Проверь его и попробуй ещё раз.",
     codeExpired: "Этот код больше не действует. Отправь новый.",
@@ -135,7 +136,6 @@ export const ru: Texts = {
   },
   steps: {
     at: (step, all) => `Шаг ${step} из ${all}`,
-    save: "Сохранить",
   },
   photos: {
     title: "Покажи себя",
@@ -294,6 +294,7 @@ export const ru: Texts = {
     basics: "Основное",
     name: "Твоё имя",
     nothing: "Пока ничего",
+    pickOne: "Выбери хотя бы один вариант.",
   },
   feed: {
     title: "Люди",

@@ -14,7 +14,6 @@ import { Drawing } from "../ui/Drawing.tsx"
 import { Slider } from "../ui/Slider.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { signDrawings } from "./drawings.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import { spokenLanguageNames } from "./spokenLanguages.ts"
@@ -27,7 +26,7 @@ const line = {
 } as const
 const choices = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const
 
-export function BasicsStep({ profile, progress, onBack, onDone }: StepProps) {
+export function BasicsStep({ profile, progress, onBack, onDone, onTakenBack }: StepProps) {
   const { details, sign } = profile
   const texts = useTexts()
   const language = useLanguage()
@@ -39,7 +38,6 @@ export function BasicsStep({ profile, progress, onBack, onDone }: StepProps) {
   const [drinking, setDrinking] = useState(details.drinking)
   const [height, setHeight] = useState(details.height)
   const [showsSign, setShowsSign] = useState(details.showsSign)
-  const { waiting, problem, ask } = useAsk()
   const offered = SpokenLanguage.literals.filter(
     (each, at) => showsAll || at < COMMON_LANGUAGES || details.languages.includes(each),
   )
@@ -49,10 +47,10 @@ export function BasicsStep({ profile, progress, onBack, onDone }: StepProps) {
       title={texts.basics.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting}
-      action={progress && texts.basics.done}
-      problem={problem}
-      onAction={() => ask(() => onDone({ languages, drinking, height, showsSign }))}
+      onDone={onDone}
+      onTakenBack={onTakenBack}
+      change={{ languages, drinking, height, showsSign }}
+      action={texts.basics.done}
     >
       <View style={[line, { marginTop: 18, marginBottom: 4 }]}>
         <Text look="label">{texts.basics.speak}</Text>

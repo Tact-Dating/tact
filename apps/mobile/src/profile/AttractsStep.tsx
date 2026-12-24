@@ -6,7 +6,6 @@ import { SecondButton } from "../ui/Button.tsx"
 import { Drawing } from "../ui/Drawing.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { tasteDrawings } from "./drawings.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
@@ -20,11 +19,16 @@ const SHAPES = [
 ] as const
 const LOWER = [0, 20, 6] as const
 
-export function AttractsStep({ profile: { details }, progress, onBack, onDone }: StepProps) {
+export function AttractsStep({
+  profile: { details },
+  progress,
+  onBack,
+  onDone,
+  onTakenBack,
+}: StepProps) {
   const texts = useTexts()
   const [tastes, setTastes] = useState(details.tastes)
   const [hot, setHot] = useState(false)
-  const { waiting, problem, ask } = useAsk()
   const offered: ReadonlyArray<Taste> = hot ? HOT_TASTES : CALM_TASTES
 
   return (
@@ -32,9 +36,9 @@ export function AttractsStep({ profile: { details }, progress, onBack, onDone }:
       title={texts.attracts.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting}
-      problem={problem}
-      onAction={() => ask(() => onDone({ tastes }))}
+      onDone={onDone}
+      onTakenBack={onTakenBack}
+      change={{ tastes }}
       above={
         <SecondButton
           label={hot ? texts.attracts.showCalm : texts.attracts.showHot}

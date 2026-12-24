@@ -29,6 +29,27 @@ let queue: Promise<unknown> = Promise.resolve()
 /** Until the server has everything, or has refused it. */
 export const allSaved = () => queue
 
+/** Saves something behind what is shown, and tells people if that failed. Says if it was saved. */
+export const useBehind = () => {
+  const texts = useTexts()
+  const tell = useAtomSet(notSavedAtom)
+  return (
+    save: () => Promise<Exit.Exit<unknown, unknown>>,
+    after: (saved: boolean) => void,
+  ): Promise<boolean> => {
+    tell(null)
+    const saved = queue.then(async () => {
+      const failure = failureOf(await save())
+      after(failure === null)
+      if (failure === null) return true
+      tell(failure === "other" ? texts.problems.notSaved : accountProblem(failure, texts))
+      return false
+    })
+    queue = saved
+    return saved
+  }
+}
+
 /**
  * Shows a change at once and saves it behind that. If saving fails, the change is
  * taken back and a note says so, also when the screen is closed by then.
@@ -37,23 +58,18 @@ export const allSaved = () => queue
  * the consent have to be done before the app says so.
  */
 export const useAhead = <A, E>({ changes }: Ahead<A, E>) => {
-  const texts = useTexts()
   const setChanges = useAtomSet(changes)
-  const tell = useAtomSet(notSavedAtom)
+  const behind = useBehind()
   return (apply: (value: A) => A, save: () => Promise<Exit.Exit<unknown, unknown>>) => {
     const change: Change<A> = { apply, savedAt: null }
     setChanges((all) => [...all, change])
-    tell(null)
-    queue = queue.then(async () => {
-      const failure = failureOf(await save())
+    return behind(save, (saved) =>
       setChanges((all) =>
         all.flatMap((each) => {
           if (each !== change) return [each]
-          return failure === null ? [{ apply, savedAt: Date.now() }] : []
+          return saved ? [{ apply, savedAt: Date.now() }] : []
         }),
-      )
-      if (failure === null) return
-      tell(failure === "other" ? texts.problems.notSaved : accountProblem(failure, texts))
-    })
+      ),
+    )
   }
 }

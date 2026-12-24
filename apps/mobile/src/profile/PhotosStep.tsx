@@ -1,9 +1,9 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
 import * as Crypto from "expo-crypto"
-import { type ComponentType, type ReactNode, useState } from "react"
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, Image, Pressable, View } from "react-native"
-import { allSaved, useAhead } from "../ahead.ts"
+import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
 import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { SERVER_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
@@ -33,6 +33,7 @@ const isRefused = ({ state }: Photo) => state === "refused" || state === "asked"
 /** On its way to the server, shown from the phone meanwhile. */
 type Pending = { readonly id: PhotoId; readonly uri: string }
 
+const NOTHING = {}
 const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
@@ -52,7 +53,14 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
-  const going = useAsk()
+  const tell = useAtomSet(notSavedAtom)
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
   const change = usePhotoChanges()
 
   // Until the profile is loaded again, a photo is in both lists.
@@ -80,6 +88,8 @@ export function PhotosStep({
         setSending((all) => all.filter((each) => each.id !== id))
       }
       refresh()
+      // They may have gone back while the photos were still on their way.
+      if (left.current && problem !== null) tell(problem)
       return problem
     })
 
@@ -99,12 +109,10 @@ export function PhotosStep({
       title={texts.photos.title}
       progress={progress}
       onBack={onBack}
-      disabled={
-        going.waiting || adding.waiting || (progress !== undefined && photos.every(isRefused))
-      }
-      action={progress ? undefined : texts.basics.done}
-      problem={going.problem ?? adding.problem}
-      onAction={() => going.ask(() => onDone({}))}
+      onDone={onDone}
+      change={NOTHING}
+      disabled={adding.waiting || photos.every(isRefused)}
+      problem={adding.problem}
       above={
         <Text look="small" color={colors.quiet}>
           {texts.photos.note}

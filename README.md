@@ -153,6 +153,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.
+- **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
+  (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
+  can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
+  a video on the profile, filters that load new people, ways to sign in, the consent and deleting.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
