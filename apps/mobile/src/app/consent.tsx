@@ -88,14 +88,14 @@ export default function Consent() {
                 {withdrawnAt === null ? (
                   <SecondButton
                     label={texts.consent.withdraw}
-                    disabled={waiting}
+                    waiting={waiting && texts.loading.saving}
                     onPress={() => ask(async () => update(await withdraw({ payload: undefined })))}
                   />
                 ) : (
                   <>
                     <MainButton
                       label={next === "matching" ? texts.consent.answer : texts.consent.agree}
-                      disabled={waiting}
+                      waiting={waiting && texts.loading.saving}
                       onPress={() => {
                         if (next === "matching") return setAnswering(true)
                         ask(async () =>

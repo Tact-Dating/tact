@@ -28,6 +28,20 @@ export const pl: Texts = {
     tryAgain: "Spróbuj ponownie",
     unreachable: "Nie możemy teraz połączyć się z Tact.",
   },
+  loading: {
+    now: "Wczytujemy",
+    slow: "Masz wolne połączenie",
+    slowText: "Próbujemy dalej. Nie musisz nic robić.",
+    code: "Sprawdzamy kod",
+    sendCode: "Wysyłamy kod",
+    signIn: "Logujemy cię",
+    saving: "Zapisujemy",
+    sending: "Wysyłamy",
+    cutting: "Przycinamy twoje wideo",
+    video: "Zapisujemy twoje wideo",
+    moment: "Chwileczkę",
+    profileOf: (name) => `Z profilu: ${name}`,
+  },
   time: {
     minutes: (n) => `${n} min`,
     hours: (n) => `${n} godz.`,
@@ -36,6 +50,7 @@ export const pl: Texts = {
   problems: {
     unreachable: "Nie możemy teraz połączyć się z Tact. Spróbuj za chwilę.",
     notSaved: "Nie udało się tego zapisać, więc jest jak wcześniej. Spróbuj za chwilę.",
+    dropped: (why) => `To się nie zapisało. ${why}`,
     unknown: "Coś poszło nie tak. Spróbuj ponownie.",
     wrongCode: "To nie ten kod. Sprawdź go i spróbuj ponownie.",
     codeExpired: "Ten kod już nie działa. Wyślij nowy.",
@@ -134,7 +149,6 @@ export const pl: Texts = {
   },
   steps: {
     at: (step, all) => `Krok ${step} z ${all}`,
-    save: "Zapisz",
   },
   photos: {
     title: "Pokaż, kim jesteś",
@@ -294,6 +308,7 @@ export const pl: Texts = {
     basics: "Podstawy",
     name: "Twoje imię",
     nothing: "Jeszcze nic",
+    pickOne: "Wybierz przynajmniej jedną opcję.",
   },
   feed: {
     title: "Ludzie",
@@ -362,6 +377,8 @@ export const pl: Texts = {
     distance: "Odległość",
     anyDistance: "Dowolna odległość",
     upTo: (km) => `Do ${km} km`,
+    setDistance: "Ustaw odległość",
+    usesLocation: "Na podstawie lokalizacji",
     age: "Wiek",
     ages: (from, to) => `${from} do ${to}`,
     youngest: "Najniższy wiek",
@@ -540,6 +557,11 @@ export const pl: Texts = {
     unblock: "Odblokuj",
     unblockWho: (who) => `Odblokuj: ${who}`,
     footer: "Te osoby nie widzą ciebie, a ty nie widzisz ich.",
+  },
+  person: {
+    open: (name) => `Otwórz profil: ${name}`,
+    goneTitle: "Tego profilu nie można teraz zobaczyć",
+    goneText: "Czat się skończył albo profil jest ukryty.",
   },
   chat: {
     back: "Wróć do czatów",
@@ -839,6 +861,10 @@ export const pl: Texts = {
       "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
     keep: "Zostaw moje konto",
     action: "Usuń na zawsze",
+    sure: "Na pewno usunąć?",
+    sureText: (diamonds) =>
+      `Twój profil, zdjęcia${diamonds ? ", czaty i diamenty" : " i czaty"} znikną od razu po usunięciu konta. Nikt ich nie przywróci, nawet my.`,
+    blocked: (seconds) => `Usunąć można za ${seconds} s`,
   },
   language: {
     title: "Język",

@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import {
   AccountError,
@@ -14,10 +14,11 @@ import {
 } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
+import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
-import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
+import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
@@ -114,6 +115,8 @@ class ProfileRpcs extends RpcGroup.make(
     payload: { id: PhotoId, captions: Captions },
     success: MyProfile,
   }),
+  /** For a photo or video from before phones made these. One that is there stays. */
+  Rpc.make("BlurPhoto", { payload: { id: PhotoId, blur: Blur }, success: MyProfile }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
   /** After the last step. From then on others can see them. */
@@ -123,6 +126,14 @@ class ProfileRpcs extends RpcGroup.make(
 class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
 ).middleware(Authentication) {}
+
+class PersonRpcs extends RpcGroup.make(
+  /**
+   * The profile of someone they have an open chat with. Null without one, and while the
+   * other person is hidden from everyone, for example without the consent.
+   */
+  Rpc.make("GetPerson", { payload: { id: UserId }, success: Schema.NullOr(FeedPerson) }),
+).middleware(CheckedAuthentication) {}
 
 /** Calls about others, and about who sees whom. */
 class FeedRpcs extends RpcGroup.make(
@@ -142,7 +153,11 @@ class LikeRpcs extends RpcGroup.make(
    */
   Rpc.make("SendNote", {
     payload: { id: MessageId, to: UserId, text: MessageText },
-    success: Schema.Struct({ chatId: ChatId }),
+    success: Schema.Struct({
+      chatId: ChatId,
+      /** Null when it is over already, and from a server that doesn't send it yet. */
+      chat: Schema.NullOr(ChatSummary).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+    }),
     error: NoteRefused,
   }),
 ).middleware(CheckedAuthentication) {}
@@ -169,6 +184,7 @@ class SafetyRpcs extends RpcGroup.make(
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
   .merge(ChatRpcs)
+  .merge(PersonRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
   .merge(DiamondRpcs)

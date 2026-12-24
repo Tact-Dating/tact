@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native"
+import { Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from "react-native"
+import { EdgeLine } from "./EdgeLine.tsx"
 import { Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 
@@ -10,6 +11,15 @@ interface ButtonProps extends Omit<PressableProps, "style" | "children"> {
 
 const pressedOpacity = (pressed: boolean) => (pressed ? 0.7 : 1)
 
+interface LargeButtonProps extends ButtonProps {
+  readonly icon?: ReactNode
+  /**
+   * Stands instead of the label while the button does what it says, like "Saving". A line
+   * runs round the button, and it can't be pressed again.
+   */
+  readonly waiting?: string | false
+}
+
 /** The large buttons at the bottom of a screen. Use `MainButton` or `SecondButton`. */
 function LargeButton({
   label,
@@ -17,9 +27,12 @@ function LargeButton({
   style,
   main,
   danger = false,
+  waiting = false,
   ...props
-}: ButtonProps & { icon?: ReactNode; main: boolean; danger?: boolean }) {
-  const [background, border, text] = props.disabled
+}: LargeButtonProps & { main: boolean; danger?: boolean }) {
+  const isWaiting = waiting !== false
+  const disabled = isWaiting || props.disabled === true
+  const [background, border, text] = disabled
     ? [colors.off, colors.off, colors.onOff]
     : main
       ? [colors.white, colors.white, colors.onWhite]
@@ -32,6 +45,8 @@ function LargeButton({
     <Pressable
       accessibilityRole="button"
       {...props}
+      disabled={disabled}
+      accessibilityState={{ disabled, busy: isWaiting }}
       style={({ pressed }) => [
         {
           minHeight: 54,
@@ -50,21 +65,32 @@ function LargeButton({
         style,
       ]}
     >
-      {icon}
-      <Text look="strong" color={text} style={{ flexShrink: 1, textAlign: "center" }}>
-        {label}
+      {!isWaiting && icon}
+      <Text
+        look="strong"
+        color={text}
+        accessibilityLiveRegion={isWaiting ? "polite" : "none"}
+        style={{ flexShrink: 1, textAlign: "center" }}
+      >
+        {isWaiting ? waiting : label}
       </Text>
+      {isWaiting && <RunningLine radius={27} />}
     </Pressable>
   )
 }
 
-/** The one main action on a screen. */
-export const MainButton = (props: ButtonProps & { icon?: ReactNode }) => (
-  <LargeButton {...props} main />
+/** Goes on the edge of a button that waits, over its border. */
+const RunningLine = ({ radius }: { radius: number }) => (
+  <View style={{ position: "absolute", inset: -1, pointerEvents: "none" }}>
+    <EdgeLine radius={radius} thickness={2} />
+  </View>
 )
 
+/** The one main action on a screen. */
+export const MainButton = (props: LargeButtonProps) => <LargeButton {...props} main />
+
 /** Another way forward, next to the main one or instead of it. */
-export const SecondButton = (props: ButtonProps & { icon?: ReactNode; danger?: boolean }) => (
+export const SecondButton = (props: LargeButtonProps & { danger?: boolean }) => (
   <LargeButton {...props} main={false} />
 )
 
@@ -93,6 +119,7 @@ export function SmallButton({
       <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
         {label}
       </Text>
+      {waiting && <RunningLine radius={23} />}
     </Pressable>
   )
 }

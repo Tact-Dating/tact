@@ -16,7 +16,7 @@ import { cleanJpeg } from "../profiles/jpeg.ts"
 import { cleanMp4 } from "../profiles/mp4.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { readParts, SHORTEST_SIDE } from "../profiles/Photos.ts"
-import { isLongerThan, sendParts } from "../profiles/photoRoutes.ts"
+import { blurIn, isLongerThan, sendParts } from "../profiles/photoRoutes.ts"
 import { bearerToken } from "../Sessions.ts"
 import { CLIP_PART, type NewChatClip, type NewChatPhoto } from "./ChatRoom.ts"
 
@@ -70,6 +70,7 @@ const upload = Effect.fn("addChatFile")(function* <E, R>(
 const addPhoto = Effect.fnUntraced(function* <E, R>(
   chat: ChatWithFiles<E, R>,
   id: MessageId,
+  blur: string | null,
   me: UserId,
   original: Uint8Array,
 ) {
@@ -79,7 +80,7 @@ const addPhoto = Effect.fnUntraced(function* <E, R>(
   if (Math.min(width, height) < SHORTEST_SIDE) return "tooSmall"
   const state = yield* (yield* PhotoCheck).look(bytes)
   if (state === "refused") return "refused"
-  return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state })
+  return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state, blur })
 })
 
 const addClip = Effect.fnUntraced(function* <E, R>(
@@ -87,6 +88,7 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   id: MessageId,
   kind: ClipKind,
   bars: string,
+  blur: string | null,
   me: UserId,
   original: Uint8Array,
 ) {
@@ -96,7 +98,7 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   // Nothing listens to voice messages. The rules are about what can be seen.
   const state = kind === "voice" ? "shown" : yield* (yield* PhotoCheck).watch(bytes)
   if (state === "refused") return "refused"
-  return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes })
+  return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes, blur })
 })
 
 const load = Effect.fn("loadChatPhoto")(function* <E, R>(
@@ -147,9 +149,10 @@ export const chatFileRoute = <E, R>(
   const kind = url.searchParams.get("kind")
   const bars = url.searchParams.get("bars") ?? ""
   if (files === "clips" && !(isClipKind(kind) && isLoudness(bars))) return undefined
+  const blur = blurIn(url)
   const adding = isClipKind(kind)
-    ? upload(MAX_CLIP_BYTES[kind], (me, mp4) => addClip(chat, id, kind, bars, me, mp4))
-    : upload(MAX_PHOTO_BYTES, (me, jpeg) => addPhoto(chat, id, me, jpeg))
+    ? upload(MAX_CLIP_BYTES[kind], (me, mp4) => addClip(chat, id, kind, bars, blur, me, mp4))
+    : upload(MAX_PHOTO_BYTES, (me, jpeg) => addPhoto(chat, id, blur, me, jpeg))
   return adding.pipe(
     Effect.catchTag(["HttpServerError", "HttpBodyError"], () =>
       Effect.succeed(HttpServerResponse.empty({ status: 400 })),

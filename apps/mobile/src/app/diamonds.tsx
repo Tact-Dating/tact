@@ -1,18 +1,20 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet } from "@effect/atom-react"
 import { PACKS, Pack } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { DIAMONDS_KEY, diamondsAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { MainButton } from "../ui/Button.tsx"
 import { DiamondPile } from "../ui/icons.tsx"
+import { TextBar } from "../ui/Loading.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useAsk } from "../useAsk.ts"
+import { useLoaded } from "../useLoaded.ts"
 
 /** Only for testing. The real ones come from the store, in the person's own currency. */
 const TEST_PRICES: Record<Pack, string> = {
@@ -25,13 +27,13 @@ const TEST_PRICES: Record<Pack, string> = {
 export default function Shop() {
   const texts = useTexts()
   const router = useRouter()
-  const result = useAtomValue(diamondsAtom)
-  const refresh = useAtomRefresh(diamondsAtom)
+  const loaded = useLoaded(diamondsAtom, { fresh: true })
+  const diamonds = loaded.value
   const buy = useAtomSet(TactApi.mutation("BuyDiamonds"), { mode: "promiseExit" })
   const { waiting, problem, ask } = useAsk()
   // A purchase keeps its id until it went through, so that trying again can't count twice.
   const [{ pack, id }, setPicked] = useState(() => pick("diamonds15"))
-  const isOpen = AsyncResult.isSuccess(result) && result.value.shop === "standIn"
+  const isOpen = diamonds?.shop === "standIn"
 
   const onBuy = async () => {
     const exit = await buy({
@@ -50,21 +52,17 @@ export default function Shop() {
       footer={
         <View style={{ gap: 14, marginTop: 24 }}>
           <Problem text={problem} />
-          {AsyncResult.isFailure(result) ? (
-            <View style={{ alignItems: "center" }}>
-              <Text color={colors.quiet}>{texts.common.unreachable}</Text>
-              <LinkButton label={texts.common.tryAgain} onPress={refresh} />
-            </View>
+          {diamonds === undefined ? (
+            <WhileLoading loaded={loaded} />
           ) : (
-            AsyncResult.isSuccess(result) && (
-              <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
-                {isOpen ? texts.diamonds.testPrices : texts.diamonds.closed}
-              </Text>
-            )
+            <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
+              {isOpen ? texts.diamonds.testPrices : texts.diamonds.closed}
+            </Text>
           )}
           <MainButton
             label={texts.diamonds.buy}
-            disabled={waiting || !isOpen}
+            disabled={!isOpen}
+            waiting={waiting && texts.loading.moment}
             onPress={() => void ask(onBuy)}
           />
         </View>
@@ -103,9 +101,13 @@ export default function Shop() {
               <Text look="title" style={{ flex: 1 }}>
                 {PACKS[each]}
               </Text>
-              <Text look="strong" style={{ fontSize: 17 }}>
-                {price}
-              </Text>
+              {diamonds === undefined && !loaded.failed ? (
+                <TextBar onPhoto={picked} width={72} />
+              ) : (
+                <Text look="strong" style={{ fontSize: 17 }}>
+                  {price}
+                </Text>
+              )}
             </Pressable>
           )
         })}

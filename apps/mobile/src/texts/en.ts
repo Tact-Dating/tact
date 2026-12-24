@@ -26,6 +26,23 @@ export const en = {
     tryAgain: "Try again",
     unreachable: "Can't reach Tact right now.",
   },
+  /** What a button says while it does it, and what else people read while they wait. */
+  loading: {
+    /** Only for screen readers. */
+    now: "Loading",
+    slow: "Your connection is slow",
+    slowText: "We keep trying. You don't have to do anything.",
+    code: "Checking the code",
+    sendCode: "Sending the code",
+    signIn: "Signing you in",
+    saving: "Saving",
+    sending: "Sending",
+    cutting: "Cutting your video",
+    video: "Saving your video",
+    moment: "One moment",
+    /** Under someone's own words, in a chat where nobody has written yet. */
+    profileOf: (name: string) => `From ${name}'s profile`,
+  },
   /** Other languages end these with a dot, so never put one at the end of a sentence there. */
   time: {
     minutes: (n: number) => `${n} min`,
@@ -35,6 +52,8 @@ export const en = {
   problems: {
     unreachable: "Can't reach Tact right now. Try again in a moment.",
     notSaved: "That wasn't saved, so it's back as it was. Try again in a moment.",
+    /** `why` is a sentence that says what to change. */
+    dropped: (why: string) => `That wasn't saved. ${why}`,
     unknown: "Something went wrong. Try again.",
     wrongCode: "That's not the code we sent. Check it and try again.",
     codeExpired: "This code doesn't work anymore. Send a new one.",
@@ -136,7 +155,6 @@ export const en = {
   /** The steps after sign-up. "Edit profile" opens the same ones. */
   steps: {
     at: (step: number, all: number) => `Step ${step} of ${all}`,
-    save: "Save",
   },
   photos: {
     title: "Show who you are",
@@ -309,6 +327,7 @@ export const en = {
     basics: "The basics",
     name: "Your name",
     nothing: "Nothing yet",
+    pickOne: "Pick at least one.",
   },
   feed: {
     title: "People",
@@ -394,6 +413,9 @@ export const en = {
     distance: "Distance",
     anyDistance: "Any distance",
     upTo: (km: number) => `Up to ${km} km`,
+    /** On the button before the phone asks for the location. Apple refuses words like "Allow" or "Enable" there. */
+    setDistance: "Set distance",
+    usesLocation: "Uses your location",
     age: "Age",
     ages: (from: string, to: string) => `${from} to ${to}`,
     youngest: "Youngest age",
@@ -579,6 +601,13 @@ export const en = {
     /** For screen readers. `who` is a name or an age. */
     unblockWho: (who: string) => `Unblock: ${who}`,
     footer: "They can't see you, and you can't see them.",
+  },
+  /** The profile behind a chat. */
+  person: {
+    /** Only for screen readers. */
+    open: (name: string) => `Open ${name}'s profile`,
+    goneTitle: "This profile can't be seen now",
+    goneText: "The chat has ended, or the profile is hidden.",
   },
   chat: {
     back: "Back to chats",
@@ -876,6 +905,12 @@ export const en = {
       "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
     keep: "Keep my account",
     action: "Delete for good",
+    /** The second question, after `question`. */
+    sure: "Are you really sure?",
+    sureText: (diamonds: boolean) =>
+      `Your profile, photos${diamonds ? ", chats and diamonds" : " and chats"} will be gone the moment you delete. Nobody can bring them back, not even us.`,
+    /** Stands instead of `action` until it can be pressed. It must not sound like it happens by itself. */
+    blocked: (seconds: number) => `You can delete in ${seconds} s`,
   },
   language: {
     title: "Language",

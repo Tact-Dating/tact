@@ -1,9 +1,9 @@
 import type { DateOutcome, Photo } from "@tact/api"
 import { useState } from "react"
 import { Image, useWindowDimensions, View } from "react-native"
-import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { PhotoView } from "../ui/PhotoView.tsx"
 import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -69,12 +69,7 @@ export function HowItWent({
             accessible={false}
             style={{ position: "absolute", top: 0, left: 0, right: 0, height: size }}
           >
-            <Image
-              source={{ uri: `${SERVER_URL}${photo.path}` }}
-              resizeMode="cover"
-              blurRadius={photo.state === "blurred" ? 40 : 0}
-              style={{ width: "100%", height: "100%" }}
-            />
+            <PhotoView photo={photo} hidden={photo.state === "blurred"} blurring={40} />
             <Shade edge="top" height={110} />
             <Shade edge="bottom" height={size * 0.6} />
           </View>

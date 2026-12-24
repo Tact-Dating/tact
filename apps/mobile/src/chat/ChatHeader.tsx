@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
-import { View } from "react-native"
+import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "../ui/icons.tsx"
+import { TextBar } from "../ui/Loading.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 
@@ -12,12 +13,16 @@ export function ChatHeader({
   line,
   end,
   onBack,
+  onPerson,
 }: {
   picture: ReactNode
-  name: string
+  /** Undefined until we know it. */
+  name: string | undefined
   line: string
   end?: ReactNode
   onBack: () => void
+  /** Opens the profile. */
+  onPerson?: (() => void) | undefined
 }) {
   const texts = useTexts()
   return (
@@ -31,15 +36,36 @@ export function ChatHeader({
       }}
     >
       <BackButton label={texts.chat.back} onPress={onBack} />
-      {picture}
-      <View style={{ flex: 1 }}>
-        <Text look="strong" accessibilityRole="header" numberOfLines={1}>
-          {name}
-        </Text>
-        <Text look="small" color={colors.quiet}>
-          {line}
-        </Text>
-      </View>
+      <Pressable
+        disabled={onPerson === undefined}
+        accessible={onPerson !== undefined}
+        accessibilityRole={onPerson && "button"}
+        accessibilityLabel={onPerson && name && `${texts.person.open(name)}. ${line}`}
+        onPress={onPerson}
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        {picture}
+        <View style={{ flex: 1 }}>
+          {name === undefined ? (
+            <View style={{ height: 24, justifyContent: "center" }}>
+              <TextBar width={96} />
+            </View>
+          ) : (
+            <Text look="strong" accessibilityRole="header" numberOfLines={1}>
+              {name}
+            </Text>
+          )}
+          <Text look="small" color={colors.quiet}>
+            {line}
+          </Text>
+        </View>
+      </Pressable>
       {end}
     </View>
   )

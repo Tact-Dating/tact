@@ -174,6 +174,18 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.
+- **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
+  (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
+  can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
+  a video on the profile, filters that load new people, ways to sign in, the consent and deleting.
+- **Values don't pop in.** `KeepLoaded` (`apps/mobile/src/KeepLoaded.tsx`) loads what the settings, the chats and
+  the own profile show when the app opens, and keeps it in memory until the person signs out. Screens read it
+  with `useLoaded`, which shows the last known value and asks for a new one behind that. Add to `KeepLoaded`
+  whatever a new row in the settings shows.
+- **Blurs:** the phone makes a ThumbHash of every photo and video before it is sent (`apps/mobile/src/ui/blurOf.ts`),
+  about 30 bytes that hold its colors. The server keeps it next to the photo and sends it only where it sends
+  the photo itself, never to someone from whom the photos are hidden. Photos from before get theirs from the
+  phone of their owner. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
@@ -182,6 +194,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
+  or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
+  everyone still shows it to people they chat with, but without the distance and "online".
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
 - **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
@@ -250,6 +265,10 @@ The app is dark, with burgundy for what is selected and white for the main butto
 - **Fonts:** Spectral for titles and Onest for everything else. Both have Polish and Cyrillic letters.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
 - **Drawings** next to an answer are two sets of lines, cream and gold, in `apps/mobile/src/profile/drawings.ts`.
+- **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
+  until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
+  things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
+  is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
 - **People without a photo** get the line drawing in `Portrait`, never a made-up photo.
 
 ## Texts and languages
@@ -353,7 +372,9 @@ fine, the next sign-in makes a new one.
   only blocks them, so moderators never see such a case.
 - **Demo people** have "Demo" in their name, never answer, and nobody can sign in as one. Their pictures are
   drawings of ours. Never use photos of real people there.
-- **Badges** of demo people are set there too, and "Demo Adam" asks for a date.
+- **Badges** of demo people are set there too, and "Demo Adam" asks for a date. The account has five free
+  diamonds, also while the shop is closed.
+- **The photo and the voice message** in the chats are in `demoChatFiles.ts`: a drawing and a computer voice.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.
 - **In development** the number is +48 101 234 567 and the code 123456.

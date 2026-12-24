@@ -1,11 +1,13 @@
 import type { Video } from "@tact/api"
-import { useEventListener } from "expo"
+import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { type ReactNode, useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { BlurView } from "../ui/BlurView.tsx"
 import { SoundOff, SoundOn } from "../ui/icons.tsx"
+import { LoadingLine } from "../ui/LoadingLine.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { CaptionText } from "../video/CaptionText.tsx"
@@ -26,6 +28,7 @@ export function PersonVideo({
   const [muted, setMuted] = useState(true)
   const [done, setDone] = useState(0)
   const [caption, setCaption] = useState<string | null>(null)
+  const [seen, setSeen] = useState(false)
   const player = useVideoPlayer(`${SERVER_URL}${video.path}`, (player) => {
     player.loop = true
     player.muted = true
@@ -34,6 +37,9 @@ export function PersonVideo({
     player.timeUpdateEventInterval = 0.1
   })
   useEffect(() => player.play(), [player])
+  const { status } = useEvent(player, "statusChange", { status: player.status })
+  // Also when it stops halfway, because the next part is not there yet.
+  const waits = !seen || status === "loading"
   useEffect(() => {
     player.muted = muted
     player.audioMixingMode = muted ? "mixWithOthers" : "auto"
@@ -50,8 +56,10 @@ export function PersonVideo({
         nativeControls={false}
         contentFit="cover"
         playsInline
+        onFirstFrameRender={() => setSeen(true)}
         style={StyleSheet.absoluteFill}
       />
+      <BlurView blur={video.blur} gone={seen} />
       {children}
       <Pressable
         accessibilityRole="button"
@@ -102,7 +110,11 @@ export function PersonVideo({
             pointerEvents: "none",
           }}
         >
-          <View style={{ width: `${done * 100}%`, height: 3, backgroundColor: colors.text }} />
+          {waits ? (
+            <LoadingLine />
+          ) : (
+            <View style={{ width: `${done * 100}%`, height: 3, backgroundColor: colors.text }} />
+          )}
         </View>
       </View>
     </>

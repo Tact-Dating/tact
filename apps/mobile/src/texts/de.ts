@@ -31,6 +31,20 @@ export const de: Texts = {
     tryAgain: "Noch mal versuchen",
     unreachable: "Tact ist gerade nicht erreichbar.",
   },
+  loading: {
+    now: "Wird geladen",
+    slow: "Deine Verbindung ist langsam",
+    slowText: "Wir versuchen es weiter. Du musst nichts tun.",
+    code: "Code wird geprüft",
+    sendCode: "Code wird gesendet",
+    signIn: "Du wirst angemeldet",
+    saving: "Wird gespeichert",
+    sending: "Wird gesendet",
+    cutting: "Dein Video wird geschnitten",
+    video: "Dein Video wird gespeichert",
+    moment: "Einen Moment",
+    profileOf: (name) => `Aus dem Profil von ${name}`,
+  },
   time: {
     minutes: (n) => `${n} Min.`,
     hours: (n) => `${n} Std.`,
@@ -39,6 +53,7 @@ export const de: Texts = {
   problems: {
     unreachable: "Tact ist gerade nicht erreichbar. Versuch es gleich noch mal.",
     notSaved: "Das wurde nicht gespeichert, es ist wieder wie vorher. Versuch es gleich noch mal.",
+    dropped: (why) => `Das wurde nicht gespeichert. ${why}`,
     unknown: "Da ist etwas schiefgelaufen. Versuch es noch mal.",
     wrongCode: "Das ist nicht der richtige Code. Schau noch mal nach.",
     codeExpired: "Dieser Code gilt nicht mehr. Lass dir einen neuen schicken.",
@@ -137,7 +152,6 @@ export const de: Texts = {
   },
   steps: {
     at: (step, all) => `Schritt ${step} von ${all}`,
-    save: "Speichern",
   },
   photos: {
     title: "Zeig, wer du bist",
@@ -296,6 +310,7 @@ export const de: Texts = {
     basics: "Eckdaten",
     name: "Dein Name",
     nothing: "Noch nichts",
+    pickOne: "Wähl mindestens eine Antwort.",
   },
   feed: {
     title: "Leute",
@@ -364,6 +379,8 @@ export const de: Texts = {
     distance: "Entfernung",
     anyDistance: "Egal wie weit",
     upTo: (km) => `Bis ${km} km`,
+    setDistance: "Entfernung wählen",
+    usesLocation: "Nutzt deinen Standort",
     age: "Alter",
     ages: (from, to) => `${from} bis ${to}`,
     youngest: "Jüngstes Alter",
@@ -544,6 +561,11 @@ export const de: Texts = {
     unblock: "Freigeben",
     unblockWho: (who) => `Freigeben: ${who}`,
     footer: "Diese Personen sehen dich nicht, und du siehst sie nicht.",
+  },
+  person: {
+    open: (name) => `Profil von ${name} öffnen`,
+    goneTitle: "Dieses Profil ist gerade nicht sichtbar",
+    goneText: "Der Chat ist zu Ende, oder das Profil ist verborgen.",
   },
   chat: {
     back: "Zurück zu den Chats",
@@ -841,6 +863,10 @@ export const de: Texts = {
       "Um Tact auch aus deinem Apple Account zu entfernen, such in deinen Apple-Einstellungen nach „Mit Apple anmelden“.",
     keep: "Konto behalten",
     action: "Für immer löschen",
+    sure: "Bist du wirklich sicher?",
+    sureText: (diamonds) =>
+      `Dein Profil, deine Fotos${diamonds ? ", Chats und Diamanten" : " und Chats"} sind sofort weg, wenn du löschst. Niemand kann sie zurückholen, auch wir nicht.`,
+    blocked: (seconds) => `Löschen geht in ${seconds} s`,
   },
   language: {
     title: "Sprache",

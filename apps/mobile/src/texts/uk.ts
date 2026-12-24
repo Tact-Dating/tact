@@ -28,6 +28,20 @@ export const uk: Texts = {
     tryAgain: "Спробувати ще раз",
     unreachable: "Зараз немає зв’язку з Tact.",
   },
+  loading: {
+    now: "Завантажуємо",
+    slow: "У тебе повільне з’єднання",
+    slowText: "Ми пробуємо далі. Нічого робити не потрібно.",
+    code: "Перевіряємо код",
+    sendCode: "Надсилаємо код",
+    signIn: "Входимо",
+    saving: "Зберігаємо",
+    sending: "Надсилаємо",
+    cutting: "Обрізаємо відео",
+    video: "Зберігаємо відео",
+    moment: "Хвилинку",
+    profileOf: (name) => `З профілю: ${name}`,
+  },
   time: {
     minutes: (n) => `${n} хв`,
     hours: (n) => `${n} год`,
@@ -36,6 +50,7 @@ export const uk: Texts = {
   problems: {
     unreachable: "Зараз немає зв’язку з Tact. Спробуй за мить.",
     notSaved: "Не вдалося це зберегти, тому все як було. Спробуй за мить.",
+    dropped: (why) => `Це не збереглося. ${why}`,
     unknown: "Щось пішло не так. Спробуй ще раз.",
     wrongCode: "Це не той код. Перевір його і спробуй ще раз.",
     codeExpired: "Цей код уже не діє. Надішли новий.",
@@ -133,7 +148,6 @@ export const uk: Texts = {
   },
   steps: {
     at: (step, all) => `Крок ${step} з ${all}`,
-    save: "Зберегти",
   },
   photos: {
     title: "Покажи себе",
@@ -292,6 +306,7 @@ export const uk: Texts = {
     basics: "Основне",
     name: "Твоє ім'я",
     nothing: "Ще нічого",
+    pickOne: "Вибери хоча б один варіант.",
   },
   feed: {
     title: "Люди",
@@ -359,6 +374,8 @@ export const uk: Texts = {
     distance: "Відстань",
     anyDistance: "Будь-яка відстань",
     upTo: (km) => `До ${km} км`,
+    setDistance: "Вибрати відстань",
+    usesLocation: "За геопозицією",
     age: "Вік",
     ages: (from, to) => `від ${from} до ${to}`,
     youngest: "Найменший вік",
@@ -537,6 +554,11 @@ export const uk: Texts = {
     unblock: "Розблокувати",
     unblockWho: (who) => `Розблокувати: ${who}`,
     footer: "Вони не бачать тебе, а ти не бачиш їх.",
+  },
+  person: {
+    open: (name) => `Відкрити профіль: ${name}`,
+    goneTitle: "Цей профіль зараз не видно",
+    goneText: "Чат завершився або профіль приховано.",
   },
   chat: {
     back: "Назад до чатів",
@@ -821,6 +843,10 @@ export const uk: Texts = {
       "Щоб прибрати Tact і зі свого акаунта Apple, знайди «Вхід з Apple» у налаштуваннях Apple.",
     keep: "Залишити мій акаунт",
     action: "Видалити назавжди",
+    sure: "Точно видалити?",
+    sureText: (diamonds) =>
+      `Твій профіль, фото${diamonds ? ", чати й діаманти" : " й чати"} зникнуть одразу після видалення. Ніхто не зможе їх повернути, навіть ми.`,
+    blocked: (seconds) => `Видалити можна через ${seconds} с`,
   },
   language: {
     title: "Мова",

@@ -1,10 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
-import { MATCHING_CONSENT, MAX_PHOTOS, PHOTOS_A_DAY, PhotoId, type PhotoRefusal } from "@tact/api"
-import { Effect, Ref } from "effect"
+import {
+  Blur,
+  MATCHING_CONSENT,
+  MAX_PHOTOS,
+  PHOTOS_A_DAY,
+  PhotoId,
+  type PhotoRefusal,
+} from "@tact/api"
+import { Effect, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { cleanJpeg } from "../src/profiles/jpeg.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
-import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
+import { SECRET_PLACE, TEST_BLUR, testJpeg } from "./testJpeg.ts"
 
 const newPhotoId = () => PhotoId.make(crypto.randomUUID())
 const textOf = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1")
@@ -48,6 +55,45 @@ describe("cleaning a photo", () => {
       assert.isNull(cleanJpeg(whole.slice(0, length)), `cut at ${length}`)
     }
   })
+})
+
+describe("the blur of a photo", () => {
+  const isBlur = Schema.is(Blur)
+
+  it("is taken only when every phone can draw it", () => {
+    // Upright, wide, and without a picture that would be large enough.
+    assert.isTrue(isBlur(TEST_BLUR))
+    assert.isTrue(isBlur("ztYFBAC8+5pZZkRUlbnMsMUKSQ=="))
+    const bytes = Buffer.from(TEST_BLUR, "base64")
+    for (let length = 0; length < bytes.length; length++) {
+      assert.isFalse(isBlur(bytes.subarray(0, length).toString("base64")), `cut at ${length}`)
+    }
+    assert.isFalse(isBlur(Buffer.concat([bytes, bytes]).toString("base64")))
+    // It says that it has no width.
+    const flat = Buffer.from(bytes)
+    flat[3] = (flat[3] ?? 0) & ~7
+    assert.isFalse(isBlur(flat.toString("base64")))
+    assert.isFalse(isBlur("<not base64>"))
+  })
+
+  it.effect("goes where the photo goes, and nowhere else", () =>
+    Effect.gen(function* () {
+      const { photos, ania, signUp } = yield* start
+      const { id } = yield* photos.add(ania.id, newPhotoId(), testJpeg(), TEST_BLUR)
+      const blurs = (viewer: "owner" | "others") =>
+        Effect.map(photos.listFor(ania.id, viewer), (all) => all.map(({ blur }) => blur))
+      assert.deepStrictEqual(yield* blurs("others"), [TEST_BLUR])
+      yield* photos.decide(id, "refused")
+      assert.deepStrictEqual(yield* blurs("others"), [])
+      assert.deepStrictEqual(yield* blurs("owner"), [TEST_BLUR])
+
+      // Someone else can't add one.
+      const older = yield* photos.add(ania.id, newPhotoId(), testJpeg())
+      const other = yield* signUp(2)
+      yield* photos.blur(other.id, older.id, TEST_BLUR)
+      assert.deepStrictEqual(yield* blurs("others"), [null])
+    }).pipe(Effect.scoped),
+  )
 })
 
 describe("photos", () => {
@@ -220,6 +266,17 @@ describe("the profile", () => {
         showsSign: true,
       })
       yield* profiles.save(ania.id, {})
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("shows its line and tastes in a chat, unless the consent is taken back", () =>
+    Effect.gen(function* () {
+      const { accounts, profiles, ania } = yield* start
+      yield* profiles.save(ania.id, { line: "Tea?", tastes: ["humor"], height: 172 })
+      const about = Effect.map(profiles.aboutAll([ania.id]), (all) => all.get(ania.id))
+      assert.deepStrictEqual(yield* about, { line: "Tea?", tastes: ["humor"] })
+      yield* accounts.withdrawConsent(ania)
+      assert.isUndefined(yield* about)
     }).pipe(Effect.scoped),
   )
 

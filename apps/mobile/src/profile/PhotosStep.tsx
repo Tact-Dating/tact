@@ -1,21 +1,24 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
 import * as Crypto from "expo-crypto"
-import { type ComponentType, type ReactNode, useState } from "react"
-import { ActivityIndicator, Image, Pressable, View } from "react-native"
-import { allSaved, useAhead } from "../ahead.ts"
+import { Image } from "expo-image"
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
+import { Pressable, StyleSheet, View } from "react-native"
+import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
 import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
-import { SERVER_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus } from "../ui/icons.tsx"
+import { PhotoView } from "../ui/PhotoView.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { ChangeCaptions } from "../video/ChangeCaptions.tsx"
 import { MakeVideo } from "../video/MakeVideo.tsx"
+import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
 import { PhotoGrid } from "./PhotoGrid.tsx"
@@ -31,8 +34,14 @@ const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
 const isRefused = ({ state }: Photo) => state === "refused" || state === "asked"
 
 /** On its way to the server, shown from the phone meanwhile. */
-type Pending = { readonly id: PhotoId; readonly uri: string }
+type Pending = {
+  readonly id: PhotoId
+  readonly uri: string
+  /** How much of it is sent, from 0 to 1. Null before its turn. */
+  readonly sent: number | null
+}
 
+const NOTHING = {}
 const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
@@ -52,8 +61,16 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
-  const going = useAsk()
   const change = usePhotoChanges()
+  const tell = useAtomSet(notSavedAtom)
+  // Someone can go on to the next step while the other photos are on their way.
+  const isHere = useRef(true)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+    }
+  }, [])
 
   // Until the profile is loaded again, a photo is in both lists.
   const pending = sending.filter(({ id }) => !photos.some((photo) => photo.id === id))
@@ -64,32 +81,44 @@ export function PhotosStep({
     adding.ask(async () => {
       const assets = await pickPhotos(MAX_PHOTOS - photos.length)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
-      setSending(chosen.map(({ asset, id }) => ({ id, uri: asset.uri })))
+      setSending(chosen.map(({ asset, id }) => ({ id, uri: asset.uri, sent: null })))
       // A photo that was just removed has to make room first.
       await allSaved()
       let problem: string | null = null
       for (const { asset, id } of chosen) {
+        const onSent = (sent: number) =>
+          setSending((all) => all.map((each) => (each.id === id ? { ...each, sent } : each)))
+        onSent(0)
         const jpeg = await shrink(asset).catch(() => null)
         const refusal =
           jpeg === null
             ? "unreadable"
-            : await uploadPhoto(id, jpeg, token).catch(() => "unreachable" as const)
-        if (refusal === null) continue
+            : await uploadPhoto(id, jpeg, token, onSent).catch(() => "unreachable" as const)
+        if (jpeg !== null) forgetFile(jpeg)
+        if (refusal === null) {
+          refresh()
+          continue
+        }
         problem =
           refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
         setSending((all) => all.filter((each) => each.id !== id))
       }
-      refresh()
+      if (problem !== null && !isHere.current) tell(problem)
       return problem
     })
 
   const cellAt = (at: number, over: number) => {
     const photo = photos[at]
-    return photo && <PhotoCell photo={photo} at={over} onPress={() => setOpened(photo.id)} />
+    const local = sending.find(({ id }) => id === photo?.id)?.uri
+    return (
+      photo && (
+        <PhotoCell photo={photo} local={local} at={over} onPress={() => setOpened(photo.id)} />
+      )
+    )
   }
   const emptyAt = (at: number) => {
     const sent = pending[at - photos.length]
-    if (sent) return <PendingCell uri={sent.uri} />
+    if (sent) return <PendingCell {...sent} />
     return <EmptyCell disabled={adding.waiting} onPress={add} />
   }
   const shown = photos.find(({ id }) => id === opened)
@@ -99,12 +128,10 @@ export function PhotosStep({
       title={texts.photos.title}
       progress={progress}
       onBack={onBack}
-      disabled={
-        going.waiting || adding.waiting || (progress !== undefined && photos.every(isRefused))
-      }
-      action={progress ? undefined : texts.basics.done}
-      problem={going.problem ?? adding.problem}
-      onAction={() => going.ask(() => onDone({}))}
+      onDone={onDone}
+      change={NOTHING}
+      disabled={photos.every(isRefused)}
+      problem={adding.problem}
       above={
         <Text look="small" color={colors.quiet}>
           {texts.photos.note}
@@ -308,9 +335,18 @@ const cell = {
   backgroundColor: colors.field,
 } as const
 
-const picture = { position: "absolute", width: "100%", height: "100%" } as const
-
-function PhotoCell({ photo, at, onPress }: { photo: Photo; at: number; onPress: () => void }) {
+function PhotoCell({
+  photo,
+  local,
+  at,
+  onPress,
+}: {
+  photo: Photo
+  /** Where it is on this phone, when it was just added. */
+  local: string | undefined
+  at: number
+  onPress: () => void
+}) {
   const texts = useTexts()
   const { state } = photo
   const label = state !== "shown" ? texts.photos[state] : at === 0 ? texts.photos.main : null
@@ -322,11 +358,12 @@ function PhotoCell({ photo, at, onPress }: { photo: Photo; at: number; onPress: 
       onPress={onPress}
       style={cell}
     >
-      <Image
-        source={{ uri: `${SERVER_URL}${photo.path}` }}
-        resizeMode="cover"
-        blurRadius={isRefused(photo) || state === "blurred" ? 14 : 0}
-        style={[picture, { opacity: state === "shown" ? 1 : 0.6 }]}
+      <PhotoView
+        photo={photo}
+        local={local}
+        hidden={isRefused(photo) || state === "blurred"}
+        blurring={14}
+        style={{ opacity: state === "shown" ? 1 : 0.6 }}
       />
       {label !== null && (
         <View
@@ -357,11 +394,16 @@ function PhotoCell({ photo, at, onPress }: { photo: Photo; at: number; onPress: 
   )
 }
 
-function PendingCell({ uri }: { uri: string }) {
+/** On its way. The line round it is as long as what is sent already. */
+function PendingCell({ uri, sent }: Pending) {
   return (
-    <View style={[cell, { justifyContent: "center" }]}>
-      <Image source={{ uri }} resizeMode="cover" style={[picture, { opacity: 0.4 }]} />
-      <ActivityIndicator color={colors.text} />
+    <View style={cell}>
+      <Image
+        source={{ uri }}
+        contentFit="cover"
+        style={[StyleSheet.absoluteFill, { opacity: sent === null ? 0.5 : 1 }]}
+      />
+      {sent !== null && <EdgeLine radius={18} done={sent} />}
     </View>
   )
 }

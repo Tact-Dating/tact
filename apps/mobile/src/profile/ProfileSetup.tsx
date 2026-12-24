@@ -1,6 +1,5 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet } from "@effect/atom-react"
 import type { Me, ProfileChange } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
 import { useContext, useState } from "react"
 import { View } from "react-native"
 import { problemOf } from "../account/problems.ts"
@@ -9,6 +8,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { ScreenCorner } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { useBack } from "../useBack.ts"
+import { useLoaded } from "../useLoaded.ts"
 import { AttractsStep } from "./AttractsStep.tsx"
 import { BasicsStep } from "./BasicsStep.tsx"
 import { HereForStep } from "./HereForStep.tsx"
@@ -23,8 +23,7 @@ const STEPS = ["photos", "line", "attracts", "hereFor", "basics"] as const
 export function ProfileSetup({ onDone }: { onDone: (me: Me) => void }) {
   const texts = useTexts()
   const [at, setAt] = useState(0)
-  const profile = useAtomValue(profileAtom)
-  const refresh = useAtomRefresh(profileAtom)
+  const loaded = useLoaded(profileAtom)
   const save = useSaveProfile()
   const finish = useAtomSet(TactApi.mutation("FinishProfile"), { mode: "promiseExit" })
   // The dots stand where the way to delete the account was, so that moves to the bottom.
@@ -32,11 +31,12 @@ export function ProfileSetup({ onDone }: { onDone: (me: Me) => void }) {
   const goBack = at === 0 ? undefined : () => setAt(at - 1)
   useBack(goBack)
 
-  if (!AsyncResult.isSuccess(profile)) {
-    return <NotLoaded failed={AsyncResult.isFailure(profile)} onAgain={refresh} />
+  const step = STEPS[at] ?? "photos"
+  const progress = { step: at + 1, all: STEPS.length }
+  if (loaded.value === undefined) {
+    return <NotLoaded loaded={loaded} photos={step === "photos"} progress={progress} />
   }
 
-  const step = STEPS[at] ?? "photos"
   const goOn = async (change: ProfileChange) => {
     const problem = Object.keys(change).length === 0 ? null : await save(change)
     if (problem !== null) return problem
@@ -49,8 +49,8 @@ export function ProfileSetup({ onDone }: { onDone: (me: Me) => void }) {
     return problemOf(exit, texts)
   }
   const props = {
-    profile: profile.value,
-    progress: { step: at + 1, all: STEPS.length },
+    profile: loaded.value,
+    progress,
     onDone: goOn,
     ...(goBack && { onBack: goBack }),
   }

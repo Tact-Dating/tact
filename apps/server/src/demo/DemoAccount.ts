@@ -15,8 +15,10 @@ import { SignInSettings } from "../accounts/Auth.ts"
 import type { ChatStep } from "../chat/ChatDirectory.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { COUNTRY } from "../country.ts"
+import { Purse } from "../diamonds/Purse.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
 import { newChatId } from "../region.ts"
+import { demoPhotos, demoVoices } from "./demoChatFiles.ts"
 import {
   DEMO_CHATS,
   DEMO_PEOPLE,
@@ -26,7 +28,7 @@ import {
   REVIEWER,
   squareFor,
 } from "./demoPeople.ts"
-import { demoPictures } from "./demoPictures.ts"
+import { demoBlurs, demoPictures } from "./demoPictures.ts"
 
 /** Everyone, so that no filter in the app leaves the feed empty by surprise. */
 const EVERYONE: ProfileDetails["wantsToMeet"] = ["woman", "man", "non-binary"]
@@ -64,6 +66,11 @@ const profileRow = (person: Someone, now: number) => ({
   square_east: squareFor(person)?.east ?? null,
 })
 
+const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+
+/** Enough to send a few notes, also while the shop is closed. */
+const FREE_DIAMONDS = 5
+
 /** At five in the afternoon, UTC. That is the early evening in Warsaw. */
 const inDays = (days: number, now: number) => new Date(now).setUTCHours(24 * days + 17, 0, 0, 0)
 
@@ -72,9 +79,29 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
   const idOf = { me, them: chat.with.id }
   const { asksOut } = chat
   return [
-    ...chat.says.map(([who, text]): ChatStep => {
+    ...chat.says.flatMap(([who, said]): ReadonlyArray<ChatStep> => {
       const id = MessageId.make(crypto.randomUUID())
-      return [idOf[who], { _tag: "Send", id, text }]
+      const from = idOf[who]
+      if (typeof said === "string") return [[from, { _tag: "Send", id, text: said }]]
+      if ("photo" in said) {
+        const { jpeg, width, height, blur } = demoPhotos[said.photo]
+        const photo = { id, jpeg: bytesOf(jpeg), width, height, blur, state: "shown" } as const
+        return [[from, { _tag: "Photo", photo }]]
+      }
+      const { mp4, words, seconds, bars } = demoVoices[said.voice]
+      const clip = {
+        id,
+        kind: "voice",
+        state: "shown",
+        seconds,
+        bars,
+        blur: null,
+        bytes: bytesOf(mp4),
+      } as const
+      return [
+        [from, { _tag: "Clip", clip }],
+        [from, { _tag: "Words", id, words }],
+      ]
     }),
     ...(chat.read ? [[me, { _tag: "Read", seq: chat.says.length }] satisfies ChatStep] : []),
     ...chat.keptBy.map((who): ChatStep => [idOf[who], { _tag: "Keep", keep: true }]),
@@ -121,6 +148,7 @@ export class DemoAccount extends Context.Service<
       const { reviewer } = yield* SignInSettings
       const chatsOf = yield* ChatsOf
       const files = yield* PhotoFiles
+      const purse = yield* Purse
 
       // All rows of a table go in one question. Cloudflare's free plan allows only
       // fifty of them while answering a phone.
@@ -151,13 +179,19 @@ export class DemoAccount extends Context.Service<
         if (added.length === 0) return
         // Hidden until the picture is really there.
         yield* sql`
-          INSERT INTO photos (id, user_id, place, state, added_at)
-          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}
-          FROM ${eachOf(added.map(({ id, person }) => ({ id, user_id: person.id })))}`
+          INSERT INTO photos (id, user_id, place, state, added_at, blur)
+          SELECT value->>'id', value->>'user_id', 0, 'checking', ${now}, value->>'blur'
+          FROM ${eachOf(
+            added.map(({ id, person }) => ({
+              id,
+              user_id: person.id,
+              blur: demoBlurs[person.picture],
+            })),
+          )}`
         yield* Effect.forEach(
           added,
           ({ id, person }) => {
-            const jpeg = Uint8Array.from(atob(demoPictures[person.picture]), (c) => c.charCodeAt(0))
+            const jpeg = bytesOf(demoPictures[person.picture])
             return files.put(person.id, id, jpeg)
           },
           { concurrency: 5, discard: true },
@@ -228,6 +262,9 @@ export class DemoAccount extends Context.Service<
                 { id: me.id, name: me.name },
                 { id, name },
               ],
+              ...(chat.note && {
+                note: { id: MessageId.make(crypto.randomUUID()), from: id, text: chat.note },
+              }),
               ...(chat.endsIn && { lifetime: Duration.toMillis(Duration.hours(chat.endsIn)) }),
             })
             .pipe(
@@ -254,6 +291,7 @@ export class DemoAccount extends Context.Service<
           yield* sql`
             INSERT INTO likes (from_id, to_id, liked_at)
             SELECT value->>'id', ${id}, ${now} FROM ${eachOf(LIKING.map(({ id }) => ({ id })))}`
+          yield* purse.startWith(id, FREE_DIAMONDS)
           yield* openChats(me, now)
         }, Effect.orDie),
       })

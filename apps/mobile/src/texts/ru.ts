@@ -28,6 +28,20 @@ export const ru: Texts = {
     tryAgain: "Попробовать ещё раз",
     unreachable: "Сейчас нет связи с Tact.",
   },
+  loading: {
+    now: "Загружаем",
+    slow: "У тебя медленное соединение",
+    slowText: "Мы продолжаем пробовать. Ничего делать не нужно.",
+    code: "Проверяем код",
+    sendCode: "Отправляем код",
+    signIn: "Входим",
+    saving: "Сохраняем",
+    sending: "Отправляем",
+    cutting: "Обрезаем видео",
+    video: "Сохраняем видео",
+    moment: "Секунду",
+    profileOf: (name) => `Из профиля: ${name}`,
+  },
   time: {
     minutes: (n) => `${n} мин`,
     hours: (n) => `${n} ч`,
@@ -36,6 +50,7 @@ export const ru: Texts = {
   problems: {
     unreachable: "Сейчас нет связи с Tact. Попробуй чуть позже.",
     notSaved: "Не удалось это сохранить, поэтому всё как было. Попробуй чуть позже.",
+    dropped: (why) => `Это не сохранилось. ${why}`,
     unknown: "Что-то пошло не так. Попробуй ещё раз.",
     wrongCode: "Это не тот код. Проверь его и попробуй ещё раз.",
     codeExpired: "Этот код больше не действует. Отправь новый.",
@@ -135,7 +150,6 @@ export const ru: Texts = {
   },
   steps: {
     at: (step, all) => `Шаг ${step} из ${all}`,
-    save: "Сохранить",
   },
   photos: {
     title: "Покажи себя",
@@ -294,6 +308,7 @@ export const ru: Texts = {
     basics: "Основное",
     name: "Твоё имя",
     nothing: "Пока ничего",
+    pickOne: "Выбери хотя бы один вариант.",
   },
   feed: {
     title: "Люди",
@@ -361,6 +376,8 @@ export const ru: Texts = {
     distance: "Расстояние",
     anyDistance: "Любое расстояние",
     upTo: (km) => `До ${km} км`,
+    setDistance: "Выбрать расстояние",
+    usesLocation: "По геопозиции",
     age: "Возраст",
     ages: (from, to) => `от ${from} до ${to}`,
     youngest: "Наименьший возраст",
@@ -538,6 +555,11 @@ export const ru: Texts = {
     unblock: "Разблокировать",
     unblockWho: (who) => `Разблокировать: ${who}`,
     footer: "Они не видят тебя, а ты не видишь их.",
+  },
+  person: {
+    open: (name) => `Открыть профиль: ${name}`,
+    goneTitle: "Этот профиль сейчас не виден",
+    goneText: "Чат закончился, или профиль скрыт.",
   },
   chat: {
     back: "Назад к чатам",
@@ -828,6 +850,10 @@ export const ru: Texts = {
     apple: "Чтобы убрать Tact и из своего аккаунта Apple, найди «Вход с Apple» в настройках Apple.",
     keep: "Оставить мой аккаунт",
     action: "Удалить навсегда",
+    sure: "Точно удалить?",
+    sureText: (diamonds) =>
+      `Твой профиль, фото${diamonds ? ", чаты и бриллианты" : " и чаты"} исчезнут сразу после удаления. Никто не сможет их вернуть, даже мы.`,
+    blocked: (seconds) => `Удалить можно через ${seconds} с`,
   },
   language: {
     title: "Язык",

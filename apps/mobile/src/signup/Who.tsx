@@ -81,7 +81,8 @@ export function Who({
         <Problem text={problem} />
         <MainButton
           label={texts.common.continue}
-          disabled={!ready || waiting}
+          disabled={!ready}
+          waiting={waiting && texts.loading.saving}
           onPress={() =>
             sex !== null &&
             ask(() =>
