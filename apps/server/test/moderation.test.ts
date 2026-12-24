@@ -135,15 +135,21 @@ describe("a video in a report", () => {
     Effect.gen(function* () {
       const { accounts, join, load, marek, moderation, photos, reports, seenIn } = yield* start
       const ola = yield* join("woman", ["man"])
-      yield* photos.addVideo(ola.id, PhotoId.make(crypto.randomUUID()), "aboutMe", longVideo())
+      const id = PhotoId.make(crypto.randomUUID())
+      yield* photos.addVideo(ola.id, id, "aboutMe", longVideo())
+      yield* photos.caption(ola.id, id, [
+        { text: "I like rain", from: 0, to: 1 },
+        { text: "and records", from: 1, to: 2 },
+      ])
       yield* TestClock.adjust("1 minute")
       yield* seenIn(marek.id)
       yield* reports.add(marek.id, { about: ola.id, reason: "fake", note: "" })
       yield* accounts.deleteAccount(ola.id)
       yield* photos.deleteFiles(ola.id)
       const { reports: found } = yield* moderation.openCase("Ola", ola.id)
-      const path = found[0]?.copy?.files.find((file) => file.isVideo)?.path ?? ""
-      const video = yield* load(path, "openVideo")
+      const copy = found[0]?.copy?.files.find((file) => file.isVideo)
+      assert.deepStrictEqual(copy?.captions, ["I like rain", "and records"])
+      const video = yield* load(copy?.path ?? "", "openVideo")
       assert.isAbove(video && "length" in video ? video.length : 0, 1_000_000)
     }).pipe(Effect.scoped),
   )

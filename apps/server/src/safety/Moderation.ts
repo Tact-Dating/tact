@@ -28,7 +28,13 @@ import { SqlClient, type SqlConnection, type Statement } from "effect/sql"
 import { Accounts } from "../accounts/Accounts.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
-import { Photos, ProfileFile, type Viewer } from "../profiles/Photos.ts"
+import {
+  FILE_COLUMNS,
+  Photos,
+  ProfileFile,
+  ProfileFileRow,
+  type Viewer,
+} from "../profiles/Photos.ts"
 import { Reports } from "./Reports.ts"
 
 /** The privacy policy promises both. */
@@ -92,13 +98,7 @@ const decodeSince = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ created_at: Schema.Int })),
 )
 const decodeOwned = Schema.decodeUnknownEffect(
-  Schema.Array(
-    Schema.Struct({
-      about: UserId,
-      ...ProfileFile.fields,
-      isVideo: Schema.BooleanFromBit,
-    }),
-  ),
+  Schema.Array(Schema.Struct({ about: UserId, ...ProfileFileRow.fields })),
 )
 const decodeCopies = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: ReportId, files: Schema.String, messages: Schema.String })),
@@ -352,7 +352,7 @@ export class Moderation extends Context.Service<
       /** A photo that waits, or one of somebody with a case. */
       const photoToDecide = Effect.fnUntraced(function* (id: PhotoId) {
         const [photo] = yield* sql`
-          SELECT user_id AS about, id, kind = 'video' AS isVideo, state, length FROM photos
+          SELECT user_id AS about, ${sql.literal(FILE_COLUMNS)} FROM photos
           WHERE id = ${id} AND (state IN ('checking', 'asked')
               OR EXISTS (SELECT 1 FROM reports WHERE about_id = photos.user_id)
               OR EXISTS (SELECT 1 FROM decisions WHERE about_id = photos.user_id))

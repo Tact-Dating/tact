@@ -12,7 +12,13 @@ const states: Record<ShownFile["state"], string | null> = {
 }
 
 /** Pictures start blurred, so nobody sees something bad without wanting to. */
-export function File({ file, large = false }: { file: Omit<ShownFile, "id">; large?: boolean }) {
+export function File({
+  file,
+  large = false,
+}: {
+  file: Omit<ShownFile, "id" | "captions"> & Partial<Pick<ShownFile, "captions">>
+  large?: boolean
+}) {
   const [clear, setClear] = useState(false)
   const size = large ? "max-h-[70dvh] min-h-60 max-w-full" : "h-52"
   const look = cn("rounded-lg bg-muted object-contain transition", size, !clear && "blur-2xl")
@@ -22,7 +28,7 @@ export function File({ file, large = false }: { file: Omit<ShownFile, "id">; lar
     <figure className="flex flex-col items-start gap-2">
       <div className="overflow-hidden rounded-lg">
         {file.isVideo ? (
-          // biome-ignore lint/a11y/useMediaCaption: people film these themselves, without captions
+          // biome-ignore lint/a11y/useMediaCaption: the words stand under it
           <video src={file.path} controls={clear} preload="metadata" className={look} />
         ) : (
           <img src={file.path} alt={`One ${what} of this person`} className={look} />
@@ -39,6 +45,9 @@ export function File({ file, large = false }: { file: Omit<ShownFile, "id">; lar
         </button>
         {state !== null && <Badge>{state}</Badge>}
       </figcaption>
+      {file.captions !== undefined && file.captions.length > 0 && (
+        <p className="max-w-80 text-sm break-words">Captions: “{file.captions.join(" ")}”</p>
+      )}
     </figure>
   )
 }
