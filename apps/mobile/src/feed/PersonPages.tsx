@@ -1,16 +1,13 @@
 import type { FeedPerson, Photo, Taste } from "@tact/api"
-import { memo, type ReactNode, useMemo, useRef, useState } from "react"
-import {
-  Animated,
-  Image,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Platform,
-  Pressable,
-  type ScrollViewInstance,
-  StyleSheet,
-  View,
-} from "react-native"
+import { memo, type ReactNode, useCallback, useMemo, useState } from "react"
+import { Image, Pressable, StyleSheet, View } from "react-native"
+import Animated, {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useAnimatedStyle,
+} from "react-native-reanimated"
+import { scheduleOnUI } from "react-native-worklets"
 import { tasteDrawings } from "../profile/drawings.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
@@ -22,6 +19,7 @@ import { Text } from "../ui/Text.tsx"
 import { colors, lookColors } from "../ui/theme.ts"
 import { Details } from "./Details.tsx"
 import { PersonVideo } from "./PersonVideo.tsx"
+import { type Sideways, type Swipes, useSideways, useSwipes } from "./swiping.ts"
 
 /** What stays free on the right, for the heart. */
 const HEART_ROOM = 58 + 14
@@ -36,6 +34,11 @@ interface PersonPagesProps {
   readonly liked: boolean
   /** On the screen, with nothing over them. */
   readonly active: boolean
+  /** Moves the feed to the people above and below. */
+  readonly people: Swipes
+  /** Where they are among them. */
+  readonly slot: number
+  readonly sideways: SharedValue<Sideways>
   readonly onLike: (person: FeedPerson) => void
   readonly onFilters: () => void
   /** Lies on the first page only, so that it hides nothing about the person. */
@@ -55,6 +58,9 @@ export const PersonPages = memo(function PersonPages({
   inset,
   liked,
   active,
+  people,
+  slot,
+  sideways,
   onLike,
   onFilters,
   note,
@@ -63,28 +69,36 @@ export const PersonPages = memo(function PersonPages({
   const { photos, video, details, age, online } = person
   const [page, setPage] = useState(0)
   const [seen, setSeen] = useState<ReadonlyArray<Photo["id"]>>([])
-  const scroller = useRef<ScrollViewInstance>(null)
   // The first and the last page are there twice, so that the circle has no end.
   const count = (photos.length === 0 ? 1 : photos.length + 1) + (video ? 1 : 0) + 1
-  const [moved] = useState(() => new Animated.Value(width))
-
-  const goTo = (place: number, animated: boolean) =>
-    scroller.current?.scrollTo({ x: place * width, animated })
-  const settle = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const place = nativeEvent.contentOffset.x / width
-    if (place <= 0.01) goTo(count, false)
-    else if (place >= count + 0.99) goTo(1, false)
-    setPage((Math.round(place) - 1 + count) % count)
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `settle` changes with the size and the number of pages only
-  const onScroll = useMemo(
-    () =>
-      Animated.event([{ nativeEvent: { contentOffset: { x: moved } } }], {
-        useNativeDriver: Platform.OS !== "web",
-        listener: settle,
-      }),
-    [moved, width, count],
+  const places = useMemo(
+    () => ({
+      offsetOf: (place: number) => {
+        "worklet"
+        return place * width
+      },
+      closest: (place: number) => {
+        "worklet"
+        return place
+      },
+      same: (place: number) => {
+        "worklet"
+        return ((place - 1 + count) % count) + 1
+      },
+    }),
+    [width, count],
   )
+  const onPlace = useCallback((place: number) => setPage((place - 1 + count) % count), [count])
+  const pages = useSwipes(1, places, onPlace)
+  const { offset } = pages
+  useSideways(sideways, slot, pages)
+  const next = () => scheduleOnUI(pages.step, 1)
+  const row = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.value }] }))
+  // While the words leave, the photo stays where it is and grows a little.
+  const still = useAnimatedStyle(() => {
+    const gone = interpolate(offset.value, [width, width * 2], [0, 1], Extrapolation.CLAMP)
+    return { transform: [{ translateX: gone * width }, { scale: 1 + gone * 0.08 }] }
+  })
 
   const top = inset + 8
   const about = [
@@ -95,8 +109,8 @@ export const PersonPages = memo(function PersonPages({
   const shared = details.tastes.find((taste) => ownTastes.includes(taste))
   const isHidden = (photo: Pick<Photo, "id" | "state">) =>
     photo.state === "blurred" && !seen.includes(photo.id)
-  const press = (photo: Pick<Photo, "id" | "state"> | undefined, place: number) =>
-    photo && isHidden(photo) ? setSeen([...seen, photo.id]) : goTo(place + 1, true)
+  const press = (photo: Pick<Photo, "id" | "state"> | undefined) =>
+    photo && isHidden(photo) ? setSeen([...seen, photo.id]) : next()
 
   const words = (
     <>
@@ -139,39 +153,16 @@ export const PersonPages = memo(function PersonPages({
       </Text>
     </View>
   )
-  // The video comes right before the details, and the row starts with a copy.
-  const videoPlace = count - 1
 
   /** `place` is where the page is in the row, which starts with a copy of the last one. */
   const first = (place: number) => {
     const main = photos[0]
     const copy = place !== 1
-    // While the words leave, the photo stays where it is and grows a little.
-    const still = copy
-      ? null
-      : {
-          transform: [
-            {
-              translateX: moved.interpolate({
-                inputRange: [width, width * 2],
-                outputRange: [0, width],
-                extrapolate: "clamp",
-              }),
-            },
-            {
-              scale: moved.interpolate({
-                inputRange: [width, width * 2],
-                outputRange: [1, 1.08],
-                extrapolate: "clamp",
-              }),
-            },
-          ],
-        }
     return (
       <Page key={place} width={width} hidden={copy || page !== 0}>
         {main ? (
           <>
-            <Animated.View style={[StyleSheet.absoluteFill, still]}>
+            <Animated.View style={[StyleSheet.absoluteFill, !copy && still]}>
               <Picture photo={main} hidden={isHidden(main)} />
             </Animated.View>
             <Shade edge="bottom" height={430} />
@@ -193,7 +184,7 @@ export const PersonPages = memo(function PersonPages({
         <PhotoButton
           label={main ? texts.photos.one(1) : texts.feed.more}
           hidden={main !== undefined && isHidden(main)}
-          onPress={() => press(main, place)}
+          onPress={() => press(main)}
         />
         <Words>{words}</Words>
       </Page>
@@ -207,18 +198,8 @@ export const PersonPages = memo(function PersonPages({
 
   return (
     <View style={{ width, height, overflow: "hidden", backgroundColor: colors.ground }}>
-      <Animated.ScrollView
-        ref={scroller}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        overScrollMode="never"
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        contentOffset={{ x: width, y: 0 }}
-        // A browser doesn't know where to start.
-        onLayout={() => Platform.OS === "web" && goTo(1, false)}
-        onScroll={onScroll}
+      <Animated.View
+        style={[{ flexDirection: "row", width: (count + 2) * width, height: "100%" }, row]}
       >
         {last(0)}
         {first(1)}
@@ -230,7 +211,7 @@ export const PersonPages = memo(function PersonPages({
             <PhotoButton
               label={texts.photos.one(at + 1)}
               hidden={isHidden(photo)}
-              onPress={() => press(photo, at + 2)}
+              onPress={() => press(photo)}
             />
             <Words>{inShort}</Words>
           </Page>
@@ -238,16 +219,12 @@ export const PersonPages = memo(function PersonPages({
         {video && (
           <Page key={video.id} width={width} hidden={page !== count - 2}>
             {isHidden(video) ? (
-              <PhotoButton
-                label={texts.feed.video}
-                hidden
-                onPress={() => press(video, videoPlace)}
-              />
+              <PhotoButton label={texts.feed.video} hidden onPress={() => press(video)} />
             ) : (
               // Phones can play only a few videos at once, so the others are not even loaded.
               active &&
               page === count - 2 && (
-                <PersonVideo video={video} onPress={() => press(video, videoPlace)}>
+                <PersonVideo video={video} onPress={() => press(video)}>
                   <Shade edge="bottom" height={340} />
                 </PersonVideo>
               )
@@ -257,7 +234,7 @@ export const PersonPages = memo(function PersonPages({
         )}
         {last(count)}
         {first(count + 1)}
-      </Animated.ScrollView>
+      </Animated.View>
 
       {page < count - 1 && photos.length > 0 && <Shade edge="top" height={top + 90} />}
       <View
@@ -274,6 +251,16 @@ export const PersonPages = memo(function PersonPages({
         <View
           accessible
           accessibilityLabel={texts.feed.page(page + 1, count)}
+          // Screen readers take the swipes for themselves.
+          accessibilityActions={[
+            { name: "nextPage", label: texts.feed.nextPage },
+            { name: "nextPerson", label: texts.feed.nextPerson },
+            { name: "personBefore", label: texts.feed.personBefore },
+          ]}
+          onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+            if (actionName === "nextPage") next()
+            else scheduleOnUI(people.step, actionName === "nextPerson" ? 1 : -1)
+          }}
           style={{
             position: "absolute",
             inset: 0,

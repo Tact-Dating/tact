@@ -11,6 +11,7 @@ import { StatusBar } from "expo-status-bar"
 import * as WebBrowser from "expo-web-browser"
 import { useCallback, useEffect, useRef } from "react"
 import { Platform } from "react-native"
+import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
@@ -86,11 +87,13 @@ export default function Layout() {
   if (!ready && !failed) return null
   return (
     <RegistryProvider>
-      <SafeAreaProvider>
-        <StatusBar style="light" />
-        <KeepSession />
-        <Screens />
-      </SafeAreaProvider>
+      <GestureHandlerRootView>
+        <SafeAreaProvider>
+          <StatusBar style="light" />
+          <KeepSession />
+          <Screens />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
     </RegistryProvider>
   )
 }

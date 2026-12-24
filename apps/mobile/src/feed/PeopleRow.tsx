@@ -1,0 +1,163 @@
+import type { FeedPerson, UserId } from "@tact/api"
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react"
+import { StyleSheet } from "react-native"
+import { GestureDetector } from "react-native-gesture-handler"
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
+import { scheduleOnUI } from "react-native-worklets"
+import { firstSlot } from "./firstSlot.ts"
+import { type Sideways, type Swipes, useSwipeGesture, useSwipes } from "./swiping.ts"
+
+export interface PeopleHandle {
+  /** To whoever is below, or to the end. */
+  readonly goOn: () => void
+  readonly toFirst: () => void
+}
+
+/**
+ * Everyone in the feed, one below the other. Only the one in front and their
+ * neighbors are drawn.
+ */
+export function PeopleRow({
+  ref,
+  people,
+  height,
+  endHeight,
+  start,
+  onFront,
+  renderPerson,
+  end,
+}: {
+  ref: Ref<PeopleHandle>
+  people: ReadonlyArray<FeedPerson>
+  height: number
+  /** The end is not as high as a person, so part of the last one stays in sight. */
+  endHeight: number
+  /** Who is in front at first. */
+  start: UserId | null
+  /** Nobody is in front at the end. */
+  onFront: (id: UserId | null) => void
+  renderPerson: (
+    person: FeedPerson,
+    moves: { people: Swipes; slot: number; sideways: SharedValue<Sideways> },
+  ) => ReactNode
+  end: ReactNode
+}) {
+  const [row, setRow] = useState(() => ({
+    people,
+    first: 0,
+    front: Math.max(
+      0,
+      people.findIndex(({ id }) => id === start),
+    ),
+  }))
+  if (row.people !== people) {
+    setRow({ ...row, people, first: firstSlot(row.people, people, row.first, row.front) })
+  }
+  const { first, front } = row
+  const count = people.length
+
+  const places = useMemo(
+    () => ({
+      offsetOf: (slot: number) => {
+        "worklet"
+        const isEnd = count > 0 && slot === first + count
+        return isEnd ? (slot - 1) * height + endHeight : slot * height
+      },
+      closest: (slot: number) => {
+        "worklet"
+        return Math.min(first + count, Math.max(first, slot))
+      },
+      same: (slot: number) => {
+        "worklet"
+        return slot
+      },
+    }),
+    [count, first, height, endHeight],
+  )
+  const onPlace = useCallback((slot: number) => setRow((now) => ({ ...now, front: slot })), [])
+  const swipes = useSwipes(front, places, onPlace)
+  const { gesture, sideways } = useSwipeGesture(swipes)
+  useEffect(() => scheduleOnUI(swipes.keep), [swipes])
+
+  const inFront = people[front - first]?.id ?? null
+  useEffect(() => onFront(inFront), [onFront, inFront])
+
+  const shown = useSharedValue(1)
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }))
+  useImperativeHandle(
+    ref,
+    () => ({
+      goOn: () => scheduleOnUI(swipes.step, 1),
+      toFirst: () => {
+        // Too far to go past everyone.
+        scheduleOnUI(() => {
+          "worklet"
+          swipes.jump(first)
+          shown.value = 0
+          shown.value = withTiming(1, { duration: 300 })
+        })
+      },
+    }),
+    [swipes, shown, first],
+  )
+
+  const slot = (key: string, at: number, content: () => ReactNode) =>
+    Math.abs(at - front) <= 1 && (
+      <Slot key={key} at={at} height={height} offset={swipes.offset} hidden={at !== front}>
+        {content()}
+      </Slot>
+    )
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View collapsable={false} style={[{ flex: 1, overflow: "hidden" }, fade]}>
+        {people.map((person, at) => {
+          const moves = { people: swipes, slot: first + at, sideways }
+          return slot(person.id, moves.slot, () => renderPerson(person, moves))
+        })}
+        {slot("end", first + count, () => end)}
+      </Animated.View>
+    </GestureDetector>
+  )
+}
+
+function Slot({
+  at,
+  height,
+  offset,
+  hidden,
+  children,
+}: {
+  at: number
+  height: number
+  offset: SharedValue<number>
+  /** For screen readers, which would also read who is out of sight. */
+  hidden: boolean
+  children: ReactNode
+}) {
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateY: at * height - offset.value }],
+  }))
+  return (
+    <Animated.View
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      aria-hidden={hidden}
+      style={[StyleSheet.absoluteFill, style]}
+    >
+      {children}
+    </Animated.View>
+  )
+}

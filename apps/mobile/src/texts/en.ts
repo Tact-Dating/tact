@@ -320,13 +320,16 @@ export const en = {
     attracts: "What attracts me",
     tapToSee: "Tap to see",
     like: "Like",
-    /** The rest of this group up to "page" is for screen readers. */
+    /** The rest of this group up to "personBefore" is for screen readers. */
     liked: "You liked them",
     more: "More about them",
     video: "The video",
     soundOn: "Turn the sound on",
     soundOff: "Turn the sound off",
     page: (at: number, all: number) => `Page ${at} of ${all}`,
+    nextPage: "Next page",
+    nextPerson: "Next person",
+    personBefore: "Person before",
     end: "That's everyone for\u00a0now",
     endText: "New people show up here as they join.",
     goBack: "Swipe down to go back.",
