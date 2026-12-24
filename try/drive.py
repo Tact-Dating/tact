@@ -4,6 +4,7 @@ from PIL import Image, ImageDraw
 
 APP = "dating.tact.development"
 shots = []
+GO_ON = ("check runs", "saved", "pause", "stop")
 
 def adb(*args, timeout=60):
     return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
@@ -79,11 +80,14 @@ def step(name, do):
     shot(name + ("" if good else " FAILED"))
     if not shell(f"pidof {APP}").strip():
         print("   THE APP IS GONE", flush=True)
+        raise SystemExit(1)
+    if not good and name not in GO_ON:
+        raise SystemExit(1)
     return good
 
 def wheels():
-    for name, swipes in (("Day", 1), ("Month", 1), ("Year", 3)):
-        a, b, c, d = find(f"^{name}$", 10)
+    places = [(find(f"^{name}$", 10), swipes) for name, swipes in (("Day", 1), ("Month", 1), ("Year", 5))]
+    for (a, b, c, d), swipes in places:
         x, y = (a + c) // 2, (b + d) // 2
         for _ in range(swipes):
             shell(f"input swipe {x} {y + 180} {x} {y - 180} 150")
@@ -106,6 +110,7 @@ def main():
     step("number", lambda: field("512345678"))
     step("send", lambda: tap("Send code"))
     step("code", lambda: tap("Test: fill in the code"))
+    step("code sent", lambda: tap("^Continue$"))
     step("born", lambda: find("When were you born"))
     step("wheels", wheels)
     step("born sheet", lambda: tap("^Continue$"))
@@ -162,7 +167,7 @@ except Exception:
 finally:
     log = adb("logcat", "-d").decode(errors="replace")
     for line in log.splitlines():
-        if re.search(r"ReactNativeJS|E AndroidRuntime|Fatal signal|VideoCut|ExoPlayer|Transformer|libc  ", line):
+        if re.search(r"ReactNativeJS|E AndroidRuntime|Fatal signal|VideoCut|TransformerInternal|MediaMuxer", line):
             print(line[:300])
     if shots:
         across = 7
