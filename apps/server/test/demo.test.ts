@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
+  CLIP_SECONDS,
+  LoudnessBars,
   MATCHING_CONSENT,
   MessageId,
   nameProblem,
@@ -11,7 +13,10 @@ import {
 import { Clock, ConfigProvider, Effect, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { REVIEWER_LIMITS } from "../src/accounts/PhoneCodes.ts"
+import { demoPhotos, demoVoices } from "../src/demo/demoChatFiles.ts"
 import { DEMO_CHATS, DEMO_PEOPLE, LIKING, REVIEWER } from "../src/demo/demoPeople.ts"
+import { cleanJpeg } from "../src/profiles/jpeg.ts"
+import { cleanMp4 } from "../src/profiles/mp4.ts"
 import { releaseConfig } from "../src/releaseConfig.ts"
 import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 import { testJpeg } from "./testJpeg.ts"
@@ -106,6 +111,34 @@ describe("the demo account", () => {
       assert.isNull(nameProblem(person.name), person.name)
     }
   })
+
+  it("has a photo and a voice message that the app could have sent", () => {
+    for (const { jpeg, width, height } of Object.values(demoPhotos)) {
+      const { bytes, ...size } = cleanJpeg(Buffer.from(jpeg, "base64")) ?? assert.fail()
+      assert.deepStrictEqual(size, { width, height })
+    }
+    for (const { mp4, seconds, bars } of Object.values(demoVoices)) {
+      const allowed = { ...CLIP_SECONDS.voice, onlySound: true }
+      assert.strictEqual(cleanMp4(Buffer.from(mp4, "base64"), allowed)?.seconds, seconds)
+      Schema.decodeUnknownSync(LoudnessBars)(bars)
+    }
+  })
+
+  it.effect("gives the reviewers some diamonds, and as many again after the next sign-in", () =>
+    Effect.gen(function* () {
+      const { likes, purse, review, seenIn } = yield* start
+      const me = yield* review
+      const balance = Effect.map(purse.look(me.id), ({ balance }) => balance)
+      const full = yield* balance
+      assert.isAbove(full, 1)
+      const to = (yield* seenIn(me.id))[0] as UserId
+      const note = { id: MessageId.make(crypto.randomUUID()), text: "Hello" }
+      yield* likes.sendNote(me, to, note)
+      assert.strictEqual(yield* balance, full - 1)
+      yield* review
+      assert.strictEqual(yield* balance, full)
+    }),
+  )
 
   it.effect("is ready to use, and never meets real people", () =>
     Effect.gen(function* () {
