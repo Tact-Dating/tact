@@ -1,0 +1,157 @@
+import { assert, describe, it } from "@effect/vitest"
+import { MessageId, UserId } from "@tact/api"
+import { Context, Effect, Layer, Ref } from "effect"
+import { SqlClient } from "effect/sql"
+import { TestClock } from "effect/testing"
+import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { newChatId, newUserId } from "../src/region.ts"
+import { startFeed } from "./startFeed.ts"
+
+const start = Effect.gen(function* () {
+  const all = yield* startFeed
+  const directory = Context.get(
+    yield* Layer.build(
+      ChatDirectory.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, all.sql))),
+    ),
+    ChatDirectory,
+  )
+  const ania = yield* all.join("woman", ["man"])
+  /** Puts a chat between Marek and Ania on the list. */
+  const openChat = Effect.gen(function* () {
+    const id = newChatId()
+    yield* directory.add({ id, people: [ania, all.marek] }, yield* all.now, (yield* all.now) + 1000)
+    return id
+  })
+  const reports = all.sql`SELECT * FROM reports ORDER BY reported_at`
+  return { ...all, ania, directory, openChat, stored: reports }
+})
+
+describe("blocking", () => {
+  it.effect("hides both from each other, and Unblock takes that back", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, marek, seenIn } = yield* start
+      assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
+      yield* seenIn(ania.id)
+      yield* blocks.add(marek.id, ania.id)
+      assert.deepStrictEqual(yield* seenIn(marek.id), [])
+      assert.deepStrictEqual(yield* seenIn(ania.id), [])
+      assert.deepStrictEqual(yield* blocks.list(ania.id), [])
+      yield* blocks.remove(ania.id, marek.id)
+      assert.deepStrictEqual(yield* seenIn(ania.id), [])
+      yield* blocks.remove(marek.id, ania.id)
+      assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
+      assert.deepStrictEqual(yield* seenIn(ania.id), [marek.id])
+    }),
+  )
+
+  it.effect("forgets the likes between them, and lets no new ones through", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, count, likes, marek, opened, seenIn } = yield* start
+      yield* seenIn(marek.id)
+      yield* seenIn(ania.id)
+      yield* likes.like(ania, marek.id)
+      yield* blocks.add(marek.id, ania.id)
+      assert.strictEqual(yield* count("likes"), 0)
+      // Still on the screen of the other phone.
+      assert.isNull(yield* likes.like(ania, marek.id))
+      assert.strictEqual(yield* count("likes"), 0)
+      yield* blocks.remove(marek.id, ania.id)
+      assert.isNull(yield* likes.like(marek, ania.id))
+      assert.strictEqual(opened.size, 0)
+    }),
+  )
+
+  it.effect("brings nobody else on the same day", () =>
+    Effect.gen(function* () {
+      const { blocks, marek, seenIn, women } = yield* start
+      yield* women(12)
+      const [first] = yield* seenIn(marek.id)
+      yield* blocks.add(marek.id, first as UserId)
+      assert.lengthOf(yield* seenIn(marek.id), 9)
+    }),
+  )
+
+  it.effect("shows a name only after a chat, and a photo only to who could see it", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, feeds, join, marek, openChat, seenIn } = yield* start
+      const ola = yield* join("woman", ["man"])
+      yield* seenIn(marek.id)
+      yield* openChat
+      yield* blocks.add(marek.id, ania.id)
+      yield* TestClock.adjust("1 second")
+      yield* blocks.add(marek.id, ola.id)
+      for (const { id } of [ania, ola]) yield* feeds.setSeenBy(id, "withoutPhotos")
+      const list = yield* blocks.list(marek.id)
+      assert.deepStrictEqual(
+        list.map(({ id, name, photo }) => [id, name, photo !== null]),
+        [
+          [ola.id, null, false],
+          [ania.id, "Ania", true],
+        ],
+      )
+    }),
+  )
+
+  it.effect("ends the chat for both, also when it could not be reached at the time", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, directory, marek, openChat, toldAbout } = yield* start
+      const id = yield* openChat
+      const people = [ania, marek] as const
+      assert.lengthOf(yield* directory.listFor(marek.id), 1)
+      yield* blocks.add(ania.id, marek.id)
+      assert.deepStrictEqual(toldAbout, [[ania.id, marek.id]])
+      assert.strictEqual(yield* directory.standingOf(people), "gone")
+      assert.deepStrictEqual(yield* directory.leftBehind, [id])
+      for (const each of people) assert.deepStrictEqual(yield* directory.listFor(each.id), [])
+      assert.deepStrictEqual(yield* directory.idsFor(ania.id, marek.id), [id])
+      assert.deepStrictEqual(yield* directory.idsFor(ania.id, newUserId()), [])
+    }),
+  )
+
+  it.effect("does nothing about someone they never met, and goes with the account", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, blocks, count, marek, reports, seenIn } = yield* start
+      yield* blocks.add(marek.id, ania.id)
+      yield* reports.add(marek.id, { about: ania.id, reason: "other", note: "" })
+      yield* blocks.add(marek.id, UserId.make(newUserId()))
+      for (const table of ["blocks", "reports"]) assert.strictEqual(yield* count(table), 0)
+      yield* seenIn(marek.id)
+      yield* blocks.add(marek.id, ania.id)
+      yield* accounts.deleteAccount(ania.id)
+      assert.strictEqual(yield* count("blocks"), 0)
+    }),
+  )
+})
+
+describe("reporting", () => {
+  it.effect("keeps the profile and the chat, blocks, and is sent only once", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, blocks, marek, openChat, reports, said, stored } = yield* start
+      yield* openChat
+      const message = {
+        id: MessageId.make(crypto.randomUUID()),
+        seq: 1,
+        from: ania.id,
+        text: "Send me money",
+        sentAt: 1,
+      }
+      yield* Ref.set(said, [message])
+      const report = { about: ania.id, reason: "money", note: " Twice " } as const
+      yield* reports.add(marek.id, report)
+      // The phone did not hear back. The chat is gone by now.
+      yield* Ref.set(said, [])
+      yield* reports.add(marek.id, report)
+      assert.lengthOf(yield* blocks.list(marek.id), 1)
+
+      // Nobody gets rid of a report by leaving.
+      yield* accounts.deleteAccount(ania.id)
+      const rows = yield* stored
+      assert.lengthOf(rows, 1)
+      const { profile, messages, ...row } = rows[0] as Record<string, string>
+      assert.deepInclude(row, { from_id: marek.id, reason: "money", note: "Twice" })
+      assert.deepStrictEqual(JSON.parse(messages as string), [message])
+      assert.deepInclude(JSON.parse(profile as string), { name: "Ania" })
+      for (const secret of ["1995-04-23", "wantsToMeet"]) assert.notInclude(profile, secret)
+    }),
+  )
+})

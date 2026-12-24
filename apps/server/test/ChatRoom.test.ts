@@ -31,7 +31,7 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
 })
 const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
-const migration = ["0001_chats.sql", "0012_goodbyes.sql"]
+const migration = ["0001_chats.sql", "0012_goodbyes.sql", "0013_blocks_and_reports.sql"]
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
   .join("\n")
 
@@ -185,6 +185,25 @@ describe("a chat", () => {
         (yield* Ref.get(events)).map((event) => event._tag),
         ["MessageAdded", "MessageAdded"],
       )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("gives a copy for a report only to the two people in it", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(marek.id, say("Hello"))
+      const copy = yield* room.copyFor(ania.id)
+      assert.deepStrictEqual(
+        copy.map(({ from, text }) => [from, text]),
+        [
+          [ania.id, "Hi"],
+          [marek.id, "Hello"],
+        ],
+      )
+      assert.deepStrictEqual(yield* room.copyFor(stranger), [])
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      assert.deepStrictEqual(yield* room.copyFor(ania.id), [])
     }).pipe(Effect.scoped),
   )
 

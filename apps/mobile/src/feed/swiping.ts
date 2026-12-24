@@ -178,12 +178,18 @@ export function useSwipeGesture(people: Swipes) {
 /** Moves the pages of the person in this slot. */
 export function useSideways(sideways: SharedValue<Sideways>, slot: number, pages: Swipes) {
   const last = useSharedValue(0)
+  const place = useSharedValue(slot)
   useAnimatedReaction(
     () => sideways.value,
     ({ swipe, slot: to, traveled, speed }, before) => {
-      // They just came, so what is there now was not for them.
-      if (before === null) last.value = swipe
-      if (before === null || to !== slot) return
+      // They just came, or took the slot of someone who left. What is there now was not
+      // for them.
+      if (before === null || place.value !== slot) {
+        place.value = slot
+        last.value = swipe
+        return
+      }
+      if (to !== slot) return
       // A short swipe can begin and end before this is called for the first time.
       if (swipe !== last.value) {
         last.value = swipe

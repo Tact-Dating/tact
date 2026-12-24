@@ -254,6 +254,50 @@ test(
 )
 
 test(
+  "blocking and reporting end the chat for both, and the report keeps a copy",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const ola = yield* signUp(url, "Ola")
+    const talkTo = Effect.fnUntraced(function* (other: typeof marek) {
+      const chat = yield* ania.client.StartTestChat({ with: other.id })
+      const live = yield* Effect.promise(() => connect(url, chat.id, other.token))
+      yield* Effect.promise(async () => {
+        // A slow computer needs longer than these chats last.
+        live.send({ _tag: "Keep", keep: true })
+        live.send(say("I know where you live"))
+        const mine = await connect(url, chat.id, ania.token)
+        mine.send({ _tag: "Keep", keep: true })
+        await live.next("MessageAdded")
+      })
+      return { chat, live }
+    })
+
+    const { chat, live } = yield* talkTo(marek)
+    yield* ania.client.Report({ id: marek.id, reason: "threats", note: "Please help" })
+    yield* Effect.promise(() => live.next("Ended"))
+    // Nothing says who ended it, or how.
+    expect(live.events.map((event) => event._tag)).not.toContain("SaidGoodbye")
+    for (const { client } of [ania, marek]) {
+      expect((yield* client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+    }
+
+    const other = yield* talkTo(ola)
+    yield* ania.client.Block({ id: ola.id })
+    yield* Effect.promise(() => other.live.next("Ended"))
+    expect(yield* ania.client.ListBlocked()).toMatchObject([
+      { id: ola.id, name: "Ola", photo: null },
+      { id: marek.id, name: "Marek", photo: null },
+    ])
+    expect(yield* ola.client.ListBlocked()).toEqual([])
+    yield* ania.client.Unblock({ id: ola.id })
+    expect((yield* ania.client.ListBlocked()).map((each) => each.id)).toEqual([marek.id])
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
   "the inbox tells the app live what is new, and what is over",
   Effect.gen(function* () {
     const url = (yield* stack).url as string

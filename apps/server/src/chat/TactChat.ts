@@ -7,6 +7,7 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  type Message,
   UserId,
 } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
@@ -32,6 +33,7 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
   }
 >()("TactChat") {}
 
@@ -117,6 +119,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
         return {
           open: room.open,
           lookAgain: () => room.lookAgain,
+          copyFor: room.copyFor,
           alarm: () => room.onAlarm,
 
           fetch: Effect.gen(function* () {

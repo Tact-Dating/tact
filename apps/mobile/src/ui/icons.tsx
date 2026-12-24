@@ -80,7 +80,12 @@ interface IconButtonProps {
   readonly onPress: () => void
 }
 
-function IconButton({ path, label, onPress }: IconButtonProps & { path: string }) {
+function IconButton({
+  path,
+  width,
+  label,
+  onPress,
+}: IconButtonProps & { path: string; width?: number }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,7 +99,7 @@ function IconButton({ path, label, onPress }: IconButtonProps & { path: string }
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} />
+      <Line d={path} {...(width !== undefined && { width })} />
     </Pressable>
   )
 }
@@ -201,6 +206,9 @@ const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 
 export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
+export const DotsButton = (props: IconButtonProps) => (
+  <IconButton {...props} path="M5 12h0.010M12 12h0.010M19 12h0.010" width={3} />
+)
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )

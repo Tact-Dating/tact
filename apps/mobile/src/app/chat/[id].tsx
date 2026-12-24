@@ -14,6 +14,8 @@ import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -47,6 +49,8 @@ function Chat({ id }: { id: ChatId }) {
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const { block, ...asking } = useLeaving()
 
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
@@ -59,6 +63,8 @@ function Chat({ id }: { id: ChatId }) {
     if (hasLeft) router.dismissTo("/chats")
   }, [hasLeft, router])
   if (hasLeft) return null
+  // The chat ends a moment before the server says that they are blocked.
+  if (thread.phase === "ended" && choosing) return null
 
   if (thread.phase === "goodbye" && thread.goodbye !== null) {
     return (
@@ -95,7 +101,7 @@ function Chat({ id }: { id: ChatId }) {
         }
         end={
           thread.peer !== null && (
-            <ShieldButton label={texts.lastCall.goodbye} onPress={() => setLeaving(true)} />
+            <ShieldButton label={texts.safety.open} onPress={() => setChoosing(true)} />
           )
         }
         onBack={goBack}
@@ -130,6 +136,24 @@ function Chat({ id }: { id: ChatId }) {
           onSend={(text) => live && Effect.runFork(live.send(text))}
         />
       </View>
+      {choosing && thread.peer !== null && (
+        <SafetySheet
+          {...asking}
+          chatWith={thread.peer.name}
+          onGoodbye={() => {
+            setChoosing(false)
+            setLeaving(true)
+          }}
+          onBlock={async () => {
+            if (thread.peer && (await block(thread.peer.id))) router.dismissTo("/chats")
+          }}
+          onReport={() => {
+            setChoosing(false)
+            router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {leaving && (
         <GoodbyeSheet
           name={thread.peer?.name ?? ""}

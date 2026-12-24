@@ -135,6 +135,9 @@ export class Feeds extends Context.Service<
           AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
             AND passed_at IS NOT NULL AND asked_again_at IS NULL)
           AND seen_by <> 'nobody'
+          AND NOT EXISTS (SELECT 1 FROM blocks
+            WHERE (blocks.user_id = ${id} AND blocked_id = profiles.user_id)
+              OR (blocks.user_id = profiles.user_id AND blocked_id = ${id}))
           ${near()}
           AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id AND kind = 'photo'
             AND state IN ('shown', 'blurred'))
@@ -151,11 +154,13 @@ export class Feeds extends Context.Service<
         const shown = mayBeShown(id, viewer, now)
         const today = now - DAY
 
-        // Someone they liked keeps the place, so that liking everyone doesn't bring more.
+        // Someone they liked or blocked keeps the place, so that this doesn't bring more people.
         const [row] = yield* sql`
           SELECT COUNT(*) AS taken FROM feed JOIN profiles ON profiles.user_id = shown_id
           WHERE feed.user_id = ${id} AND added_at > ${today} AND ((${shown})
-            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id))`.pipe(
+            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id)
+            OR EXISTS (SELECT 1 FROM blocks
+              WHERE blocks.user_id = ${id} AND blocked_id = shown_id))`.pipe(
           Effect.flatMap(decodeCount),
           Effect.orDie,
         )
