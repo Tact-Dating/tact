@@ -13,7 +13,7 @@ export function TestCamera({ ref, facing }: PhotoSourceProps) {
   )
 }
 
-const draw = (facing: "front" | "back") => {
+export const draw = (facing: "front" | "back") => {
   const canvas = document.createElement("canvas")
   const [width, height] = SIZE[facing]
   canvas.width = width

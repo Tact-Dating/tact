@@ -4,7 +4,8 @@ import type { ComponentType } from "react"
 import { useCallback, useEffect, useState } from "react"
 import { Linking, Platform } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { MainButton } from "../ui/Button.tsx"
+import { MainButton, SecondButton } from "../ui/Button.tsx"
+import { litColors } from "../ui/theme.ts"
 import { useBack } from "../useBack.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import type { CameraTrouble, FaceSourceProps } from "./FaceCamera.tsx"
@@ -33,6 +34,8 @@ export function Scan({
   const texts = useTexts()
   const [check, setCheck] = useState<Check | null>(null)
   const [trouble, setTrouble] = useState<CameraTrouble | null>(null)
+  // Stays on for another try.
+  const [light, setLight] = useState(false)
   useBack(onBack)
 
   const running = check !== null && check.step !== "passed" && check.step !== "failed"
@@ -58,6 +61,8 @@ export function Scan({
   }, [passed, onPassed])
 
   const start = () => setCheck(begin(pickMoves(), Date.now()))
+  const LargeButton = light ? SecondButton : MainButton
+  const dark = light && { backgroundColor: litColors.text }
   const move = check?.step === "moving" ? check.moves[check.done] : undefined
 
   if (trouble !== null) {
@@ -90,7 +95,11 @@ export function Scan({
         {...texts.face.failures[check.failure ?? "notSeen"]}
         onBack={onBack}
         done={0}
-        footer={<MainButton label={texts.common.tryAgain} onPress={() => setCheck(null)} />}
+        light={light}
+        onLight={setLight}
+        footer={
+          <LargeButton style={dark} label={texts.common.tryAgain} onPress={() => setCheck(null)} />
+        }
       >
         <FaceDrawing sad />
       </ScanLayout>
@@ -110,6 +119,8 @@ export function Scan({
       title={words.title}
       hint={check?.wrongWay ? texts.face.wrongWay : words.hint}
       onBack={onBack}
+      light={light}
+      onLight={setLight}
       oval={check?.step === "closer"}
       arrow={move}
       done={
@@ -119,7 +130,7 @@ export function Scan({
       footer={
         <>
           {TestFace && <TestFace check={check} onLook={onLook} />}
-          {check === null && <MainButton label={texts.face.ready} onPress={start} />}
+          {check === null && <LargeButton style={dark} label={texts.face.ready} onPress={start} />}
         </>
       }
     >

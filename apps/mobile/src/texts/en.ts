@@ -457,6 +457,37 @@ export const en = {
       unreachable: "Not sent.",
     },
   },
+  /** Voice messages and round videos in a chat. */
+  clips: {
+    record: { voice: "Record a voice message", circle: "Film a round video" },
+    changeTo: { voice: "Change to voice messages", circle: "Change to round videos" },
+    hold: { voice: "Hold to record your voice", circle: "Hold to film a round video" },
+    slide: "Slide to cancel",
+    cancel: "Delete the recording",
+    tooShort: { voice: "Hold the button while you talk", circle: "Hold the button while you film" },
+    notAllowed: {
+      voice: "Allow the microphone in your phone's settings",
+      circle: "Allow the camera and the microphone in your phone's settings",
+    },
+    broken: {
+      voice: "The microphone doesn't work right now. Try again.",
+      circle: "The camera doesn't work right now. Try again.",
+    },
+    yours: { voice: "Your voice message", circle: "Your round video" },
+    theirs: { voice: "A voice message", circle: "A round video" },
+    all: "Read all",
+    less: "Show less",
+    checking: "This video is being checked",
+    problems: {
+      unreadable: "This recording didn't work. Make another one.",
+      tooSmall: "This recording didn't work. Make another one.",
+      tooManyToday: "That's a lot for one day. Try again tomorrow.",
+      refused: "It looks like it shows sex or nudity. We don't show either.",
+      notNow: "This can't go out right now.",
+      gone: "This chat is over.",
+      unreachable: "Not sent.",
+    },
+  },
   settings: {
     title: "Settings",
     signOut: "Sign out",
@@ -487,7 +518,7 @@ export const en = {
     failures: {
       notSeen: {
         title: "We couldn't see you well",
-        hint: "It may be too dark. Face a window or a lamp, and keep your whole face in the circle.",
+        hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {

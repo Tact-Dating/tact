@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { Language } from "@tact/api"
 import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import { useLocales } from "expo-localization"
+import { getLocales, useLocales } from "expo-localization"
 import { storage } from "../storage.ts"
 import { pickLanguage, type Texts, textsOf } from "./languages.ts"
 
@@ -28,6 +28,12 @@ export const useLanguage = (): Language => {
   const phone = useLocales().map(({ languageCode }) => languageCode)
   return picked ?? pickLanguage(phone)
 }
+
+/** The same outside of a screen. */
+export const languageNow = (): Language =>
+  Option.getOrElse(decode(storage.read(KEY)), () =>
+    pickLanguage(getLocales().map(({ languageCode }) => languageCode)),
+  )
 
 /** Every text of the app in the person's language. */
 export const useTexts = (): Texts => textsOf[useLanguage()]
