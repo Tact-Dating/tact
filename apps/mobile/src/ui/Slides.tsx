@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react"
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
@@ -9,6 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native"
+import { colors } from "./theme.ts"
+import { useReducedMotion } from "./useReducedMotion.ts"
 
 const SLIDE = { duration: 420, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true }
 const FADE = { duration: 200, easing: Easing.linear, useNativeDriver: true }
@@ -77,7 +78,7 @@ export function Slides<At extends string>({
     leaving === null ? [shown] : forward ? [leaving, shown] : [shown, leaving]
 
   return (
-    <View style={{ flex: 1, overflow: "hidden" }}>
+    <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.ground }}>
       {scenes.map((scene) => {
         const leaves = scene === leaving
         const onTop = scene === scenes.at(-1)
@@ -105,15 +106,4 @@ export function Slides<At extends string>({
       })}
     </View>
   )
-}
-
-/** Some people get dizzy from movement and turn it off in the phone's settings. */
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduced)
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced)
-    return () => subscription.remove()
-  }, [])
-  return reduced
 }
