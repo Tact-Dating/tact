@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 APP = "dating.tact.development"
 shots = []
-GO_ON = ("check runs", "saved", "pause", "stop", "like", "talk", "camera in chat", "feed", "send message", "write")
+GO_ON = ("check runs", "saved", "pause", "stop", "like", "talk", "menu in chat", "camera in chat", "take photo", "send photo", "voice first", "voice", "change", "circle", "feed", "send message", "write")
 
 def adb(*args, timeout=60):
     return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
@@ -214,9 +214,29 @@ def main():
         shot("chat")
         step("write", lambda: field("Hello%sfrom%sAndroid"))
         step("send message", lambda: tap("^Send$"))
-        step("camera in chat", lambda: tap("[Pp]hoto|[Pp]icture"))
-        time.sleep(5)
+        step("menu in chat", lambda: tap("^Add something$"))
+        step("camera in chat", lambda: tap("^Take a photo$"))
+        maybe("While using the app")
+        time.sleep(3)
         shot("camera in chat later")
+        step("take photo", lambda: tap("^Take a photo$"))
+        time.sleep(3)
+        step("send photo", lambda: tap("^Send$"))
+        time.sleep(4)
+        shot("photo sent")
+        def hold(pattern):
+            a, b, c, d = find(pattern)
+            x, y = (a + c) // 2, (b + d) // 2
+            shell(f"input swipe {x} {y} {x} {y} 5000")
+            time.sleep(4)
+        step("voice first", lambda: hold("^Record a voice"))
+        maybe("While using the app", 3)
+        step("voice", lambda: hold("^Record a voice"))
+        shot("voice later")
+        step("change", lambda: tap("^Change to round|^Record a voice"))
+        step("circle", lambda: hold("^Film a round"))
+        time.sleep(6)
+        shot("circle later")
         shell("input keyevent BACK"); time.sleep(2); shot("back 1")
         shell("input keyevent BACK"); time.sleep(2); shot("back 2")
     maybe("^Chats"); shot("chats")
