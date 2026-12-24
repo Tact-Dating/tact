@@ -1,7 +1,7 @@
 import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
-import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
-import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular"
+import { Onest_400Regular } from "@expo-google-fonts/onest/400Regular"
+import { Onest_500Medium } from "@expo-google-fonts/onest/500Medium"
+import { Onest_600SemiBold } from "@expo-google-fonts/onest/600SemiBold"
 import { Spectral_400Regular } from "@expo-google-fonts/spectral/400Regular"
 import { hasWithdrawn, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
@@ -32,22 +32,16 @@ function Screens() {
   return (
     <Slides order={ORDER} at={signedUp ? "app" : "signUp"}>
       {signedUp ? (
-        <>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.white },
-              // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
-              animation: Platform.OS === "android" ? "ios_from_right" : "default",
-            }}
-          />
-        </>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.ground },
+            // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
+            animation: Platform.OS === "android" ? "ios_from_right" : "default",
+          }}
+        />
       ) : (
-        <>
-          <StatusBar style="dark" />
-          <SignUp />
-        </>
+        <SignUp />
       )}
     </Slides>
   )
@@ -82,15 +76,16 @@ function KeepSession() {
 
 export default function Layout() {
   const [ready, failed] = useFonts({
-    Inter_400Regular,
-    Inter_600SemiBold,
-    Newsreader_400Regular,
+    Onest_400Regular,
+    Onest_500Medium,
+    Onest_600SemiBold,
     Spectral_400Regular,
   })
   if (!ready && !failed) return null
   return (
     <RegistryProvider>
       <SafeAreaProvider>
+        <StatusBar style="light" />
         <KeepSession />
         <Screens />
       </SafeAreaProvider>

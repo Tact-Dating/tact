@@ -6,7 +6,7 @@ import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
 import { Tick } from "../ui/icons.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 
 export default function PickLanguage() {
   const texts = useTexts()
@@ -33,7 +33,7 @@ export default function PickLanguage() {
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Text style={{ fontFamily: on ? fonts.strong : fonts.text }}>
+              <Text look={on ? "label" : "body"}>
                 {language === null ? texts.language.asPhone : languageNames[language]}
               </Text>
               {on && <Tick />}

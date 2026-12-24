@@ -23,7 +23,7 @@ export function StartTestChat() {
   const checked = useAtomValue(sessionAtom)?.me.faceCheck.state === "passed"
   if (people.length === 0) {
     return (
-      <Text look="small" color={colors.soft}>
+      <Text look="small" color={colors.quiet}>
         Test: sign up as a second person in another window, with the face check, to start a chat.
       </Text>
     )

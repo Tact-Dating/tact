@@ -31,7 +31,7 @@ import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { useBack } from "../useBack.ts"
 
@@ -105,7 +105,6 @@ export default function Logins() {
       return (
         <CodeStep
           key="own"
-          on="light"
           to={own?.label ?? texts.logins.yourPhone}
           onBack={stop}
           onAgain={async () => problemOf(await sendOwnCode({ payload: { language } }), texts)}
@@ -116,7 +115,6 @@ export default function Logins() {
     if (step.at === "newNumber") {
       return (
         <NumberStep
-          on="light"
           title={texts.number.newTitle}
           onBack={stop}
           onDone={async (phone) => {
@@ -132,7 +130,6 @@ export default function Logins() {
       return (
         <CodeStep
           key="new"
-          on="light"
           to={phone}
           onBack={() => setStep({ at: "newNumber", change })}
           onAgain={async () => problemOf(await sendCode({ payload: { phone, language } }), texts)}
@@ -150,7 +147,7 @@ export default function Logins() {
       <SettingsScreen title={texts.logins.title} footer={done !== null && <Done text={done} />}>
         {AsyncResult.isFailure(result) && logins.length === 0 ? (
           <View style={{ alignItems: "flex-start" }}>
-            <Text color={colors.soft}>{texts.common.unreachable}</Text>
+            <Text color={colors.quiet}>{texts.common.unreachable}</Text>
             <LinkButton
               label={texts.common.tryAgain}
               onPress={refresh}
@@ -163,7 +160,7 @@ export default function Logins() {
               {LoginKind.literals.map((kind) => (
                 <LoginRow key={kind} kind={kind} logins={logins} onChange={start} />
               ))}
-              <Text color={colors.soft} style={{ marginTop: 18 }}>
+              <Text look="small" color={colors.quiet} style={{ marginTop: 18 }}>
                 {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
               </Text>
             </>
@@ -281,13 +278,14 @@ function LoginRow({
     >
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.strong }}>{name}</Text>
-        <Text look="small" color={colors.soft}>
+        <Text look="label">{name}</Text>
+        <Text look="small" color={colors.quiet}>
           {login ? (login.label ?? texts.logins.hiddenEmail) : texts.logins.notConnected}
         </Text>
       </View>
       {login === undefined ? (
         <LinkButton
+          underlined
           label={texts.logins.connect}
           accessibilityLabel={`${texts.logins.connect}: ${name}`}
           onPress={() => onChange({ kind, what: "connect" })}
@@ -296,6 +294,7 @@ function LoginRow({
         <>
           {kind === "phone" && (
             <LinkButton
+              underlined
               label={texts.logins.change}
               accessibilityLabel={texts.logins.changeNumber}
               onPress={() => onChange({ kind, what: "replace" })}
@@ -303,6 +302,7 @@ function LoginRow({
           )}
           {logins.length > 1 && (
             <LinkButton
+              underlined
               label={texts.logins.disconnect}
               accessibilityLabel={`${texts.logins.disconnect}: ${name}`}
               onPress={() => onChange({ kind, what: "disconnect" })}
@@ -319,11 +319,14 @@ function Done({ text }: { text: string }) {
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={{ paddingVertical: 14, paddingHorizontal: 18, backgroundColor: colors.ink }}
+      style={{
+        paddingVertical: 14,
+        paddingHorizontal: 18,
+        borderRadius: 20,
+        backgroundColor: colors.bubble,
+      }}
     >
-      <Text color={colors.white} style={{ textAlign: "center" }}>
-        {text}
-      </Text>
+      <Text style={{ textAlign: "center" }}>{text}</Text>
     </View>
   )
 }
@@ -332,8 +335,8 @@ function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void 
   const texts = useTexts()
   return (
     <Screen>
-      <View style={{ gap: 14, marginTop: 40 }}>
-        <Text look="big" accessibilityRole="header">
+      <View style={{ gap: 14, marginTop: 14 }}>
+        <Text look="title" accessibilityRole="header">
           {texts.logins.takenTitle}
         </Text>
         <Text look="lead" color={colors.soft}>

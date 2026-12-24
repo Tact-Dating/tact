@@ -1,28 +1,21 @@
 import type { ReactNode } from "react"
 import { Modal, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import Svg, { Path } from "react-native-svg"
 import { LinkButton, MainButton } from "./Button.tsx"
 import { Problem, Text } from "./Text.tsx"
-import { colors, night } from "./theme.ts"
-
-const PAPER = night.text
-const EDGE = 10
-/** Cut by hand, like all paper in Tact. No rounded corners. */
-const CUT =
-  "M0 2.6 L8 5 L17 0.1 L25 7.9 L33 6.6 L42 8 L50 2.1 L58 1.6 L67 0.4 L75 1.6 L83 0.2 L92 5.5 L100 2.9 V10 H0 Z"
+import { colors } from "./theme.ts"
 
 /**
- * A piece of paper that comes up from the bottom of the screen. Everything that
- * does so stands on this one, so that it looks the same. For a plain question
- * with two answers there is `Sheet`.
+ * What comes up from the bottom of the screen. Everything that does so stands on
+ * this one, so that it looks the same. For a plain question with two answers there
+ * is `Sheet`. It can't be pulled, so it has no handle.
  */
-export function PaperSheet({
+export function BottomSheet({
   close,
   onClose,
   children,
 }: {
-  /** What a tap next to the paper does, for screen readers. */
+  /** What a tap next to the sheet does, for screen readers. */
   close: string
   onClose: () => void
   children: ReactNode
@@ -34,28 +27,24 @@ export function PaperSheet({
         <Pressable
           accessibilityLabel={close}
           onPress={onClose}
-          style={{ position: "absolute", inset: 0, backgroundColor: "rgba(6,7,12,0.72)" }}
+          style={{ position: "absolute", inset: 0, backgroundColor: colors.shade }}
         />
         <View
           accessibilityViewIsModal
-          style={{ width: "100%", maxWidth: 480, alignSelf: "center" }}
+          style={{
+            width: "100%",
+            maxWidth: 480,
+            alignSelf: "center",
+            gap: 8,
+            paddingTop: 30,
+            paddingHorizontal: 24,
+            paddingBottom: insets.bottom + 16,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            backgroundColor: colors.sheet,
+          }}
         >
-          <Svg width="100%" height={EDGE} viewBox={`0 0 100 ${EDGE}`} preserveAspectRatio="none">
-            <Path d={CUT} fill={PAPER} />
-          </Svg>
-          <View
-            style={{
-              gap: 10,
-              // Over the edge a little, or a thin line can show between the two.
-              marginTop: -1,
-              paddingTop: 20,
-              paddingHorizontal: 24,
-              paddingBottom: insets.bottom + 20,
-              backgroundColor: PAPER,
-            }}
-          >
-            {children}
-          </View>
+          {children}
         </View>
       </View>
     </Modal>
@@ -87,11 +76,11 @@ export function Sheet({
   danger?: boolean
 }) {
   return (
-    <PaperSheet close={keep} onClose={onClose}>
-      <Text look="sheet" accessibilityRole="header">
+    <BottomSheet close={keep} onClose={onClose}>
+      <Text look="title" accessibilityRole="header">
         {title}
       </Text>
-      <Text color={colors.soft} style={{ marginBottom: 6 }}>
+      <Text color={colors.quiet} style={{ marginBottom: 14 }}>
         {text}
       </Text>
       <Problem text={problem} />
@@ -112,6 +101,6 @@ export function Sheet({
           <LinkButton label={keep} onPress={onClose} style={{ alignSelf: "center" }} />
         </>
       )}
-    </PaperSheet>
+    </BottomSheet>
   )
 }

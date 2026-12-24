@@ -12,15 +12,17 @@ export function Hidden() {
   const router = useRouter()
   const texts = useTexts()
   return (
-    <Screen background={colors.lilac}>
+    <Screen background={colors.deepBurgundy}>
       <View style={{ alignItems: "flex-end" }}>
         <CogButton label={texts.settings.title} onPress={() => router.push("/settings")} />
       </View>
-      <View style={{ gap: 16 }}>
-        <Text look="big" accessibilityRole="header">
+      <View style={{ gap: 14 }}>
+        <Text look="huge" accessibilityRole="header">
           {texts.hidden.title}
         </Text>
-        <Text look="lead">{texts.hidden.text}</Text>
+        <Text look="lead" style={{ marginBottom: 14 }}>
+          {texts.hidden.text}
+        </Text>
         <MainButton label={texts.hidden.action} onPress={() => router.push("/consent")} />
       </View>
     </Screen>

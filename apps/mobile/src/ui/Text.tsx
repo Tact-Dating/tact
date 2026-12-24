@@ -1,47 +1,49 @@
 import { Text as NativeText, type TextProps } from "react-native"
 import { useLanguage } from "../texts/useTexts.ts"
 import { colors, fonts } from "./theme.ts"
-import { titleFont } from "./titleFont.ts"
+
+const title = (fontSize: number) =>
+  ({
+    fontFamily: fonts.title,
+    fontSize,
+    lineHeight: Math.round(fontSize * 1.12),
+    letterSpacing: fontSize * -0.032,
+    fontVariant: ["lining-nums"],
+  }) satisfies TextProps["style"]
 
 const looks = {
-  huge: { fontFamily: fonts.title, fontSize: 54, lineHeight: 54, letterSpacing: -1 },
-  big: { fontFamily: fonts.title, fontSize: 46, lineHeight: 46, letterSpacing: -0.9 },
-  title: { fontFamily: fonts.title, fontSize: 36, lineHeight: 40 },
-  sheet: { fontFamily: fonts.title, fontSize: 30, lineHeight: 33 },
+  huge: title(42),
+  title: title(37),
+  /** Titles that change while someone is busy, like in the face check. */
+  step: title(32),
   lead: { fontFamily: fonts.text, fontSize: 17, lineHeight: 25 },
-  body: { fontFamily: fonts.text, fontSize: 16, lineHeight: 22 },
-  strong: { fontFamily: fonts.strong, fontSize: 17, lineHeight: 22 },
+  body: { fontFamily: fonts.text, fontSize: 16, lineHeight: 24 },
+  label: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22 },
+  strong: { fontFamily: fonts.strong, fontSize: 16, lineHeight: 22 },
   small: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20 },
 } as const
 
 export function Text({
   look = "body",
-  color = colors.ink,
+  color = colors.text,
   style,
   ...props
 }: TextProps & { look?: keyof typeof looks; color?: string }) {
   const language = useLanguage()
   const base = looks[look]
-  const font = base.fontFamily === fonts.title && {
-    fontFamily: titleFont(props.children, language),
-  }
   // Cyrillic words are longer and their letters wider. A long one would break in two.
-  const narrower = font &&
-    font.fontFamily === fonts.cyrillicTitle && {
+  const narrower = base.fontFamily === fonts.title &&
+    (language === "uk" || language === "ru") && {
       fontSize: base.fontSize * 0.9,
     }
-  return <NativeText {...props} style={[base, font, narrower, { color }, style]} />
+  return <NativeText {...props} style={[base, narrower, { color }, style]} />
 }
 
 /** Something went wrong. Screen readers say it as soon as it appears. */
-export function Problem({ dark = false, text }: { dark?: boolean; text: string | null }) {
+export function Problem({ text }: { text: string | null }) {
   if (text === null) return null
   return (
-    <Text
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      color={dark ? colors.coral : colors.danger}
-    >
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" color={colors.rose}>
       {text}
     </Text>
   )

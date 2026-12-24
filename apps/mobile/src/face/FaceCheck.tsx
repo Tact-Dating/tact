@@ -1,18 +1,19 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
-import { StatusBar } from "expo-status-bar"
 import { useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Shield } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
-import { night } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
+import { FaceWindow, RING } from "./FaceWindow.tsx"
 import { Scan } from "./Scan.tsx"
-import { RING, ScanLayout } from "./ScanLayout.tsx"
+import { ScanLayout } from "./ScanLayout.tsx"
 
 const ORDER = ["intro", "check"] as const
 
@@ -47,7 +48,6 @@ export function FaceCheck({
 
   return (
     <>
-      <StatusBar style="light" />
       {/* The scan and what comes after it are one screen, with the same round window. */}
       <Slides order={ORDER} at={step.at === "intro" ? "intro" : "check"}>
         {step.at === "intro" ? (
@@ -69,17 +69,9 @@ export function FaceCheck({
             passed={step.at === "done"}
             footer={
               step.at === "done" ? (
-                <MainButton
-                  label={texts.common.continue}
-                  on="dark"
-                  onPress={() => onDone(step.me)}
-                />
+                <MainButton label={texts.common.continue} onPress={() => onDone(step.me)} />
               ) : step.at === "notSaved" ? (
-                <MainButton
-                  label={texts.common.tryAgain}
-                  on="dark"
-                  onPress={() => void save(step.result)}
-                />
+                <MainButton label={texts.common.tryAgain} onPress={() => void save(step.result)} />
               ) : undefined
             }
           >
@@ -102,26 +94,52 @@ function Intro({
 }) {
   const texts = useTexts()
   return (
-    <Screen on="dark">
-      <View style={{ gap: 16 }}>
-        <Text look="big" color={night.text} accessibilityRole="header">
-          {again ? texts.face.againTitle : texts.face.title}
-        </Text>
-        <Text look="lead" color={night.soft}>
-          {again ? texts.face.againWhy : texts.face.why}
-        </Text>
-        <Text color={night.quiet}>{again ? texts.face.againMore : texts.face.more}</Text>
-        <Text look="small" color={night.quiet}>
-          {texts.face.privacy}
-        </Text>
-      </View>
-      <View style={{ gap: 12 }}>
-        <MainButton label={texts.face.start} on="dark" onPress={onStart} />
+    <Screen>
+      {again ? (
+        <View style={{ gap: 14, marginTop: 14 }}>
+          <Text look="huge" accessibilityRole="header">
+            {texts.face.againTitle}
+          </Text>
+          <Text look="lead" color={colors.soft}>
+            {texts.face.againWhy}
+          </Text>
+          <Text color={colors.quiet}>{texts.face.againMore}</Text>
+        </View>
+      ) : (
+        <>
+          <View style={{ gap: 8 }}>
+            <Text look="title" accessibilityRole="header" style={{ textAlign: "center" }}>
+              {texts.face.title}
+            </Text>
+            <Text color={colors.quiet} style={{ textAlign: "center" }}>
+              {texts.face.why}
+            </Text>
+          </View>
+          <FaceWindow done={null}>
+            <FaceDrawing />
+          </FaceWindow>
+        </>
+      )}
+      <View>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: again ? "flex-start" : "center",
+            gap: 10,
+            marginBottom: 20,
+          }}
+        >
+          <Shield />
+          <Text look="small" color={colors.soft} style={{ flexShrink: 1 }}>
+            {texts.face.privacy}
+          </Text>
+        </View>
+        <MainButton label={texts.face.start} onPress={onStart} />
         <LinkButton
           label={texts.face.later}
-          on="dark"
           onPress={onLater}
-          style={{ alignSelf: "center" }}
+          style={{ alignSelf: "center", marginTop: 4, marginBottom: -8 }}
         />
       </View>
     </Screen>

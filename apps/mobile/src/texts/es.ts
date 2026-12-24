@@ -37,9 +37,7 @@ export const es: Texts = {
     tooYoung: "Tact es para mayores de 18.",
   },
   welcome: {
-    note: { title: "Es una cita", what: "Postre,", when: "viernes, 19 h" },
-    title: "Menos ghosting. Más citas de verdad.",
-    text: "Quedad para una cita y el chat seguirá abierto. ¿No hay chispa? Te despides.",
+    title: "Para gente que de verdad quiere conocerse",
     start: "Empezar",
     known: "Ya tengo cuenta",
   },
@@ -78,9 +76,8 @@ export const es: Texts = {
     text: "Hay que tener 18 años, así que no podemos abrirte una cuenta. No guardamos la fecha que has puesto.",
   },
   signIn: {
-    title: "Una persona, una cuenta",
-    text: "Así es más difícil borrar la app y volver como si nada.",
-    privacy: "Tu correo queda oculto. Tu nombre solo se ve en un chat contigo.",
+    title: "Una persona, una\u00a0cuenta",
+    text: "Así es más difícil volver como si nada. Tu correo queda oculto.",
     terms: "Al continuar aceptas nuestros Términos del servicio y la Política de privacidad.",
     with: (provider) => `Continuar con ${providerNames[provider]}`,
     withPhone: "Usar mi número",
@@ -112,7 +109,6 @@ export const es: Texts = {
   },
   who: {
     title: "Tú y quien te gusta",
-    text: "Lo preguntamos para que solo conozcas a gente que también quiere conocerte.",
     me: "Soy",
     meOptions: { woman: "Mujer", man: "Hombre", "non-binary": "Persona no binaria" },
     them: "Quiero conocer a",
@@ -145,13 +141,12 @@ export const es: Texts = {
   },
   face: {
     title: "Una prueba facial rápida",
-    why: "La hace todo el mundo antes de dar me gusta, chatear o dejarse ver. Miras a la cámara y giras la cabeza cuando te lo pidamos.",
-    more: "Así dejamos fuera los perfiles falsos. Sin pasaporte ni DNI.",
+    why: "Mira a la cámara y gira la cabeza cuando te lo pidamos. Lo hace todo el mundo.",
     againTitle: "Otra prueba facial",
     againWhy:
       "Moderación necesita saber que detrás de esta cuenta hay una persona real. Hasta entonces nadie te ve y tus chats están cerrados.",
     againMore: "Lo pedimos cuando algo en una cuenta genera dudas, por ejemplo una denuncia.",
-    privacy: "El escaneo se queda en tu teléfono. Solo sabemos si la has superado.",
+    privacy: "Sin DNI. El escaneo se queda en tu teléfono.",
     start: "Empezar la prueba",
     later: "Luego, primero echo un vistazo",
     fit: {

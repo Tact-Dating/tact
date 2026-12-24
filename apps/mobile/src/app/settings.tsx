@@ -3,7 +3,6 @@ import { hasWithdrawn, type Login } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable } from "react-native"
 import { listLogins } from "../account/changes.ts"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { useLeave } from "../account/useLeave.ts"
@@ -12,9 +11,8 @@ import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { languageNames } from "../texts/languages.ts"
 import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
+import { Row } from "../ui/Row.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
-import { Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
 
 export default function Settings() {
   const router = useRouter()
@@ -58,30 +56,5 @@ export default function Settings() {
       />
       {deleting && <DeleteAccount logins={logins} onClose={() => setDeleting(false)} />}
     </SettingsScreen>
-  )
-}
-
-function Row({ title, value, onPress }: { title: string; value?: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 64,
-        paddingVertical: 12,
-        justifyContent: "center",
-        gap: 2,
-        borderBottomWidth: 1,
-        borderColor: colors.hairline,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <Text style={{ fontFamily: fonts.strong }}>{title}</Text>
-      {value !== undefined && (
-        <Text look="small" color={colors.soft}>
-          {value}
-        </Text>
-      )}
-    </Pressable>
   )
 }

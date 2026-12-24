@@ -12,6 +12,8 @@ import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { BackButton, SendArrow } from "../../ui/icons.tsx"
+import { Portrait } from "../../ui/Portrait.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
 import { useNow } from "../../useNow.ts"
@@ -41,7 +43,7 @@ function Chat({ id }: { id: ChatId }) {
 
   if (thread.phase === "ended") {
     return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
+      <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
         <Text look="title">{texts.chat.goneTitle}</Text>
         <Text color={colors.soft}>{texts.chat.goneText}</Text>
         <MainButton label={texts.chat.back} onPress={goBack} style={{ marginTop: 10 }} />
@@ -54,20 +56,22 @@ function Chat({ id }: { id: ChatId }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, paddingTop: insets.top }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", padding: 12, gap: 8 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={texts.chat.back}
-          onPress={goBack}
-          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ fontSize: 32, lineHeight: 36 }}>‹</Text>
-        </Pressable>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingVertical: 8,
+          paddingHorizontal: 24,
+          gap: 12,
+        }}
+      >
+        <BackButton label={texts.chat.back} onPress={goBack} />
+        <Portrait size={44} />
         <View style={{ flex: 1 }}>
           <Text look="strong" accessibilityRole="header">
             {thread.peer?.name ?? " "}
           </Text>
-          <Text look="small" color={colors.soft}>
+          <Text look="small" color={colors.quiet}>
             {thread.phase === "connecting"
               ? texts.chat.connecting
               : timeLeft(thread.status?.endsAt ?? null, now, texts)}
@@ -101,7 +105,7 @@ function Closed() {
   const texts = useTexts()
   const router = useRouter()
   return (
-    <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
+    <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
       <Text look="title" accessibilityRole="header">
         {texts.face.closed.title}
       </Text>
@@ -137,20 +141,21 @@ function Messages({ thread }: { thread: Thread }) {
       inverted
       data={newestFirst}
       keyExtractor={(message) => message.id}
-      contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
+      contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
       renderItem={({ item }) => (
         <View
           style={{
             alignSelf: item.mine ? "flex-end" : "flex-start",
             maxWidth: "78%",
-            paddingVertical: 12,
+            paddingVertical: 11,
             paddingHorizontal: 16,
             borderRadius: 20,
-            backgroundColor: item.mine ? colors.ink : colors.sand,
+            [item.mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 6,
+            backgroundColor: item.mine ? colors.burgundy : colors.bubble,
             opacity: item.sent ? 1 : 0.55,
           }}
         >
-          <Text color={item.mine ? colors.white : colors.ink}>{item.text}</Text>
+          <Text>{item.text}</Text>
         </View>
       )}
     />
@@ -208,7 +213,9 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
       <TextInput
         accessibilityLabel={texts.chat.message}
         placeholder={texts.chat.message}
-        placeholderTextColor={colors.soft}
+        placeholderTextColor={colors.quiet}
+        selectionColor={colors.gold}
+        keyboardAppearance="dark"
         value={draft}
         onChangeText={setDraft}
         maxLength={MAX_MESSAGE_LENGTH}
@@ -223,12 +230,11 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
           maxHeight: 140,
           paddingHorizontal: 18,
           paddingVertical: 12,
-          borderWidth: 1,
-          borderColor: colors.line,
           borderRadius: 24,
+          backgroundColor: colors.bubble,
           fontFamily: fonts.text,
           fontSize: 16,
-          color: colors.ink,
+          color: colors.text,
         }}
       />
       <Pressable
@@ -242,13 +248,11 @@ function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string
           borderRadius: 24,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: colors.ink,
-          opacity: canSend ? (pressed ? 0.7 : 1) : 0.35,
+          backgroundColor: canSend ? colors.white : colors.off,
+          opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Text color={colors.white} style={{ fontSize: 22, lineHeight: 26 }}>
-          ↑
-        </Text>
+        <SendArrow color={canSend ? colors.onWhite : colors.onOff} />
       </Pressable>
     </View>
   )

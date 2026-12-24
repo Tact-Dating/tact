@@ -5,21 +5,27 @@
     "version": "0.1.0",
     "scheme": "tact",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "icon": "./assets/icon-light.png",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "dating.tact.development",
       "infoPlist": {
         "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. The pictures never leave your phone."
       },
       "icon": {
-        "light": "./assets/icon-light.png",
+        "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
       }
     },
     "android": {
       "package": "dating.tact.development",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-android.png",
+        "backgroundImage": "./assets/icon-android-back.png",
+        "monochromeImage": "./assets/icon-android-one-color.png",
+        "backgroundColor": "#5C1522"
+      },
       "permissions": ["android.permission.CAMERA"],
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
@@ -36,12 +42,30 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      ["expo-localization", { "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"] }],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 290,
+          "backgroundColor": "#5C1522",
+          "android": {
+            "image": "./assets/splash-android.png",
+            "imageWidth": 288
+          }
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"]
+        }
+      ],
       "./plugins/appleSignIn.js"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "backgroundColor": "#121214"
   }
 }
