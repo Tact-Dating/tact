@@ -12,7 +12,7 @@ keep() {
 }
 trap keep EXIT
 
-# A slow emulator complains about its own apps, on top of ours.
+# A slow emulator complains about its own apps, on top of ours. Some complaints come before this.
 adb shell settings put global hide_error_dialogs 1
 adb install "$1"
 adb logcat -c
@@ -25,6 +25,9 @@ for _ in $(seq 20); do
   if grep -q 'Get started' screens/screen.xml; then
     echo "The first screen is there"
     exit 0
+  fi
+  if grep -q "isn&apos;t responding\|isn't responding" screens/screen.xml; then
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
   fi
 done
 echo "The first screen didn't show up. This was there instead:"

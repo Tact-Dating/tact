@@ -39,7 +39,11 @@ def nodes():
 def find(pattern, within=25):
     end = time.time() + within
     while True:
-        for words, kind, box, _ in nodes():
+        there = nodes()
+        if any(w and "isn't responding" in w for w, *_ in there):
+            print("   the emulator is slow:", [w for w, *_ in there if w])
+            shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+        for words, kind, box, _ in there:
             if words and re.search(pattern, words):
                 return box
         if time.time() > end:
