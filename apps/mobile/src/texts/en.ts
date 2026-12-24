@@ -72,6 +72,13 @@ export const en = {
     noSuchDate: "That date doesn't exist. Check the day.",
     rule: "People see your age, never the date. You can't change it later.",
     yourAge: (age: number) => `You're ${age}. People see your age, never the date.`,
+    /** Asked for every date, so that a wrong turn of a wheel doesn't count. */
+    sure: {
+      question: (age: number) => `Are you ${age}?`,
+      text: (date: string) => `You entered ${date}. You can't change it later.`,
+      yes: "Yes, that's right",
+      no: "No, change the date",
+    },
   },
   young: {
     title: "Tact is for adults",

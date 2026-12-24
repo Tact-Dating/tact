@@ -64,6 +64,12 @@ export const de: Texts = {
     noSuchDate: "Dieses Datum gibt es nicht. Prüf den Tag.",
     rule: "Andere sehen dein Alter, nie das Datum. Du kannst es später nicht ändern.",
     yourAge: (age) => `Du bist ${age}. Andere sehen dein Alter, nie das Datum.`,
+    sure: {
+      question: (age) => `Bist du ${age}?`,
+      text: (date) => `Dein Datum: ${date}. Du kannst es später nicht ändern.`,
+      yes: "Ja, stimmt",
+      no: "Nein, Datum ändern",
+    },
   },
   young: {
     title: "Tact ist für Erwachsene",
