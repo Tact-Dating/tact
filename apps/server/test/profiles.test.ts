@@ -66,6 +66,12 @@ describe("photos", () => {
       yield* photos.remove(ania.id, first)
       const added = yield* photos.add(ania.id, newPhotoId(), testJpeg())
       assert.deepStrictEqual(yield* order, [third, second, added.id])
+
+      yield* photos.order(ania.id, [added.id, third, second])
+      assert.deepStrictEqual(yield* order, [added.id, third, second])
+      // One that was added meanwhile, or that someone else has, changes nothing for the rest.
+      yield* photos.order(ania.id, [second, newPhotoId()])
+      assert.deepStrictEqual(yield* order, [second, added.id, third])
     }).pipe(Effect.scoped),
   )
 
@@ -83,6 +89,7 @@ describe("photos", () => {
       assert.strictEqual(yield* refusal([other.id, id, testJpeg()]), "noRoom")
       yield* photos.remove(other.id, id)
       yield* photos.makeMain(other.id, id)
+      yield* photos.order(other.id, [id])
       assert.strictEqual(yield* count("photos"), 1)
     }).pipe(Effect.scoped),
   )

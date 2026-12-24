@@ -17,6 +17,7 @@ import { useAsk } from "../useAsk.ts"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -80,11 +81,11 @@ export function PhotosStep({
       return problem
     })
 
-  const cellAt = (at: number) => {
+  const cellAt = (at: number, over: number) => {
     const photo = photos[at]
-    if (photo) {
-      return <PhotoCell photo={photo} at={at} onPress={() => setOpened(photo.id)} />
-    }
+    return photo && <PhotoCell photo={photo} at={over} onPress={() => setOpened(photo.id)} />
+  }
+  const emptyAt = (at: number) => {
     const sent = pending[at - photos.length]
     if (sent) return <PendingCell uri={sent.uri} />
     return <EmptyCell disabled={adding.waiting} onPress={add} />
@@ -109,13 +110,12 @@ export function PhotosStep({
       }
       below={below}
     >
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 28 }}>
-        <View style={{ flex: 224, aspectRatio: 224 / 302 }}>{cellAt(0)}</View>
-        <View style={{ flex: 108, gap: 10 }}>
-          <View style={{ flex: 1 }}>{cellAt(1)}</View>
-          <View style={{ flex: 1 }}>{cellAt(2)}</View>
-        </View>
-      </View>
+      <PhotoGrid
+        ids={photos.map(({ id }) => id)}
+        photo={cellAt}
+        empty={emptyAt}
+        onOrder={change.order}
+      />
       <VideoRow
         video={video}
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
@@ -164,6 +164,7 @@ const usePhotoChanges = () => {
   const remove = useAtomSet(TactApi.mutation("RemovePhoto"), CHANGES)
   const makeMain = useAtomSet(TactApi.mutation("MakeMainPhoto"), CHANGES)
   const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
+  const order = useAtomSet(TactApi.mutation("OrderPhotos"), CHANGES)
   const what = (id: PhotoId) => ({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
   return {
     remove: (id: PhotoId) =>
@@ -185,6 +186,17 @@ const usePhotoChanges = () => {
           ],
         }),
         () => makeMain(what(id)),
+      ),
+    order: (ids: ReadonlyArray<PhotoId>) =>
+      change(
+        (profile) => ({
+          ...profile,
+          photos: [
+            ...ids.flatMap((id) => profile.photos.filter((photo) => photo.id === id)),
+            ...profile.photos.filter((photo) => !ids.includes(photo.id)),
+          ],
+        }),
+        () => order({ payload: { ids }, reactivityKeys: [PROFILE_KEY] }),
       ),
     askPerson: (id: PhotoId) => {
       const asked = <P extends Photo | Video>(each: P): P =>

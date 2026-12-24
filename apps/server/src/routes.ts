@@ -107,6 +107,10 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentUser, (me) => profiles.save(me.id, change)),
       RemovePhoto: withPhoto(photos.remove),
       MakeMainPhoto: withPhoto(photos.makeMain),
+      OrderPhotos: ({ ids }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photos.order(me.id, ids), profiles.mine(me.id)),
+        ),
       AskAboutPhoto: withPhoto(photos.askPerson),
       FinishProfile: () =>
         Effect.flatMap(CurrentUser, (me) =>
