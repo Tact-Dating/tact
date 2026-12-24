@@ -1,4 +1,4 @@
-import base64, io, re, subprocess, time, traceback
+import base64, io, os, re, subprocess, time, traceback
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
@@ -124,18 +124,21 @@ def main():
     step("wheels", wheels)
     step("born sheet", lambda: tap("^Continue$"))
     step("age", lambda: tap("that's right"))
-    step("face intro", lambda: tap("Start face check"))
-    maybe("While using the app")
-    time.sleep(4)
-    step("camera", lambda: find("ready"))
-    step("check runs", lambda: tap("ready"))
-    time.sleep(6)
-    shot("check later")
-    def leave():
-        shell("input keyevent BACK")
-        time.sleep(2)
-        tap("Later, let me")
-    step("back button", leave)
+    if os.environ.get("SKIP_FACE"):
+        step("later", lambda: tap("Later, let me"))
+    else:
+        step("face intro", lambda: tap("Start face check"))
+        maybe("While using the app")
+        time.sleep(4)
+        step("camera", lambda: find("ready"))
+        step("check runs", lambda: tap("ready"))
+        time.sleep(6)
+        shot("check later")
+        def leave():
+            shell("input keyevent BACK")
+            time.sleep(2)
+            tap("Later, let me")
+        step("back button", leave)
     step("name", lambda: tap("Surprise me"))
     step("to who", lambda: tap("^Continue$"))
     def who():
