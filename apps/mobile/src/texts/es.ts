@@ -26,6 +26,7 @@ const tastes = {
 
 export const es: Texts = {
   common: {
+    light: "Luz",
     back: "Atrás",
     continue: "Continuar",
     tryAgain: "Reintentar",

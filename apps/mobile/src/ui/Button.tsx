@@ -92,8 +92,9 @@ export function LinkButton({
   style,
   danger = false,
   underlined = false,
+  color = danger ? colors.rose : colors.text,
   ...props
-}: ButtonProps & { danger?: boolean; underlined?: boolean }) {
+}: ButtonProps & { danger?: boolean; underlined?: boolean; color?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -110,7 +111,7 @@ export function LinkButton({
     >
       <Text
         look="label"
-        color={danger ? colors.rose : colors.text}
+        color={color}
         style={{ fontSize: 15, textDecorationLine: underlined ? "underline" : "none" }}
       >
         {label}

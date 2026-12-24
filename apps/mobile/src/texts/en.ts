@@ -12,6 +12,8 @@ const Login = (kind: LoginKind) => (kind === "phone" ? "Your phone number" : pro
  */
 export const en = {
   common: {
+    /** Makes the screen white, to film in the dark. */
+    light: "Light",
     back: "Back",
     continue: "Continue",
     tryAgain: "Try again",
