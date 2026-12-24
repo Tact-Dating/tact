@@ -84,6 +84,9 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     yield* sql`CREATE TABLE IF NOT EXISTS date_people (
       date TEXT NOT NULL, person TEXT NOT NULL, coming INTEGER NOT NULL DEFAULT 0,
       outcome TEXT, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (date, person))`
+    // Who has picked badges. Which ones is not kept in the chat.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_badges (
+      date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
   })
 
   const last = Effect.gen(function* () {
@@ -254,6 +257,17 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     return true
   })
 
+  /** Says whether someone may pick badges now. They can once, after a date that they liked. */
+  const mayPick = Effect.fnUntraced(function* (userId: UserId, id: DateId) {
+    const stored = yield* current
+    if (stored?.date.id !== id || stored.outcomeOf(userId) !== "liked") return false
+    const picked = yield* sql`SELECT 1 FROM date_badges WHERE date = ${id} AND person = ${userId}`
+    return picked.length === 0
+  })
+
+  const hasPicked = (userId: UserId, id: DateId) =>
+    sql`INSERT INTO date_badges (date, person) VALUES (${id}, ${userId}) ON CONFLICT DO NOTHING`
+
   /** What the list of chats says about it to one person. */
   const newsFor = (
     { date, outcomeOf }: StoredDate,
@@ -286,8 +300,14 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     cancel,
     confirm,
     sayHowItWent,
+    mayPick,
+    hasPicked,
     newsFor,
     nextMoment,
-    forget: Effect.andThen(sql`DELETE FROM dates`, sql`DELETE FROM date_people`),
+    forget: Effect.all([
+      sql`DELETE FROM dates`,
+      sql`DELETE FROM date_people`,
+      sql`DELETE FROM date_badges`,
+    ]),
   }
 }

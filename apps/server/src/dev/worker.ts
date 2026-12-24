@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { CurrentAccount, CurrentUser, Person, PhoneNumber } from "@tact/api"
+import { CurrentAccount, CurrentUser, Person, PhoneNumber, PICKS_FOR_BADGE } from "@tact/api"
 import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
 import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -106,6 +106,17 @@ export default Cloudflare.Worker(
             Effect.flatMap(CurrentAccount, ({ me }) =>
               Effect.tap(accounts.askForFaceCheck(me.id), () => told.lookAgain(me.id)),
             ),
+          EarnBadges: ({ badges }) =>
+            Effect.gen(function* () {
+              const me = yield* CurrentUser
+              for (const badge of badges) {
+                yield* sql`DELETE FROM badge_picks WHERE receiver_id = ${me.id} AND badge = ${badge}`
+                for (let nth = 0; nth < PICKS_FOR_BADGE; nth++) {
+                  yield* sql`INSERT INTO badge_picks (receiver_id, badge, counts_from)
+                    VALUES (${me.id}, ${badge}, 0)`
+                }
+              }
+            }).pipe(Effect.orDie),
           DecideMyPhoto: ({ id, state }) =>
             Effect.flatMap(CurrentUser, (me) =>
               Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),

@@ -692,6 +692,25 @@ export const de: Texts = {
       tooMany: "Das waren viele Anfragen für einen Tag. Versuch es morgen wieder.",
     },
   },
+  badges: {
+    title: (name) => `Wie war ${name}?`,
+    hint: "Wähle bis zu drei. Ein Abzeichen erscheint, wenn drei Dates es gewählt haben. Niemand erfährt, wer es war.",
+    done: "Fertig",
+    yours: "Deine Abzeichen",
+    yoursHint:
+      "Deine Dates haben sie gewählt. Andere sehen bis zu drei in deinem Profil. Tippe auf eins, um es zu verbergen.",
+    allHidden: "Alle verborgen",
+    names: {
+      funny: "Witzig",
+      sexy: "Sexy",
+      kind: "Herzlich",
+      smart: "Klug",
+      listener: "Hört gut zu",
+      stories: "Tolle Geschichten",
+      onTime: "Pünktlich",
+      likePhotos: "Wie auf den Fotos",
+    },
+  },
   addMenu: {
     open: "Etwas hinzufügen",
     title: "Zum Chat hinzufügen",

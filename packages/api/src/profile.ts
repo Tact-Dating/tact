@@ -1,5 +1,6 @@
 import { Schema, Struct } from "effect"
 import { Sex, WantsToMeet } from "./account.ts"
+import { Badge } from "./badges.ts"
 import { hidesContact } from "./name.ts"
 import { Photo } from "./photo.ts"
 import { Sign } from "./sign.ts"
@@ -101,6 +102,8 @@ export const ProfileDetails = Schema.Struct({
   ),
   /** The sign narrows down the birthday, so people see it only when this is on. */
   showsSign: Schema.Boolean,
+  /** Others don't see these, whoever picked them. */
+  hiddenBadges: several(Badge, Badge.literals.length),
 })
 export type ProfileDetails = typeof ProfileDetails.Type
 
@@ -122,5 +125,7 @@ export const MyProfile = Schema.Struct({
   video: Schema.NullOr(Video),
   age: Schema.Int,
   sign: Sign,
+  /** All that they have, also the hidden ones. */
+  badges: Schema.Array(Badge),
 })
 export type MyProfile = typeof MyProfile.Type

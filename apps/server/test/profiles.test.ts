@@ -249,6 +249,7 @@ describe("the profile", () => {
         drinking: null,
         height: null,
         showsSign: false,
+        hiddenBadges: [],
       })
       yield* profiles.save(ania.id, { line: "Tea?", tastes: ["humor", "kisses"], height: 172 })
       yield* profiles.save(ania.id, { showsSign: true, languages: ["pl", "ka"] })

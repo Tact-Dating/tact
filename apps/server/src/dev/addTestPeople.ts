@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import {
+  type Badge,
   CHAT_SUBPROTOCOL,
   ChatCommandJson,
   ChatEventJson,
@@ -60,6 +61,8 @@ interface TestPerson {
   readonly photos: ReadonlyArray<"sunset" | "night" | "forest">
   readonly video?: VideoTopic
   readonly seenBy?: SeenBy
+  /** Only on the local server. The online one takes them from real dates alone. */
+  readonly badges?: ReadonlyArray<Badge>
   /** In or near Warsaw. */
   readonly place: readonly [latitude: number, longitude: number]
 }
@@ -76,6 +79,7 @@ const people: ReadonlyArray<TestPerson> = [
     photos: ["sunset", "forest"],
     video: "lookingFor",
     place: [52.225, 21.01],
+    badges: ["funny", "listener", "likePhotos"],
   },
   {
     name: "Test Marek",
@@ -87,6 +91,7 @@ const people: ReadonlyArray<TestPerson> = [
     hereFor: "date",
     photos: ["forest"],
     place: [52.27, 20.98],
+    badges: ["kind"],
   },
   {
     name: "Test Zosia",
@@ -195,6 +200,7 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
     },
   })
   yield* client.FinishProfile()
+  if (isLocal && person.badges) yield* client.EarnBadges({ badges: person.badges })
   yield* client.SetSquare({ square: squareOf(...person.place) })
   yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
   return [{ name: person.name, client, token }]

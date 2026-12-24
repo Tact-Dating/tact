@@ -1,4 +1,5 @@
 import { Duration, Effect, Schema, Struct } from "effect"
+import { Badge, MAX_BADGES } from "./badges.ts"
 import { Blur, blurQuery } from "./blur.ts"
 import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
@@ -184,6 +185,16 @@ export const ChatCommand = Schema.Union([
   /** "I'll be there", on the day. */
   Schema.TaggedStruct("ConfirmDate", { id: DateId }),
   Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
+  /** Once, after a date that they liked. The other person is never told. */
+  Schema.TaggedStruct("PickBadges", {
+    id: DateId,
+    badges: Schema.Array(Badge).check(
+      Schema.isMaxLength(MAX_BADGES),
+      Schema.makeFilter(
+        (all: ReadonlyArray<Badge>) => new Set(all).size === all.length || "Repeated",
+      ),
+    ),
+  }),
 ])
 export type ChatCommand = typeof ChatCommand.Type
 

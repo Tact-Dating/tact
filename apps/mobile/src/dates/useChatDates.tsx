@@ -8,6 +8,7 @@ import {
 } from "@tact/api"
 import { Effect } from "effect"
 import { type ReactNode, useEffect, useState } from "react"
+import { PickBadges } from "../badges/PickBadges.tsx"
 import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
@@ -21,7 +22,8 @@ import { saidNotYet, sayNotYet } from "./nudge.ts"
 import { StillOn } from "./StillOn.tsx"
 import { wantsNudge } from "./wantsNudge.ts"
 
-type Open = "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "bothLiked"
+type Open =
+  "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "badges" | "bothLiked"
 
 /** Everything about dates that the screen of one chat shows. */
 export const useChatDates = ({
@@ -79,10 +81,10 @@ export const useChatDates = ({
   useEffect(() => {
     if (!said) return
     setSaying(null)
-    if (outcome === "liked" && bothLiked) return setOpen("bothLiked")
+    if (outcome === "liked") return setOpen("badges")
     setOpen(outcome === "moved" || outcome === "iCouldNot" ? "ask" : "nothing")
     if (outcome === "notForMe") onGoodbye()
-  }, [said, outcome, bothLiked, onGoodbye])
+  }, [said, outcome, onGoodbye])
 
   const actions: DateActions = {
     onAnswer: (yes) => date && tell({ _tag: "AnswerDate", id: date.id, yes }),
@@ -128,6 +130,19 @@ export const useChatDates = ({
             onWrong()
           }}
           onClose={close}
+        />
+      )
+    }
+    if (open === "badges") {
+      return (
+        <PickBadges
+          name={name}
+          connected={connected}
+          onDone={(badges) => {
+            if (badges.length > 0) tell({ _tag: "PickBadges", id: date.id, badges })
+            // They learn it only after the badges, which are not a reward for it.
+            setOpen(bothLiked ? "bothLiked" : "nothing")
+          }}
         />
       )
     }

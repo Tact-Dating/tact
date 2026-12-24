@@ -245,3 +245,61 @@ describe("likes", () => {
     }),
   )
 })
+
+describe("badges", () => {
+  it.effect("show once three people picked them, some days later", () =>
+    Effect.gen(function* () {
+      const { badges, feeds, profiles, women, marek, join, seenIn } = yield* startFeed
+      const ola = yield* join("woman", ["man"])
+      const [a, b, c] = (yield* Effect.forEach([1, 2, 3], () => join("man", ["man"]))).map(
+        ({ id }) => id,
+      ) as [UserId, UserId, UserId]
+      yield* women(1)
+      const shown = Effect.map(
+        feeds.open(marek.id),
+        ({ people }) => people.find(({ id }) => id === ola.id)?.badges,
+      )
+      yield* badges.pick(a, ola.id, ["funny", "kind"])
+      yield* badges.pick(a, ola.id, ["funny"])
+      yield* badges.pick(b, ola.id, ["funny", "kind"])
+      yield* TestClock.adjust("2 days")
+      yield* badges.pick(c, ola.id, ["funny"])
+      assert.deepStrictEqual(yield* shown, [])
+      yield* TestClock.adjust("23 hours")
+      yield* feeds.wasHere(ola.id)
+      assert.deepStrictEqual(yield* shown, [])
+      yield* TestClock.adjust("3 days")
+      yield* feeds.wasHere(ola.id)
+      assert.include(yield* seenIn(marek.id), ola.id)
+      assert.deepStrictEqual(yield* shown, ["funny"])
+
+      yield* profiles.save(ola.id, { hiddenBadges: ["funny"] })
+      assert.deepStrictEqual(yield* shown, [])
+      const mine = yield* profiles.mine(ola.id)
+      assert.deepStrictEqual(mine.badges, ["funny"])
+      assert.deepStrictEqual(mine.details.hiddenBadges, ["funny"])
+      const people = JSON.stringify((yield* feeds.open(marek.id)).people)
+      assert.notInclude(people, "hiddenBadges")
+    }),
+  )
+
+  it.effect("stay when someone who picked them leaves, and go with whoever has them", () =>
+    Effect.gen(function* () {
+      const { accounts, badges, count, join, marek, sql } = yield* startFeed
+      const givers = yield* Effect.forEach([1, 2, 3], () => join("woman", ["man"]))
+      for (const { id } of givers) yield* badges.pick(id, marek.id, ["smart"])
+      yield* TestClock.adjust("5 days")
+      for (const { id } of givers) yield* accounts.deleteAccount(id)
+      assert.deepStrictEqual((yield* badges.earnedBy([marek.id])).get(marek.id), ["smart"])
+      assert.deepStrictEqual(yield* sql`SELECT giver_id FROM badge_picks`, [
+        { giver_id: null },
+        { giver_id: null },
+        { giver_id: null },
+      ])
+      yield* badges.pick(givers[0]?.id as UserId, marek.id, ["kind"])
+      assert.strictEqual(yield* count("badge_picks"), 3)
+      yield* accounts.deleteAccount(marek.id)
+      assert.strictEqual(yield* count("badge_picks"), 0)
+    }),
+  )
+})

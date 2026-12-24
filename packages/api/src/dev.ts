@@ -6,6 +6,7 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { Me, Provider } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
+import { Badge } from "./badges.ts"
 import { ChatSummary, Person } from "./chat.ts"
 import { UserId } from "./ids.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
@@ -45,9 +46,15 @@ class TestPhotoRpcs extends RpcGroup.make(
   }),
 ).middleware(Authentication) {}
 
+class TestBadgeRpcs extends RpcGroup.make(
+  /** Gives the person who asks badges. In the real app three dates pick each. */
+  Rpc.make("EarnBadges", { payload: { badges: Schema.Array(Badge) } }),
+).middleware(Authentication) {}
+
 export class TestRpcs extends TestTextRpcs.merge(TestChatRpcs)
   .merge(TestFaceCheckRpcs)
-  .merge(TestPhotoRpcs) {}
+  .merge(TestPhotoRpcs)
+  .merge(TestBadgeRpcs) {}
 
 /** Everything the development server answers: the real calls and the test ones. */
 export class DevRpcs extends TactRpcs.merge(TestRpcs) {}

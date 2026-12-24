@@ -29,6 +29,7 @@ import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
+import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
@@ -176,6 +177,7 @@ export const startAccounts = (
       accounts,
       chatsDown,
       blocks: Context.get(services, Blocks),
+      badges: Context.get(services, Badges),
       codes,
       count,
       demo: Context.get(services, DemoAccount),

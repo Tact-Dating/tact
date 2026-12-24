@@ -13,7 +13,7 @@ import { SettingsScreen } from "../../ui/SettingsScreen.tsx"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
 import { useLoaded } from "../../useLoaded.ts"
 
-const PARTS = ["photos", "line", "attracts", "hereFor", "basics", "who"] as const
+const PARTS = ["photos", "line", "attracts", "badges", "hereFor", "basics", "who"] as const
 type Part = (typeof PARTS)[number]
 
 export default function EditProfile() {
@@ -26,11 +26,12 @@ export default function EditProfile() {
     <SettingsScreen title={texts.you.edit}>
       {values === undefined && <WhileLoading loaded={loaded} />}
       {!loaded.failed &&
-        PARTS.map((part) => (
+        // Nothing to say about badges before there is one.
+        PARTS.filter((part) => part !== "badges" || loaded.value?.badges.length).map((part) => (
           <Row
             key={part}
             drawing={<Drawing lines={partDrawings[part]} size={36} />}
-            title={part === "who" ? texts.who.title : texts.edit[part]}
+            title={titleOf(part, texts)}
             loading={values === undefined}
             value={values?.[part] || texts.edit.nothing}
             onPress={() => router.push({ pathname: "/edit/[part]", params: { part } })}
@@ -40,9 +41,14 @@ export default function EditProfile() {
   )
 }
 
+const titleOf = (part: Part, texts: Texts) => {
+  if (part === "who") return texts.who.title
+  return part === "badges" ? texts.badges.yours : texts.edit[part]
+}
+
 /** What someone has said in each part. Empty when that is nothing. */
 const valuesOf = (
-  { details, photos }: MyProfile,
+  { badges, details, photos }: MyProfile,
   me: Me | undefined,
   texts: Texts,
 ): Record<Part, string> => {
@@ -51,6 +57,11 @@ const valuesOf = (
     photos: photos.length === 0 ? "" : texts.edit.photoCount(photos.length),
     line: line.replaceAll("\n", " "),
     attracts: tastes.map((taste) => texts.attracts.tastes[taste]).join(", "),
+    badges:
+      badges
+        .filter((badge) => !details.hiddenBadges.includes(badge))
+        .map((badge) => texts.badges.names[badge])
+        .join(", ") || texts.badges.allHidden,
     hereFor: hereFor === null ? "" : texts.hereFor.options[hereFor],
     basics: [
       ...(height === null ? [] : [texts.basics.centimeters(height)]),

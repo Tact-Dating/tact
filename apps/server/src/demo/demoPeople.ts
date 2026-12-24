@@ -1,4 +1,12 @@
-import { type GoodbyeLine, type ProfileDetails, type SeenBy, squareOf, UserId } from "@tact/api"
+import {
+  type Badge,
+  type DatePlan,
+  type GoodbyeLine,
+  type ProfileDetails,
+  type SeenBy,
+  squareOf,
+  UserId,
+} from "@tact/api"
 import type { demoPictures } from "./demoPictures.ts"
 
 export interface DemoPerson extends Omit<ProfileDetails, "wantsToMeet"> {
@@ -7,6 +15,8 @@ export interface DemoPerson extends Omit<ProfileDetails, "wantsToMeet"> {
   readonly picture: keyof typeof demoPictures
   readonly seenBy: SeenBy
   readonly online: boolean
+  /** Shown on the profile, as if enough people had picked them after a date. */
+  readonly badges: ReadonlyArray<Badge>
   /** In or near Warsaw. */
   readonly place: readonly [latitude: number, longitude: number] | null
 }
@@ -20,6 +30,8 @@ const base = {
   showsSign: false,
   seenBy: "everyone",
   online: false,
+  badges: [],
+  hiddenBadges: [],
 } as const
 
 /** The account that the reviewers sign in to, as they find it. */
@@ -33,6 +45,7 @@ export const REVIEWER: DemoPerson = {
   line: "This is the demo account. Change anything you like.",
   hereFor: "longTerm",
   languages: ["en"],
+  badges: ["listener", "onTime"],
   place: null,
 }
 
@@ -112,6 +125,7 @@ export const LIKING = [
     hereFor: "longTerm",
     showsSign: true,
     online: true,
+    badges: ["funny", "kind", "likePhotos"],
     place: [52.225, 21.01],
   }),
   demoPerson(7, {
@@ -122,6 +136,7 @@ export const LIKING = [
     look: "forest",
     line: "I will beat you at Scrabble and be annoying about it.",
     tastes: ["humor", "curiosity"],
+    badges: ["smart", "stories"],
     height: 183,
     place: [52.27, 20.98],
   }),
@@ -184,6 +199,8 @@ export interface DemoChat {
   readonly read: boolean
   readonly keptBy: ReadonlyArray<"them" | "me">
   readonly goodbye?: GoodbyeLine
+  /** The other person asks for this date. */
+  readonly asksOut?: Omit<DatePlan, "startsAt"> & { readonly inDays: number }
   /** In hours, when it is not the usual day. */
   readonly endsIn?: number
 }
@@ -198,16 +215,17 @@ export const DEMO_CHATS: ReadonlyArray<DemoChat> = [
     goodbye: "metSomeone",
   },
   {
-    // Both keep it, so it has no end.
+    // Both keep it, so it has no end. The demo account is asked for a date.
     with: adam,
     says: [
       ["them", "I finished the book you told me about. we need to talk about that ending"],
       ["me", "told you! coffee first, spoilers second"],
       ["them", "deal. same place as last time?"],
-      ["me", "same place"],
+      ["me", "same place. when are you free?"],
     ],
     read: true,
     keptBy: ["them", "me"],
+    asksOut: { inDays: 3, idea: "coffee", place: "Same place as last time" },
   },
   {
     // The other person wants to keep it. The demo account can agree.
