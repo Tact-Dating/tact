@@ -84,8 +84,8 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
       const from = idOf[who]
       if (typeof said === "string") return [[from, { _tag: "Send", id, text: said }]]
       if ("photo" in said) {
-        const { jpeg, width, height } = demoPhotos[said.photo]
-        const photo = { id, jpeg: bytesOf(jpeg), width, height, state: "shown" } as const
+        const { jpeg, width, height, blur } = demoPhotos[said.photo]
+        const photo = { id, jpeg: bytesOf(jpeg), width, height, blur, state: "shown" } as const
         return [[from, { _tag: "Photo", photo }]]
       }
       const { mp4, words, seconds, bars } = demoVoices[said.voice]
@@ -95,6 +95,7 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
         state: "shown",
         seconds,
         bars,
+        blur: null,
         bytes: bytesOf(mp4),
       } as const
       return [

@@ -37,4 +37,5 @@ export const demoBlurs: Record<keyof typeof demoPictures, string> = {
   kuba: "jfcFFQQKpWSKOKdqeIt1WAl0cscJ",
   nina: "4gcKHQqYeI97l1d4WIeHZweBhwCn",
   jan: "1jcKFQY1ioh5B6k2eHqmZ1Z6kPon",
+  hania: "ligKDQQIlnB7h5hZaIlnRwlncdcI",
 }
