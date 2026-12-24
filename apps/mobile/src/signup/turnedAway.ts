@@ -9,9 +9,15 @@ const KEY = "tact-turned-away"
  */
 const LASTS = 24 * 60 * 60 * 1000
 
-export const turnAway = () => storage.write(KEY, String(Date.now()))
+/** Whoever tests the app must not lock their own phone. Reinstalling doesn't help on an iPhone. */
+const FORGETS = __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+
+export const turnAway = () => {
+  if (!FORGETS) storage.write(KEY, String(Date.now()))
+}
 
 export const isTurnedAway = () => {
+  if (FORGETS) return false
   const since = Number(storage.read(KEY) ?? Number.NaN)
   return Date.now() - since < LASTS
 }

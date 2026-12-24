@@ -39,6 +39,7 @@ export const en = {
     otherWay: "You already have an account with this email. Sign in the way you did before.",
     confirmFirst: "That took too long. Please start again.",
     lastWay: "This is your only way in, so it stays.",
+    banned: "This account is banned for breaking our rules.",
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {
@@ -73,6 +74,13 @@ export const en = {
     noSuchDate: "That date doesn't exist. Check the day.",
     rule: "People see your age, never the date. You can't change it later.",
     yourAge: (age: number) => `You're ${age}. People see your age, never the date.`,
+    /** Asked for every date, so that a wrong turn of a wheel doesn't count. */
+    sure: {
+      question: (age: number) => `Are you ${age}?`,
+      text: (date: string) => `You entered ${date}. You can't change it later.`,
+      yes: "Yes, that's right",
+      no: "No, change the date",
+    },
   },
   young: {
     title: "Tact is for adults",

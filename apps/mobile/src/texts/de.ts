@@ -32,6 +32,7 @@ export const de: Texts = {
     otherWay: "Mit dieser E-Mail gibt es schon ein Konto. Melde dich so an wie beim letzten Mal.",
     confirmFirst: "Das hat zu lange gedauert. Fang bitte noch mal an.",
     lastWay: "Das ist deine einzige Anmeldung, deshalb bleibt sie.",
+    banned: "Dieses Konto ist gesperrt, weil es gegen unsere Regeln verstoßen hat.",
     tooYoung: "Tact ist ab 18.",
   },
   welcome: {
@@ -64,6 +65,12 @@ export const de: Texts = {
     noSuchDate: "Dieses Datum gibt es nicht. Prüf den Tag.",
     rule: "Andere sehen dein Alter, nie das Datum. Du kannst es später nicht ändern.",
     yourAge: (age) => `Du bist ${age}. Andere sehen dein Alter, nie das Datum.`,
+    sure: {
+      question: (age) => `Bist du ${age}?`,
+      text: (date) => `Dein Datum: ${date}. Du kannst es später nicht ändern.`,
+      yes: "Ja, stimmt",
+      no: "Nein, Datum ändern",
+    },
   },
   young: {
     title: "Tact ist für Erwachsene",

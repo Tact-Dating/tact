@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ADULT_AGE, Language } from "@tact/api"
+import { ADULT_AGE, Language, PhoneNumber } from "@tact/api"
 import { Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { checkedPersonOf, personOf } from "../src/accounts/Accounts.ts"
@@ -40,6 +40,56 @@ describe("signing in", () => {
         created_at: (yield* now) - 60_000,
       })
       assert.deepInclude((yield* sql`SELECT * FROM consents`)[0], { about: "terms", version: 1 })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a test number needs no text, and its code decides what happens", () =>
+    Effect.gen(function* () {
+      const { accounts, codes, count, signInWith, texts } = yield* startAccounts({
+        clientIds: { google: [], apple: [] },
+        testNumbers: true,
+      })
+      const proof = (last: number, code: string) =>
+        ({
+          _tag: "Phone",
+          phone: PhoneNumber.make(`+4810000000${last}`),
+          code,
+        }) as const
+      const reason = (last: number, code: string) => reasonOf(accounts.signIn(proof(last, code)))
+
+      // No limit: testers sign in again and again.
+      for (let n = 0; n < 10; n++) yield* codes.send(proof(7, "").phone, "en", undefined)
+      assert.lengthOf(yield* Ref.get(texts), 0)
+      assert.strictEqual(yield* reason(7, "700002"), "banned")
+      assert.strictEqual(yield* reason(7, "700003"), "resting")
+      assert.strictEqual(yield* reason(7, "700004"), "codeExpired")
+      for (const code of ["700000", "700005", "800001", "710001"]) {
+        assert.strictEqual(yield* reason(7, code), "wrongCode", code)
+      }
+      assert.strictEqual(yield* count("user"), 0)
+
+      const seven = yield* signInWith(proof(7, "700001"))
+      assert.strictEqual((yield* signInWith(proof(7, "700001"))).userId, seven.userId)
+      assert.notStrictEqual((yield* signInWith(proof(0, "000001"))).userId, seven.userId)
+
+      // A deleted test account can be opened again right away.
+      yield* accounts.deleteAccount(seven.userId)
+      assert.notStrictEqual((yield* signInWith(proof(7, "700001"))).userId, seven.userId)
+
+      // The next number up is like any other.
+      yield* codes.send(PhoneNumber.make("+48100000010"), "en", undefined)
+      assert.lengthOf(yield* Ref.get(texts), 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("test numbers are like any other until they are switched on", () =>
+    Effect.gen(function* () {
+      const { accounts, codes, texts } = yield* startAccounts()
+      const phone = PhoneNumber.make("+48100000001")
+      yield* codes.send(phone, "en", undefined)
+      assert.lengthOf(yield* Ref.get(texts), 1)
+      const signIn = accounts.signIn({ _tag: "Phone", phone, code: "100001" })
+      assert.strictEqual(yield* reasonOf(signIn), "wrongCode")
     }).pipe(Effect.scoped),
   )
 

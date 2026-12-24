@@ -45,7 +45,7 @@ function Screens() {
         </>
       ) : (
         <>
-          <StatusBar style="auto" />
+          <StatusBar style="dark" />
           <SignUp />
         </>
       )}

@@ -15,6 +15,12 @@ export const REGION = "eu"
  */
 export const STACK_NAME = `tact-${REGION}`
 
+/**
+ * Holds what Alchemy remembers about the deployed resources, encrypted. Alchemy
+ * makes it on the first deploy. With another name, it would forget them all.
+ */
+export const STATE_WORKER_NAME = `${STACK_NAME}-state`
+
 /** Ids say which region holds the data, whatever that person's country is. */
 export const newUserId = () => UserId.make(`${REGION}_${crypto.randomUUID()}`)
 export const newChatId = () => ChatId.make(`${REGION}_${crypto.randomUUID()}`)
