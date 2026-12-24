@@ -86,12 +86,21 @@ def step(name, do):
     return good
 
 def wheels():
-    places = [(find(f"^{name}$", 10), swipes) for name, swipes in (("Day", 1), ("Month", 1), ("Year", 5))]
+    places = [(find(f"^{name}$", 10), swipes) for name, swipes in (("Day", 1), ("Month", 1), ("Year", 0))]
     for (a, b, c, d), swipes in places:
         x, y = (a + c) // 2, (b + d) // 2
         for _ in range(swipes):
             shell(f"input swipe {x} {y + 180} {x} {y - 180} 150")
             time.sleep(1.5)
+    # x and y are the year's by now.
+    for _ in range(12):
+        words = " ".join(w for w, *_ in nodes() if w)
+        year = re.search(r"Year, (\d+)", words)
+        if year and int(year[1]) < 2004:
+            return
+        shell(f"input swipe {x} {y + 180} {x} {y - 180} 150")
+        time.sleep(2)
+    raise AssertionError("the year doesn't turn")
 
 def main():
     shell("settings put global hide_error_dialogs 1")
