@@ -30,6 +30,7 @@ import {
   TactApi,
 } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
 import { mergeFeed } from "../../feed/mergeFeed.ts"
@@ -113,8 +114,10 @@ function People({ checked }: { checked: boolean }) {
     if (!checked) return router.push("/face-check")
     setProblem(null)
     setLiked((now) => new Set(now).add(person.id))
+    const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
     const exit = await like({ payload: { id: person.id }, reactivityKeys: [CHATS_KEY] })
     if (exit._tag === "Success") {
+      await seen
       if (exit.value.match) return setMatch(exit.value.match)
       // Only if they are still looking at the same person.
       if (inFront.current === person.id) row.current?.goOn()
@@ -284,7 +287,7 @@ function People({ checked }: { checked: boolean }) {
         <FilterSheet
           filters={newest.filters}
           hasLocation={newest.hasLocation}
-          onLocation={() => void location.ask()}
+          onLocation={location.ask}
           onClose={() => setFiltering(false)}
           onShow={(filters) => void show(filters)}
         />
