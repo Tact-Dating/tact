@@ -105,8 +105,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Two things stay: its logins, scrambled, for 30 days so they can't open another account, and proof of
-  what the person agreed to, for 3 years. Anything new that is stored about a person has to go with
+  Three things stay: its logins, scrambled, for 30 days so they can't open another account, proof of
+  what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
@@ -123,6 +123,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   places and titles (`apps/server/src/profiles/mp4.ts`), stores it in parts and sends any range, which iPhones
   need. In a browser, development asks for an MP4 file instead of the camera, and cuts nothing. Chromium from
   Playwright plays VP9, not H.264.
+- **Blocking** works in both directions and ends the chat without a goodbye. Whatever lets one person reach
+  another must look at the `blocks` table, like the feed, likes and `ChatDirectory.standingOf` do. Nobody is
+  told that they were blocked.
+- **Reporting** blocks too. `Reports.add` first copies the profile and the newest messages, because the chat is
+  deleted right after. Reports stay when either account is deleted, so nobody gets rid of one by leaving. They
+  hold random ids and a chosen name, no login. Never show anyone who reported them.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit

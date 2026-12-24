@@ -45,6 +45,13 @@ export const profileAhead = makeAhead(
 )
 export const profileAtom = profileAhead.shown
 
+export const BLOCKED_KEY = "blocked"
+
+export const blockedAhead = makeAhead(
+  TactApi.query("ListBlocked", undefined, { reactivityKeys: [BLOCKED_KEY] }),
+)
+export const blockedAtom = blockedAhead.shown
+
 export const LOGINS_KEY = "logins"
 
 export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })

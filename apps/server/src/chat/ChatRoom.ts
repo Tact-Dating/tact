@@ -212,9 +212,11 @@ export class ChatRoom extends Context.Service<
     readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
     /**
      * Looks up whether both people can still chat. The chat stops while one of them
-     * can't, and ends when one of the accounts is deleted.
+     * can't, and ends when one of the accounts is deleted or one blocked the other.
      */
     readonly lookAgain: Effect.Effect<void>
+    /** The newest messages, for a report. Empty for someone who is not in this chat. */
+    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
     readonly onAlarm: Effect.Effect<void>
   }
 >()("@tact/server/ChatRoom") {
@@ -367,6 +369,24 @@ export class ChatRoom extends Context.Service<
           "LEFT JOIN photos ON photos.id = messages.id LEFT JOIN clips ON clips.id = messages.id",
         )
 
+        /** The messages that the app and a report get. Older ones stay where they are. */
+        const newestIn = (chat: ChatId) =>
+          sql`
+            SELECT ${messageColumns}
+            FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
+            ${withFiles} ORDER BY seq`.pipe(
+            Effect.flatMap(decodeMessages),
+            Effect.map((messages) => messages.map((row) => toMessage(chat, row))),
+            Effect.orDie,
+          )
+
+        const copyFor = Effect.fn("ChatRoom.copyFor")((userId: UserId) =>
+          chatFor(userId).pipe(
+            Effect.flatMap((chat) => newestIn(chat.id)),
+            Effect.catchTag("ChatNotFound", () => Effect.succeed([])),
+          ),
+        )
+
         const enter = Effect.fn("ChatRoom.enter")(function* (userId: UserId) {
           yield* chatFor(userId)
           // Also repairs a chat that was not told about a change.
@@ -376,17 +396,13 @@ export class ChatRoom extends Context.Service<
           const chat = yield* chatFor(userId)
           const goodbye = goodbyeIn(chat)
           if (goodbye !== undefined) return goodbye
-          const messages = yield* sql`
-            SELECT ${messageColumns}
-            FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
-            ${withFiles} ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
           const [a, b] = chat.people
           return {
             _tag: "Opened" as const,
             me: userId,
             peer: a.id === userId ? b : a,
             status: yield* statusOf(chat),
-            messages: messages.map((row) => toMessage(chat.id, row)),
+            messages: yield* newestIn(chat.id),
           }
         })
 
@@ -762,6 +778,7 @@ export class ChatRoom extends Context.Service<
           clipPart,
           openPhoto,
           lookAgain,
+          copyFor,
           onAlarm,
         })
       }),

@@ -44,6 +44,9 @@ export class Likes extends Context.Service<
           INSERT INTO likes (from_id, to_id, liked_at)
           SELECT user_id, shown_id, ${now} FROM feed
           WHERE user_id = ${me.id} AND shown_id = ${to} AND added_at > ${now - SHOWN_FOR}
+            AND NOT EXISTS (SELECT 1 FROM blocks
+              WHERE (blocks.user_id = ${me.id} AND blocked_id = ${to})
+                OR (blocks.user_id = ${to} AND blocked_id = ${me.id}))
           ON CONFLICT (from_id, to_id) DO NOTHING`.pipe(Effect.orDie)
 
         const [other] = yield* sql`

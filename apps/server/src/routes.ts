@@ -35,6 +35,8 @@ import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TactPhotos } from "./profiles/TactPhotos.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
+import { Blocks } from "./safety/Blocks.ts"
+import { Reports } from "./safety/Reports.ts"
 
 const isChatId = Schema.is(ChatId)
 
@@ -55,6 +57,8 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const blocks = yield* Blocks
+    const reports = yield* Reports
 
     /** Changes one of the caller's photos and answers with the whole profile. */
     const withPhoto =
@@ -148,6 +152,12 @@ export const TactHandlers = TactRpcs.toLayer(
           const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
           return { match: { ...match, photo } }
         }),
+
+      ListBlocked: () => Effect.flatMap(CurrentUser, (me) => blocks.list(me.id)),
+      Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
+      Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
+      Report: ({ id, reason, note }) =>
+        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
     }
   }),
 )
@@ -241,6 +251,7 @@ export const makeFetch = (options: {
     const chatsOf = ChatsOf.layer({
       open: (chat) => here.getByName(chat.id).open(chat),
       lookAgain: (id) => here.getByName(id).lookAgain(),
+      copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       forget: (id) =>
         Effect.andThen(
           people.jurisdiction(REGION).getByName(id).forget(),

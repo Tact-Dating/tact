@@ -8,6 +8,7 @@ import {
   ChatId,
   type ChatNews,
   CLIPS_A_DAY,
+  type Message,
   MessageId,
   type Person,
   UserId,
@@ -41,7 +42,7 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
 })
 const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
-const migration = ["0001_chats.sql", "0012_goodbyes.sql"]
+const migration = ["0001_chats.sql", "0012_goodbyes.sql", "0013_blocks_and_reports.sql"]
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
   .join("\n")
 
@@ -208,6 +209,25 @@ describe("a chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("gives a copy for a report only to the two people in it", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(marek.id, say("Hello"))
+      const copy = yield* room.copyFor(ania.id)
+      assert.deepStrictEqual(
+        copy.map(({ from, text }) => [from, text]),
+        [
+          [ania.id, "Hi"],
+          [marek.id, "Hello"],
+        ],
+      )
+      assert.deepStrictEqual(yield* room.copyFor(stranger), [])
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      assert.deepStrictEqual(yield* room.copyFor(ania.id), [])
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("stores a message once when the phone sends it twice", () =>
     Effect.gen(function* () {
       const { room, events, messagesFor } = yield* startChat
@@ -369,6 +389,24 @@ describe("a photo in a chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("is gone after a block, and neither of the two can send another", () =>
+    Effect.gen(function* () {
+      const { room, standing, storedTables } = yield* startChat
+      yield* room.addPhoto(ania.id, photo())
+      const last = yield* openLast(room)
+      const [kept] = yield* room.copyFor(marek.id)
+      assert.deepInclude(kept?.photo, { state: "shown" })
+      yield* Ref.set(standing, "gone")
+      yield* room.lookAgain
+      assert.isNull(yield* last.open)
+      assert.strictEqual(yield* storedTables, 0)
+      for (const { id } of [ania, marek]) {
+        const refused = yield* Effect.flip(room.addPhoto(id, photo()))
+        assert.strictEqual(refused._tag, "ChatNotFound")
+      }
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("is refused from strangers, in a paused chat, and after too many in a day", () =>
     Effect.gen(function* () {
       const { room, standing } = yield* startChat
@@ -405,11 +443,12 @@ describe("a voice message or a round video", () => {
     bars: kind === "voice" ? "0384" : "",
     bytes: Uint8Array.from({ length }, (_, at) => at % 251),
   })
+  const keyIn = (message: Message | undefined) =>
+    new URL(message?.clip?.path ?? "", "http://tact").searchParams.get("key") ?? ""
   const last = Effect.fnUntraced(function* (room: ChatRoom["Service"]) {
     const event = yield* room.enter(marek.id)
     const message = event._tag === "Opened" ? event.messages.at(-1) : undefined
-    const key = new URL(message?.clip?.path ?? "", "http://tact").searchParams.get("key") ?? ""
-    return { message, key }
+    return { message, key: keyIn(message) }
   })
 
   it.effect("is a message whose file is stored in parts", () =>
@@ -484,6 +523,28 @@ describe("a voice message or a round video", () => {
       assert.isNull(yield* room.findClip(voice.id, key))
       assert.strictEqual((yield* sql`SELECT 1 FROM clip_parts`).length, 0)
       assert.strictEqual((yield* sql`SELECT 1 FROM clips`).length, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is gone after a block, and a report gets what was said", () =>
+    Effect.gen(function* () {
+      const { room, standing, storedTables } = yield* startChat
+      const sent = [clip(), clip("circle")]
+      for (const each of sent) yield* room.addClip(ania.id, each)
+      const kept = yield* room.copyFor(marek.id)
+      assert.deepStrictEqual(
+        kept.map((message) => message.clip?.kind),
+        ["voice", "circle"],
+      )
+      const keys = kept.map((message) => keyIn(message))
+      yield* Ref.set(standing, "gone")
+      yield* room.lookAgain
+      assert.strictEqual(yield* storedTables, 0)
+      for (const [at, each] of sent.entries()) {
+        assert.isNull(yield* room.findClip(each.id, keys[at] ?? ""))
+        const refused = yield* Effect.flip(room.addClip(marek.id, each))
+        assert.strictEqual(refused._tag, "ChatNotFound")
+      }
     }).pipe(Effect.scoped),
   )
 })
