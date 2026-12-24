@@ -197,13 +197,15 @@ test(
     expect(refused).toMatchObject({ _tag: "NoteRefused", reason: "noDiamonds" })
     const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds5" } as const
     expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(5)
-    const { chatId } = yield* marek.client.SendNote(note)
+    const { chatId, chat } = yield* marek.client.SendNote(note)
     expect((yield* marek.client.GetDiamonds()).balance).toBe(4)
 
     const listed = Effect.map(marek.client.ListChats(), (chats) =>
       chats.find(({ id }) => id === chatId),
     )
     expect(yield* listed).toMatchObject({ peer: { name: "Ola" }, photo: null })
+    // The app opens the chat with this, before it has the list.
+    expect(chat).toEqual(yield* listed)
     expect((yield* ola.client.ListChats())[0]).toMatchObject({
       photo: { state: "shown", blur: TEST_BLUR },
     })

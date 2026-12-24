@@ -1,7 +1,7 @@
-import { TactRpcs } from "@tact/api"
+import { type ChatSummary, TactRpcs } from "@tact/api"
 import { Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { type Atom, AtomRpc } from "effect/reactivity"
+import { Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { makeAhead } from "./ahead.ts"
 import { SERVER_URL } from "./server.ts"
@@ -24,6 +24,12 @@ export class TactApi extends AtomRpc.Service<TactApi>()("@tact/mobile/TactApi", 
 export const CHATS_KEY = "chats"
 
 export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys: [CHATS_KEY] })
+
+/**
+ * Chats that began on this phone and may not be in the list yet, so that they open with
+ * the name and the photo. `KeepLoaded` forgets them when the person signs out.
+ */
+export const startedChatsAtom = Atom.make<ReadonlyArray<ChatSummary>>([])
 
 export const FEED_KEY = "feed"
 

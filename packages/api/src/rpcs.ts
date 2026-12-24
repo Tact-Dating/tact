@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import {
   AccountError,
@@ -145,7 +145,11 @@ class LikeRpcs extends RpcGroup.make(
    */
   Rpc.make("SendNote", {
     payload: { id: MessageId, to: UserId, text: MessageText },
-    success: Schema.Struct({ chatId: ChatId }),
+    success: Schema.Struct({
+      chatId: ChatId,
+      /** Null when it is over already, and from a server that doesn't send it yet. */
+      chat: Schema.NullOr(ChatSummary).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+    }),
     error: NoteRefused,
   }),
 ).middleware(CheckedAuthentication) {}

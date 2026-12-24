@@ -28,6 +28,7 @@ import {
   feedAtom,
   PROFILE_KEY,
   profileAtom,
+  startedChatsAtom,
   TactApi,
 } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
@@ -76,6 +77,7 @@ function People({ checked }: { checked: boolean }) {
   const sendNote = useAtomSet(TactApi.mutation("SendNote"), { mode: "promiseExit" })
   const diamonds = useAtomValue(diamondsAtom)
   const refreshDiamonds = useAtomRefresh(diamondsAtom)
+  const setStarted = useAtomSet(startedChatsAtom)
   const saveFilters = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
   const tell = useAtomSet(notSavedAtom)
   useFocusEffect(useCallback(() => refresh(), [refresh]))
@@ -136,7 +138,11 @@ function People({ checked }: { checked: boolean }) {
     const exit = await like({ payload: { id: person.id }, reactivityKeys: [CHATS_KEY] })
     if (exit._tag === "Success") {
       await seen
-      if (exit.value.match) return setMatch(exit.value.match)
+      const { match } = exit.value
+      if (match) {
+        setStarted((all) => [...all, match])
+        return setMatch(match)
+      }
       // Only if they are still looking at the same person.
       if (inFront.current === person.id) row.current?.goOn()
       return
@@ -175,6 +181,8 @@ function People({ checked }: { checked: boolean }) {
       reactivityKeys: [CHATS_KEY, DIAMONDS_KEY],
     })
     if (exit._tag === "Success") {
+      const { chat } = exit.value
+      if (chat) setStarted((all) => [...all, chat])
       setWritingTo(null)
       setPeople((now) => now?.filter(({ id }) => id !== person.id) ?? null)
       router.push({ pathname: "/chat/[id]", params: { id: exit.value.chatId } })
