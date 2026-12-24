@@ -7,11 +7,12 @@ import * as Alchemy from "alchemy"
 import { Effect } from "effect"
 import { rolldown } from "rolldown"
 import { expect } from "vitest"
+import { STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
 
 // The server that gets deployed, run on this computer.
 const Stack = Alchemy.Stack(
-  "tact",
+  STACK_NAME,
   { providers: Cloudflare.providers(), state: Alchemy.localState() },
   Effect.gen(function* () {
     const worker = yield* ReleaseWorker

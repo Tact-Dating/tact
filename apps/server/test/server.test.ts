@@ -81,18 +81,18 @@ const say = (text: string): ChatCommand => ({
 })
 
 test(
-  "every Cloudflare resource is named tact-",
+  "every Cloudflare resource is named tact-eu-",
   Effect.gen(function* () {
     yield* stack
     // What Alchemy recorded about each resource, so new ones are checked too.
-    const folder = new URL("../.alchemy/state/tact/test/", import.meta.url)
+    const folder = new URL("../.alchemy/state/tact-eu/test/", import.meta.url)
     const files = readdirSync(folder).filter((file) => !file.startsWith("__"))
     expect(files.length).toBeGreaterThanOrEqual(2)
     for (const file of files) {
       const { attr } = JSON.parse(readFileSync(new URL(file, folder), "utf8"))
       const names = Object.entries(attr).filter(([key]) => key === "name" || key.endsWith("Name"))
       expect(names, file).not.toEqual([])
-      for (const [, name] of names) expect(name, file).toMatch(/^tact-/)
+      for (const [, name] of names) expect(name, file).toMatch(/^tact-eu-/)
       for (const className of Object.keys(attr.durableObjectNamespaces ?? {})) {
         expect(className).toMatch(/^Tact/)
       }

@@ -43,11 +43,12 @@ which is the only place that stores messages.
 
 ## Rules
 
-- **Names:** every Cloudflare resource starts with `tact-`. The stack's name in
-  `apps/server/alchemy.run.ts` adds it, so don't pass `name` to a resource. Durable Object classes
-  can't contain a hyphen and start with `Tact` instead, like `TactChat`. A test checks both.
+- **Names:** every Cloudflare resource starts with `tact-eu-`, where `eu` is the region set in
+  `apps/server/src/region.ts`. The stack's name adds it, so don't pass `name` to a resource. Durable
+  Object classes can't contain a hyphen and start with `Tact` instead, like `TactChat`. A test
+  checks both. Something shared by all regions would start with `tact-`; nothing is so far.
 - **Test users** live in `src/dev` folders and `packages/api/src/dev.ts`. The released server and
   app must not contain them. Tests and CI check that. Until sign-in exists, a released server
   refuses everyone.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
-- **Data location:** the database and the chats are set to stay in the EU.
+- **Data location:** the database and the chats are set to stay in the EU, by the same region setting.

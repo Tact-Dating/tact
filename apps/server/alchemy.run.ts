@@ -3,13 +3,7 @@ import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 import { Effect } from "effect"
 import { Database } from "./src/Database.ts"
-
-/**
- * Alchemy starts every resource name with the stack's name, so this one line
- * gives them all the "tact-" prefix. Don't pass `name` to a resource: that
- * replaces the generated name, prefix included.
- */
-const STACK_NAME = "tact"
+import { STACK_NAME } from "./src/region.ts"
 
 export default Alchemy.Stack(
   STACK_NAME,

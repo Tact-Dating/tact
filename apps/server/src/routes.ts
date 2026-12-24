@@ -6,6 +6,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { Database } from "./Database.ts"
+import { REGION } from "./region.ts"
 import { Sessions } from "./Sessions.ts"
 
 const isChatId = Schema.is(ChatId)
@@ -37,7 +38,7 @@ const liveChat = Effect.fn("liveChat")(function* (
   // Replaces whatever the phone put in this header, and drops its token.
   const headers = { ...request.headers, [USER_ID_HEADER]: me.id }
   return yield* chats
-    .jurisdiction("eu")
+    .jurisdiction(REGION)
     .getByName(chatId)
     .fetch(request.modify({ headers: headers as never }))
 })
@@ -64,5 +65,5 @@ export const makeFetch = Effect.gen(function* () {
       ),
     )
 
-  return { chats: chats.jurisdiction("eu"), directory, fetch }
+  return { chats: chats.jurisdiction(REGION), directory, fetch }
 })
