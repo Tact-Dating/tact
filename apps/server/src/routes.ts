@@ -21,11 +21,12 @@ import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
-import { chatPhotoRoute } from "./chat/chatPhotoRoutes.ts"
+import { chatFileRoute } from "./chat/chatFileRoutes.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
@@ -35,6 +36,8 @@ import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TactPhotos } from "./profiles/TactPhotos.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
+import { Blocks } from "./safety/Blocks.ts"
+import { Reports } from "./safety/Reports.ts"
 
 const isChatId = Schema.is(ChatId)
 
@@ -55,6 +58,9 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const purse = yield* Purse
+    const blocks = yield* Blocks
+    const reports = yield* Reports
 
     /** Changes one of the caller's photos and answers with the whole profile. */
     const withPhoto =
@@ -125,9 +131,13 @@ export const TactHandlers = TactRpcs.toLayer(
           const me = yield* CurrentUser
           yield* feeds.wasHere(me.id)
           const chats = yield* directory.listFor(me.id)
-          // They have met, so also those who hide their photos in the feed show them here.
-          const theirPhotos = yield* photos.listForAll(chats.map(({ peer }) => peer.id))
-          return chats.map((chat) => ({
+          // Those who hide their photos in the feed show them after a match, but not to
+          // someone who only sent them a note.
+          const unanswered = chats.filter((chat) => chat.unanswered)
+          const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
+          const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
+          const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
+          return chats.map(({ unanswered: _, ...chat }) => ({
             ...chat,
             photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
           }))
@@ -148,6 +158,20 @@ export const TactHandlers = TactRpcs.toLayer(
           const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
           return { match: { ...match, photo } }
         }),
+      SendNote: ({ id, to, text }) =>
+        Effect.gen(function* () {
+          return { chatId: yield* likes.sendNote(yield* CurrentUser, to, { id, text }) }
+        }),
+
+      GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
+      BuyDiamonds: ({ purchase }) =>
+        Effect.flatMap(CurrentUser, (me) => purse.buy(me.id, purchase)),
+
+      ListBlocked: () => Effect.flatMap(CurrentUser, (me) => blocks.list(me.id)),
+      Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
+      Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
+      Report: ({ id, reason, note }) =>
+        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
     }
   }),
 )
@@ -220,10 +244,10 @@ export const makeFetch = (options: {
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
-        const chatPhoto = chatPhotoRoute(request.method, url, (id) =>
+        const chatFile = chatFileRoute(request.method, url, (id) =>
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
-        if (chatPhoto !== undefined) return yield* chatPhoto
+        if (chatFile !== undefined) return yield* chatFile
         if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
@@ -241,6 +265,7 @@ export const makeFetch = (options: {
     const chatsOf = ChatsOf.layer({
       open: (chat) => here.getByName(chat.id).open(chat),
       lookAgain: (id) => here.getByName(id).lookAgain(),
+      copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       forget: (id) =>
         Effect.andThen(
           people.jurisdiction(REGION).getByName(id).forget(),
@@ -256,13 +281,14 @@ export const CLEAN_UP_AT = "17 * * * *"
 
 /** Deletes on time what the privacy policy says we delete later. */
 export const cleanUpEveryHour = <E, R>(
-  services: Layer.Layer<Accounts | ChatsOf | Photos | Feeds, E, R>,
+  services: Layer.Layer<Accounts | ChatsOf | Photos | Purse | Feeds, E, R>,
 ) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
     Effect.gen(function* () {
       yield* (yield* Accounts).cleanUp
       yield* (yield* ChatsOf).endLeftBehind
       yield* (yield* Photos).deleteFiles("everyone")
+      yield* (yield* Purse).cleanUp
       yield* (yield* Feeds).cleanUp
     }).pipe(
       Effect.provide(services),

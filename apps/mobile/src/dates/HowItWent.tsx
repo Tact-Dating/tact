@@ -17,6 +17,7 @@ export function HowItWent({
   photo,
   waiting,
   onSay,
+  onWrong,
   onClose,
 }: {
   name: string
@@ -24,11 +25,20 @@ export function HowItWent({
   /** An answer is on its way, or there is no connection. */
   waiting: boolean
   onSay: (outcome: DateOutcome) => void
+  /** Leads to blocking and reporting. */
+  onWrong: () => void
   onClose: () => void
 }) {
   const texts = useTexts()
   const { height } = useWindowDimensions()
   const [why, setWhy] = useState(false)
+  const wrong = (
+    <LinkButton
+      label={texts.dates.feltWrong}
+      onPress={onWrong}
+      style={{ alignSelf: "center", marginTop: 6 }}
+    />
+  )
 
   if (why) {
     return (
@@ -43,6 +53,7 @@ export function HowItWent({
             style={{ marginTop: 12 }}
           />
         ))}
+        {wrong}
       </QuestionScreen>
     )
   }
@@ -89,6 +100,7 @@ export function HowItWent({
         onPress={() => setWhy(true)}
         style={{ marginTop: 12 }}
       />
+      {wrong}
     </QuestionScreen>
   )
 }

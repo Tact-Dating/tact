@@ -1,9 +1,10 @@
+import { StatusBar } from "expo-status-bar"
 import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
-import { colors } from "./theme.ts"
+import { colors, litColors } from "./theme.ts"
 
 /** What every screen inside shows at the top right, next to the way back. */
 export const ScreenCorner = createContext<ReactNode>(null)
@@ -54,12 +55,15 @@ function ProgressDots({ step, all }: Progress) {
  * forward at the bottom. On a small phone it scrolls instead of being cut off.
  */
 export function Screen({
-  background = colors.ground,
+  lit = false,
+  background = lit ? litColors.ground : colors.ground,
   behind,
   progress,
   onBack,
   children,
 }: {
+  /** White, to light up a face for the camera. What stands on it needs `litColors.text`. */
+  lit?: boolean
   background?: string
   /** A picture that fills the whole screen behind the content. */
   behind?: ReactNode
@@ -72,6 +76,7 @@ export function Screen({
   const corner = useContext(ScreenCorner)
   return (
     <View style={{ flex: 1, backgroundColor: background }}>
+      {lit && <StatusBar style="dark" />}
       {behind}
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -93,7 +98,13 @@ export function Screen({
           {(onBack || corner || progress) && (
             <View style={{ flexDirection: "row", minHeight: 44 }}>
               {progress && <ProgressDots {...progress} />}
-              {onBack && <BackButton label={texts.common.back} onPress={onBack} />}
+              {onBack && (
+                <BackButton
+                  label={texts.common.back}
+                  onPress={onBack}
+                  color={lit ? litColors.text : colors.text}
+                />
+              )}
               <View style={{ marginLeft: "auto", marginRight: -8 }}>{corner}</View>
             </View>
           )}

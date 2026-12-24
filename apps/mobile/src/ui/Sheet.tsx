@@ -15,7 +15,6 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -125,7 +124,7 @@ function SlidingSheet({
   })
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior="padding"
       pointerEvents={leaving ? "none" : "auto"}
       accessibilityViewIsModal={!leaving}
       style={[StyleSheet.absoluteFill, { justifyContent: "flex-end" }]}

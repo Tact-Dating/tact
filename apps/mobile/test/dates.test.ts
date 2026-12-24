@@ -32,6 +32,7 @@ const message = (seq: number, from = them) => ({
   from,
   text: "Hi",
   photo: null,
+  clip: null,
   sentAt: seq,
 })
 
@@ -39,7 +40,7 @@ const chat = (its: ChatDate | null, messages: Thread["messages"] = []): Thread =
   ...emptyThread,
   phase: "open",
   me,
-  status: { endsAt: 5000, keptBy: [], paused: false, date: its },
+  status: { endsAt: 5000, keptBy: [], paused: false, waitsFor: null, date: its },
   messages,
 })
 
@@ -89,7 +90,13 @@ describe("a date in the chat", () => {
     const agreed = chat(date({ state: "agreed" }))
     const said = receive(agreed, { _tag: "OutcomeSaved", id: idOf(1), outcome: "liked" }, 0)
     expect(said.outcome).toBe("liked")
-    const status = { endsAt: null, keptBy: [], paused: false, date: date({ bothLiked: true }) }
+    const status = {
+      endsAt: null,
+      keptBy: [],
+      paused: false,
+      waitsFor: null,
+      date: date({ bothLiked: true }),
+    }
     expect(receive(said, { _tag: "StatusChanged", status }, 0).outcome).toBe("liked")
     const next = { ...status, date: date({ id: idOf(2) }) }
     expect(receive(said, { _tag: "StatusChanged", status: next }, 0).outcome).toBeNull()

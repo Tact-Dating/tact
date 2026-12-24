@@ -8,6 +8,8 @@ import {
   type ChatEvent,
   ChatEventJson,
   type ChatPhotoRefusal,
+  type ClipKind,
+  type Message,
   type MessageId,
   UserId,
 } from "@tact/api"
@@ -17,7 +19,14 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
-import { AllChats, ChatHost, ChatRoom, Inboxes, type NewChatPhoto } from "./ChatRoom.ts"
+import {
+  AllChats,
+  ChatHost,
+  ChatRoom,
+  Inboxes,
+  type NewChatClip,
+  type NewChatPhoto,
+} from "./ChatRoom.ts"
 import type { DateTimes } from "./Dates.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
@@ -35,12 +44,23 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
       userId: UserId,
       photo: NewChatPhoto,
     ) => Effect.Effect<ChatPhotoRefusal | null>
     readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
+    readonly addClip: (userId: UserId, clip: NewChatClip) => Effect.Effect<ChatPhotoRefusal | null>
+    readonly findClip: (
+      id: MessageId,
+      key: string,
+    ) => Effect.Effect<{ readonly length: number; readonly kind: ClipKind } | null>
+    readonly clipPart: (
+      id: MessageId,
+      key: string,
+      part: number,
+    ) => Effect.Effect<Uint8Array | null>
   }
 >()("TactChat") {}
 
@@ -126,19 +146,12 @@ export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
         return {
           open: room.open,
           lookAgain: () => room.lookAgain,
+          copyFor: room.copyFor,
           openPhoto: room.openPhoto,
-          addPhoto: (userId: UserId, photo: NewChatPhoto) => {
-            const because = (reason: ChatPhotoRefusal) => () => Effect.succeed(reason)
-            return room.addPhoto(userId, photo).pipe(
-              Effect.as(null),
-              Effect.catchTags({
-                ChatNotFound: because("gone"),
-                ChatPaused: because("notNow"),
-                TooManyMessages: because("notNow"),
-                TooManyPhotos: because("tooManyToday"),
-              }),
-            )
-          },
+          addPhoto: (userId: UserId, photo: NewChatPhoto) => whyNot(room.addPhoto(userId, photo)),
+          addClip: (userId: UserId, clip: NewChatClip) => whyNot(room.addClip(userId, clip)),
+          findClip: room.findClip,
+          clipPart: room.clipPart,
           alarm: () => room.onAlarm,
 
           fetch: Effect.gen(function* () {
@@ -180,6 +193,20 @@ export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
       })
     }).pipe(Effect.provide(Cloudflare.D1.QueryDatabaseBinding)),
   ).pipe(Layer.provideMerge(Layer.merge(tactPerson, tactInbox)))
+
+const because = (reason: ChatPhotoRefusal) => () => Effect.succeed(reason)
+
+/** Turns the errors into the words that the app knows. */
+const whyNot = (adding: ReturnType<ChatRoom["Service"]["addPhoto"]>) =>
+  adding.pipe(
+    Effect.as(null),
+    Effect.catchTags({
+      ChatNotFound: because("gone"),
+      ChatPaused: because("notNow"),
+      TooManyMessages: because("notNow"),
+      TooManyFiles: because("tooManyToday"),
+    }),
+  )
 
 /** A phone can be gone before its close arrives. That must not stop the others. */
 const sendTo = (socket: Cloudflare.WebSocket, event: ChatEvent) =>

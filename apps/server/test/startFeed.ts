@@ -1,0 +1,38 @@
+import { type Filters, MATCHING_CONSENT, PhotoId, type Sex, type UserId } from "@tact/api"
+import { Effect } from "effect"
+import { phoneOf, startAccounts } from "./startAccounts.ts"
+import { testJpeg } from "./testJpeg.ts"
+
+/** Marek, and a way to add others who are ready to be seen. */
+export const startFeed = Effect.gen(function* () {
+  const all = yield* startAccounts()
+  const { accounts, phoneProof, photos, profiles, feeds, signInWith } = all
+  let last = 0
+  /** Someone who is ready to be seen, unless a step is left out. */
+  const join = Effect.fnUntraced(function* (
+    sex: Sex,
+    wantsToMeet: Filters["wantsToMeet"],
+    over: { born?: string; face?: boolean; photo?: boolean } = {},
+  ) {
+    const { me } = yield* signInWith(yield* phoneProof(phoneOf(++last)))
+    const id = me.id
+    const name = sex === "man" ? "Marek" : "Ania"
+    yield* accounts.setBirthDate(me, over.born ?? "1995-04-23")
+    yield* accounts.setName(me, name)
+    const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
+    const signedUp = yield* accounts.setMatching(me, { sex, wantsToMeet, consent })
+    if (over.face !== false) yield* accounts.passFaceCheck(signedUp, { _tag: "OnPhone" })
+    const photo = PhotoId.make(crypto.randomUUID())
+    yield* photos.add(id, photo, testJpeg())
+    yield* profiles.save(id, { hereFor: "longTerm" })
+    yield* profiles.finish(id)
+    if (over.photo === false) yield* photos.remove(id, photo)
+    yield* feeds.wasHere(id)
+    return { id, name, me: signedUp }
+  })
+  const seenIn = (id: UserId) =>
+    Effect.map(feeds.open(id), ({ people }) => people.map((person) => person.id))
+  const women = (count: number) =>
+    Effect.forEach(Array.from({ length: count }), () => join("woman", ["man"]))
+  return { ...all, join, seenIn, women, marek: yield* join("man", ["woman"]) }
+})

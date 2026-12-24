@@ -30,12 +30,14 @@ export const useChatDates = ({
   live,
   photo,
   onGoodbye,
+  onWrong,
 }: {
   id: ChatId
   thread: Thread
   live: LiveChat | null
   photo: Photo | null | undefined
   onGoodbye: () => void
+  onWrong: () => void
 }): {
   readonly actions: DateActions
   /** From the "+" menu: asks for a date, or shows the one there is. */
@@ -120,6 +122,10 @@ export const useChatDates = ({
           onSay={(outcome) => {
             setSaying(date.id)
             tell({ _tag: "SayHowItWent", id: date.id, outcome })
+          }}
+          onWrong={() => {
+            close()
+            onWrong()
           }}
           onClose={close}
         />

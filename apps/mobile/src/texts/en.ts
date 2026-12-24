@@ -1,4 +1,4 @@
-import type { DateOutcome, GoodbyeLine, LoginKind, Provider } from "@tact/api"
+import type { DateOutcome, GoodbyeLine, LoginKind, Provider, ReportReason } from "@tact/api"
 import type { Failure, Move } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
@@ -339,6 +339,27 @@ export const en = {
     toFirst: "Back to the first person",
     changeFilters: "Change filters",
   },
+  /** Notes that open a chat, and the shop. */
+  diamonds: {
+    title: "Diamonds",
+    left: (n: number) => `${n}, buy more`,
+    /** For screen readers, like "note" and "pack". */
+    open: "Send a diamond",
+    noteTitle: "Go straight to their\u00a0chat",
+    noteText: "No match needed. They get your note now. You can write again once they reply.",
+    note: "Your note",
+    send: "Send",
+    buyMore: "Buy diamonds",
+    notNow: "Not now",
+    notPossible: "You can't write to them right now. You still have your diamond.",
+    notSent: "It may not have gone out. Try again, it won't cost another diamond.",
+    shopTitle: "Skip the wait",
+    shopText: "One diamond puts your note straight in someone's chat.",
+    pack: (n: number) => `${n} ${oneOrMore(n, "diamond", "diamonds")}`,
+    buy: "Buy",
+    testPrices: "Test prices. Nothing is charged.",
+    closed: "You can't buy diamonds yet.",
+  },
   match: {
     title: "They like you\u00a0too",
     text: (name: string) => `That's ${name}. You have 24 hours to talk, then the chat disappears.`,
@@ -392,7 +413,7 @@ export const en = {
     first: "Welcome. Here is how chats work.",
     welcome: (name: string) => `Welcome to Tact, ${name}.`,
     howChats:
-      "A chat opens when you both like each other. It lasts 24 hours, unless you both keep it.",
+      "A chat opens when you both like each other, or when you send a diamond. It lasts 24 hours, unless you both keep it.",
     howDates:
       "Want to meet? Tap the plus in a chat and ask for a date. After a yes, the chat stays open until a day after it.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
@@ -420,6 +441,49 @@ export const en = {
     gotText: "The chat is deleted for both of you.",
     toPeople: "Back to people nearby",
   },
+  /** Leaving someone, from a chat or from the feed. */
+  safety: {
+    /** For screen readers, like the next one. */
+    open: "Safety options",
+    more: "Block or report",
+    title: "You can leave at any time",
+    text: (name: string) => `${name} gets one line from you, then the chat is gone.`,
+    wrong: "Something felt wrong?",
+    block: "Block",
+    blockHint: "They get no goodbye and can't see you again.",
+    report: "Report",
+    reportHint: "Blocks them and sends us a copy of the chat.",
+    /** From here on for someone from the feed, without a chat. */
+    personTitle: "Don't want to see this person?",
+    personBlockHint: "You won't see each other again.",
+    personReportHint: "Blocks them and sends us a copy of the profile.",
+  },
+  report: {
+    title: "What happened?",
+    text: "We get a copy of their profile, and of your chat if you had one. They don't find out that it was you.",
+    reasons: {
+      threats: "Threats or insults",
+      sexual: "Sexual content I didn't want",
+      fake: "Not who they say they are",
+      money: "Asks for money or sells something",
+      under18: "Seems to be under 18",
+      other: "Something else",
+    } satisfies Record<ReportReason, string>,
+    note: "Anything to add?",
+    send: "Report and block",
+    doneTitle: "Thanks for telling us",
+    doneText: "A person will read your report. The two of you won't see each other again.",
+    done: "Done",
+  },
+  blocked: {
+    title: "Blocked people",
+    nobody: "Nobody",
+    count: (n: number) => `${n} ${oneOrMore(n, "person", "people")}`,
+    unblock: "Unblock",
+    /** For screen readers. `who` is a name or an age. */
+    unblockWho: (who: string) => `Unblock: ${who}`,
+    footer: "They can't see you, and you can't see them.",
+  },
   chat: {
     back: "Back to chats",
     connecting: "Connecting",
@@ -435,6 +499,7 @@ export const en = {
     message: "Message",
     send: "Send",
     paused: "This chat is paused. You can't write right now.",
+    waits: (name: string) => `You can write again once ${name} replies.`,
   },
   /** Photos in a chat. */
   chatPhoto: {
@@ -536,6 +601,7 @@ export const en = {
     howTitle: "How did it go?",
     onlyWe: (name: string) => `Only we see this. ${name} is asked too.`,
     itDidNot: "It didn't happen",
+    feltWrong: "Something felt wrong? Block or report",
     whyTitle: "Why didn't it happen?",
     outcomes: {
       liked: "We met and I liked it",
@@ -564,6 +630,37 @@ export const en = {
     date: "Ask for a date",
     yourDate: "Your date",
     cancel: "Cancel",
+  },
+  /** Voice messages and round videos in a chat. */
+  clips: {
+    record: { voice: "Record a voice message", circle: "Film a round video" },
+    changeTo: { voice: "Change to voice messages", circle: "Change to round videos" },
+    hold: { voice: "Hold to record your voice", circle: "Hold to film a round video" },
+    slide: "Slide to cancel",
+    cancel: "Delete the recording",
+    tooShort: { voice: "Hold the button while you talk", circle: "Hold the button while you film" },
+    notAllowed: {
+      voice: "Allow the microphone in your phone's settings",
+      circle: "Allow the camera and the microphone in your phone's settings",
+    },
+    broken: {
+      voice: "The microphone doesn't work right now. Try again.",
+      circle: "The camera doesn't work right now. Try again.",
+    },
+    yours: { voice: "Your voice message", circle: "Your round video" },
+    theirs: { voice: "A voice message", circle: "A round video" },
+    all: "Read all",
+    less: "Show less",
+    checking: "This video is being checked",
+    problems: {
+      unreadable: "This recording didn't work. Make another one.",
+      tooSmall: "This recording didn't work. Make another one.",
+      tooManyToday: "That's a lot for one day. Try again tomorrow.",
+      refused: "It looks like it shows sex or nudity. We don't show either.",
+      notNow: "This can't go out right now.",
+      gone: "This chat is over.",
+      unreachable: "Not sent.",
+    },
   },
   settings: {
     title: "Settings",
@@ -595,7 +692,7 @@ export const en = {
     failures: {
       notSeen: {
         title: "We couldn't see you well",
-        hint: "It may be too dark. Face a window or a lamp, and keep your whole face in the circle.",
+        hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {
@@ -655,6 +752,7 @@ export const en = {
     short: "Your profile and chats go for good.",
     question: "Delete your account?",
     text: "Your profile and chats are deleted for good, also for the people you chat with. You can't open a new account with the same login for 30 days.",
+    diamonds: "Diamonds you have left are gone too.",
     apple:
       "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
     keep: "Keep my account",

@@ -13,6 +13,8 @@ import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import type { DateTimes } from "../chat/Dates.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { Purse } from "../diamonds/Purse.ts"
+import { Store } from "../diamonds/Store.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Likes } from "../feed/Likes.ts"
 import { profilesLayer } from "../profiles/layer.ts"
@@ -23,6 +25,7 @@ import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
+import { safetyLayer } from "../safety/layer.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
 
 const testSettings = Layer.succeed(SignInSettings, {
@@ -111,10 +114,10 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
-      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, testSettings, testTexts]),
+      Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn),
       Layer.provide(database),
     )

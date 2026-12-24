@@ -316,6 +316,26 @@ export const es: Texts = {
     toFirst: "Volver a la primera persona",
     changeFilters: "Cambiar los filtros",
   },
+  diamonds: {
+    title: "Diamantes",
+    left: (n) => `${n}, comprar más`,
+    open: "Enviar un diamante",
+    noteTitle: "Directo a su\u00a0chat",
+    noteText:
+      "Sin esperar a gustaros. Tu mensaje llega ya. Podrás escribir otra vez cuando te responda.",
+    note: "Tu mensaje",
+    send: "Enviar",
+    buyMore: "Comprar diamantes",
+    notNow: "Ahora no",
+    notPossible: "Ahora no puedes escribir a esta persona. Conservas tu diamante.",
+    notSent: "Puede que no se haya enviado. Prueba otra vez, no te costará otro diamante.",
+    shopTitle: "Sin esperas",
+    shopText: "Con un diamante, tu mensaje llega directo al chat.",
+    pack: (n) => `${n} ${oneOrMore(n, "diamante", "diamantes")}`,
+    buy: "Comprar",
+    testPrices: "Precios de prueba. No se cobra nada.",
+    closed: "Todavía no se pueden comprar diamantes.",
+  },
   match: {
     title: "También le gustas",
     text: (name) => `Se llama ${name}. Tenéis 24 horas para hablar, luego el chat desaparece.`,
@@ -367,7 +387,7 @@ export const es: Texts = {
     first: "Te damos la bienvenida. Así funcionan los chats.",
     welcome: (name) => `Te damos la bienvenida a Tact, ${name}.`,
     howChats:
-      "Un chat se abre cuando os gustáis. Dura 24 horas, salvo que ambas partes lo conservéis.",
+      "Un chat se abre cuando os gustáis o cuando envías un diamante. Dura 24 horas, salvo que ambas partes lo conservéis.",
     howDates:
       "¿Quieres quedar? Toca el signo más en un chat y propón una cita. Si te dice que sí, el chat sigue abierto hasta un día después.",
     howGoodbye:
@@ -396,6 +416,45 @@ export const es: Texts = {
     gotText: "El chat se ha borrado en ambos lados.",
     toPeople: "Volver a la gente cercana",
   },
+  safety: {
+    open: "Seguridad",
+    more: "Bloquear o denunciar",
+    title: "Puedes irte cuando quieras",
+    text: (name) => `${name} recibe una frase tuya y luego el chat desaparece.`,
+    wrong: "¿Algo no iba bien?",
+    block: "Bloquear",
+    blockHint: "Sin despedida. No volverá a verte.",
+    report: "Denunciar",
+    reportHint: "Bloquea a esta persona y nos envía una copia del chat.",
+    personTitle: "¿No quieres ver a esta persona?",
+    personBlockHint: "No volveréis a veros.",
+    personReportHint: "Bloquea a esta persona y nos envía una copia del perfil.",
+  },
+  report: {
+    title: "¿Qué ha pasado?",
+    text: "Recibimos una copia de su perfil y de vuestro chat, si lo hubo. No sabrá que la denuncia es tuya.",
+    reasons: {
+      threats: "Amenazas o insultos",
+      sexual: "Contenido sexual no deseado",
+      fake: "Se hace pasar por otra persona",
+      money: "Pide dinero o vende algo",
+      under18: "Parece menor de 18 años",
+      other: "Otra cosa",
+    },
+    note: "¿Quieres añadir algo?",
+    send: "Denunciar y bloquear",
+    doneTitle: "Gracias por avisarnos",
+    doneText: "Una persona leerá tu denuncia. No volveréis a veros.",
+    done: "Listo",
+  },
+  blocked: {
+    title: "Personas bloqueadas",
+    nobody: "Nadie",
+    count: (n) => `${n} ${oneOrMore(n, "persona", "personas")}`,
+    unblock: "Desbloquear",
+    unblockWho: (who) => `Desbloquear: ${who}`,
+    footer: "No te ven, y tú no las ves.",
+  },
   chat: {
     back: "Volver a los chats",
     connecting: "Conectando",
@@ -411,6 +470,7 @@ export const es: Texts = {
     message: "Mensaje",
     send: "Enviar",
     paused: "Este chat está en pausa. Ahora no puedes escribir.",
+    waits: (name) => `Podrás volver a escribir cuando ${name} responda.`,
   },
   chatPhoto: {
     take: "Hacer una foto",
@@ -507,6 +567,7 @@ export const es: Texts = {
     howTitle: "¿Qué tal fue?",
     onlyWe: (name) => `Solo lo vemos en Tact. También le preguntamos a ${name}.`,
     itDidNot: "No quedamos",
+    feltWrong: "¿Algo no fue bien? Bloquea o denuncia",
     whyTitle: "¿Por qué no quedasteis?",
     outcomes: {
       liked: "Quedamos y me gustó",
@@ -533,6 +594,42 @@ export const es: Texts = {
     date: "Proponer una cita",
     yourDate: "Vuestra cita",
     cancel: "Cancelar",
+  },
+  clips: {
+    record: { voice: "Grabar un mensaje de voz", circle: "Grabar un vídeo redondo" },
+    changeTo: { voice: "Cambiar a mensajes de voz", circle: "Cambiar a vídeos redondos" },
+    hold: {
+      voice: "Mantén pulsado para grabar tu voz",
+      circle: "Mantén pulsado para grabar un vídeo redondo",
+    },
+    slide: "Cancelar",
+    cancel: "Borrar la grabación",
+    tooShort: {
+      voice: "Mantén el botón pulsado mientras hablas",
+      circle: "Mantén el botón pulsado mientras grabas",
+    },
+    notAllowed: {
+      voice: "Permite el micrófono en los ajustes del teléfono",
+      circle: "Permite la cámara y el micrófono en los ajustes del teléfono",
+    },
+    broken: {
+      voice: "El micrófono no funciona ahora. Inténtalo otra vez.",
+      circle: "La cámara no funciona ahora. Inténtalo otra vez.",
+    },
+    yours: { voice: "Tu mensaje de voz", circle: "Tu vídeo redondo" },
+    theirs: { voice: "Un mensaje de voz", circle: "Un vídeo redondo" },
+    all: "Leer todo",
+    less: "Ver menos",
+    checking: "Estamos revisando este vídeo",
+    problems: {
+      unreadable: "Esta grabación no ha salido bien. Haz otra.",
+      tooSmall: "Esta grabación no ha salido bien. Haz otra.",
+      tooManyToday: "Es mucho para un día. Inténtalo mañana.",
+      refused: "Parece que muestra sexo o desnudez. No mostramos ninguna de las dos cosas.",
+      notNow: "Ahora no se puede enviar.",
+      gone: "Este chat ha terminado.",
+      unreachable: "No enviada.",
+    },
   },
   settings: {
     title: "Ajustes",
@@ -567,7 +664,7 @@ export const es: Texts = {
     failures: {
       notSeen: {
         title: "No te vemos bien",
-        hint: "Quizá está muy oscuro. Ponte de cara a una ventana o una lámpara, con toda la cara en el círculo.",
+        hint: "Quizá está muy oscuro. Enciende «Luz» o ponte de cara a una ventana, con toda la cara en el círculo.",
       },
       notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
       noMove: {
@@ -626,6 +723,7 @@ export const es: Texts = {
     short: "Tu perfil y tus chats se borran para siempre.",
     question: "¿Eliminar tu cuenta?",
     text: "Tu perfil y tus chats se borran para siempre, también para las personas con las que chateas. No podrás abrir otra cuenta con el mismo acceso durante 30 días.",
+    diamonds: "También se pierden los diamantes que te queden.",
     apple:
       "Para quitar Tact también de tu cuenta de Apple, busca «Iniciar sesión con Apple» en los ajustes de Apple.",
     keep: "Conservar mi cuenta",
