@@ -8,6 +8,8 @@ import { Me, Provider } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { ChatSummary, Person } from "./chat.ts"
 import { UserId } from "./ids.ts"
+import { PhotoId, PhotoState } from "./photo.ts"
+import { MyProfile } from "./profile.ts"
 import { TactRpcs } from "./rpcs.ts"
 
 class TestTextRpcs extends RpcGroup.make(
@@ -35,7 +37,17 @@ class TestFaceCheckRpcs extends RpcGroup.make(
   Rpc.make("AskMeForFaceCheck", { success: Me }),
 ).middleware(AccountAuthentication) {}
 
-export class TestRpcs extends TestTextRpcs.merge(TestChatRpcs).merge(TestFaceCheckRpcs) {}
+class TestPhotoRpcs extends RpcGroup.make(
+  /** Decides about an own photo. In the real app the check or a moderator does this. */
+  Rpc.make("DecideMyPhoto", {
+    payload: { id: PhotoId, state: PhotoState },
+    success: MyProfile,
+  }),
+).middleware(Authentication) {}
+
+export class TestRpcs extends TestTextRpcs.merge(TestChatRpcs)
+  .merge(TestFaceCheckRpcs)
+  .merge(TestPhotoRpcs) {}
 
 /** Everything the development server answers: the real calls and the test ones. */
 export class DevRpcs extends TactRpcs.merge(TestRpcs) {}

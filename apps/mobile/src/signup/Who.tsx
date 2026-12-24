@@ -98,7 +98,7 @@ export function Who({
   )
 }
 
-function Choices({
+export function Choices({
   title,
   options,
   chosen,

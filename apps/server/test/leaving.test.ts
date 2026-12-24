@@ -130,16 +130,23 @@ describe("the consent", () => {
 
   it.effect("deletes the answers after 30 days, and only those", () =>
     Effect.gen(function* () {
-      const { accounts, signInWith, phoneProof, finish, answers, rows } = yield* start
+      const { accounts, profiles, signInWith, phoneProof, finish, answers, rows } = yield* start
       const { me } = yield* signInWith(yield* phoneProof(phoneOf(1)))
-      yield* accounts.withdrawConsent(yield* finish(me))
+      const done = yield* finish(me)
+      yield* profiles.save(me.id, { tastes: ["kisses"], line: "Tea?" })
+      yield* accounts.withdrawConsent(done)
       yield* TestClock.adjust(Duration.subtract(Duration.days(30), Duration.minutes(1)))
       yield* accounts.cleanUp
       assert.deepStrictEqual(yield* answers, ["woman", '["man"]'])
       yield* TestClock.adjust("1 minute")
       yield* accounts.cleanUp
       assert.deepStrictEqual(yield* answers, [null, null])
-      assert.deepInclude((yield* rows("profiles"))[0], { name: "Ania", birth_date: "1995-04-23" })
+      assert.deepInclude((yield* rows("profiles"))[0], {
+        name: "Ania",
+        birth_date: "1995-04-23",
+        tastes: "[]",
+        line: "Tea?",
+      })
     }).pipe(Effect.scoped),
   )
 

@@ -6,12 +6,15 @@ import { colors } from "./theme.ts"
 
 /** One line of a list in the settings. With `onPress` all of it can be pressed. */
 export function Row({
+  drawing,
   title,
   value,
   valueColor = colors.quiet,
   end,
   onPress,
 }: {
+  /** Stands in front, on the page where someone edits their profile. */
+  drawing?: ReactNode
   title: string
   value?: string
   valueColor?: string
@@ -20,20 +23,25 @@ export function Row({
   onPress?: () => void
 }) {
   const style = {
-    minHeight: 64,
+    minHeight: drawing === undefined ? 64 : 88,
     paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: drawing === undefined ? 12 : 18,
     borderBottomWidth: 1,
     borderColor: colors.hairline,
   } as const
   const content = (
     <>
+      {drawing}
       <View style={{ flex: 1, gap: 2 }}>
         <Text look="label">{title}</Text>
         {value !== undefined && (
-          <Text look="small" color={valueColor}>
+          <Text
+            look="small"
+            color={valueColor}
+            numberOfLines={drawing === undefined ? undefined : 1}
+          >
             {value}
           </Text>
         )}

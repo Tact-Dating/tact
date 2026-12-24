@@ -9,6 +9,9 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { profilesLayer } from "./profiles/layer.ts"
+import { PhotoCheck } from "./profiles/PhotoCheck.ts"
+import { tactPhotos } from "./profiles/TactPhotos.ts"
 import { releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
@@ -18,8 +21,9 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { secret, google, apple, testNumbers, smsapiToken, smsapiSender } = yield* releaseConfig
-    const { chatsOf, database, fetch } = yield* makeFetch({
+    const { secret, google, apple, testNumbers, photoCheckStandIn, smsapiToken, smsapiSender } =
+      yield* releaseConfig
+    const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
     })
 
@@ -40,8 +44,15 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(accountsLayer, chatsOf)),
-      Layer.provide([ChatDirectory.layer, settings, texts]),
+      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(accountsLayer),
+      Layer.provide([
+        ChatDirectory.layer,
+        photoFiles,
+        photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none,
+        settings,
+        texts,
+      ]),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -50,7 +61,7 @@ export default Cloudflare.Worker(
     const rpc = Effect.flatten(RpcServer.toHttpEffect(TactRpcs))
     return { fetch: fetch(rpc).pipe(Effect.provide(services)) }
   }).pipe(
-    Effect.provide(tactChat(CHAT_LIFETIME)),
+    Effect.provide([tactChat(CHAT_LIFETIME), tactPhotos]),
     Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
   ),
 )

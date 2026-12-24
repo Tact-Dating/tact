@@ -1,4 +1,4 @@
-import { ageOn, isRealDate, nameProblem, readPhoneNumber } from "@tact/api"
+import { ageOn, isRealDate, lineProblem, nameProblem, readPhoneNumber, signOf } from "@tact/api"
 import { expect, it } from "vitest"
 
 it("reads Polish numbers however they are typed", () => {
@@ -34,4 +34,28 @@ it("keeps contacts and pretend staff out of names, but not ordinary ones", () =>
   expect(nameProblem("A")).toBe("length")
   expect(nameProblem("A".repeat(21))).toBe("length")
   expect(nameProblem(" Ania")).toBe("length")
+})
+
+it("keeps contacts out of the line on a profile, but not ordinary sentences", () => {
+  const fine = [
+    "",
+    "Looking for someone to get lost with.",
+    "Back at 7:30, awake until 2.",
+    "Tea or coffee?\nBoth.",
+    "Mam 180 cm i 2 koty",
+  ]
+  for (const line of fine) expect(lineProblem(line), line).toBeNull()
+  for (const line of ["write me: ig: ania", "@ania.k", "call 512 345 678", "see ania.pl"]) {
+    expect(lineProblem(line), line).toBe("contact")
+  }
+  expect(lineProblem("a".repeat(121))).toBe("length")
+  expect(lineProblem("a\nb\nc\nd\ne\nf")).toBe("length")
+})
+
+it("knows the sign of a birthday, also around New Year", () => {
+  expect(signOf("1995-03-20")).toBe("pisces")
+  expect(signOf("1995-03-21")).toBe("aries")
+  expect(signOf("1995-12-31")).toBe("capricorn")
+  expect(signOf("1996-01-01")).toBe("capricorn")
+  expect(signOf("1996-01-20")).toBe("aquarius")
 })

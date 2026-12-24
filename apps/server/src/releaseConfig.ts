@@ -18,6 +18,8 @@ export const releaseConfig = Config.all({
   apple: clientIds("TACT_APPLE_CLIENT_IDS"),
   /** Their codes are easy to guess, so this must stay off where real people are. */
   testNumbers: Config.Boolean("TACT_TEST_NUMBERS").pipe(Config.withDefault(false)),
+  /** It looks at nothing, so this must stay off where real people are. */
+  photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

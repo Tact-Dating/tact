@@ -18,6 +18,8 @@ import { ChatSummary } from "./chat.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
+import { PhotoId } from "./photo.ts"
+import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -68,9 +70,21 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
 ).middleware(AccountAuthentication) {}
 
+/** Calls about the own profile. Photos are added in another way, see photo.ts. */
+class ProfileRpcs extends RpcGroup.make(
+  Rpc.make("GetMyProfile", { success: MyProfile }),
+  Rpc.make("SaveProfile", { payload: { change: ProfileChange }, success: MyProfile }),
+  Rpc.make("RemovePhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  Rpc.make("MakeMainPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** Asks for a person to look at a photo that was refused. */
+  Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** After the last step. From then on others can see them. */
+  Rpc.make("FinishProfile", { success: Me, error: ProfileUnfinished }),
+).middleware(Authentication) {}
+
 class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
 ).middleware(Authentication) {}
 
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
-export class TactRpcs extends SignInRpcs.merge(AccountRpcs).merge(ChatRpcs) {}
+export class TactRpcs extends SignInRpcs.merge(AccountRpcs).merge(ProfileRpcs).merge(ChatRpcs) {}

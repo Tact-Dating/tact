@@ -1,4 +1,4 @@
-import { Duration, Schema } from "effect"
+import { Duration, Effect, Schema } from "effect"
 import { FaceCheck } from "./faceCheck.ts"
 import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
@@ -77,12 +77,14 @@ export const MatchingConsent = Schema.Struct({
 })
 export type MatchingConsent = typeof MatchingConsent.Type
 
+export const WantsToMeet = Schema.Array(Sex).check(
+  Schema.isMinLength(1),
+  Schema.makeFilter((all: ReadonlyArray<Sex>) => new Set(all).size === all.length || "Repeated"),
+)
+
 export const Matching = Schema.Struct({
   sex: Sex,
-  wantsToMeet: Schema.Array(Sex).check(
-    Schema.isMinLength(1),
-    Schema.makeFilter((all: ReadonlyArray<Sex>) => new Set(all).size === all.length || "Repeated"),
-  ),
+  wantsToMeet: WantsToMeet,
   consent: MatchingConsent,
 })
 export type Matching = typeof Matching.Type
@@ -110,6 +112,11 @@ export const Me = Schema.Struct({
   /** Null before the first answer. */
   consent: Schema.NullOr(ConsentTimes),
   faceCheck: FaceCheck,
+  /**
+   * Whether they went through all steps of their profile. Nobody sees them before.
+   * A phone that signed in before there were profiles has nothing about it.
+   */
+  hasProfile: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 })
 export type Me = typeof Me.Type
 

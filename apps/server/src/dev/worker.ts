@@ -12,6 +12,11 @@ import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { profilesLayer } from "../profiles/layer.ts"
+import { PhotoCheck } from "../profiles/PhotoCheck.ts"
+import { Photos } from "../profiles/Photos.ts"
+import { Profiles } from "../profiles/Profiles.ts"
+import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
@@ -50,12 +55,16 @@ export default Cloudflare.Worker(
   },
   Effect.gen(function* () {
     // Expo and browsers each have their own address to return to.
-    const { chats, chatsOf, database, fetch } = yield* makeFetch({ isReturnUrl: () => true })
+    const { chats, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
+      isReturnUrl: () => true,
+    })
 
     const testHandlers = TestRpcs.toLayer(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const accounts = yield* Accounts
+        const photos = yield* Photos
+        const profiles = yield* Profiles
         const othersThan = (me: Person) =>
           sql`SELECT user_id AS id, name FROM profiles JOIN face_checks USING (user_id)
               WHERE passed_at IS NOT NULL AND asked_again_at IS NULL
@@ -79,6 +88,10 @@ export default Cloudflare.Worker(
             }),
           AskMeForFaceCheck: () =>
             Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),
+          DecideMyPhoto: ({ id, state }) =>
+            Effect.flatMap(CurrentUser, (me) =>
+              Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),
+            ),
         }
       }),
     )
@@ -89,8 +102,9 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(accountsLayer, chatsOf)),
-      Layer.provide([ChatDirectory.layer, testSettings, testTexts]),
+      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(accountsLayer),
+      Layer.provide([ChatDirectory.layer, photoFiles, PhotoCheck.standIn, testSettings, testTexts]),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -112,6 +126,7 @@ export default Cloudflare.Worker(
         ),
       ),
     ),
+    Effect.provide(tactPhotos),
     Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
   ),
 )

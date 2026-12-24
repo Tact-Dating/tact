@@ -6,8 +6,10 @@ import {
   CurrentAccount,
   CurrentUser,
   hasWithdrawn,
+  type PhotoId,
   PROVIDER_RETURN_PATH,
   TactRpcs,
+  type UserId,
 } from "@tact/api"
 import { Effect, Layer, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -21,6 +23,11 @@ import { ChatsOf } from "./chat/ChatsOf.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { PhotoFiles } from "./profiles/PhotoFiles.ts"
+import { Photos } from "./profiles/Photos.ts"
+import { Profiles } from "./profiles/Profiles.ts"
+import { photoRoute } from "./profiles/photoRoutes.ts"
+import { TactPhotos } from "./profiles/TactPhotos.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
 
@@ -39,6 +46,15 @@ export const TactHandlers = TactRpcs.toLayer(
     const codes = yield* PhoneCodes
     const directory = yield* ChatDirectory
     const chatsOf = yield* ChatsOf
+    const profiles = yield* Profiles
+    const photos = yield* Photos
+
+    /** Changes one of the caller's photos and answers with the whole profile. */
+    const withPhoto =
+      (change: (owner: UserId, id: PhotoId) => Effect.Effect<void>) =>
+      ({ id }: { readonly id: PhotoId }) =>
+        Effect.flatMap(CurrentUser, (me) => Effect.andThen(change(me.id, id), profiles.mine(me.id)))
+
     return {
       SendCode: ({ phone, language }, { headers }) =>
         codes.send(phone, language, addressOf(headers)),
@@ -68,7 +84,9 @@ export const TactHandlers = TactRpcs.toLayer(
         ),
       DeleteAccount: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.andThen(accounts.deleteAccount(me.id), chatsOf.leave(me.id)),
+          accounts
+            .deleteAccount(me.id)
+            .pipe(Effect.andThen(photos.deleteFiles(me.id)), Effect.andThen(chatsOf.leave(me.id))),
         ),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
@@ -79,6 +97,17 @@ export const TactHandlers = TactRpcs.toLayer(
       ConfirmItsMe: ({ proof }) => Effect.flatMap(caller, (me) => logins.confirm(me, proof)),
       ConnectLogin: ({ proof }) => Effect.flatMap(caller, (me) => logins.connect(me, proof)),
       DisconnectLogin: ({ kind }) => Effect.flatMap(caller, (me) => logins.disconnect(me, kind)),
+
+      GetMyProfile: () => Effect.flatMap(CurrentUser, (me) => profiles.mine(me.id)),
+      SaveProfile: ({ change }) =>
+        Effect.flatMap(CurrentUser, (me) => profiles.save(me.id, change)),
+      RemovePhoto: withPhoto(photos.remove),
+      MakeMainPhoto: withPhoto(photos.makeMain),
+      AskAboutPhoto: withPhoto(photos.askPerson),
+      FinishProfile: () =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(profiles.finish(me.id), accounts.look(me.id)),
+        ),
 
       ListChats: () => Effect.flatMap(CurrentUser, (me) => directory.listFor(me.id)),
     }
@@ -116,6 +145,7 @@ export const makeFetch = (options: {
   Effect.gen(function* () {
     const chats = yield* TactChat
     const people = yield* TactPerson
+    const pictures = (yield* TactPhotos).jurisdiction(REGION)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
 
@@ -123,12 +153,15 @@ export const makeFetch = (options: {
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
         // Effect's RPC client calls "/rpc/".
-        const pathname = new URL(request.url, "http://tact").pathname.replace(/\/$/, "")
+        const url = new URL(request.url, "http://tact")
+        const pathname = url.pathname.replace(/\/$/, "")
         if (pathname === "/health") return HttpServerResponse.text("ok")
         if (pathname === "/rpc" && request.method === "POST") return yield* rpc
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }
+        const photo = photoRoute(request.method, url)
+        if (photo !== undefined) return yield* photo
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
         return HttpServerResponse.empty({ status: 404 })
@@ -146,18 +179,20 @@ export const makeFetch = (options: {
       lookAgain: (id) => here.getByName(id).lookAgain(),
       forget: (id) => people.jurisdiction(REGION).getByName(id).forget(),
     })
-    return { chats: here, chatsOf, database, fetch }
+    const photoFiles = PhotoFiles.layer((owner) => pictures.getByName(owner))
+    return { chats: here, chatsOf, database, fetch, photoFiles }
   })
 
 /** Every hour. Not on the full hour, when everyone's jobs run. */
 export const CLEAN_UP_AT = "17 * * * *"
 
 /** Deletes on time what the privacy policy says we delete later. */
-export const cleanUpEveryHour = <E, R>(services: Layer.Layer<Accounts | ChatsOf, E, R>) =>
+export const cleanUpEveryHour = <E, R>(services: Layer.Layer<Accounts | ChatsOf | Photos, E, R>) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
     Effect.gen(function* () {
       yield* (yield* Accounts).cleanUp
       yield* (yield* ChatsOf).endLeftBehind
+      yield* (yield* Photos).deleteFiles("everyone")
     }).pipe(
       Effect.provide(services),
       // Alchemy drops failures without a word. The next hour tries again.

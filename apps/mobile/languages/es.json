@@ -1,5 +1,6 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Tact mira tu cara un momento para comprobar que eres una persona real. Las imágenes nunca salen de tu teléfono."
+    "NSCameraUsageDescription": "Tact mira tu cara un momento para comprobar que eres una persona real. Las imágenes nunca salen de tu teléfono.",
+    "NSPhotoLibraryUsageDescription": "Tact muestra en tu perfil solo las fotos que tú elijas."
   }
 }

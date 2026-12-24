@@ -3,7 +3,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { type AccountError, type LoginProof, PhoneNumber, type Provider } from "@tact/api"
+import {
+  type AccountError,
+  type LoginProof,
+  PhoneNumber,
+  type PhotoId,
+  type Provider,
+} from "@tact/api"
 import type { TestIdToken } from "@tact/api/dev"
 import { Clock, Context, Effect, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
@@ -15,6 +21,11 @@ import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { profilesLayer } from "../src/profiles/layer.ts"
+import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
+import { PhotoFiles } from "../src/profiles/PhotoFiles.ts"
+import { Photos } from "../src/profiles/Photos.ts"
+import { Profiles } from "../src/profiles/Profiles.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -46,7 +57,7 @@ export const providerProof = (provider: Provider, email: string, over: { nonce?:
     return { _tag: "Provider", provider, nonce, idToken: `${encode({})}.${encode(claims)}.x` }
   })
 
-/** The account part of the server, with a real database and texts that go nowhere. */
+/** The accounts and profiles of the server, with a real database and texts that go nowhere. */
 export const startAccounts = (
   settings: Omit<SignInSettings["Service"], "secret"> = {
     clientIds: { google: ["test"], apple: ["test"] },
@@ -69,8 +80,27 @@ export const startAccounts = (
 
     const texts = yield* Ref.make<ReadonlyArray<{ to: PhoneNumber; text: string }>>([])
     const textsDown = yield* Ref.make(false)
+    const pictures = new Map<PhotoId, Uint8Array>()
+    const picturesDown = yield* Ref.make(false)
+    const verdict = yield* Ref.make<"checking" | "shown" | "blurred" | "refused">("shown")
+    const unlessDown = <A>(work: () => A) =>
+      Effect.flatMap(Ref.get(picturesDown), (down) =>
+        down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
+      )
     const services = yield* Layer.build(
-      accountsLayer.pipe(
+      profilesLayer.pipe(
+        Layer.provide([
+          Layer.succeed(PhotoCheck, { look: () => Ref.get(verdict) }),
+          Layer.succeed(PhotoFiles, {
+            put: (_, id, jpeg) => unlessDown(() => void pictures.set(id, jpeg)),
+            get: (_, id) => unlessDown(() => pictures.get(id) ?? null),
+            remove: (_, ids) =>
+              unlessDown(() => {
+                for (const id of ids) pictures.delete(id)
+              }),
+          }),
+        ]),
+        Layer.provideMerge(accountsLayer),
         Layer.provide([
           Layer.succeed(AuthDatabase, database),
           Layer.succeed(SignInSettings, {
@@ -116,6 +146,11 @@ export const startAccounts = (
       lastCode,
       logins,
       phoneProof,
+      photos: Context.get(services, Photos),
+      profiles: Context.get(services, Profiles),
+      pictures,
+      picturesDown,
+      verdict,
       signInWith,
       sql,
       texts,

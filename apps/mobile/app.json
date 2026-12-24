@@ -60,6 +60,13 @@
           "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"]
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tact shows only the photos you pick on your profile.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/appleSignIn.js"
     ],
     "experiments": {

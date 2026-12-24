@@ -6,6 +6,7 @@ import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheck } from "../face/FaceCheck.tsx"
+import { ProfileSetup } from "../profile/ProfileSetup.tsx"
 import { sessionAtom } from "../session.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
@@ -25,7 +26,7 @@ import { Young } from "./Young.tsx"
 
 const PARTS = ["before", "after", "young"] as const
 const BEFORE = ["welcome", "born", "signIn", "number", "code"] as const
-const AFTER = ["birthDate", "face", "name", "who"] as const
+const AFTER = ["birthDate", "face", "name", "who", "profile"] as const
 
 type Step =
   | { readonly at: "welcome" | "born" | "signIn" | "number" }
@@ -216,9 +217,18 @@ function Steps({
   // It belongs after the date of birth. Later the settings offer it.
   const checksFace = me.next === "name" && me.faceCheck.state !== "passed" && !postponed
   const onName = me.next === "name" || renaming
-  useBack(me.next === "birthDate" ? leave : onName ? undefined : () => setRenaming(true))
+  const at =
+    me.next === "birthDate"
+      ? "birthDate"
+      : checksFace
+        ? "face"
+        : onName
+          ? "name"
+          : me.next === "matching"
+            ? "who"
+            : "profile"
+  useBack(at === "birthDate" ? leave : at === "who" ? () => setRenaming(true) : undefined)
 
-  const at = me.next === "birthDate" ? "birthDate" : checksFace ? "face" : onName ? "name" : "who"
   const screen = () => {
     if (at === "birthDate") {
       return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
@@ -243,6 +253,7 @@ function Steps({
         />
       )
     }
+    if (at === "profile") return <ProfileSetup onDone={update} />
     return (
       <Who
         onBack={() => setRenaming(true)}

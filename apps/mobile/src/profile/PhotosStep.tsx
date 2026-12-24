@@ -1,0 +1,289 @@
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { MAX_PHOTOS, type Photo, PhotoId } from "@tact/api"
+import * as Crypto from "expo-crypto"
+import { type ComponentType, type ReactNode, useState } from "react"
+import { ActivityIndicator, Image, Pressable, View } from "react-native"
+import { problemOf } from "../account/problems.ts"
+import { PROFILE_KEY, profileAtom, TactApi } from "../api.ts"
+import { SERVER_URL } from "../server.ts"
+import { tokenAtom } from "../session.ts"
+import { useTexts } from "../texts/useTexts.ts"
+import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { Plus } from "../ui/icons.tsx"
+import { BottomSheet } from "../ui/Sheet.tsx"
+import { Problem, Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
+import { useAsk } from "../useAsk.ts"
+import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { StepScreen } from "./StepScreen.tsx"
+import type { StepProps } from "./steps.ts"
+
+const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
+    ? require("../dev/DecidePhoto.tsx").DecidePhoto
+    : null
+
+/** Others can't see it, so it doesn't count as one. */
+const isRefused = ({ state }: Photo) => state === "refused" || state === "asked"
+
+/** On its way to the server, shown from the phone meanwhile. */
+type Pending = { readonly id: PhotoId; readonly uri: string }
+
+const CHANGES = { mode: "promiseExit" } as const
+
+/** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
+export function PhotosStep({
+  profile: { photos },
+  progress,
+  onBack,
+  onDone,
+  below,
+}: StepProps & { below?: ReactNode }) {
+  const texts = useTexts()
+  const token = useAtomValue(tokenAtom)
+  const refresh = useAtomRefresh(profileAtom)
+  const [sending, setSending] = useState<ReadonlyArray<Pending>>([])
+  const [opened, setOpened] = useState<PhotoId | null>(null)
+  const adding = useAsk()
+  const going = useAsk()
+  const change = usePhotoChanges()
+
+  // Until the profile is loaded again, a photo is in both lists.
+  const pending = sending.filter(({ id }) => !photos.some((photo) => photo.id === id))
+  const refused = photos.findIndex(({ state }) => state === "refused")
+
+  const add = () =>
+    adding.ask(async () => {
+      const assets = await pickPhotos(MAX_PHOTOS - photos.length)
+      const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
+      setSending(chosen.map(({ asset, id }) => ({ id, uri: asset.uri })))
+      let problem: string | null = null
+      for (const { asset, id } of chosen) {
+        const jpeg = await shrink(asset).catch(() => null)
+        const refusal =
+          jpeg === null
+            ? "unreadable"
+            : await uploadPhoto(id, jpeg, token).catch(() => "unreachable" as const)
+        if (refusal === null) continue
+        problem =
+          refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
+        setSending((all) => all.filter((each) => each.id !== id))
+      }
+      refresh()
+      return problem
+    })
+
+  const cellAt = (at: number) => {
+    const photo = photos[at]
+    if (photo) {
+      return <PhotoCell photo={photo} at={at} onPress={() => setOpened(photo.id)} />
+    }
+    const sent = pending[at - photos.length]
+    if (sent) return <PendingCell uri={sent.uri} />
+    return <EmptyCell disabled={adding.waiting} onPress={add} />
+  }
+  const shown = photos.find(({ id }) => id === opened)
+
+  return (
+    <StepScreen
+      title={texts.photos.title}
+      progress={progress}
+      onBack={onBack}
+      disabled={
+        going.waiting || adding.waiting || (progress !== undefined && photos.every(isRefused))
+      }
+      action={progress ? undefined : texts.basics.done}
+      problem={going.problem ?? adding.problem}
+      onAction={() => going.ask(() => onDone({}))}
+      above={
+        <Text look="small" color={colors.quiet}>
+          {texts.photos.note}
+        </Text>
+      }
+      below={below}
+    >
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 28 }}>
+        <View style={{ flex: 224, aspectRatio: 224 / 302 }}>{cellAt(0)}</View>
+        <View style={{ flex: 108, gap: 10 }}>
+          <View style={{ flex: 1 }}>{cellAt(1)}</View>
+          <View style={{ flex: 1 }}>{cellAt(2)}</View>
+        </View>
+      </View>
+      {photos[refused] && (
+        <View
+          style={{
+            gap: 8,
+            marginTop: 18,
+            padding: 20,
+            borderRadius: 24,
+            backgroundColor: colors.notice,
+          }}
+        >
+          <Text look="step" style={{ fontSize: 24, lineHeight: 28 }}>
+            {texts.photos.refusedTitle(refused + 1)}
+          </Text>
+          <Text color={colors.soft} style={{ marginBottom: 10 }}>
+            {texts.photos.refusedText}
+          </Text>
+          <Problem text={change.problem} />
+          <SecondButton
+            label={texts.photos.askPerson}
+            disabled={change.waiting}
+            onPress={() => photos[refused] && change.askPerson(photos[refused].id)}
+          />
+          <MainButton
+            label={texts.photos.remove}
+            disabled={change.waiting}
+            onPress={() => photos[refused] && change.remove(photos[refused].id)}
+          />
+        </View>
+      )}
+      {shown && <PhotoSheet photo={shown} photos={photos} onClose={() => setOpened(null)} />}
+    </StepScreen>
+  )
+}
+
+const usePhotoChanges = () => {
+  const texts = useTexts()
+  const { waiting, problem, ask } = useAsk()
+  const remove = useAtomSet(TactApi.mutation("RemovePhoto"), CHANGES)
+  const makeMain = useAtomSet(TactApi.mutation("MakeMainPhoto"), CHANGES)
+  const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
+  const using =
+    (call: typeof remove | typeof makeMain | typeof askPerson) =>
+    (id: PhotoId, onDone?: () => void) =>
+      ask(async () => {
+        const exit = await call({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
+        if (exit._tag === "Success") onDone?.()
+        return problemOf(exit, texts)
+      })
+  return {
+    waiting,
+    problem,
+    remove: using(remove),
+    makeMain: using(makeMain),
+    askPerson: using(askPerson),
+  }
+}
+
+function PhotoSheet({
+  photo,
+  photos,
+  onClose,
+}: {
+  photo: Photo
+  photos: ReadonlyArray<Photo>
+  onClose: () => void
+}) {
+  const texts = useTexts()
+  const { waiting, problem, makeMain, remove } = usePhotoChanges()
+  const isMain = photo.id === photos[0]?.id
+  return (
+    <BottomSheet close={texts.photos.keep} onClose={onClose}>
+      <Problem text={problem} />
+      {!isMain && !isRefused(photo) && (
+        <MainButton
+          label={texts.photos.makeMain}
+          disabled={waiting}
+          onPress={() => makeMain(photo.id, onClose)}
+        />
+      )}
+      <SecondButton
+        label={texts.photos.remove}
+        disabled={waiting}
+        onPress={() => remove(photo.id, onClose)}
+      />
+      {DecidePhoto && <DecidePhoto id={photo.id} />}
+      <LinkButton label={texts.photos.keep} onPress={onClose} style={{ alignSelf: "center" }} />
+    </BottomSheet>
+  )
+}
+
+const cell = {
+  flex: 1,
+  borderRadius: 18,
+  overflow: "hidden",
+  backgroundColor: colors.field,
+} as const
+
+const picture = { position: "absolute", width: "100%", height: "100%" } as const
+
+function PhotoCell({ photo, at, onPress }: { photo: Photo; at: number; onPress: () => void }) {
+  const texts = useTexts()
+  const { state } = photo
+  const label = state !== "shown" ? texts.photos[state] : at === 0 ? texts.photos.main : null
+  const bad = state === "refused"
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[texts.photos.one(at + 1), label].filter(Boolean).join(", ")}
+      onPress={onPress}
+      style={cell}
+    >
+      <Image
+        source={{ uri: `${SERVER_URL}${photo.path}` }}
+        resizeMode="cover"
+        blurRadius={isRefused(photo) || state === "blurred" ? 14 : 0}
+        style={[picture, { opacity: state === "shown" ? 1 : 0.6 }]}
+      />
+      {label !== null && (
+        <View
+          style={{
+            position: "absolute",
+            left: 6,
+            bottom: 6,
+            // On the small photos it is as wide as the photo, so longer words fit.
+            ...(at > 0 && { right: 6, alignItems: "center" }),
+            paddingVertical: 4,
+            paddingHorizontal: at > 0 ? 4 : 11,
+            borderRadius: 14,
+            backgroundColor: bad ? colors.rose : colors.label,
+          }}
+        >
+          <Text
+            look="label"
+            color={bad ? colors.onWhite : colors.text}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{ fontSize: 12.5, lineHeight: 18 }}
+          >
+            {label}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  )
+}
+
+function PendingCell({ uri }: { uri: string }) {
+  return (
+    <View style={[cell, { justifyContent: "center" }]}>
+      <Image source={{ uri }} resizeMode="cover" style={[picture, { opacity: 0.4 }]} />
+      <ActivityIndicator color={colors.text} />
+    </View>
+  )
+}
+
+function EmptyCell({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+  const texts = useTexts()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={texts.photos.add}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        cell,
+        {
+          borderWidth: 1,
+          borderColor: colors.choiceLine,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed ? 0.6 : 1,
+        },
+      ]}
+    >
+      <Plus />
+    </Pressable>
+  )
+}

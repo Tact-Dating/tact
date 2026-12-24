@@ -9,7 +9,7 @@
     "android": "expo run:android --device",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|leave the circle' dist"
+    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|DecideMyPhoto|leave the circle' dist"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.2",
@@ -23,6 +23,8 @@
     "expo-crypto": "58.0.9",
     "expo-dev-client": "58.0.23",
     "expo-font": "58.0.12",
+    "expo-image-manipulator": "58.0.16",
+    "expo-image-picker": "58.0.10",
     "expo-linking": "58.0.18",
     "expo-localization": "58.0.5",
     "expo-router": "58.1.2",
