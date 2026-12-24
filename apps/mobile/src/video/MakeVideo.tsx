@@ -1,13 +1,15 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { PhotoId, type VideoTopic } from "@tact/api"
 import * as Crypto from "expo-crypto"
+import { StatusBar } from "expo-status-bar"
 import { useCallback, useState } from "react"
 import { Modal, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { profileAtom } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { colors } from "../ui/theme.ts"
+import { useBrightScreen } from "../ui/light.tsx"
+import { colors, litColors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { CutScreen } from "./CutScreen.tsx"
 import type { Cut } from "./cut.ts"
@@ -21,6 +23,7 @@ export function MakeVideo({ onClose }: { onClose: () => void }) {
   const token = useAtomValue(tokenAtom)
   const refresh = useAtomRefresh(profileAtom)
   const [topic, setTopic] = useState<VideoTopic>("lookingFor")
+  const [light, setLight] = useState(false)
   const [film, setFilm] = useState<string | null>(null)
   const { waiting, problem, ask, forget } = useAsk()
 
@@ -58,9 +61,16 @@ export function MakeVideo({ onClose }: { onClose: () => void }) {
   return (
     <Modal animationType="slide" onRequestClose={close}>
       <SafeAreaProvider>
-        <Room>
+        <Room lit={light && film === null}>
           {film === null ? (
-            <Film topic={topic} onTopic={setTopic} onFilmed={onFilmed} onClose={close} />
+            <Film
+              topic={topic}
+              onTopic={setTopic}
+              light={light}
+              onLight={setLight}
+              onFilmed={onFilmed}
+              onClose={close}
+            />
           ) : (
             <CutScreen
               // A new player for a new film.
@@ -79,10 +89,12 @@ export function MakeVideo({ onClose }: { onClose: () => void }) {
   )
 }
 
-function Room({ children }: { children: React.ReactNode }) {
+function Room({ lit, children }: { lit: boolean; children: React.ReactNode }) {
   const insets = useSafeAreaInsets()
+  useBrightScreen(lit)
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
+    <View style={{ flex: 1, backgroundColor: lit ? litColors.ground : colors.ground }}>
+      <StatusBar style={lit ? "dark" : "light"} />
       <View
         style={{
           flex: 1,

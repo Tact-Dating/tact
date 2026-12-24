@@ -58,6 +58,9 @@ export const colors = {
   label: "rgba(28,24,24,0.86)",
 } as const
 
+/** Only while the screen lights up a face for the camera. */
+export const litColors = { ground: "#FFFFFF", text: colors.onWhite } as const
+
 /** The colors people can choose for their own words. Used nowhere else. */
 export const lookColors: Record<Look, string> = {
   burgundy: "#6E1A2D",

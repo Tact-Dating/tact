@@ -22,6 +22,7 @@ const tastes = {
 
 export const ru: Texts = {
   common: {
+    light: "Свет",
     back: "Назад",
     continue: "Дальше",
     tryAgain: "Попробовать ещё раз",
@@ -34,6 +35,7 @@ export const ru: Texts = {
   },
   problems: {
     unreachable: "Сейчас нет связи с Tact. Попробуй чуть позже.",
+    notSaved: "Не удалось это сохранить, поэтому всё как было. Попробуй чуть позже.",
     unknown: "Что-то пошло не так. Попробуй ещё раз.",
     wrongCode: "Это не тот код. Проверь его и попробуй ещё раз.",
     codeExpired: "Этот код больше не действует. Отправь новый.",

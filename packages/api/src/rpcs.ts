@@ -20,7 +20,7 @@ import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
-import { PhotoId } from "./photo.ts"
+import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import { Square } from "./square.ts"
 
@@ -82,6 +82,11 @@ class ProfileRpcs extends RpcGroup.make(
   Rpc.make("SaveProfile", { payload: { change: ProfileChange }, success: MyProfile }),
   Rpc.make("RemovePhoto", { payload: { id: PhotoId }, success: MyProfile }),
   Rpc.make("MakeMainPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** The first one is the main one. Photos that are not in the list come after it. */
+  Rpc.make("OrderPhotos", {
+    payload: { ids: Schema.Array(PhotoId).check(Schema.isMaxLength(MAX_PHOTOS)) },
+    success: MyProfile,
+  }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
   /** After the last step. From then on others can see them. */

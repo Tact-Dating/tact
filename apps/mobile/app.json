@@ -20,6 +20,7 @@
       }
     },
     "android": {
+      "blockedPermissions": ["android.permission.WRITE_SETTINGS"],
       "package": "dating.tact.development",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",

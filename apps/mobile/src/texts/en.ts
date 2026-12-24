@@ -12,6 +12,8 @@ const Login = (kind: LoginKind) => (kind === "phone" ? "Your phone number" : pro
  */
 export const en = {
   common: {
+    /** Makes the screen white, to film in the dark. */
+    light: "Light",
     back: "Back",
     continue: "Continue",
     tryAgain: "Try again",
@@ -25,6 +27,7 @@ export const en = {
   },
   problems: {
     unreachable: "Can't reach Tact right now. Try again in a moment.",
+    notSaved: "That wasn't saved, so it's back as it was. Try again in a moment.",
     unknown: "Something went wrong. Try again.",
     wrongCode: "That's not the code we sent. Check it and try again.",
     codeExpired: "This code doesn't work anymore. Send a new one.",

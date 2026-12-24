@@ -3,9 +3,10 @@ import { isRunningInExpoGo } from "expo"
 import { type ComponentType, useCallback, useEffect, useState } from "react"
 import { Linking, Platform, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { Choice, LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { LightButton } from "../ui/light.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { colors, litColors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { clock } from "./cut.ts"
 import type { FilmSourceProps, FilmTrouble } from "./FilmCamera.tsx"
@@ -23,11 +24,16 @@ const Source: ComponentType<FilmSourceProps> | null =
 export function Film({
   topic,
   onTopic,
+  light,
+  onLight,
   onFilmed,
   onClose,
 }: {
   topic: VideoTopic
   onTopic: (topic: VideoTopic) => void
+  /** The screen is white and bright, for a dark room. */
+  light: boolean
+  onLight: (on: boolean) => void
   onFilmed: (uri: string) => void
   onClose: () => void
 }) {
@@ -37,6 +43,9 @@ export function Film({
   const [trouble, setTrouble] = useState<FilmTrouble | null>(null)
   const [tooShort, setTooShort] = useState(false)
   const filming = startedAt !== null
+  const ink = light ? litColors.text : colors.text
+  const LargeButton = light ? SecondButton : MainButton
+  const dark = light && { backgroundColor: litColors.text }
 
   useEffect(() => {
     if (startedAt === null) return
@@ -86,26 +95,32 @@ export function Film({
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 12 }}>
-        <Text look="step" accessibilityRole="header" style={{ flex: 1 }}>
+        <Text look="step" accessibilityRole="header" color={ink} style={{ flex: 1 }}>
           {texts.video.film}
         </Text>
-        <Text look="label" style={{ fontVariant: ["tabular-nums"] }}>
+        <Text look="label" color={ink} style={{ fontVariant: ["tabular-nums"] }}>
           {`${clock(seconds)} / ${clock(VIDEO_SECONDS.filmed)}`}
         </Text>
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
-        {VideoTopic.literals.map((each) => (
-          <Choice
-            key={each}
-            label={texts.video.topics[each]}
-            one
-            picked={each === topic}
-            onPress={() => onTopic(each)}
-          />
-        ))}
-      </View>
-      <VideoFrame>
+      {/* In the light, nothing dark that isn't needed. */}
+      {!(light && filming) && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+          {VideoTopic.literals.map((each) => (
+            <Choice
+              key={each}
+              label={texts.video.topics[each]}
+              one
+              picked={each === topic}
+              onPress={() => onTopic(each)}
+            />
+          ))}
+        </View>
+      )}
+      <VideoFrame lit={light}>
         {Source && <Source filming={filming} onFilmed={filmed} onTrouble={onTroubleNow} />}
+        <View style={{ position: "absolute", top: 12, right: 12 }}>
+          <LightButton on={light} onPress={() => onLight(!light)} />
+        </View>
         <View
           accessibilityLiveRegion="polite"
           style={{
@@ -126,21 +141,36 @@ export function Film({
       </VideoFrame>
       <View style={{ gap: 4, marginTop: 18 }}>
         {trouble === "notAllowed" ? (
-          <MainButton label={texts.face.openSettings} onPress={() => void Linking.openSettings()} />
+          <LargeButton
+            style={dark}
+            label={texts.face.openSettings}
+            onPress={() => void Linking.openSettings()}
+          />
         ) : filming ? (
-          <MainButton
+          <LargeButton
+            style={dark}
             label={texts.video.stop}
             icon={
               <View
-                style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: colors.burgundy }}
+                style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: 3,
+                  backgroundColor: light ? colors.rose : colors.burgundy,
+                }}
               />
             }
             onPress={stop}
           />
         ) : (
-          <MainButton label={texts.video.start} onPress={start} />
+          <LargeButton style={dark} label={texts.video.start} onPress={start} />
         )}
-        <LinkButton label={texts.video.cancel} onPress={onClose} style={{ alignSelf: "center" }} />
+        <LinkButton
+          color={ink}
+          label={texts.video.cancel}
+          onPress={onClose}
+          style={{ alignSelf: "center" }}
+        />
       </View>
     </>
   )

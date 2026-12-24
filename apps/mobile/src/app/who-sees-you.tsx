@@ -3,16 +3,15 @@ import { SeenBy } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import type { ReactNode } from "react"
 import { Image, Pressable, View } from "react-native"
-import { problemOf } from "../account/problems.ts"
-import { profileAtom, SEEN_BY_KEY, seenByAtom, TactApi } from "../api.ts"
+import { useAhead } from "../ahead.ts"
+import { profileAtom, SEEN_BY_KEY, seenByAhead, seenByAtom, TactApi } from "../api.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
-import { Problem, Text } from "../ui/Text.tsx"
+import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 
 export default function WhoSeesYou() {
   const texts = useTexts()
@@ -20,7 +19,7 @@ export default function WhoSeesYou() {
   const refresh = useAtomRefresh(seenByAtom)
   const profile = useAtomValue(profileAtom)
   const save = useAtomSet(TactApi.mutation("SetSeenBy"), { mode: "promiseExit" })
-  const { waiting, problem, ask } = useAsk()
+  const change = useAhead(seenByAhead)
   const main = AsyncResult.isSuccess(profile) ? profile.value.photos[0] : undefined
 
   const pictures: Record<SeenBy, ReactNode> = {
@@ -50,15 +49,13 @@ export default function WhoSeesYou() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: picked }}
                 aria-checked={picked}
-                disabled={waiting}
-                onPress={() =>
-                  ask(async () =>
-                    problemOf(
-                      await save({ payload: { seenBy }, reactivityKeys: [SEEN_BY_KEY] }),
-                      texts,
-                    ),
+                onPress={() => {
+                  if (picked) return
+                  change(
+                    () => seenBy,
+                    () => save({ payload: { seenBy }, reactivityKeys: [SEEN_BY_KEY] }),
                   )
-                }
+                }}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
@@ -96,7 +93,6 @@ export default function WhoSeesYou() {
               </Pressable>
             )
           })}
-          <Problem text={problem} />
         </View>
       ) : (
         AsyncResult.isFailure(result) && (

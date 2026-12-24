@@ -128,6 +128,14 @@ export const SoundOn = () => (
     width={1.6}
   />
 )
+export const Bulb = ({ color = colors.text }: { color?: string }) => (
+  <Line
+    d="M9 17.5 C9 15 6 13.5 6 9.5 a6 6 0 0 1 12 0 C18 13.5 15 15 15 17.5 Z M10 21 H14"
+    color={color}
+    size={22}
+    width={1.6}
+  />
+)
 export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.onWhite} width={2.6} />
 export const Play = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24">

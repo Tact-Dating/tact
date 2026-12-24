@@ -1,22 +1,23 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { MAX_PHOTOS, type Photo, PhotoId } from "@tact/api"
+import { MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ComponentType, type ReactNode, useState } from "react"
 import { ActivityIndicator, Image, Pressable, View } from "react-native"
-import { problemOf } from "../account/problems.ts"
-import { PROFILE_KEY, profileAtom, TactApi } from "../api.ts"
+import { allSaved, useAhead } from "../ahead.ts"
+import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { SERVER_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
 import { Plus } from "../ui/icons.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
-import { Problem, Text } from "../ui/Text.tsx"
+import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -62,6 +63,8 @@ export function PhotosStep({
       const assets = await pickPhotos(MAX_PHOTOS - photos.length)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
       setSending(chosen.map(({ asset, id }) => ({ id, uri: asset.uri })))
+      // A photo that was just removed has to make room first.
+      await allSaved()
       let problem: string | null = null
       for (const { asset, id } of chosen) {
         const jpeg = await shrink(asset).catch(() => null)
@@ -78,11 +81,11 @@ export function PhotosStep({
       return problem
     })
 
-  const cellAt = (at: number) => {
+  const cellAt = (at: number, over: number) => {
     const photo = photos[at]
-    if (photo) {
-      return <PhotoCell photo={photo} at={at} onPress={() => setOpened(photo.id)} />
-    }
+    return photo && <PhotoCell photo={photo} at={over} onPress={() => setOpened(photo.id)} />
+  }
+  const emptyAt = (at: number) => {
     const sent = pending[at - photos.length]
     if (sent) return <PendingCell uri={sent.uri} />
     return <EmptyCell disabled={adding.waiting} onPress={add} />
@@ -107,13 +110,12 @@ export function PhotosStep({
       }
       below={below}
     >
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 28 }}>
-        <View style={{ flex: 224, aspectRatio: 224 / 302 }}>{cellAt(0)}</View>
-        <View style={{ flex: 108, gap: 10 }}>
-          <View style={{ flex: 1 }}>{cellAt(1)}</View>
-          <View style={{ flex: 1 }}>{cellAt(2)}</View>
-        </View>
-      </View>
+      <PhotoGrid
+        ids={photos.map(({ id }) => id)}
+        photo={cellAt}
+        empty={emptyAt}
+        onOrder={change.order}
+      />
       <VideoRow
         video={video}
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
@@ -134,17 +136,11 @@ export function PhotosStep({
           <Text color={colors.soft} style={{ marginBottom: 10 }}>
             {texts.photos.refusedText}
           </Text>
-          <Problem text={change.problem} />
           <SecondButton
             label={texts.photos.askPerson}
-            disabled={change.waiting}
             onPress={() => change.askPerson(refused.id)}
           />
-          <MainButton
-            label={texts.photos.remove}
-            disabled={change.waiting}
-            onPress={() => change.remove(refused.id)}
-          />
+          <MainButton label={texts.photos.remove} onPress={() => change.remove(refused.id)} />
         </View>
       )}
       {video && askingVideo && (
@@ -164,25 +160,56 @@ export function PhotosStep({
 }
 
 const usePhotoChanges = () => {
-  const texts = useTexts()
-  const { waiting, problem, ask } = useAsk()
+  const change = useAhead(profileAhead)
   const remove = useAtomSet(TactApi.mutation("RemovePhoto"), CHANGES)
   const makeMain = useAtomSet(TactApi.mutation("MakeMainPhoto"), CHANGES)
   const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
-  const using =
-    (call: typeof remove | typeof makeMain | typeof askPerson) =>
-    (id: PhotoId, onDone?: () => void) =>
-      ask(async () => {
-        const exit = await call({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
-        if (exit._tag === "Success") onDone?.()
-        return problemOf(exit, texts)
-      })
+  const order = useAtomSet(TactApi.mutation("OrderPhotos"), CHANGES)
+  const what = (id: PhotoId) => ({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
   return {
-    waiting,
-    problem,
-    remove: using(remove),
-    makeMain: using(makeMain),
-    askPerson: using(askPerson),
+    remove: (id: PhotoId) =>
+      change(
+        ({ photos, video, ...rest }) => ({
+          ...rest,
+          photos: photos.filter((photo) => photo.id !== id),
+          video: video?.id === id ? null : video,
+        }),
+        () => remove(what(id)),
+      ),
+    makeMain: (id: PhotoId) =>
+      change(
+        (profile) => ({
+          ...profile,
+          photos: [
+            ...profile.photos.filter((photo) => photo.id === id),
+            ...profile.photos.filter((photo) => photo.id !== id),
+          ],
+        }),
+        () => makeMain(what(id)),
+      ),
+    order: (ids: ReadonlyArray<PhotoId>) =>
+      change(
+        (profile) => ({
+          ...profile,
+          photos: [
+            ...ids.flatMap((id) => profile.photos.filter((photo) => photo.id === id)),
+            ...profile.photos.filter((photo) => !ids.includes(photo.id)),
+          ],
+        }),
+        () => order({ payload: { ids }, reactivityKeys: [PROFILE_KEY] }),
+      ),
+    askPerson: (id: PhotoId) => {
+      const asked = <P extends Photo | Video>(each: P): P =>
+        each.id === id ? { ...each, state: "asked" } : each
+      change(
+        ({ photos, video, ...rest }) => ({
+          ...rest,
+          photos: photos.map(asked),
+          video: video && asked(video),
+        }),
+        () => askPerson(what(id)),
+      )
+    },
   }
 }
 
@@ -196,22 +223,25 @@ function PhotoSheet({
   onClose: () => void
 }) {
   const texts = useTexts()
-  const { waiting, problem, makeMain, remove } = usePhotoChanges()
+  const { makeMain, remove } = usePhotoChanges()
   const isMain = photo.id === photos[0]?.id
   return (
     <BottomSheet close={texts.photos.keep} onClose={onClose}>
-      <Problem text={problem} />
       {!isMain && !isRefused(photo) && (
         <MainButton
           label={texts.photos.makeMain}
-          disabled={waiting}
-          onPress={() => makeMain(photo.id, onClose)}
+          onPress={() => {
+            makeMain(photo.id)
+            onClose()
+          }}
         />
       )}
       <SecondButton
         label={texts.photos.remove}
-        disabled={waiting}
-        onPress={() => remove(photo.id, onClose)}
+        onPress={() => {
+          remove(photo.id)
+          onClose()
+        }}
       />
       {DecidePhoto && <DecidePhoto id={photo.id} />}
       <LinkButton label={texts.photos.keep} onPress={onClose} style={{ alignSelf: "center" }} />
@@ -229,15 +259,16 @@ function VideoSheet({
   onClose: () => void
 }) {
   const texts = useTexts()
-  const { waiting, problem, remove } = usePhotoChanges()
+  const { remove } = usePhotoChanges()
   return (
     <BottomSheet close={texts.video.keep} onClose={onClose}>
-      <Problem text={problem} />
-      <MainButton label={texts.video.again} disabled={waiting} onPress={onAgain} />
+      <MainButton label={texts.video.again} onPress={onAgain} />
       <SecondButton
         label={texts.photos.remove}
-        disabled={waiting}
-        onPress={() => remove(id, onClose)}
+        onPress={() => {
+          remove(id)
+          onClose()
+        }}
       />
       {DecidePhoto && <DecidePhoto id={id} />}
       <LinkButton label={texts.video.keep} onPress={onClose} style={{ alignSelf: "center" }} />

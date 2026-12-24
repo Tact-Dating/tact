@@ -3,6 +3,7 @@ import { Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { type Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
+import { makeAhead } from "./ahead.ts"
 import { SERVER_URL } from "./server.ts"
 import { tokenAtom } from "./session.ts"
 
@@ -31,14 +32,18 @@ export const feedAtom = TactApi.query("GetFeed", undefined, { reactivityKeys: [F
 
 export const SEEN_BY_KEY = "seenBy"
 
-export const seenByAtom = TactApi.query("GetSeenBy", undefined, { reactivityKeys: [SEEN_BY_KEY] })
+export const seenByAhead = makeAhead(
+  TactApi.query("GetSeenBy", undefined, { reactivityKeys: [SEEN_BY_KEY] }),
+)
+export const seenByAtom = seenByAhead.shown
 
 export const PROFILE_KEY = "profile"
 
 /** The own profile. The server lets nobody see it who has withdrawn their consent. */
-export const profileAtom = TactApi.query("GetMyProfile", undefined, {
-  reactivityKeys: [PROFILE_KEY],
-})
+export const profileAhead = makeAhead(
+  TactApi.query("GetMyProfile", undefined, { reactivityKeys: [PROFILE_KEY] }),
+)
+export const profileAtom = profileAhead.shown
 
 export const LOGINS_KEY = "logins"
 

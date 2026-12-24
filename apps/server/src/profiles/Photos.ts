@@ -75,6 +75,8 @@ export class Photos extends Context.Service<
     ) => Effect.Effect<Video, PhotoNotAdded>
     readonly remove: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     readonly makeMain: (owner: UserId, id: PhotoId) => Effect.Effect<void>
+    /** Those that are not in the list come after it, in the order they had. */
+    readonly order: (owner: UserId, ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
     /** Wants a person to look at a refused photo. */
     readonly askPerson: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** For the check and for moderators. */
@@ -345,6 +347,18 @@ export class Photos extends Context.Service<
             UPDATE photos SET place = 
               (SELECT MIN(place) FROM photos WHERE user_id = ${owner} AND kind = 'photo') - 1
             WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(Effect.orDie)
+        }),
+        order: Effect.fn("Photos.order")(function* (owner, ids) {
+          yield* sql`
+            WITH wanted AS (SELECT key AS at, value AS id FROM json_each(${JSON.stringify(ids)})),
+            ordered AS (
+              SELECT photos.id, ROW_NUMBER() OVER (ORDER BY wanted.at IS NULL, wanted.at, place) AS at
+              FROM photos LEFT JOIN wanted ON wanted.id = photos.id
+              WHERE user_id = ${owner} AND kind = 'photo'
+            )
+            UPDATE photos SET place = ordered.at FROM ordered WHERE ordered.id = photos.id`.pipe(
+            Effect.orDie,
+          )
         }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`
