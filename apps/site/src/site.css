@@ -1,0 +1,557 @@
+/* The colors are those of apps/mobile/src/ui/theme.ts. */
+:root {
+  --ground: #121214;
+  --text: #fff8ee;
+  --soft: #d6cfc8;
+  --quiet: #b5b0ab;
+  --burgundy: #6e1a2d;
+  --deep: #5e1826;
+  --on-deep: #ecdcd5;
+  --gold: #e3b77e;
+  --bubble: #29282b;
+  --line: #4a4245;
+  --side: clamp(20px, 6.25vw, 96px);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--ground);
+  color: var(--text);
+  font:
+    400 18px / 1.5 "Onest Variable",
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+strong {
+  font-family: "Spectral", Georgia, serif;
+  font-variant-numeric: lining-nums;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(42px, 5.6vw, 80px);
+}
+h2 {
+  font-size: clamp(36px, 4.4vw, 60px);
+}
+h3 {
+  align-self: end;
+  font-size: 32px;
+}
+p,
+dd {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+section,
+header,
+footer {
+  padding-inline: max(var(--side), (100% - 1280px) / 2);
+}
+svg path,
+.ring ellipse {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+svg .gold {
+  stroke: var(--gold);
+}
+
+header {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-top: 32px;
+}
+header > a {
+  display: block;
+}
+.wordmark {
+  display: block;
+  width: 122px;
+}
+.wordmark path {
+  fill: currentColor;
+  stroke: none;
+}
+nav {
+  display: flex;
+  margin-right: -10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+nav a {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  text-decoration: none;
+  text-underline-offset: 6px;
+  color: var(--on-deep);
+}
+nav a:hover,
+nav a[aria-current] {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+li > p {
+  margin: 10px 0 30px;
+  font-size: 17px;
+  color: var(--soft);
+}
+
+.first {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: min(100svh, 900px);
+  padding-block: 150px 90px;
+  background: var(--deep);
+  overflow: hidden;
+}
+.first div {
+  position: relative;
+  width: min(46%, 620px);
+}
+.first p {
+  max-width: 480px;
+  margin-top: 28px;
+  font-size: 20px;
+  color: var(--on-deep);
+}
+.first .soon {
+  color: var(--text);
+  font-weight: 600;
+}
+.first img {
+  position: absolute;
+  left: 49%;
+  top: 52%;
+  width: max(56vw, 640px);
+  height: auto;
+  translate: 0 -50%;
+}
+
+.steps {
+  padding-block: 120px 130px;
+}
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 320px));
+  justify-content: space-between;
+  gap: 40px;
+  margin-top: 64px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  /* Titles and texts of all three are as high as the highest, whatever the language. */
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 0;
+  align-content: start;
+}
+.steps li:nth-child(2) {
+  translate: 0 56px;
+}
+.steps li:nth-child(3) {
+  translate: 0 20px;
+}
+
+/* A screen of the app is 390 wide. --u is one of those, whatever the size here. */
+.phone {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 390 / 720;
+  border: 8px solid #3a3336;
+  border-radius: 45px;
+  overflow: hidden;
+}
+.screen {
+  --u: calc(100cqw / 390);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(28 * var(--u)) calc(16 * var(--u)) calc(22 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: 1.4;
+}
+.screen small {
+  display: block;
+  font-size: calc(14 * var(--u));
+  color: var(--quiet);
+}
+.icon {
+  flex: none;
+  width: calc(24 * var(--u));
+  stroke-width: 1.8;
+}
+.top,
+.write {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+.top div {
+  flex: 1;
+}
+.top b {
+  font-weight: 600;
+}
+.round {
+  flex: none;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--deep);
+}
+.portrait {
+  display: block;
+  width: 86%;
+  margin: 6% auto 0;
+  stroke-width: 5;
+}
+.talk {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(10 * var(--u));
+  padding-block: calc(20 * var(--u)) calc(14 * var(--u));
+}
+.talk em {
+  align-self: center;
+  margin-bottom: calc(8 * var(--u));
+  font-style: normal;
+  font-size: calc(14 * var(--u));
+  color: var(--gold);
+}
+.talk p,
+q {
+  max-width: calc(270 * var(--u));
+  padding: 0.7em 1em;
+  border-radius: 1.25em 1.25em 1.25em 0.35em;
+  background: var(--bubble);
+}
+.talk .mine {
+  align-self: flex-end;
+  border-radius: 1.25em 1.25em 0.35em 1.25em;
+  background: var(--burgundy);
+}
+.date {
+  align-self: stretch;
+  margin-top: auto;
+  padding: calc(22 * var(--u));
+  border-radius: calc(24 * var(--u));
+  background: var(--burgundy);
+}
+.date small {
+  font-weight: 500;
+  color: var(--text);
+}
+.date strong {
+  display: block;
+  margin: calc(6 * var(--u)) 0 calc(10 * var(--u));
+  font-size: calc(33 * var(--u));
+}
+.date div {
+  display: flex;
+  gap: calc(10 * var(--u));
+  margin-top: calc(20 * var(--u));
+}
+.date i,
+.today i {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: calc(48 * var(--u));
+  border: 1px solid var(--text);
+  border-radius: calc(27 * var(--u));
+  font-style: normal;
+  font-weight: 600;
+  font-size: calc(15 * var(--u));
+}
+.screen .main {
+  background: #fff;
+  color: #141416;
+}
+.write span {
+  flex: 1;
+  padding: calc(12 * var(--u)) calc(18 * var(--u));
+  border-radius: calc(24 * var(--u));
+  background: var(--bubble);
+  color: var(--quiet);
+}
+.write i {
+  display: grid;
+  place-items: center;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  border-radius: 50%;
+  background: #fff;
+  color: #141416;
+}
+.today {
+  padding-inline: calc(24 * var(--u));
+  background: var(--deep);
+}
+.today b {
+  margin: calc(20 * var(--u)) 0 auto calc(-6 * var(--u));
+  font:
+    400 calc(138 * var(--u)) / 1 "Spectral",
+    Georgia,
+    serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.055em;
+}
+.today strong {
+  font-size: calc(42 * var(--u));
+}
+.today span {
+  margin: calc(12 * var(--u)) 0 calc(28 * var(--u));
+  color: var(--on-deep);
+}
+.today i {
+  flex: none;
+  min-height: calc(54 * var(--u));
+}
+.today .link {
+  min-height: calc(44 * var(--u));
+  border: 0;
+  font-weight: 500;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 64px;
+  padding-block: 120px;
+  background: var(--deep);
+}
+.check > div {
+  display: grid;
+  gap: 20px;
+  max-width: 600px;
+}
+.check p {
+  color: var(--on-deep);
+}
+figure {
+  flex: none;
+  width: min(100%, 380px);
+  margin-right: 4%;
+  text-align: center;
+}
+.face {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  stroke-width: 3;
+}
+.face .gold {
+  stroke-width: 2.2;
+}
+.face .ground {
+  fill: #43101b;
+}
+.features {
+  transition: transform 0.45s ease-in-out;
+}
+.face[data-move="left"] .features {
+  transform: translate(-17px, 0);
+}
+.face[data-move="up"] .features {
+  transform: translate(0, -15px);
+}
+.face .closed,
+.face .nose-left,
+.face .smile,
+.face[data-move="blink"] .open,
+.face[data-move="left"] .nose,
+.face:is([data-move="smile"], [data-move="done"]) .calm {
+  display: none;
+}
+.face[data-move="blink"] .closed,
+.face[data-move="left"] .nose-left,
+.face:is([data-move="smile"], [data-move="done"]) .smile {
+  display: inline;
+}
+.ring ellipse {
+  stroke: #a5747d;
+  transition: stroke 0.4s;
+}
+.face:not([data-move="left"]) .ring :nth-child(1),
+.face:is([data-move="blink"], [data-move="smile"], [data-move="done"]) .ring :nth-child(2),
+.face:is([data-move="smile"], [data-move="done"]) .ring :nth-child(3),
+.face[data-move="done"] .ring :nth-child(4) {
+  stroke: var(--gold);
+}
+figcaption {
+  margin-top: 26px;
+  font:
+    400 30px / 1.2 "Spectral",
+    Georgia,
+    serif;
+  letter-spacing: -0.028em;
+}
+
+.out {
+  padding-block: 120px;
+}
+.out dl {
+  max-width: 800px;
+  margin: 48px 0 0 auto;
+}
+.out dl div {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 8px 40px;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+}
+dt {
+  font-size: 19px;
+  font-weight: 600;
+}
+dd {
+  color: var(--soft);
+}
+q {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 18px;
+  color: var(--text);
+  quotes: none;
+}
+
+.last {
+  padding-block: 120px 100px;
+  background: var(--deep);
+}
+.last h2 {
+  font-size: clamp(48px, 7vw, 96px);
+}
+.last p {
+  max-width: 520px;
+  margin-top: 24px;
+  font-size: 20px;
+  color: var(--on-deep);
+}
+footer {
+  padding-block: 0 40px;
+  background: var(--deep);
+  font-size: 15px;
+  color: var(--on-deep);
+}
+
+@media (max-width: 860px) {
+  .first {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 0;
+    padding-block: 150px 0;
+  }
+  .first div {
+    width: auto;
+    max-width: 560px;
+  }
+  .first p {
+    margin-top: 20px;
+    font-size: 18px;
+  }
+  .first img {
+    position: static;
+    align-self: center;
+    width: min(118vw, 640px);
+    margin-block: 24px 48px;
+    translate: none;
+  }
+  .steps,
+  .check,
+  .out {
+    padding-block: 80px;
+  }
+  .steps ol {
+    grid-template-columns: minmax(0, 400px);
+    justify-content: center;
+    gap: 72px;
+    margin-top: 44px;
+  }
+  .steps li {
+    display: block;
+    grid-row: auto;
+  }
+  .steps li:nth-child(n) {
+    translate: none;
+  }
+  .phone {
+    max-width: none;
+  }
+  .check {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 48px;
+  }
+  figure {
+    width: min(76%, 320px);
+    margin: 0 auto;
+  }
+  .out dl {
+    margin-top: 32px;
+  }
+  .out dl div {
+    grid-template-columns: 1fr;
+  }
+  .last {
+    padding-block: 80px 72px;
+  }
+}
+@media (max-width: 480px) {
+  header {
+    padding-top: 20px;
+  }
+  .wordmark {
+    width: 104px;
+  }
+  nav {
+    width: 100%;
+    margin-left: -10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .features,
+  .ring ellipse {
+    transition: none;
+  }
+}
