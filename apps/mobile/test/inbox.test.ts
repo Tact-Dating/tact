@@ -3,10 +3,12 @@ import { ChatId, type ChatNews, type InboxEvent, InboxEventJson, UserId } from "
 import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
+import { openUntil } from "../src/chat/timeLeft.ts"
 import { connectInbox } from "../src/inbox/liveInbox.ts"
 import {
   countOf,
   emptyInbox,
+  endOf,
   hasNews,
   lineOf,
   listChats,
@@ -67,15 +69,28 @@ it("says what a chat waits for", () => {
     const its = news(1, more)
     return lineOf({ chat: summary(1), news: its, endsAt: its.endsAt }, 0, en)
   }
-  assert.strictEqual(line({ yourTurn: true }), "Your turn, 24 h left")
-  assert.strictEqual(line({ yourTurn: true, endsAt: null }), "Your turn")
+  const below = (more: Partial<ChatNews>) => {
+    const its = news(1, more)
+    return endOf({ chat: summary(1), news: its, endsAt: its.endsAt }, 0, en)
+  }
+  const until = openUntil(24 * HOUR, 0, en)
+  assert.strictEqual(line({ yourTurn: true }), "Your turn")
+  assert.strictEqual(line({ yourTurn: true, unread: 2 }), "2 new messages. Your turn.")
+  assert.strictEqual(line({ yourTurn: true, unread: 1 }), "1 new message. Your turn.")
+  assert.strictEqual(below({ yourTurn: true }), until)
+  assert.strictEqual(below({}), null)
+  assert.strictEqual(below({ saidGoodbye: true }), "Tap to read it")
+  assert.strictEqual(below({ endsAt: null }), "No end time")
   assert.strictEqual(line({ endsAt: null }), "You both keep this chat")
   assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
-  assert.strictEqual(line({}), "Disappears in 24 h")
+  assert.strictEqual(line({}), until)
   const startsAt = new Date(2026, 11, 26, 11).getTime()
   // The time stands still, or they meet in ten days. Both move the end weeks away.
   const endsAt = 20 * 24 * HOUR
   assert.strictEqual(line({ endsAt }), en.chats.paused)
+  assert.strictEqual(below({ endsAt }), null)
+  assert.strictEqual(below({ endsAt, date: { startsAt, asks: null } }), en.dates.openUntil)
+  assert.strictEqual(below({ date: { startsAt, asks: "answer" } }), until)
   assert.strictEqual(line({ endsAt, date: { startsAt, asks: "stillOn" } }), en.dates.stillOn)
   assert.strictEqual(line({ date: { startsAt, asks: null } }), en.dates.listed("Sat 26, 11:00"))
   assert.strictEqual(line({ date: { startsAt, asks: "stillOn" } }), en.dates.stillOn)

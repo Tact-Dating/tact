@@ -12,6 +12,7 @@ const SCENES = {
   shore: require("../../assets/scenes/shore.webp"),
   sunrise: require("../../assets/scenes/sunrise.webp"),
   tact: require("../../assets/scenes/tact.webp"),
+  welcome: require("../../assets/scenes/welcome.webp"),
   window: require("../../assets/scenes/window.webp"),
 } as const
 

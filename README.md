@@ -220,6 +220,17 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
 - **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
   the language of the app. Round videos have none on purpose.
+- **The question in a chat** ("A question to go a little deeper", `apps/mobile/src/chat/deeper.ts`) is suggested once
+  both have written, and only when someone comes in, so that it never pushes the chat up. It goes out as their own
+  message, in their language. After ten messages the hint about a date takes its place.
+- **The beginnings of a line** ("A good Sunday is") only help to write it. The server never gets them, and others see
+  only what was written.
+- **Pictures of the screen:** `apps/mobile/modules/screen-guard`, our own small native part, leaves the app out of
+  screenshots and recordings as soon as someone is signed in. Android offers that. Apple doesn't, so there the window
+  goes into the layer of a password field: try it on every new iOS. `ScreenCover` lies over the app while the screen
+  is recorded (Android tells only from version 15) and after a screenshot on an iPhone. Development builds and builds
+  with `EXPO_PUBLIC_TEST_TOOLS` allow screenshots, so that people can show what is wrong. Only the cover for
+  recordings works there.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.

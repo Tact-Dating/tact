@@ -7,11 +7,14 @@ import { Text } from "../ui/Text.tsx"
 /** A yellow note over the field of a chat, about something that waits for an answer. */
 export const ChatNotice = ({
   sticker,
+  over,
   title,
   text,
   children,
 }: {
   sticker?: StickerName
+  /** Small, over the title. */
+  over?: string
   title: string
   text?: string
   /** The buttons. */
@@ -26,6 +29,11 @@ export const ChatNotice = ({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       {sticker !== undefined && <Sticker name={sticker} height={48} />}
       <View style={{ flex: 1 }}>
+        {over !== undefined && (
+          <Text look="label" style={{ marginBottom: 2, fontSize: 15 }}>
+            {over}
+          </Text>
+        )}
         <Text look="heading" accessibilityRole="header">
           {title}
         </Text>

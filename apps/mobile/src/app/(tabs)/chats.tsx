@@ -8,9 +8,8 @@ import { useCallback, useEffect } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
-import { timeLeft } from "../../chat/timeLeft.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
-import { countOf, lineOf, listChats, notListed } from "../../inbox/news.ts"
+import { countOf, endOf, lineOf, listChats, notListed } from "../../inbox/news.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
@@ -65,6 +64,7 @@ function Chats() {
 
   const open = listChats(chats, inbox, now)
   const lost = loaded.value !== undefined && AsyncResult.isFailure(result)
+  const closed = useAtomValue(sessionAtom)?.me.faceCheck.state === "neededAgain"
   const tactCount = welcomeRead ? 0 : 1
 
   return (
@@ -85,14 +85,12 @@ function Chats() {
           refreshing={false}
           onRefresh={refresh}
           renderItem={({ item, index }) => {
-            const line = lineOf(item, now, texts)
-            const ends = timeLeft(item.news?.endsAt ?? item.chat.endsAt, now, texts)
             return (
               <ChatRow
                 picture={<PersonPhoto {...PHOTO} at={index} photo={item.chat.photo} />}
                 name={item.chat.peer.name}
-                line={line}
-                below={ends === line ? undefined : ends}
+                line={lineOf(item, now, texts)}
+                below={endOf(item, now, texts)}
                 count={countOf(item.news)}
                 onPress={() =>
                   router.push({ pathname: "/chat/[id]", params: { id: item.chat.id } })
@@ -126,10 +124,16 @@ function Chats() {
             <ChatRow
               picture={<TactPhoto {...PHOTO} at={open.length} />}
               name="Tact"
-              line={texts.tact.about}
-              below={texts.tact.first}
-              count={tactCount}
-              onPress={() => router.push("/tact")}
+              line={
+                closed
+                  ? texts.chats.needsCheck
+                  : tactCount > 0
+                    ? texts.chats.newMessages(tactCount)
+                    : texts.tact.about
+              }
+              below={closed ? texts.chats.closedUntil : texts.tact.first}
+              count={closed ? 1 : tactCount}
+              onPress={() => router.push(closed ? "/face-check" : "/tact")}
             />
           }
         />
@@ -170,7 +174,7 @@ function ChatRow({
   name: string
   line: string
   /** Less important, under the line. */
-  below?: string | undefined
+  below?: string | null
   /** How much there is to see in the chat. */
   count: number
   onPress: () => void
@@ -205,7 +209,7 @@ function ChatRow({
         <Text look="label" style={{ marginTop: 4 }}>
           {line}
         </Text>
-        {below !== undefined && (
+        {below != null && (
           <Text color="soft" style={{ marginTop: 2, fontSize: 15, lineHeight: 21 }}>
             {below}
           </Text>

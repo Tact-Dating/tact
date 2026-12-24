@@ -141,7 +141,10 @@ function Intro({
       )}
       <View>
         <View style={{ gap: 10, marginBottom: 20 }}>
-          <Point icon={<PhoneIcon color={colors.butter} />} text={texts.face.privacy} />
+          <Point
+            icon={<PhoneIcon color={colors.butter} />}
+            text={again ? texts.face.onlyResult : texts.face.privacy}
+          />
           {!again && <Point icon={<Shield color={colors.butter} />} text={texts.face.shows} />}
         </View>
         <MainButton label={texts.face.start} onPress={onStart} />

@@ -7,7 +7,7 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
-import { longWhen } from "./days.ts"
+import { agreedWhen } from "./days.ts"
 
 /** What both agreed on. The way to cancel is here, and nowhere in the chat itself. */
 export function DateDetails({
@@ -65,10 +65,10 @@ export function DateDetails({
 
   const { line } = surfaces.paper
   const lines = [
-    [texts.dates.when, longWhen(date.startsAt, now, texts)],
+    [texts.dates.when, agreedWhen(date.startsAt, now, texts)],
     ...(date.idea === null ? [] : [[texts.dates.idea, texts.dates.ideas[date.idea]]]),
     ...(date.place === "" ? [] : [[texts.dates.where, date.place]]),
-    [texts.dates.thisChat, kept ? texts.chat.noLimit : texts.dates.openAfter],
+    [texts.dates.thisChat, kept ? texts.chat.noLimit : texts.dates.openUntil],
   ]
   return (
     <BottomSheet close={texts.dates.back} onClose={onClose}>
@@ -95,7 +95,7 @@ export function DateDetails({
         </View>
       ))}
       <Text look="small" color="soft" style={{ marginTop: 6, marginBottom: 12 }}>
-        {texts.dates.safety}
+        {texts.dates.tellFriend}
       </Text>
       <MainButton label={texts.dates.back} onPress={onClose} />
       {isAhead(date, now) && (

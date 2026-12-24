@@ -24,7 +24,7 @@ export default function TactRoute() {
   const markRead = useAtomSet(welcomeReadAtom)
   useEffect(() => markRead(true), [markRead])
   if (session === null || hasWithdrawn(session.me)) return <Redirect href="/" />
-  const { name, faceCheck } = session.me
+  const { faceCheck } = session.me
   return (
     <On surface="white">
       <View
@@ -41,9 +41,8 @@ export default function TactRoute() {
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
         />
         <ScrollView contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 20 }}>
-          <Bubble>{texts.tact.welcome(name ?? "")}</Bubble>
+          <Bubble>{texts.tact.welcome}</Bubble>
           <Bubble>{texts.tact.howChats}</Bubble>
-          <Bubble>{texts.tact.howDates}</Bubble>
           <Bubble>{texts.tact.howGoodbye}</Bubble>
           {faceCheck.state !== "passed" && (
             <>

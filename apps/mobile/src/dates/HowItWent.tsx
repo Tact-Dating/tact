@@ -162,7 +162,10 @@ export function BothLiked({
         <Ideas picked={idea} onPick={setIdea} />
       </View>
       <View>
-        <MainButton label={texts.dates.planNext} onPress={() => onPlan(idea)} />
+        <MainButton
+          label={idea === null ? texts.dates.planNext : texts.dates.suggest[idea]}
+          onPress={() => onPlan(idea)}
+        />
         <LinkButton
           label={texts.dates.back}
           onPress={onClose}

@@ -1,7 +1,7 @@
 import { Language, MATCHING_CONSENT } from "@tact/api"
 import { assert, describe, it } from "vitest"
 import { accountProblem } from "../src/account/problems.ts"
-import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
+import { limitNote, openUntil } from "../src/chat/timeLeft.ts"
 import { dayText } from "../src/texts/dayText.ts"
 import { pickLanguage, type Texts, textsOf } from "../src/texts/languages.ts"
 import { oneOrMore, polishForm, slavicForm } from "../src/texts/plural.ts"
@@ -15,7 +15,8 @@ const allTexts = (texts: Texts) => {
     if (typeof value === "string") found.push([path, value])
     else if (typeof value === "function") {
       if (path === "time.date") return found.push([path, value(24, "May", 2026)])
-      const isWait = /tooManyCodes|endsIn|tooMany|yourTurnFor|lastCall/.test(path)
+      if (path === "match.both") return found.push([path, value("One thing", "Another thing")])
+      const isWait = /tooManyCodes|tooMany/.test(path)
       if (isWait) {
         found.push([`${path} minutes`, value(texts.time.minutes(5))])
         found.push([`${path} hours`, value(texts.time.hours(5))])
@@ -82,7 +83,10 @@ it("knows the plural forms", () => {
 
 it("puts times into sentences", () => {
   const { pl, de } = textsOf
-  assert.strictEqual(timeLeft(5 * HOUR, 0, pl), "Zniknie za 5 godz.")
+  assert.strictEqual(
+    openUntil(new Date(2026, 11, 25, 9).getTime(), new Date(2026, 11, 24, 9).getTime(), pl),
+    "Otwarty do jutra, 9:00",
+  )
   assert.strictEqual(
     limitNote(5 * HOUR, 0, de),
     "Zu viele Nachrichten. In 5 Std. kannst du wieder schreiben.",

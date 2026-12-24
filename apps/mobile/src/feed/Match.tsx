@@ -1,6 +1,7 @@
 import type { ChatSummary, Photo } from "@tact/api"
 import { Modal, useWindowDimensions, View } from "react-native"
 import { profileAtom } from "../api.ts"
+import { inCommonText, nothing } from "../profile/shared.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Frame } from "../ui/Paper.tsx"
@@ -23,7 +24,7 @@ export function Match({
   const texts = useTexts()
   const window = useWindowDimensions()
   const { value: profile } = useLoaded(profileAtom)
-  const shared = chat.about?.tastes.find((taste) => profile?.details.tastes.includes(taste))
+  const shared = inCommonText(profile?.details ?? nothing, chat.about ?? nothing, texts)
   const size = Math.min(1, window.height / 844)
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
@@ -45,9 +46,9 @@ export function Match({
             <Text look="huge" accessibilityRole="header" style={{ textAlign: "center" }}>
               {texts.match.title(chat.peer.name)}
             </Text>
-            {shared !== undefined && (
+            {shared !== null && (
               <Text look="lead" style={{ marginTop: 14, textAlign: "center" }}>
-                {texts.feed.both[shared]}
+                {shared}
               </Text>
             )}
           </View>

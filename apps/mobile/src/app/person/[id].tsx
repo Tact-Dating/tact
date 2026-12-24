@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { OnePerson } from "../../feed/OnePerson.tsx"
+import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
@@ -91,7 +92,7 @@ function Person({ id }: { id: UserId }) {
             key={`${width} ${height}`}
             person={person}
             name={name}
-            ownTastes={profile?.details.tastes ?? []}
+            own={profile?.details ?? nothing}
             width={width}
             height={height}
             inset={insets.top}

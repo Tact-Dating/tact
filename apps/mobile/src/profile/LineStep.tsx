@@ -2,10 +2,12 @@ import { Look, lineProblem, MAX_LINE_LENGTH } from "@tact/api"
 import { useState } from "react"
 import { Pressable, TextInput, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
+import { Choice } from "../ui/Button.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookSurfaces, surfaces, titleFont } from "../ui/theme.ts"
 import { StepScreen } from "./StepScreen.tsx"
+import { rememberStarter, STARTERS, starterBefore } from "./starters.ts"
 import type { StepProps } from "./steps.ts"
 
 export function LineStep({
@@ -18,6 +20,8 @@ export function LineStep({
   const texts = useTexts()
   const [look, setLook] = useState(details.look)
   const [typed, setTyped] = useState(details.line)
+  const [starter, setStarter] = useState(starterBefore)
+  const { start, example } = texts.line.starters[starter]
   const [typing, setTyping] = useState(false)
   const line = typed.trim().replace(/\n{2,}/g, "\n")
   const wrong = lineProblem(line)
@@ -70,6 +74,24 @@ export function LineStep({
           </Pressable>
         ))}
       </View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={texts.line.starts}
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 20 }}
+      >
+        {STARTERS.map((each) => (
+          <Choice
+            key={each}
+            one
+            label={texts.line.starters[each].name}
+            picked={each === starter}
+            onPress={() => {
+              setStarter(each)
+              rememberStarter(each)
+            }}
+          />
+        ))}
+      </View>
       <Paper
         surface="butter"
         seed={9}
@@ -77,17 +99,17 @@ export function LineStep({
         style={{ marginTop: 22, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 14 }}
       >
         <Text look="label" style={{ fontSize: 15 }}>
-          {texts.line.about}
+          {start}
         </Text>
         <TextInput
-          accessibilityLabel={texts.line.about}
+          accessibilityLabel={start}
           multiline
           value={typed}
           onChangeText={setTyped}
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
           maxLength={MAX_LINE_LENGTH}
-          placeholder={texts.line.placeholder}
+          placeholder={example}
           placeholderTextColor="rgba(23,48,47,0.5)"
           selectionColor={colors.pine}
           keyboardAppearance="light"
@@ -99,7 +121,7 @@ export function LineStep({
             marginTop: 4,
             padding: 0,
             color: colors.ink,
-            fontFamily: titleFont(typed || texts.line.placeholder),
+            fontFamily: titleFont(typed || example),
             fontSize: 32,
             lineHeight: 38,
             letterSpacing: -0.3,

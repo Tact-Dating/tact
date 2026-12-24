@@ -58,6 +58,18 @@ export const longWhen = (at: number, now: number, texts: Texts) => {
   return dates.at(day, timeText(at))
 }
 
+/** Like "Saturday morning, 11:00", for a date that both agreed on. */
+export const agreedWhen = (at: number, now: number, texts: Texts) => {
+  if (Math.abs(at - now) >= WEEK) return longWhen(at, now, texts)
+  const { dates } = texts
+  const day = dates.dayPart(weekday(dates.weekdays, at), dates.inParts[partOf(at)])
+  return dates.at(day, timeText(at))
+}
+
+/** Like "On Saturday morning we ask you both if it's still on." */
+export const weAskText = (at: number, { dates }: Texts) =>
+  dates.weAsk(weekday(dates.onWeekdays, at), dates.inParts[partOf(at)])
+
 /** The question at the top of the sheet, like "Saturday at 11:00, coffee?". */
 export const askTitle = (at: number, idea: string | null, { dates }: Texts) => {
   const on = weekday(dates.onWeekdays, at)

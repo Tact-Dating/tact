@@ -28,15 +28,16 @@ export function StillOn({
   const { startsAt, coming, idea, place } = date
   const iAm = coming.some((id) => id === me)
   const theyAre = coming.some((id) => id !== me)
-  const [title, text] = !iAm
-    ? [texts.dates.stillOnFor[partOf(startsAt)], texts.dates.sameQuestion(name)]
-    : theyAre
-      ? [texts.dates.bothComing(name), ""]
-      : [texts.dates.youAreComing, texts.dates.notAnswered(name)]
+  const { dates } = texts
+  const time = timeText(startsAt)
+  const at = (what: string) => `${[what, place].filter(Boolean).join(", ")}.`
+  const what = at(dates.what(idea && dates.ideas[idea], name, time))
   // Coming together with the hour, so that nobody has to look it up in the chat.
-  const what = [idea && texts.dates.ideas[idea], timeText(startsAt), place]
-    .filter(Boolean)
-    .join(", ")
+  const [title, text] = !iAm
+    ? [dates.stillOnFor[partOf(startsAt)], `${what} ${dates.sameQuestion(name)}`]
+    : theyAre
+      ? [dates.bothComing(name), `${at(time)} ${dates.enjoy}`]
+      : [dates.youAreComing, `${what} ${dates.notAnswered(name)}`]
   return (
     <QuestionScreen scene="sunrise" topHeight={400} onClose={onClose}>
       <View>
@@ -44,7 +45,7 @@ export function StillOn({
           {title}
         </Text>
         <Text look="lead" color="soft" style={{ marginTop: 14 }}>
-          {[`${what}.`, text].filter(Boolean).join(" ")}
+          {text}
         </Text>
       </View>
       {iAm ? (

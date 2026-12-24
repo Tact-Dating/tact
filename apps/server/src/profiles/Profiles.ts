@@ -51,6 +51,7 @@ const decodeAbout = Schema.decodeUnknownEffect(
       user_id: UserId,
       line: Schema.String,
       tastes: Schema.fromJsonString(fields.tastes),
+      here_for: fields.hereFor,
     }),
   ),
 )
@@ -117,14 +118,19 @@ export class Profiles extends Context.Service<
         }),
         aboutAll: Effect.fn("Profiles.aboutAll")(function* (ids) {
           const rows = yield* sql`
-            SELECT user_id, line, tastes FROM profiles
+            SELECT user_id, line, tastes, here_for FROM profiles
             WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
               AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
                 AND about = 'matching' AND withdrawn_at IS NULL)`.pipe(
             Effect.flatMap(decodeAbout),
             Effect.orDie,
           )
-          return new Map(rows.map(({ user_id, ...about }) => [user_id, about]))
+          return new Map(
+            rows.map(({ user_id, here_for: hereFor, ...about }) => [
+              user_id,
+              { ...about, hereFor },
+            ]),
+          )
         }),
         finish: Effect.fn("Profiles.finish")(function* (id) {
           const { details, photos } = yield* mine(id)

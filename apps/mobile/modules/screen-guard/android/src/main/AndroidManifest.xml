@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Only tells that this app is being recorded, and the phone asks nobody for it. -->
+  <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+</manifest>

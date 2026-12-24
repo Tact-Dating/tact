@@ -48,12 +48,15 @@ export function Composer({
   recorder,
   onSend,
   onAdd,
+  onTyping,
 }: {
   field: RefObject<ComponentRef<typeof TextInput> | null>
   blocked: boolean
   recorder: RecorderState
   onSend: (text: string) => void
   onAdd: () => void
+  /** Whether the keyboard is there for this field. */
+  onTyping: (typing: boolean) => void
 }) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
@@ -107,6 +110,8 @@ export function Composer({
               keyboardAppearance="light"
               value={draft}
               onChangeText={setDraft}
+              onFocus={() => onTyping(true)}
+              onBlur={() => onTyping(false)}
               maxLength={MAX_MESSAGE_LENGTH}
               // In a browser Enter only sends from a one-line field.
               multiline={Platform.OS !== "web"}
