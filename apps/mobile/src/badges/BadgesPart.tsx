@@ -19,7 +19,7 @@ export function BadgesPart({ profile: { details, badges }, onBack, onDone }: Ste
     <StepScreen
       title={texts.badges.yours}
       onBack={onBack}
-      disabled={waiting}
+      waiting={waiting}
       problem={problem}
       onAction={() =>
         ask(() => onDone({ hiddenBadges: badges.filter((badge) => !shown.includes(badge)) }))
