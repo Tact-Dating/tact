@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar"
 import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -31,6 +32,7 @@ export function Screen({
   const corner = useContext(ScreenCorner)
   return (
     <View style={{ flex: 1, backgroundColor: background }}>
+      <StatusBar style={on === "dark" ? "light" : "dark"} />
       {behind}
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}

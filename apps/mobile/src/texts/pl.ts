@@ -63,6 +63,12 @@ export const pl: Texts = {
     rule: "Inni widzą twój wiek, nigdy datę. Później nie można jej zmienić.",
     yourAge: (age) =>
       `Masz ${age} ${polishForm(age, "rok", "lata", "lat")}. Inni widzą twój wiek, nigdy datę.`,
+    sure: {
+      question: (age) => `Masz ${age} ${polishForm(age, "rok", "lata", "lat")}?`,
+      text: (date) => `Wybrana data: ${date}. Później nie można jej zmienić.`,
+      yes: "Tak, zgadza się",
+      no: "Nie, zmień datę",
+    },
   },
   young: {
     title: "Tact jest dla dorosłych",

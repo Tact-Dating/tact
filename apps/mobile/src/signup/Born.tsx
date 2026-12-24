@@ -6,6 +6,7 @@ import type { Texts } from "../texts/languages.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
+import { Sheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, night } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
@@ -29,8 +30,10 @@ const rowsOf = (date: string | null): Rows => {
   return { day, month, year: THIS_YEAR - year + 1 }
 }
 
-const dateOf = ({ day, month, year }: Rows) =>
-  [THIS_YEAR - year + 1, String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-")
+const yearOf = ({ year }: Rows) => THIS_YEAR - year + 1
+
+const dateOf = (rows: Rows) =>
+  [yearOf(rows), String(rows.month).padStart(2, "0"), String(rows.day).padStart(2, "0")].join("-")
 
 const noteFor = (rows: Rows, date: string | null, { born }: Texts) => {
   const chosen = rows.day > 0 && rows.month > 0 && rows.year > 0
@@ -52,8 +55,10 @@ export function Born({
   onDone: (date: string) => Promise<string | null>
 }) {
   const texts = useTexts()
+  const { sure } = texts.born
   const [start] = useState(() => rowsOf(known))
   const [rows, setRows] = useState(start)
+  const [confirming, setConfirming] = useState(false)
   const { waiting, problem, ask } = useAsk()
 
   const chosen = rows.day > 0 && rows.month > 0 && rows.year > 0
@@ -110,9 +115,26 @@ export function Born({
           label={texts.common.continue}
           on="dark"
           disabled={date === null || waiting}
-          onPress={() => date !== null && ask(() => onDone(date))}
+          onPress={() => setConfirming(true)}
         />
       </View>
+      {confirming && date !== null && (
+        <Sheet
+          title={sure.question(ageOn(localDay(), date))}
+          text={sure.text(
+            texts.time.date(rows.day, texts.born.months[rows.month - 1] ?? "", yearOf(rows)),
+          )}
+          action={sure.yes}
+          keep={sure.no}
+          waiting={waiting}
+          problem={null}
+          onClose={() => setConfirming(false)}
+          onAction={() => {
+            setConfirming(false)
+            void ask(() => onDone(date))
+          }}
+        />
+      )}
     </Screen>
   )
 }

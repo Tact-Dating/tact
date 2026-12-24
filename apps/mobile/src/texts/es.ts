@@ -66,6 +66,12 @@ export const es: Texts = {
     noSuchDate: "Esa fecha no existe. Revisa el día.",
     rule: "La gente ve tu edad, nunca la fecha. Después no se puede cambiar.",
     yourAge: (age) => `Tienes ${age} años. La gente ve tu edad, nunca la fecha.`,
+    sure: {
+      question: (age) => `¿Tienes ${age} ${age === 1 ? "año" : "años"}?`,
+      text: (date) => `Has puesto esta fecha: ${date}. Después no se puede cambiar.`,
+      yes: "Sí, es correcto",
+      no: "No, cambiar la fecha",
+    },
   },
   young: {
     title: "Tact es para adultos",
