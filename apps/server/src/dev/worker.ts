@@ -1,24 +1,40 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { ChatId, CurrentUser, Unauthorized } from "@tact/api"
-import { DevRpcs, TEST_USERS, TestRpcs } from "@tact/api/dev"
-import { Config, Effect, Layer } from "effect"
-import { HttpMiddleware } from "effect/http"
+import { CurrentUser, Person, type PhoneNumber } from "@tact/api"
+import { DevRpcs, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
+import { Config, Effect, Layer, Redacted, Schema } from "effect"
+import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
+import { SqlClient } from "effect/sql"
+import { SignInSettings } from "../accounts/Auth.ts"
+import { accountsLayer } from "../accounts/layer.ts"
+import { TextMessages } from "../accounts/TextMessages.ts"
+import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { newChatId } from "../region.ts"
 import { makeFetch, TactHandlers } from "../routes.ts"
-import { AuthenticationLive, Sessions } from "../Sessions.ts"
+import { AuthenticationLive } from "../Sessions.ts"
+import { isTestToken, testProviderPage } from "./testProvider.ts"
 
-const testSessions = Layer.succeed(Sessions, {
-  verify: (token) => {
-    const user = TEST_USERS.find((user) => user.token === token)
-    return user === undefined
-      ? Effect.fail(new Unauthorized())
-      : Effect.succeed({ id: user.id, name: user.name })
-  },
+const testSettings = Layer.succeed(SignInSettings, {
+  secret: Redacted.make("only-for-development-and-not-secret-at-all"),
+  clientIds: { google: ["test"], apple: ["test"] },
+  isTestToken,
 })
 
-/** The server for local development: test users, and chats that can end sooner. */
+/** Texts go nowhere, newest first. The app reads the code from here. */
+const texts: Array<{ readonly to: PhoneNumber; readonly text: string }> = []
+const testTexts = Layer.succeed(TextMessages, {
+  send: (to, text) =>
+    Effect.andThen(
+      Effect.sync(() => texts.unshift({ to, text })),
+      Effect.log(`Text to ${to}: ${text}`),
+    ),
+})
+
+const decodePeople = Schema.decodeUnknownEffect(Schema.Array(Person))
+
+/** The server for local development: stand-ins for everything that costs money. */
 export default Cloudflare.Worker(
   "api",
   {
@@ -32,30 +48,53 @@ export default Cloudflare.Worker(
     },
   },
   Effect.gen(function* () {
-    const { chats, directory, fetch } = yield* makeFetch
+    // Expo and browsers each have their own address to return to.
+    const { chats, database, fetch } = yield* makeFetch({ isReturnUrl: () => true })
 
-    const testHandlers = TestRpcs.toLayer({
-      StartTestChat: ({ with: peerId }) =>
-        Effect.gen(function* () {
-          const me = yield* CurrentUser
-          const peer = TEST_USERS.find((user) => user.id === peerId && user.id !== me.id)
-          if (peer === undefined) return yield* Effect.die("Not a test user")
-          const id = ChatId.make(crypto.randomUUID())
-          const other = { id: peer.id, name: peer.name }
-          const { endsAt } = yield* chats.getByName(id).open({ id, people: [me, other] })
-          return { id, peer: other, endsAt }
-        }),
-    })
+    const testHandlers = TestRpcs.toLayer(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        const othersThan = (me: Person) =>
+          sql`SELECT user_id AS id, name FROM profiles
+              WHERE birth_date IS NOT NULL AND name IS NOT NULL AND sex IS NOT NULL
+                AND user_id <> ${me.id}
+              ORDER BY created_at DESC LIMIT 50`.pipe(Effect.flatMap(decodePeople), Effect.orDie)
+        return {
+          ReadTestText: ({ ending }) =>
+            Effect.sync(() => texts.find(({ to }) => to.endsWith(ending))?.text ?? null),
+          ListTestPeople: () => Effect.flatMap(CurrentUser, othersThan),
+          StartTestChat: ({ with: peerId }) =>
+            Effect.gen(function* () {
+              const me = yield* CurrentUser
+              const peer = (yield* othersThan(me)).find((person) => person.id === peerId)
+              if (peer === undefined) return yield* Effect.die("Nobody here has this id")
+              const id = newChatId()
+              const { endsAt } = yield* chats.getByName(id).open({ id, people: [me, peer] })
+              return { id, peer, endsAt }
+            }),
+        }
+      }),
+    )
 
     const services = Layer.mergeAll(
       testHandlers,
       TactHandlers,
       AuthenticationLive,
       RpcSerialization.layerJson,
-    ).pipe(Layer.provide(directory), Layer.provideMerge(testSessions))
+    ).pipe(
+      Layer.provideMerge(accountsLayer),
+      Layer.provide([ChatDirectory.layer, testSettings, testTexts]),
+      Layer.provide(database),
+    )
     const rpc = Effect.flatten(RpcServer.toHttpEffect(DevRpcs))
+    const withTestProvider = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const { pathname } = new URL(request.url, "http://tact")
+      if (pathname === TEST_PROVIDER_PATH) return HttpServerResponse.html(testProviderPage)
+      return yield* fetch(rpc)
+    })
     // The app in a browser is on another port, so it needs CORS. Phones don't.
-    return { fetch: HttpMiddleware.cors()(fetch(rpc)).pipe(Effect.provide(services)) }
+    return { fetch: HttpMiddleware.cors()(withTestProvider).pipe(Effect.provide(services)) }
   }).pipe(
     Effect.provide(
       Layer.unwrap(

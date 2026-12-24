@@ -1,0 +1,265 @@
+import {
+  AccountError,
+  type AccountProblem,
+  type Login,
+  LoginKind,
+  type LoginProof,
+  type OwnProof,
+  PhoneNumber,
+  UserId,
+} from "@tact/api"
+import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
+import { SqlClient } from "effect/sql"
+import { Auth } from "./Auth.ts"
+import { emailLabel, phoneLabel } from "./labels.ts"
+import { PhoneCodes } from "./PhoneCodes.ts"
+import { Scrambler } from "./Scrambler.ts"
+
+/** Agreed with Bohdan. Without it, disconnecting would be a way to a second profile. */
+export const RELEASED_LOGIN_RESTS = Duration.days(30)
+
+/** Long enough to enter a new number and wait for its code. */
+const CONFIRMATION_LASTS = Duration.minutes(15)
+
+/** A login that was just shown to belong to the person asking. */
+export interface ProvenLogin {
+  readonly kind: LoginKind
+  readonly id: string
+  readonly label: string
+  readonly emailHash: string | null
+}
+
+const refuse = (reason: AccountProblem, retryAfter: number | null = null) =>
+  Effect.fail(new AccountError({ reason, retryAfter }))
+
+const LoginRow = Schema.Struct({ kind: LoginKind, id: Schema.String, label: Schema.String })
+const decodeLogins = Schema.decodeUnknownEffect(Schema.Array(LoginRow))
+const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ userId: UserId })))
+const decodeUntil = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ until: Schema.Int })))
+
+const KIND_ORDER = LoginKind.literals
+
+interface Me {
+  readonly userId: UserId
+  readonly sessionId: string
+}
+
+/** The ways to sign in: whose they are, and the rules for changing them. */
+export class Logins extends Context.Service<
+  Logins,
+  {
+    readonly prove: (proof: LoginProof) => Effect.Effect<ProvenLogin, AccountError>
+    readonly ownerOf: (login: ProvenLogin) => Effect.Effect<UserId | undefined>
+    /** Fails when this login may not open a new account. */
+    readonly checkFree: (login: ProvenLogin) => Effect.Effect<void, AccountError>
+    /** False when someone else got this login in the same moment. */
+    readonly add: (userId: UserId, login: ProvenLogin) => Effect.Effect<boolean>
+
+    readonly list: (userId: UserId) => Effect.Effect<ReadonlyArray<Login>>
+    readonly sendOwnCode: (
+      userId: UserId,
+      address: string | undefined,
+    ) => Effect.Effect<void, AccountError>
+    readonly confirm: (me: Me, proof: OwnProof) => Effect.Effect<void, AccountError>
+    readonly connect: (me: Me, proof: LoginProof) => Effect.Effect<void, AccountError>
+    readonly disconnect: (me: Me, kind: LoginKind) => Effect.Effect<void, AccountError>
+  }
+>()("@tact/server/Logins") {
+  static readonly layer = Layer.effect(
+    Logins,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const auth = yield* Auth
+      const codes = yield* PhoneCodes
+      const { scramble } = yield* Scrambler
+
+      const prove = Effect.fn("Logins.prove")(function* (proof: LoginProof) {
+        if (proof._tag === "Phone") {
+          yield* codes.check(proof.phone, proof.code)
+          const label = phoneLabel(proof.phone)
+          return { kind: "phone" as const, id: proof.phone, label, emailHash: null }
+        }
+        const login = yield* auth.readProof(proof)
+        if (login === "unavailable") return yield* refuse("unavailable")
+        if (login === null) return yield* refuse("notVerified")
+        return {
+          kind: proof.provider,
+          id: login.id,
+          label: emailLabel(login.email),
+          emailHash: login.email === null ? null : yield* scramble("email", login.email),
+        }
+      })
+
+      const ownerOf = (login: ProvenLogin) =>
+        sql`SELECT "userId" FROM "account"
+            WHERE "providerId" = ${login.kind} AND "accountId" = ${login.id}`.pipe(
+          Effect.flatMap(decodeOwners),
+          Effect.map(([owner]) => owner?.userId),
+          Effect.orDie,
+        )
+
+      const loginsOf = (userId: UserId) =>
+        sql`SELECT "providerId" AS kind, "accountId" AS id, "label" FROM "account"
+            WHERE "userId" = ${userId}`.pipe(
+          Effect.flatMap(decodeLogins),
+          Effect.map((logins) =>
+            logins.toSorted((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)),
+          ),
+          Effect.orDie,
+        )
+
+      const released = (login: { readonly kind: LoginKind; readonly id: string }) =>
+        scramble("login", `${login.kind}:${login.id}`)
+
+      /** A disconnected login rests for everyone but the person it came from. */
+      const checkRested = Effect.fnUntraced(function* (login: ProvenLogin, userId: UserId | null) {
+        const now = yield* Clock.currentTimeMillis
+        const [rest] = yield* sql`
+          SELECT until FROM released_logins
+          WHERE login = ${yield* released(login)} AND until > ${now}
+            AND user_id <> ${userId ?? ""}`.pipe(Effect.flatMap(decodeUntil), Effect.orDie)
+        if (rest !== undefined) return yield* refuse("resting", rest.until - now)
+      })
+
+      const checkFree = Effect.fn("Logins.checkFree")(function* (login: ProvenLogin) {
+        yield* checkRested(login, null)
+        if (login.emailHash === null) return
+        const sameEmail = yield* sql`
+          SELECT 1 FROM "account" WHERE "emailHash" = ${login.emailHash}
+            AND NOT ("providerId" = ${login.kind} AND "accountId" = ${login.id}) LIMIT 1`.pipe(
+          Effect.orDie,
+        )
+        if (sameEmail.length > 0) return yield* refuse("otherWay")
+      })
+
+      const add = Effect.fn("Logins.add")(function* (userId: UserId, login: ProvenLogin) {
+        const now = new Date(yield* Clock.currentTimeMillis).toISOString()
+        const added = yield* sql`
+          INSERT INTO "account"
+            ("id", "accountId", "providerId", "userId", "createdAt", "updatedAt", "label", "emailHash")
+          VALUES (${crypto.randomUUID()}, ${login.id}, ${login.kind}, ${userId}, ${now}, ${now},
+            ${login.label}, ${login.emailHash})
+          ON CONFLICT DO NOTHING RETURNING 1 AS added`.pipe(Effect.orDie)
+        return added.length > 0
+      })
+
+      const release = Effect.fnUntraced(function* (
+        userId: UserId,
+        login: { readonly kind: LoginKind; readonly id: string },
+      ) {
+        const now = yield* Clock.currentTimeMillis
+        const until = now + Duration.toMillis(RELEASED_LOGIN_RESTS)
+        yield* sql`DELETE FROM released_logins WHERE until <= ${now}`
+        yield* sql`
+          INSERT INTO released_logins (login, user_id, until)
+          VALUES (${yield* released(login)}, ${userId}, ${until})
+          ON CONFLICT (login) DO UPDATE SET user_id = excluded.user_id, until = excluded.until`
+      }, Effect.orDie)
+
+      const endRest = (login: { readonly kind: LoginKind; readonly id: string }) =>
+        released(login).pipe(
+          Effect.flatMap((key) => sql`DELETE FROM released_logins WHERE login = ${key}`),
+          Effect.orDie,
+        )
+
+      /** Fails without a fresh confirmation that used another login than `except`. */
+      const checkConfirmed = Effect.fnUntraced(function* (me: Me, except: LoginKind | null) {
+        const now = yield* Clock.currentTimeMillis
+        const confirmed = yield* sql`
+          SELECT 1 FROM confirmations WHERE session_id = ${me.sessionId}
+            AND expires_at > ${now} AND confirmed_with <> ${except ?? ""}`.pipe(Effect.orDie)
+        if (confirmed.length === 0) return yield* refuse("confirmFirst")
+      })
+      const useConfirmation = (me: Me) =>
+        sql`DELETE FROM confirmations WHERE session_id = ${me.sessionId}`.pipe(Effect.orDie)
+
+      const ownPhone = Effect.fnUntraced(function* (userId: UserId) {
+        const phone = (yield* loginsOf(userId)).find((login) => login.kind === "phone")
+        return phone === undefined ? yield* refuse("notVerified") : PhoneNumber.make(phone.id)
+      })
+
+      const confirm = Effect.fn("Logins.confirm")(function* (me: Me, proof: OwnProof) {
+        const login = yield* prove(
+          proof._tag === "OwnPhone"
+            ? { _tag: "Phone", phone: yield* ownPhone(me.userId), code: proof.code }
+            : proof,
+        )
+        if ((yield* ownerOf(login)) !== me.userId) return yield* refuse("notVerified")
+        const expires = (yield* Clock.currentTimeMillis) + Duration.toMillis(CONFIRMATION_LASTS)
+        yield* sql`
+          INSERT INTO confirmations (session_id, confirmed_with, expires_at)
+          VALUES (${me.sessionId}, ${login.kind}, ${expires})
+          ON CONFLICT (session_id) DO UPDATE
+            SET confirmed_with = excluded.confirmed_with, expires_at = excluded.expires_at`.pipe(
+          Effect.orDie,
+        )
+      })
+
+      const connect = Effect.fn("Logins.connect")(function* (me: Me, proof: LoginProof) {
+        yield* checkConfirmed(me, null)
+        // Proven first. Otherwise anyone could find out whether a number is on Tact.
+        const login = yield* prove(proof)
+        const owner = yield* ownerOf(login)
+        if (owner !== undefined && owner !== me.userId) return yield* refuse("taken")
+        if (owner === undefined) {
+          yield* checkRested(login, me.userId)
+          const old = (yield* loginsOf(me.userId)).find((each) => each.kind === login.kind)
+          if (old === undefined) {
+            if (!(yield* add(me.userId, login))) return yield* refuse("taken")
+          } else {
+            yield* release(me.userId, old)
+            const now = new Date(yield* Clock.currentTimeMillis).toISOString()
+            // OR IGNORE: someone else can connect the same login in this moment.
+            const replaced = yield* sql`
+              UPDATE OR IGNORE "account" SET "accountId" = ${login.id}, "label" = ${login.label},
+                "emailHash" = ${login.emailHash}, "updatedAt" = ${now}
+              WHERE "userId" = ${me.userId} AND "providerId" = ${login.kind}
+              RETURNING 1 AS replaced`.pipe(Effect.orDie)
+            if (replaced.length === 0) {
+              yield* endRest(old)
+              return yield* refuse("taken")
+            }
+          }
+          yield* endRest(login)
+        }
+        yield* useConfirmation(me)
+      })
+
+      const disconnect = Effect.fn("Logins.disconnect")(function* (me: Me, kind: LoginKind) {
+        // Confirming with a login that stays also shows that it still works.
+        yield* checkConfirmed(me, kind)
+        const login = (yield* loginsOf(me.userId)).find((each) => each.kind === kind)
+        if (login !== undefined) {
+          yield* release(me.userId, login)
+          // One statement, so two at once can't remove the last two logins.
+          const removed = yield* sql`
+            DELETE FROM "account" WHERE "userId" = ${me.userId} AND "providerId" = ${kind}
+              AND EXISTS (SELECT 1 FROM "account"
+                WHERE "userId" = ${me.userId} AND "providerId" <> ${kind})
+            RETURNING 1 AS removed`.pipe(Effect.orDie)
+          if (removed.length === 0) {
+            yield* endRest(login)
+            return yield* refuse("lastWay")
+          }
+        }
+        yield* useConfirmation(me)
+      })
+
+      return Logins.of({
+        prove,
+        ownerOf,
+        checkFree,
+        add,
+        list: (userId) =>
+          loginsOf(userId).pipe(
+            Effect.map((logins) => logins.map(({ kind, label }) => ({ kind, label }))),
+          ),
+        sendOwnCode: (userId, address) =>
+          Effect.flatMap(ownPhone(userId), (phone) => codes.send(phone, address)),
+        confirm,
+        connect,
+        disconnect,
+      })
+    }),
+  )
+}

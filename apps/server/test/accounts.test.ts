@@ -1,0 +1,262 @@
+import { assert, describe, it } from "@effect/vitest"
+import { ADULT_AGE } from "@tact/api"
+import { Duration, Effect, Ref } from "effect"
+import { TestClock } from "effect/testing"
+import { personOf } from "../src/accounts/Accounts.ts"
+import { networkOf } from "../src/accounts/network.ts"
+import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
+import { dayInCountry } from "../src/country.ts"
+import { phoneOf, providerProof, reasonOf, startAccounts } from "./startAccounts.ts"
+
+const ADULT = "1995-04-23"
+
+/** The birthday of someone who turns `years` in `days` days. */
+const turning = (years: number, days: number, now: number) => {
+  const day = dayInCountry(now + Duration.toMillis(Duration.days(days)))
+  return `${Number(day.slice(0, 4)) - years}${day.slice(4)}`
+}
+
+describe("signing in", () => {
+  it.effect("opens one account for a phone number and finds it again", () =>
+    Effect.gen(function* () {
+      const { signInWith, phoneProof, count, sql, now } = yield* startAccounts()
+      const first = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      assert.match(first.userId, /^eu_[0-9a-f-]{36}$/)
+      assert.deepStrictEqual(first.me, { id: first.userId, name: null, next: "birthDate" })
+      yield* TestClock.adjust("1 minute")
+      const second = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      assert.strictEqual(second.userId, first.userId)
+      assert.strictEqual(yield* count("user"), 1)
+      assert.deepInclude((yield* sql`SELECT * FROM profiles`)[0], {
+        user_id: first.userId,
+        country: "PL",
+        created_at: (yield* now) - 60_000,
+      })
+      assert.deepInclude((yield* sql`SELECT * FROM consents`)[0], { about: "terms", version: 1 })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("two taps at once still open one account", () =>
+    Effect.gen(function* () {
+      const { accounts, count } = yield* startAccounts()
+      const proof = yield* providerProof("google", "ania@example.com")
+      const both = yield* Effect.all([accounts.signIn(proof), accounts.signIn(proof)], {
+        concurrency: 2,
+      })
+      assert.strictEqual(both[0].me.id, both[1].me.id)
+      for (const table of ["user", "profiles", "account", "consents"]) {
+        assert.strictEqual(yield* count(table), 1, table)
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("keeps no email, name, number or code that can be read", () =>
+    Effect.gen(function* () {
+      const { signInWith, phoneProof, lastCode, sql } = yield* startAccounts()
+      const { token } = yield* signInWith(yield* providerProof("google", "ania.nowak@example.com"))
+      yield* signInWith(yield* phoneProof(phoneOf(7)))
+      const stored: Record<string, unknown> = {}
+      for (const table of ["user", "session", "account", "phone_codes", "consents", "profiles"]) {
+        stored[table] = yield* sql`SELECT * FROM ${sql(table)}`
+      }
+      const text = JSON.stringify(stored)
+      assert.notInclude(text, "ania.nowak@")
+      assert.notInclude(text, token)
+      assert.notInclude(text, `"${yield* lastCode}"`)
+      assert.include(text, "a•••@example.com")
+      assert.include(text, "+48 ••• ••• 007")
+      // The number is needed to sign in and to send codes. It is in one place only.
+      assert.strictEqual(text.split(phoneOf(7)).length, 2)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("notices the same person coming back in another way", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith } = yield* startAccounts()
+      yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      const apple = yield* providerProof("apple", "ania@example.com")
+      assert.strictEqual(yield* reasonOf(accounts.signIn(apple)), "otherWay")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("refuses a token that was made for another try", () =>
+    Effect.gen(function* () {
+      const { accounts } = yield* startAccounts()
+      const stolen = yield* providerProof("google", "ania@example.com", { nonce: "other" })
+      assert.strictEqual(yield* reasonOf(accounts.signIn(stolen)), "notVerified")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("ends with signing out, and a changed token never works", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof } = yield* startAccounts()
+      const { token } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      const [id = "", signature = ""] = token.split(".")
+      const flipped = signature.startsWith("A") ? "B" : "A"
+      for (const wrong of ["", "nonsense", id, `${id}.`, `${id}.${flipped}${signature.slice(1)}`]) {
+        assert.strictEqual((yield* Effect.flip(accounts.verify(wrong)))._tag, "Unauthorized")
+      }
+      // Has to survive as a WebSocket subprotocol.
+      assert.match(token, /^[\w.-]+$/)
+      yield* accounts.verify(token)
+      yield* accounts.signOut(token)
+      yield* Effect.flip(accounts.verify(token))
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("phone codes", () => {
+  it.effect("work once, for five minutes, and allow five tries", () =>
+    Effect.gen(function* () {
+      const { accounts, phoneProof } = yield* startAccounts()
+      const phone = phoneOf(1)
+      const used = yield* phoneProof(phone)
+      yield* accounts.signIn(used)
+      assert.strictEqual(yield* reasonOf(accounts.signIn(used)), "codeExpired")
+
+      yield* TestClock.adjust("1 minute")
+      const old = yield* phoneProof(phone)
+      yield* TestClock.adjust("5 minutes")
+      assert.strictEqual(yield* reasonOf(accounts.signIn(old)), "codeExpired")
+
+      const right = yield* phoneProof(phone)
+      const wrong = { ...right, code: right.code === "000000" ? "000001" : "000000" }
+      for (let n = 1; n <= 5; n++) {
+        assert.strictEqual(yield* reasonOf(accounts.signIn(wrong)), "wrongCode")
+      }
+      assert.strictEqual(yield* reasonOf(accounts.signIn(right)), "codeExpired")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a new code replaces the one before it", () =>
+    Effect.gen(function* () {
+      const { accounts, phoneProof } = yield* startAccounts()
+      const first = yield* phoneProof(phoneOf(1))
+      yield* TestClock.adjust("1 minute")
+      const second = yield* phoneProof(phoneOf(1))
+      if (first.code !== second.code) {
+        assert.strictEqual(yield* reasonOf(accounts.signIn(first)), "wrongCode")
+      }
+      yield* accounts.signIn(second)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("go to one number once a minute and five times a day", () =>
+    Effect.gen(function* () {
+      const { codes, texts } = yield* startAccounts()
+      const phone = phoneOf(1)
+      for (let n = 1; n <= 5; n++) {
+        yield* codes.send(phone, undefined)
+        const refused = yield* Effect.flip(codes.send(phone, undefined))
+        if (n < 5) assert.deepInclude(refused, { reason: "tooManyCodes", retryAfter: 60_000 })
+        yield* TestClock.adjust("1 minute")
+      }
+      const refused = yield* Effect.flip(codes.send(phone, undefined))
+      const day = Duration.toMillis("1 day")
+      assert.deepInclude(refused, { reason: "tooManyCodes", retryAfter: day - 5 * 60_000 })
+      assert.strictEqual((yield* Ref.get(texts)).length, 5)
+      yield* codes.send(phoneOf(2), undefined)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("have a limit for one address, also when all requests come at once", () =>
+    Effect.gen(function* () {
+      const { codes, texts } = yield* startAccounts()
+      const tries = Array.from({ length: 30 }, (_, n) =>
+        // One home has many IPv6 addresses.
+        Effect.exit(codes.send(phoneOf(n), `2a02:a310:8000:1::${n + 1}`)),
+      )
+      yield* Effect.all(tries, { concurrency: "unbounded" })
+      assert.strictEqual((yield* Ref.get(texts)).length, 20)
+      yield* codes.send(phoneOf(100), "2a02:a310:8000:2::1")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("have a limit for everyone together, so a bill can't run away", () =>
+    Effect.gen(function* () {
+      const { codes, texts } = yield* startAccounts()
+      const { codes: most } = CODE_LIMITS[3]
+      for (let n = 0; n < most; n++) yield* codes.send(phoneOf(n), undefined)
+      assert.strictEqual(yield* reasonOf(codes.send(phoneOf(most), undefined)), "tooManyCodes")
+      assert.strictEqual((yield* Ref.get(texts)).length, most)
+      yield* TestClock.adjust("1 day")
+      yield* codes.send(phoneOf(most), undefined)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("don't count when the text could not be sent", () =>
+    Effect.gen(function* () {
+      const { codes, textsDown } = yield* startAccounts()
+      yield* Ref.set(textsDown, true)
+      assert.strictEqual(yield* reasonOf(codes.send(phoneOf(1), undefined)), "unavailable")
+      yield* Ref.set(textsDown, false)
+      yield* codes.send(phoneOf(1), undefined)
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("sign-up", () => {
+  it.effect("asks for the birth date, the name and who to meet, in that order", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, sql } = yield* startAccounts()
+      const { me, token } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      const born = yield* accounts.setBirthDate(me, ADULT)
+      assert.strictEqual(born.next, "name")
+      const named = yield* accounts.setName(born, "Paper Lantern")
+      assert.strictEqual(named.next, "matching")
+      const early = yield* accounts.verify(token)
+      assert.strictEqual((yield* Effect.flip(personOf(early)))._tag, "SignUpUnfinished")
+
+      const done = yield* accounts.setMatching(named, {
+        sex: "woman",
+        wantsToMeet: ["man", "woman"],
+        consent: 1,
+      })
+      assert.strictEqual(done.next, null)
+      assert.deepStrictEqual(yield* personOf(yield* accounts.verify(token)), {
+        id: me.id,
+        name: "Paper Lantern",
+      })
+      const consents = yield* sql`SELECT about, version, withdrawn_at FROM consents ORDER BY about`
+      assert.deepStrictEqual(
+        consents.map((row) => ({ ...row })),
+        [
+          { about: "matching", version: 1, withdrawn_at: null },
+          { about: "terms", version: 1, withdrawn_at: null },
+        ],
+      )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("deletes everything about someone under 18", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, count, now } = yield* startAccounts()
+      const { me, token } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      const birthDate = turning(ADULT_AGE, 1, yield* now)
+      assert.strictEqual(yield* reasonOf(accounts.setBirthDate(me, birthDate)), "tooYoung")
+      for (const table of ["user", "session", "account", "profiles", "consents"]) {
+        assert.strictEqual(yield* count(table), 0, table)
+      }
+      yield* Effect.flip(accounts.verify(token))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets someone in on their 18th birthday, and the date stays", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, sql, now } = yield* startAccounts()
+      const { me } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      const today = turning(ADULT_AGE, 0, yield* now)
+      const born = yield* accounts.setBirthDate(me, today)
+      yield* accounts.setBirthDate(born, ADULT)
+      assert.deepInclude((yield* sql`SELECT birth_date FROM profiles`)[0], { birth_date: today })
+    }).pipe(Effect.scoped),
+  )
+})
+
+it("counts a whole IPv6 network as one address", () => {
+  assert.strictEqual(networkOf("83.12.4.1"), "83.12.4.1")
+  assert.strictEqual(networkOf("2A02:a310:8000:1:aaaa::1"), "2a02:a310:8000:1")
+  assert.strictEqual(networkOf("2a02:a310:8000:0001:1:2:3:4"), "2a02:a310:8000:1")
+  assert.strictEqual(networkOf("2a02:a310::1"), "2a02:a310:0:0")
+  assert.strictEqual(networkOf("::1"), "0:0:0:0")
+})

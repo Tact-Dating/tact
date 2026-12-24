@@ -1,14 +1,23 @@
 import { fileURLToPath } from "node:url"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
-import { CHAT_SUBPROTOCOL, chatSocketPath } from "@tact/api"
-import { TEST_USERS } from "@tact/api/dev"
+import { CHAT_SUBPROTOCOL, chatSocketPath, PROVIDER_RETURN_PATH } from "@tact/api"
+import { TEST_PROVIDER_PATH } from "@tact/api/dev"
 import * as Alchemy from "alchemy"
 import { Effect } from "effect"
 import { rolldown } from "rolldown"
-import { expect } from "vitest"
-import { STACK_NAME } from "../src/region.ts"
+import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
+import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
+import { phoneOf, providerProof } from "./startAccounts.ts"
+
+// The rest is left out, so Google, Apple and texts are all off.
+vitestBeforeAll(() => {
+  process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
+})
+vitestAfterAll(() => {
+  delete process.env.TACT_AUTH_SECRET
+})
 
 // The server that gets deployed, run on this computer.
 const Stack = Alchemy.Stack(
@@ -49,29 +58,53 @@ test(
 )
 
 test(
-  "the released server knows no test users",
+  "the released server takes no test logins",
   Effect.gen(function* () {
     const { url } = yield* stack
+    const proof = yield* providerProof("google", "ania@example.com")
     yield* Effect.promise(async () => {
-      const [ania] = TEST_USERS
       const call = (tag: string, payload: unknown) =>
         fetch(`${url}/rpc`, {
           method: "POST",
-          headers: { authorization: `Bearer ${ania.token}`, "content-type": "application/json" },
+          headers: { authorization: "Bearer made-up", "content-type": "application/json" },
           body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
         }).then((response) => response.text())
+      const phone = phoneOf(1)
       expect(await call("ListChats", null)).toContain("Unauthorized")
-      expect(await call("StartTestChat", { with: TEST_USERS[1].id })).not.toContain("Success")
+      expect(await call("SignIn", { proof })).toContain("unavailable")
+      expect(await call("SendCode", { phone })).toContain("unavailable")
+      expect(await call("ReadTestText", { ending: phone.slice(-3) })).not.toContain("Success")
+      expect(await call("StartTestChat", { with: newUserId() })).not.toContain("Success")
+      expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)
 
-      const socket = new WebSocket(
-        `${url?.replace("http", "ws")}${chatSocketPath(crypto.randomUUID())}`,
-        [CHAT_SUBPROTOCOL, ania.token],
-      )
+      const socket = new WebSocket(`${url?.replace("http", "ws")}${chatSocketPath(newChatId())}`, [
+        CHAT_SUBPROTOCOL,
+        "made-up",
+      ])
       const outcome = await new Promise((resolve) => {
         socket.addEventListener("open", () => resolve("open"))
         socket.addEventListener("error", () => resolve("refused"))
       })
       expect(outcome).toBe("refused")
+    })
+  }),
+)
+
+test(
+  "the released server sends a login only to our app",
+  Effect.gen(function* () {
+    const { url } = yield* stack
+    yield* Effect.promise(async () => {
+      const back = (returnUrl: string) =>
+        fetch(`${url}${PROVIDER_RETURN_PATH}`, {
+          method: "POST",
+          body: new URLSearchParams({ state: `secret.${returnUrl}`, id_token: "a.b.c" }),
+          redirect: "manual",
+        }).then((response) => response.status)
+      expect(await back("tact://signin")).toBe(303)
+      for (const wrong of ["https://evil.example", "tact://signin.evil", "http://localhost:8081"]) {
+        expect(await back(wrong)).toBe(400)
+      }
     })
   }),
 )

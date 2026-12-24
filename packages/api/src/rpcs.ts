@@ -1,9 +1,55 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { Authentication } from "./auth.ts"
+import {
+  AccountError,
+  Login,
+  LoginKind,
+  LoginProof,
+  Matching,
+  Me,
+  OwnProof,
+  ProfileName,
+  SignedIn,
+} from "./account.ts"
+import { AccountAuthentication, Authentication } from "./auth.ts"
+import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
+import { PhoneNumber } from "./phone.ts"
 
-/** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
-export class TactRpcs extends RpcGroup.make(
+/** Calls that work without being signed in. */
+class SignInRpcs extends RpcGroup.make(
+  /** Texts a code to a number. It says nothing about whether the number has an account. */
+  Rpc.make("SendCode", { payload: { phone: PhoneNumber }, error: AccountError }),
+  /** Opens the account of this login, or a new one. */
+  Rpc.make("SignIn", { payload: { proof: LoginProof }, success: SignedIn, error: AccountError }),
+) {}
+
+/** Calls about the own account. They also work before sign-up is finished. */
+class AccountRpcs extends RpcGroup.make(
+  Rpc.make("GetMe", { success: Me }),
+  /** Can be set once. Under 18, the account is deleted and the call fails. */
+  Rpc.make("SetBirthDate", {
+    payload: { birthDate: BirthDate },
+    success: Me,
+    error: AccountError,
+  }),
+  Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
+  Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
+  Rpc.make("SignOut"),
+
+  Rpc.make("ListLogins", { success: Schema.Array(Login) }),
+  /** Texts a code to the account's own number, to confirm a change. */
+  Rpc.make("SendOwnCode", { error: AccountError }),
+  /** Every change below needs this first. It is good for one change. */
+  Rpc.make("ConfirmItsMe", { payload: { proof: OwnProof }, error: AccountError }),
+  /** Adds a login. A new phone number replaces the old one. */
+  Rpc.make("ConnectLogin", { payload: { proof: LoginProof }, error: AccountError }),
+  Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
+).middleware(AccountAuthentication) {}
+
+class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
 ).middleware(Authentication) {}
+
+/** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
+export class TactRpcs extends SignInRpcs.merge(AccountRpcs).merge(ChatRpcs) {}

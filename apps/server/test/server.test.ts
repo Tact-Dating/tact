@@ -4,6 +4,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
   CHAT_SUBPROTOCOL,
+  ChatClose,
   type ChatCommand,
   ChatCommandJson,
   type ChatEvent,
@@ -11,13 +12,18 @@ import {
   chatSocketPath,
   MESSAGE_LIMITS,
   MessageId,
+  type PhoneNumber,
+  PROVIDER_RETURN_PATH,
+  REQUESTS_A_MINUTE,
 } from "@tact/api"
-import { DevRpcs, TEST_USERS } from "@tact/api/dev"
+import { DevRpcs, TEST_PROVIDER_PATH } from "@tact/api/dev"
 import { localState } from "alchemy"
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
+import { newChatId } from "../src/region.ts"
+import { phoneOf, providerProof } from "./startAccounts.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
 // there, so these chats end after a few seconds instead of 24 hours.
@@ -41,8 +47,6 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack), { timeout: 240_000 })
 afterAll(destroy(Stack))
 
-const [ania, marek] = TEST_USERS
-
 const clientFor = (url: string, token: string) =>
   RpcClient.make(DevRpcs).pipe(
     Effect.provide(
@@ -53,14 +57,41 @@ const clientFor = (url: string, token: string) =>
     ),
   )
 
+const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
+  const client = yield* clientFor(url, "")
+  yield* client.SendCode({ phone })
+  const text = yield* client.ReadTestText({ ending: phone.slice(-3) })
+  const code = /\d{6}/.exec(text ?? "")?.[0] ?? ""
+  return yield* client.SignIn({ proof: { _tag: "Phone", phone, code } })
+})
+
+let people = 0
+
+/** Goes through the whole sign-up, the way the app does. */
+const signUp = Effect.fnUntraced(function* (url: string, name: string) {
+  const { token } = yield* signIn(url, phoneOf(++people))
+  const client = yield* clientFor(url, token)
+  yield* client.SetBirthDate({ birthDate: "1995-04-23" })
+  yield* client.SetName({ name })
+  const me = yield* client.SetMatching({
+    matching: { sex: "woman", wantsToMeet: ["man"], consent: 1 },
+  })
+  expect(me).toMatchObject({ name, next: null })
+  return { id: me.id, token, client }
+})
+
 const connect = async (url: string, chatId: string, token: string) => {
   const events: Array<ChatEvent> = []
+  let closedWith = 0
   const socket = new WebSocket(`${url.replace("http", "ws")}${chatSocketPath(chatId)}`, [
     CHAT_SUBPROTOCOL,
     token,
   ])
   socket.addEventListener("message", ({ data }) => {
     events.push(Schema.decodeUnknownSync(ChatEventJson)(data))
+  })
+  socket.addEventListener("close", ({ code }) => {
+    closedWith = code
   })
   // Local workerd holds the connection for 10 seconds after closing it, so this
   // looks for the server's goodbye instead of waiting for the "close" event.
@@ -72,7 +103,7 @@ const connect = async (url: string, chatId: string, token: string) => {
   const next = (tag: ChatEvent["_tag"]) =>
     expect.poll(() => events.some((event) => event._tag === tag), { timeout: 10_000 }).toBe(true)
   const send = (command: ChatCommand) => socket.send(Schema.encodeSync(ChatCommandJson)(command))
-  return { socket, events, closing, next, send }
+  return { socket, events, closing, closedWith: () => closedWith, next, send }
 }
 
 const say = (text: string): ChatCommand => ({
@@ -118,8 +149,7 @@ test(
       const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(10_000) })
       expect(response.status).toBe(200)
     })
-    const client = yield* clientFor(url as string, ania.token)
-    yield* client.ListChats()
+    yield* signUp(url as string, "First")
   }).pipe(Effect.scoped),
 )
 
@@ -127,10 +157,11 @@ test(
   "two people chat live, and the chat ends for both",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
-    const asAnia = yield* clientFor(url, ania.token)
-    const asMarek = yield* clientFor(url, marek.token)
-    const chat = yield* asAnia.StartTestChat({ with: marek.id })
-    expect((yield* asMarek.ListChats()).map((each) => each.id)).toContain(chat.id)
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    expect((yield* ania.client.ListTestPeople()).map((each) => each.id)).toContain(marek.id)
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    expect((yield* marek.client.ListChats()).map((each) => each.id)).toContain(chat.id)
 
     yield* Effect.promise(async () => {
       const a = await connect(url, chat.id, ania.token)
@@ -152,7 +183,7 @@ test(
       await late.closing()
       expect(late.events).toEqual([{ _tag: "Ended" }])
     })
-    expect((yield* asAnia.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+    expect((yield* ania.client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
   }).pipe(Effect.scoped),
   60_000,
 )
@@ -161,8 +192,9 @@ test(
   "a chat both people keep outlives its time",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
-    const asAnia = yield* clientFor(url, ania.token)
-    const chat = yield* asAnia.StartTestChat({ with: marek.id })
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
     yield* Effect.promise(async () => {
       const a = await connect(url, chat.id, ania.token)
       const b = await connect(url, chat.id, marek.token)
@@ -182,7 +214,7 @@ test(
       })
       for (const each of [a, b, again]) each.socket.close()
     })
-    const listed = (yield* asAnia.ListChats()).find((each) => each.id === chat.id)
+    const listed = (yield* ania.client.ListChats()).find((each) => each.id === chat.id)
     expect(listed?.endsAt).toBeNull()
   }).pipe(Effect.scoped),
   60_000,
@@ -192,8 +224,9 @@ test(
   "a flood of messages stops at the limit, and only its sender is told",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
-    const asAnia = yield* clientFor(url, ania.token)
-    const chat = yield* asAnia.StartTestChat({ with: marek.id })
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
     yield* Effect.promise(async () => {
       const a = await connect(url, chat.id, ania.token)
       const b = await connect(url, chat.id, marek.token)
@@ -211,20 +244,123 @@ test(
 )
 
 test(
+  "a flood in one chat ends the connection, even when nothing is stored",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      for (let n = 0; n < REQUESTS_A_MINUTE; n++) a.send({ _tag: "Keep", keep: n % 2 === 0 })
+      await a.closing()
+      await expect.poll(a.closedWith, { timeout: 15_000 }).toBe(ChatClose.tooFast)
+      await expect(connect(url, chat.id, ania.token)).rejects.toThrow()
+      const b = await connect(url, chat.id, marek.token)
+      await b.next("Opened")
+      b.socket.close()
+    })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "limits what one person sends in all chats together",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const sent: Array<ChatEvent["_tag"]> = []
+    for (let n = 0; n < 3; n++) {
+      const chat = yield* ania.client.StartTestChat({ with: marek.id })
+      yield* Effect.promise(async () => {
+        const a = await connect(url, chat.id, ania.token)
+        await a.next("Opened")
+        for (let each = 0; each < 18; each++) a.send(say(`${each}`))
+        await expect.poll(() => a.events.length).toBe(19)
+        sent.push(...a.events.slice(1).map((event) => event._tag))
+        a.socket.close()
+      })
+    }
+    expect(sent.filter((tag) => tag === "MessageAdded").length).toBe(40)
+    expect(sent.slice(40).every((tag) => tag === "SendRefused")).toBe(true)
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "sign-up can't be skipped, and an account survives signing out",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const proof = yield* providerProof("google", "server-test@example.com")
+    const stranger = yield* clientFor(url, "")
+    const { token, me } = yield* stranger.SignIn({ proof })
+    const client = yield* clientFor(url, token)
+    expect((yield* Effect.flip(client.ListChats()))._tag).toBe("SignUpUnfinished")
+    yield* Effect.promise(() => expect(connect(url, newChatId(), token)).rejects.toThrow())
+    yield* client.SignOut()
+    expect((yield* Effect.flip(client.GetMe()))._tag).toBe("Unauthorized")
+    const again = yield* providerProof("google", "server-test@example.com")
+    expect((yield* stranger.SignIn({ proof: again })).me.id).toBe(me.id)
+  }).pipe(Effect.scoped),
+)
+
+test(
+  "someone under 18 leaves nothing behind",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const phone = phoneOf(++people)
+    const { token } = yield* signIn(url, phone)
+    const client = yield* clientFor(url, token)
+    const thisYear = new Date().getFullYear()
+    const refused = yield* Effect.flip(client.SetBirthDate({ birthDate: `${thisYear - 10}-01-01` }))
+    expect(refused).toMatchObject({ _tag: "AccountError", reason: "tooYoung" })
+    expect((yield* Effect.flip(client.GetMe()))._tag).toBe("Unauthorized")
+  }).pipe(Effect.scoped),
+)
+
+test(
+  "passes a login from Google or Apple on to the app",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    yield* Effect.promise(async () => {
+      const back = (form: Record<string, string>) =>
+        fetch(`${url}${PROVIDER_RETURN_PATH}`, {
+          method: "POST",
+          body: new URLSearchParams(form),
+          redirect: "manual",
+        })
+      const state = "secret.tact://signin"
+      const passed = await back({ state, id_token: "a.b.c", code: "unused" })
+      expect(passed.status).toBe(303)
+      expect(passed.headers.get("location")).toBe(
+        `tact://signin#${new URLSearchParams({ state, id_token: "a.b.c" })}`,
+      )
+      const cancelled = await back({ state, error: "access_denied" })
+      expect(cancelled.headers.get("location")).toContain("error=access_denied")
+      expect((await back({ id_token: "a.b.c" })).status).toBe(400)
+      const page = await fetch(`${url}${TEST_PROVIDER_PATH}`)
+      expect(await page.text()).toContain("Not the real")
+    })
+  }),
+)
+
+test(
   "the server refuses strangers and unreadable messages",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
     const nobody = yield* clientFor(url, "made-up-token")
     const refused = yield* Effect.flip(nobody.ListChats())
     expect(refused._tag).toBe("Unauthorized")
-    const asAnia = yield* clientFor(url, ania.token)
-    const chat = yield* asAnia.StartTestChat({ with: marek.id })
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
     yield* Effect.promise(async () => {
       await expect(connect(url, chat.id, "made-up-token")).rejects.toThrow()
       const a = await connect(url, chat.id, ania.token)
       a.socket.send("not a command")
       await a.closing()
-      const wrongChat = await connect(url, randomUUID(), ania.token)
+      const wrongChat = await connect(url, newChatId(), ania.token)
       await wrongChat.closing()
       expect(wrongChat.events).toEqual([{ _tag: "Ended" }])
     })

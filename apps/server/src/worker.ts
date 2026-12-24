@@ -1,23 +1,43 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { TactRpcs } from "@tact/api"
-import { Effect, Layer } from "effect"
+import { APP_RETURN_URL, TactRpcs } from "@tact/api"
+import { Effect, Layer, Option } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
+import { SignInSettings } from "./accounts/Auth.ts"
+import { accountsLayer } from "./accounts/layer.ts"
+import { TextMessages } from "./accounts/TextMessages.ts"
+import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { releaseConfig } from "./releaseConfig.ts"
 import { makeFetch, TactHandlers } from "./routes.ts"
-import { AuthenticationLive, Sessions } from "./Sessions.ts"
+import { AuthenticationLive } from "./Sessions.ts"
 
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
 export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { directory, fetch } = yield* makeFetch
+    const { secret, google, apple, smsapiToken, smsapiSender } = yield* releaseConfig
+    const { database, fetch } = yield* makeFetch({ isReturnUrl: (url) => url === APP_RETURN_URL })
+
+    const settings = Layer.succeed(SignInSettings, { secret, clientIds: { google, apple } })
+    const texts = Option.match(smsapiToken, {
+      onNone: () => TextMessages.none,
+      onSome: (token) =>
+        TextMessages.smsapi({ token, sender: smsapiSender }).pipe(
+          Layer.provide(FetchHttpClient.layer),
+        ),
+    })
     const services = Layer.mergeAll(
       TactHandlers,
       AuthenticationLive,
       RpcSerialization.layerJson,
-    ).pipe(Layer.provide(directory), Layer.provideMerge(Sessions.closed))
+    ).pipe(
+      Layer.provideMerge(accountsLayer),
+      Layer.provide([ChatDirectory.layer, settings, texts]),
+      Layer.provide(database),
+    )
     // The RPC server is built for each request. One shared between requests would
     // stay broken if the request that started it was cancelled.
     const rpc = Effect.flatten(RpcServer.toHttpEffect(TactRpcs))

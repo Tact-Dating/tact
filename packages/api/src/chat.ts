@@ -1,10 +1,5 @@
 import { Duration, Schema } from "effect"
-
-export const UserId = Schema.String.pipe(Schema.brand("UserId"))
-export type UserId = typeof UserId.Type
-
-export const ChatId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("ChatId"))
-export type ChatId = typeof ChatId.Type
+import { ChatId, UserId } from "./ids.ts"
 
 /** Made by the phone, so a message sent twice after a lost connection is stored once. */
 export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
@@ -17,6 +12,18 @@ export const MESSAGE_LIMITS = [
   { messages: 20, within: Duration.minutes(1) },
   { messages: 1000, within: Duration.days(1) },
 ] as const
+
+/** The same, counted over all of a person's chats together. */
+export const ALL_CHATS_LIMITS = [
+  { messages: 40, within: Duration.minutes(1) },
+  { messages: 2000, within: Duration.days(1) },
+] as const
+
+/**
+ * Everything a phone can ask of one chat in a minute: connecting, sending,
+ * sending again and keeping. Nobody gets here by hand.
+ */
+export const REQUESTS_A_MINUTE = 120
 
 export const MessageText = Schema.String.check(
   Schema.isPattern(/\S/),
@@ -85,4 +92,6 @@ export const ChatClose = {
   ended: 4000,
   /** The phone sent something the server can't read. */
   badCommand: 4001,
+  /** Too many requests in a minute. Reconnect later, not at once. */
+  tooFast: 4002,
 } as const

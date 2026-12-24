@@ -9,7 +9,7 @@ import {
   Person,
   UserId,
 } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 
@@ -36,6 +36,15 @@ export class ChatHost extends Context.Service<
     readonly wipe: Effect.Effect<void>
   }
 >()("@tact/server/ChatHost") {}
+
+/** Counts what a person sends in all their chats together. */
+export class AllChats extends Context.Service<
+  AllChats,
+  {
+    /** Counts one message. Above 0 it was not counted, and says how long to wait. */
+    readonly countMessage: (userId: UserId) => Effect.Effect<number>
+  }
+>()("@tact/server/AllChats") {}
 
 /**
  * There is no such chat for this person: it ended, never existed, or is someone
@@ -98,6 +107,10 @@ export class ChatRoom extends Context.Service<
         const sql = yield* SqlClient.SqlClient
         const host = yield* ChatHost
         const directory = yield* ChatDirectory
+        const allChats = yield* AllChats
+        // Asking about the other chats takes a moment. Without this, a message
+        // could overtake the one before it.
+        const oneAtATime = yield* Semaphore.make(1)
 
         const createTables = Effect.gen(function* () {
           yield* sql`CREATE TABLE IF NOT EXISTS chat (
@@ -188,25 +201,31 @@ export class ChatRoom extends Context.Service<
           return wait
         })
 
+        const store = Effect.fnUntraced(
+          function* (userId: UserId, command: Extract<ChatCommand, { _tag: "Send" }>) {
+            const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${command.id}`
+            if (stored.length > 0) return
+            const refuse = (retryAfter: number) =>
+              Effect.fail(new TooManyMessages({ id: command.id, retryAfter }))
+            const inThisChat = yield* waitFor(userId, yield* Clock.currentTimeMillis)
+            if (inThisChat > 0) return yield* refuse(inThisChat)
+            const inAllChats = yield* allChats.countMessage(userId)
+            if (inAllChats > 0) return yield* refuse(inAllChats)
+            // The chat can have ended while the other chats were asked.
+            const { now } = yield* chatFor(userId)
+            yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+            SELECT ${command.id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${command.text}, ${now}
+            FROM messages WHERE sender = ${userId}`
+          },
+          Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
+        )
+
         const send = Effect.fn("ChatRoom.send")(function* (
           userId: UserId,
           command: Extract<ChatCommand, { _tag: "Send" }>,
         ) {
-          const { now } = yield* chatFor(userId)
-          yield* sql
-            .withTransaction(
-              Effect.gen(function* () {
-                const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${command.id}`
-                if (stored.length > 0) return
-                const retryAfter = yield* waitFor(userId, now)
-                if (retryAfter > 0)
-                  return yield* new TooManyMessages({ id: command.id, retryAfter })
-                yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
-                  SELECT ${command.id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${command.text}, ${now}
-                  FROM messages WHERE sender = ${userId}`
-              }),
-            )
-            .pipe(Effect.catchTag(["SqlError", "SchemaError"], Effect.die))
+          yield* chatFor(userId)
+          yield* oneAtATime.withPermit(store(userId, command))
           // A repeat of a stored message is announced again, because the phone
           // only repeats when it did not hear back.
           const rows = yield* sql`SELECT * FROM messages WHERE id = ${command.id}`.pipe(

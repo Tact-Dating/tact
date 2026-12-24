@@ -1,0 +1,37 @@
+import { ageOn, isRealDate, nameProblem, readPhoneNumber } from "@tact/api"
+import { expect, it } from "vitest"
+
+it("reads Polish numbers however they are typed", () => {
+  for (const typed of ["512345678", "+48 512 345 678", "0048 512-345-678", "+48512345678"]) {
+    expect(readPhoneNumber(typed)).toBe("+48512345678")
+  }
+  for (const typed of ["", "+", "+4", "+48 ", "512 345", "+48 5123456789"]) {
+    expect(readPhoneNumber(typed)).toBe("unfinished")
+  }
+  for (const typed of ["+49 151", "+1 202 555 0100", "0044 7700 900123"]) {
+    expect(readPhoneNumber(typed)).toBe("foreign")
+  }
+})
+
+it("counts whole years, also around a birthday and on 29 February", () => {
+  expect(ageOn("2026-12-24", "2008-12-24")).toBe(18)
+  expect(ageOn("2026-12-23", "2008-12-24")).toBe(17)
+  expect(ageOn("2026-02-28", "2008-02-29")).toBe(17)
+  expect(ageOn("2026-03-01", "2008-02-29")).toBe(18)
+  expect(isRealDate("2008-02-29")).toBe(true)
+  expect(isRealDate("2007-02-29")).toBe(false)
+  expect(isRealDate("2007-13-01")).toBe(false)
+})
+
+it("keeps contacts and pretend staff out of names, but not ordinary ones", () => {
+  for (const name of ["Ania", "Żaneta", "Jean-Luc", "O'Brien", "Paper Lantern", "Mia 27"]) {
+    expect(nameProblem(name), name).toBeNull()
+  }
+  for (const name of ["insta: ania", "@ania", "512 345 678", "ania.pl", "ig: ania"]) {
+    expect(nameProblem(name), name).toBe("contact")
+  }
+  expect(nameProblem("Tact Support")).toBe("staff")
+  expect(nameProblem("A")).toBe("length")
+  expect(nameProblem("A".repeat(21))).toBe("length")
+  expect(nameProblem(" Ania")).toBe("length")
+})

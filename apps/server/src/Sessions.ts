@@ -1,30 +1,47 @@
-import { Authentication, CurrentUser, type Person, Unauthorized } from "@tact/api"
-import { Context, Effect, Layer } from "effect"
+import {
+  type Account,
+  AccountAuthentication,
+  Authentication,
+  CurrentAccount,
+  CurrentUser,
+} from "@tact/api"
+import { Effect, Layer } from "effect"
 import type { Headers } from "effect/http"
+import { Accounts, personOf } from "./accounts/Accounts.ts"
 
-/** Turns the token a phone sends into the person it belongs to. */
-export class Sessions extends Context.Service<
-  Sessions,
-  { readonly verify: (token: string) => Effect.Effect<Person, Unauthorized> }
->()("@tact/server/Sessions") {
-  /** Sign-in is not built yet, so a deployed server lets nobody in. */
-  static readonly closed = Layer.succeed(Sessions, {
-    verify: () => Effect.fail(new Unauthorized()),
-  })
-}
-
-const bearer = (headers: Headers.Headers) => {
+/** The token a phone sent with a call, or "" without one. */
+export const bearerToken = (headers: Headers.Headers) => {
   const header = headers.authorization
   return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : ""
 }
 
-export const AuthenticationLive = Layer.effect(
-  Authentication,
-  Effect.map(Sessions, (sessions) =>
-    Authentication.of((effect, { headers }) =>
-      sessions
-        .verify(bearer(headers))
-        .pipe(Effect.flatMap((person) => Effect.provideService(effect, CurrentUser, person))),
+/** For calls about the own account, which may still be in the middle of sign-up. */
+const AccountAuthenticationLive = Layer.effect(
+  AccountAuthentication,
+  Effect.map(Accounts, (accounts) =>
+    AccountAuthentication.of((effect, { headers }) =>
+      accounts
+        .verify(bearerToken(headers))
+        .pipe(
+          Effect.flatMap((account: Account) =>
+            Effect.provideService(effect, CurrentAccount, account),
+          ),
+        ),
     ),
   ),
 )
+
+/** For everything else. Sign-up has to be finished. */
+const PersonAuthenticationLive = Layer.effect(
+  Authentication,
+  Effect.map(Accounts, (accounts) =>
+    Authentication.of((effect, { headers }) =>
+      accounts.verify(bearerToken(headers)).pipe(
+        Effect.flatMap(personOf),
+        Effect.flatMap((person) => Effect.provideService(effect, CurrentUser, person)),
+      ),
+    ),
+  ),
+)
+
+export const AuthenticationLive = Layer.merge(AccountAuthenticationLive, PersonAuthenticationLive)
