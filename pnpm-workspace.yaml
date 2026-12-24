@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Alchemy is beta and Effect ships often, so every version is exact.
+savePrefix: ""
+nodeLinker: hoisted
+
+catalog:
+  "@effect/vitest": 4.2.2
+  effect: 4.2.2
+  typescript: 6.0.3
+  vitest: 5.1.2
+minimumReleaseAgeExclude:
+  - "@effect/platform-node-shared@4.2.2"
+  - "@effect/platform-node@4.2.2"
+  - "@effect/sql-d1@4.2.2"
+  - "@effect/sql-sqlite-do@4.2.2"
+  - "@effect/sql-sqlite-node@4.2.2"
+  - "@effect/vitest@4.2.2"
+  - effect@4.2.2
+  - "@effect/atom-react@4.2.2"
+allowBuilds:
+  workerd: true

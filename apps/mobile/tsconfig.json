@@ -1,0 +1,5 @@
+{
+  "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
+  "compilerOptions": { "jsx": "react-jsx", "types": ["react-native"] },
+  "include": ["src", "test", "vitest.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

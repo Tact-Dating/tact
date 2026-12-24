@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Tact",
+    "slug": "tact",
+    "version": "0.1.0",
+    "scheme": "tact",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon-light.png",
+    "ios": {
+      "icon": {
+        "light": "./assets/icon-light.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      }
+    },
+    "web": { "output": "single" },
+    "plugins": ["expo-router", "expo-font"],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}

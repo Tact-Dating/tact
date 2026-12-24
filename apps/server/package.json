@@ -1,0 +1,29 @@
+{
+  "name": "@tact/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev",
+    "typecheck": "tsc --noEmit",
+    "test": "ALCHEMY_TELEMETRY_DISABLED=1 vitest run"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/sql-d1": "4.2.2",
+    "@effect/sql-sqlite-do": "4.2.2",
+    "@tact/api": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@effect/platform-node": "4.2.2",
+    "@effect/sql-sqlite-node": "4.2.2",
+    "@effect/vitest": "catalog:",
+    "@types/node": "24.10.1",
+    "rolldown": "1.2.16",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
