@@ -11,3 +11,7 @@ export const longVideo = () => {
   more.write("mdat", 4)
   return new Uint8Array(Buffer.concat([testVideo(), more]))
 }
+
+/** Seven seconds of a tone, with a place written into it. */
+export const testVoice = () =>
+  new Uint8Array(readFileSync(new URL("../src/dev/test-photos/voice.m4a", import.meta.url)))

@@ -42,7 +42,14 @@ const DATED = ["mvhd", "tkhd", "mdhd"]
  * because the file says where in it each picture is. Null when this is no MP4, or
  * not one that our app makes.
  */
-export const cleanMp4 = (original: Uint8Array) => {
+export const cleanMp4 = (
+  original: Uint8Array,
+  allowed: {
+    readonly min: number
+    readonly max: number
+    readonly onlySound?: boolean
+  } = VIDEO_SECONDS,
+) => {
   const bytes = original.slice()
   const view = new DataView(bytes.buffer)
   const tracks: Array<string> = []
@@ -84,8 +91,9 @@ export const cleanMp4 = (original: Uint8Array) => {
   if (String.fromCharCode(...bytes.subarray(4, 8)) !== "ftyp") return null
   if (!clean(0, bytes.length)) return null
   // One picture and at most one sound. Phones can also write down places in a track.
-  if (!["vide", "soun,vide"].includes(tracks.sort().join())) return null
+  const fits = allowed.onlySound ? ["soun"] : ["vide", "soun,vide"]
+  if (!fits.includes(tracks.sort().join())) return null
   // Phones cut between two pictures, so it is never exact.
-  if (!(seconds >= VIDEO_SECONDS.min - 0.5 && seconds <= VIDEO_SECONDS.max + 0.5)) return null
+  if (!(seconds >= allowed.min - 0.5 && seconds <= allowed.max + 0.5)) return null
   return { bytes, seconds: Math.round(seconds) }
 }

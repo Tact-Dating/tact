@@ -21,7 +21,7 @@ import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
-import { chatPhotoRoute } from "./chat/chatPhotoRoutes.ts"
+import { chatFileRoute } from "./chat/chatFileRoutes.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
@@ -234,10 +234,10 @@ export const makeFetch = (options: {
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
-        const chatPhoto = chatPhotoRoute(request.method, url, (id) =>
+        const chatFile = chatFileRoute(request.method, url, (id) =>
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
-        if (chatPhoto !== undefined) return yield* chatPhoto
+        if (chatFile !== undefined) return yield* chatFile
         if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)

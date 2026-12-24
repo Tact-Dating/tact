@@ -7,6 +7,7 @@ import {
   type ChatEvent,
   ChatId,
   type ChatNews,
+  CLIPS_A_DAY,
   MessageId,
   type Person,
   UserId,
@@ -15,7 +16,15 @@ import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDirectory.ts"
-import { AllChats, CHAT_LIFETIME, ChatHost, ChatRoom, Inboxes } from "../src/chat/ChatRoom.ts"
+import {
+  AllChats,
+  CHAT_LIFETIME,
+  ChatHost,
+  ChatRoom,
+  CLIP_PART,
+  Inboxes,
+  type NewChatClip,
+} from "../src/chat/ChatRoom.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
 const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
@@ -104,6 +113,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
         "keeps",
         "messages",
         "photos",
+        "clips",
+        "clip_parts",
         "reads",
         "goodbye",
         "note",
@@ -302,6 +313,15 @@ describe("a chat", () => {
   )
 })
 
+const clip = (kind: NewChatClip["kind"] = "voice", length = 3): NewChatClip => ({
+  id: MessageId.make(crypto.randomUUID()),
+  kind,
+  state: "shown",
+  seconds: 7,
+  bars: kind === "voice" ? "0384" : "",
+  bytes: Uint8Array.from({ length }, (_, at) => at % 251),
+})
+
 const photo = (n = 1) => ({
   id: MessageId.make(crypto.randomUUID()),
   jpeg: Uint8Array.of(1, 2, n),
@@ -382,9 +402,93 @@ describe("a photo in a chat", () => {
         yield* TestClock.adjust("10 seconds")
         assert.strictEqual(yield* tryIt(ania.id), "sent")
       }
-      assert.strictEqual(yield* tryIt(ania.id), "TooManyPhotos")
+      assert.strictEqual(yield* tryIt(ania.id), "TooManyFiles")
       assert.strictEqual(yield* tryIt(ania.id, first), "sent")
       assert.strictEqual(yield* tryIt(marek.id), "sent")
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a voice message or a round video", () => {
+  const last = Effect.fnUntraced(function* (room: ChatRoom["Service"]) {
+    const event = yield* room.enter(marek.id)
+    const message = event._tag === "Opened" ? event.messages.at(-1) : undefined
+    const key = new URL(message?.clip?.path ?? "", "http://tact").searchParams.get("key") ?? ""
+    return { message, key }
+  })
+
+  it.effect("is a message whose file is stored in parts", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, sql } = yield* startChat
+      const sent = clip("circle", CLIP_PART * 2 + 5)
+      yield* room.addClip(ania.id, sent)
+      yield* room.addClip(ania.id, sent)
+      const { message, key } = yield* last(room)
+      assert.deepInclude(message?.clip, { kind: "circle", seconds: 7, words: null })
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1, yourTurn: true })
+      assert.deepStrictEqual(yield* room.findClip(sent.id, key), {
+        length: sent.bytes.length,
+        kind: "circle",
+      })
+      const parts = [0, 1, 2, 3].map((part) => room.clipPart(sent.id, key, part))
+      const [a, b, c, none] = yield* Effect.all(parts)
+      assert.isNull(none)
+      const stored = Buffer.concat([a, b, c].map((part) => part ?? new Uint8Array()))
+      assert.isTrue(stored.equals(sent.bytes))
+
+      assert.isNull(yield* room.findClip(sent.id, "guess"))
+      assert.isNull(yield* room.clipPart(sent.id, "guess", 0))
+      yield* sql`UPDATE clips SET state = 'checking'`
+      assert.isNull(yield* room.findClip(sent.id, key))
+      assert.isNull(yield* room.clipPart(sent.id, key, 0))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("gets its words later, once, and only from who said them", () =>
+    Effect.gen(function* () {
+      const { room, events } = yield* startChat
+      const sent = clip()
+      yield* room.addClip(ania.id, sent)
+      const words = (words: string) => ({ _tag: "Words", id: sent.id, words }) as const
+      yield* room.handle(marek.id, words("I said this"))
+      assert.isNull((yield* last(room)).message?.clip?.words)
+      yield* room.handle(ania.id, words("See you there"))
+      yield* room.handle(ania.id, words("Or not"))
+      const { message } = yield* last(room)
+      if (message === undefined) return assert.fail("The message is gone")
+      assert.deepInclude(message.clip, { words: "See you there", bars: "0384" })
+      assert.deepStrictEqual((yield* Ref.get(events)).at(-1), { _tag: "MessageAdded", message })
+      assert.strictEqual((yield* Ref.get(events)).length, 2)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("has no words when it is a round video", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      const sent = clip("circle")
+      yield* room.addClip(ania.id, sent)
+      yield* room.handle(ania.id, { _tag: "Words", id: sent.id, words: "See you there" })
+      const { message } = yield* last(room)
+      assert.deepInclude(message?.clip, { kind: "circle", words: null })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is gone after a goodbye, and has a limit for each kind", () =>
+    Effect.gen(function* () {
+      const { room, sql } = yield* startChat
+      for (let n = 1; n <= CLIPS_A_DAY.circle; n++) {
+        yield* room.addClip(ania.id, clip("circle"))
+        yield* TestClock.adjust("10 seconds")
+      }
+      const refused = yield* Effect.flip(room.addClip(ania.id, clip("circle")))
+      assert.strictEqual(refused._tag, "TooManyFiles")
+      const voice = clip()
+      yield* room.addClip(ania.id, voice)
+      const { key } = yield* last(room)
+      yield* room.handle(marek.id, { _tag: "Goodbye", line: "noMatch" })
+      assert.isNull(yield* room.findClip(voice.id, key))
+      assert.strictEqual((yield* sql`SELECT 1 FROM clip_parts`).length, 0)
+      assert.strictEqual((yield* sql`SELECT 1 FROM clips`).length, 0)
     }).pipe(Effect.scoped),
   )
 })
@@ -605,7 +709,7 @@ describe("an inbox", () => {
   it.effect("works for chats from before there were inboxes", () =>
     Effect.gen(function* () {
       const { sql, directory } = yield* startChat
-      for (const table of ["photos", "reads", "goodbye", "note", "told"])
+      for (const table of ["photos", "clips", "clip_parts", "reads", "goodbye", "note", "told"])
         yield* sql.unsafe(`DROP TABLE ${table}`)
       const inboxes = new Map<UserId, ChatNews>()
       const nothing = () => Effect.void
@@ -726,14 +830,20 @@ describe("a note with a diamond", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("holds back photos of its sender too, and a photo is an answer", () =>
+  it.effect("holds back photos and clips of its sender too, and each of them is an answer", () =>
     Effect.gen(function* () {
       const { room } = yield* startWith(noted)
       const refused = yield* Effect.flip(room.addPhoto(ania.id, photo()))
       assert.strictEqual(refused._tag, "ChatPaused")
+      const unheard = yield* Effect.flip(room.addClip(ania.id, clip()))
+      assert.strictEqual(unheard._tag, "ChatPaused")
       yield* room.addPhoto(marek.id, photo())
       assert.deepInclude(yield* statusFor(room, ania.id), { waitsFor: null })
       yield* room.addPhoto(ania.id, photo())
+
+      const other = yield* startWith(noted)
+      yield* other.room.addClip(marek.id, clip())
+      yield* other.room.addClip(ania.id, clip("circle"))
     }).pipe(Effect.scoped),
   )
 

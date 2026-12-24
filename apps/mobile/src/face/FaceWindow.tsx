@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { useWindowDimensions, View } from "react-native"
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from "react-native-svg"
-import { colors } from "../ui/theme.ts"
+import { colors, litColors } from "../ui/theme.ts"
 import { MOVES_IN_A_CHECK, type Move } from "./moves.ts"
 
 /** Getting near and looking ahead are one part, and every move is one. */
@@ -15,6 +15,7 @@ const EDGE = 34
 const BOX = { x: LINE.x + EDGE, y: LINE.y + EDGE }
 
 const RING_COLORS = { done: colors.gold, now: "#F3D9D2", open: "#4A4245" }
+const LIT_RING_COLORS = { done: colors.burgundy, now: colors.slider, open: "#D6CFC8" }
 
 const ARROWS: Partial<Record<Move, string>> = {
   left: "M-156 -14 L-168 0 L-156 14",
@@ -50,6 +51,7 @@ export function FaceWindow({
   done,
   now,
   passed = false,
+  lit = false,
 }: {
   /** What the window shows. */
   children: ReactNode
@@ -61,9 +63,12 @@ export function FaceWindow({
   /** The part that someone is at. */
   now?: number | undefined
   passed?: boolean
+  /** Stands on the bright screen. */
+  lit?: boolean
 }) {
   const { width, height } = useWindowDimensions()
   const scale = Math.min(1, width / (BOX.x * 2 + 8), height / 844)
+  const ring = lit ? LIT_RING_COLORS : RING_COLORS
   const arrowPath = arrow && ARROWS[arrow]
   return (
     <View
@@ -101,7 +106,7 @@ export function FaceWindow({
             <Stop offset={1} stopColor={colors.ground} />
           </RadialGradient>
         </Defs>
-        <Path d={AROUND} fill="url(#glow)" fillRule="evenodd" />
+        <Path d={AROUND} fill={lit ? litColors.ground : "url(#glow)"} fillRule="evenodd" />
         {oval && (
           <Ellipse
             cx={0}
@@ -119,7 +124,7 @@ export function FaceWindow({
           <Path
             d={arrowPath}
             fill="none"
-            stroke={colors.text}
+            stroke={lit ? litColors.text : colors.text}
             strokeWidth={3}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -132,7 +137,7 @@ export function FaceWindow({
             rx={LINE.x}
             ry={LINE.y}
             fill="none"
-            stroke={RING_COLORS.now}
+            stroke={ring.now}
             strokeWidth={3}
           />
         ) : (
@@ -141,7 +146,7 @@ export function FaceWindow({
               key={arc(index)}
               d={arc(index)}
               fill="none"
-              stroke={RING_COLORS[index < done ? "done" : index === now ? "now" : "open"]}
+              stroke={ring[index < done ? "done" : index === now ? "now" : "open"]}
               strokeWidth={3.5}
               strokeLinecap="round"
             />

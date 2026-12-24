@@ -1,11 +1,15 @@
 import {
   CHAT_PHOTOS_A_DAY,
+  ChatClip,
   type ChatCommand,
   type ChatEvent,
   ChatId,
   type ChatNews,
   ChatPhoto,
   type ChatStatus,
+  CLIPS_A_DAY,
+  ClipKind,
+  chatClipPath,
   chatPhotoPath,
   GoodbyeLine,
   MESSAGE_LIMITS,
@@ -14,7 +18,7 @@ import {
   Person,
   UserId,
 } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient } from "effect/sql"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 
@@ -76,8 +80,13 @@ export class TooManyMessages extends Schema.TaggedError<TooManyMessages>()("TooM
 /** One of the two can't chat right now, or a note is not answered yet, so nothing is added. */
 export class ChatPaused extends Schema.TaggedError<ChatPaused>()("ChatPaused", {}) {}
 
-/** This person sent CHAT_PHOTOS_A_DAY photos here within a day. */
-export class TooManyPhotos extends Schema.TaggedError<TooManyPhotos>()("TooManyPhotos", {}) {}
+/** This person sent as many photos or clips here as are allowed within a day. */
+export class TooManyFiles extends Schema.TaggedError<TooManyFiles>()("TooManyFiles", {}) {}
+
+type FileRefusal = ChatNotFound | ChatPaused | TooManyMessages | TooManyFiles
+
+/** A row in a Durable Object can hold two million bytes. */
+export const CLIP_PART = 1_000_000
 
 /** A photo that was checked and found fine to send. */
 export interface NewChatPhoto {
@@ -87,6 +96,14 @@ export interface NewChatPhoto {
   readonly height: number
   readonly state: ChatPhoto["state"]
 }
+
+export interface NewChatClip extends Pick<ChatClip, "kind" | "state" | "seconds" | "bars"> {
+  readonly id: MessageId
+  readonly bytes: Uint8Array
+}
+
+/** What stands behind a message that is no text. */
+type NewFile = { readonly photo: NewChatPhoto } | { readonly clip: NewChatClip }
 
 const ChatRow = Schema.Struct({
   people: Schema.fromJsonString(Schema.Tuple([Person, Person])),
@@ -114,6 +131,11 @@ const MessageRow = Schema.Struct({
   state: Schema.NullOr(ChatPhoto.fields.state),
   width: Schema.NullOr(Schema.Int),
   height: Schema.NullOr(Schema.Int),
+  clip: Schema.NullOr(
+    Schema.fromJsonString(
+      Schema.Struct({ ...Struct.omit(ChatClip.fields, ["path"]), key: Schema.String }),
+    ),
+  ),
 })
 type MessageRow = typeof MessageRow.Type
 
@@ -153,17 +175,28 @@ const photoOf = (chat: ChatId, { id, key, state, width, height }: MessageRow): C
   return { state, width, height, path: `${chatPhotoPath(chat, id)}?key=${key}` }
 }
 
+const clipOf = (chat: ChatId, { id, clip }: MessageRow): ChatClip | null => {
+  if (clip === null) return null
+  const { key, ...rest } = clip
+  return { ...rest, path: `${chatClipPath(chat, id)}?key=${key}` }
+}
+
 const toMessage = (chat: ChatId, row: MessageRow): Message => ({
   id: row.id,
   seq: row.seq,
   from: row.sender,
   text: row.text,
   photo: photoOf(chat, row),
+  clip: clipOf(chat, row),
   sentAt: row.sent_at,
 })
 
 const Bytes = Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array])
 const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ jpeg: Bytes })))
+const decodeParts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ bytes: Bytes })))
+const decodeLengths = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ length: Schema.Int, kind: ClipKind })),
+)
 const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
 
 /** One chat between two people. It deletes itself unless both agree to keep it. */
@@ -177,10 +210,19 @@ export class ChatRoom extends Context.Service<
       command: ChatCommand,
     ) => Effect.Effect<void, ChatNotFound | TooManyMessages>
     /** Adds a photo as a message of its own. Sent twice, it is stored once. */
-    readonly addPhoto: (
-      userId: UserId,
-      photo: NewChatPhoto,
-    ) => Effect.Effect<void, ChatNotFound | ChatPaused | TooManyMessages | TooManyPhotos>
+    readonly addPhoto: (userId: UserId, photo: NewChatPhoto) => Effect.Effect<void, FileRefusal>
+    readonly addClip: (userId: UserId, clip: NewChatClip) => Effect.Effect<void, FileRefusal>
+    /** How long the file behind the `path` of a clip is, once it is checked and while it is there. */
+    readonly findClip: (
+      id: MessageId,
+      key: string,
+    ) => Effect.Effect<{ readonly length: number; readonly kind: ClipKind } | null>
+    /** It is stored in parts of CLIP_PART bytes. The last one is shorter. */
+    readonly clipPart: (
+      id: MessageId,
+      key: string,
+      part: number,
+    ) => Effect.Effect<Uint8Array | null>
     /** What the `path` of a photo leads to, once it is checked and while it is there. */
     readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
     /**
@@ -223,6 +265,11 @@ export class ChatRoom extends Context.Service<
           yield* sql`CREATE TABLE IF NOT EXISTS photos (
             id TEXT PRIMARY KEY, key TEXT NOT NULL, state TEXT NOT NULL,
             width INTEGER NOT NULL, height INTEGER NOT NULL, jpeg BLOB NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS clips (
+            id TEXT PRIMARY KEY, key TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL,
+            seconds INTEGER NOT NULL, bars TEXT NOT NULL, words TEXT, length INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS clip_parts (
+            id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part))`
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
@@ -340,7 +387,13 @@ export class ChatRoom extends Context.Service<
 
         // Without the pictures themselves, which would all be in memory at once.
         const messageColumns = sql.literal(
-          "messages.id, seq, sender, text, sent_at, key, state, width, height",
+          `messages.id, seq, sender, text, sent_at,
+            photos.key, photos.state, photos.width, photos.height,
+            CASE WHEN clips.id IS NOT NULL THEN json_object('key', clips.key, 'kind', kind,
+              'state', clips.state, 'seconds', seconds, 'bars', bars, 'words', words) END AS clip`,
+        )
+        const withFiles = sql.literal(
+          "LEFT JOIN photos ON photos.id = messages.id LEFT JOIN clips ON clips.id = messages.id",
         )
 
         const enter = Effect.fn("ChatRoom.enter")(function* (userId: UserId) {
@@ -355,10 +408,7 @@ export class ChatRoom extends Context.Service<
           const messages = yield* sql`
             SELECT ${messageColumns}
             FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
-            LEFT JOIN photos ON photos.id = messages.id ORDER BY seq`.pipe(
-            Effect.flatMap(decodeMessages),
-            Effect.orDie,
-          )
+            ${withFiles} ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
           const [a, b] = chat.people
           return {
             _tag: "Opened" as const,
@@ -385,19 +435,42 @@ export class ChatRoom extends Context.Service<
           return wait
         })
 
-        const checkPhotosToday = Effect.fnUntraced(function* (userId: UserId, id: MessageId) {
+        /** The file itself doesn't count, because it can be sent again after a lost answer. */
+        const checkFilesToday = Effect.fnUntraced(function* (userId: UserId, file: NewFile) {
+          const [files, id, most] =
+            "photo" in file
+              ? [sql`photos`, file.photo.id, CHAT_PHOTOS_A_DAY]
+              : [
+                  sql`(SELECT id FROM clips WHERE kind = ${file.clip.kind})`,
+                  file.clip.id,
+                  CLIPS_A_DAY[file.clip.kind],
+                ]
           const dayAgo = (yield* Clock.currentTimeMillis) - Duration.toMillis("1 day")
           const [sent] = yield* sql`
-            SELECT COUNT(*) AS count FROM photos JOIN messages USING (id)
+            SELECT COUNT(*) AS count FROM ${files} JOIN messages USING (id)
             WHERE sender = ${userId} AND sent_at > ${dayAgo} AND id <> ${id}`.pipe(
             Effect.flatMap(decodeCounts),
             Effect.orDie,
           )
-          if ((sent?.count ?? 0) >= CHAT_PHOTOS_A_DAY) return yield* new TooManyPhotos()
+          if ((sent?.count ?? 0) >= most) return yield* new TooManyFiles()
+        })
+
+        const storePhoto = ({ id, jpeg, width, height, state }: NewChatPhoto) =>
+          sql`INSERT INTO photos (id, key, state, width, height, jpeg) VALUES
+            (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, ${jpeg})`
+
+        const storeClip = Effect.fnUntraced(function* (clip: NewChatClip) {
+          const { id, kind, state, seconds, bars, bytes } = clip
+          yield* sql`INSERT INTO clips (id, key, kind, state, seconds, bars, length) VALUES
+            (${id}, ${crypto.randomUUID()}, ${kind}, ${state}, ${seconds}, ${bars}, ${bytes.length})`
+          for (let part = 0; part * CLIP_PART < bytes.length; part++) {
+            const piece = bytes.slice(part * CLIP_PART, (part + 1) * CLIP_PART)
+            yield* sql`INSERT INTO clip_parts (id, part, bytes) VALUES (${id}, ${part}, ${piece})`
+          }
         })
 
         const store = Effect.fnUntraced(
-          function* (userId: UserId, id: MessageId, text: string, photo?: NewChatPhoto) {
+          function* (userId: UserId, id: MessageId, text: string, file?: NewFile) {
             const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${id}`
             if (stored.length > 0) return
             const refuse = (retryAfter: number) =>
@@ -411,12 +484,10 @@ export class ChatRoom extends Context.Service<
             const addMessage = sql`INSERT INTO messages (id, sender, nth, text, sent_at)
               SELECT ${id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${text}, ${now}
               FROM messages WHERE sender = ${userId}`
-            if (photo === undefined) return yield* addMessage
-            const { jpeg, width, height, state } = photo
+            if (file === undefined) return yield* addMessage
             yield* sql.withTransaction(
               Effect.andThen(
-                sql`INSERT INTO photos (id, key, state, width, height, jpeg) VALUES
-                  (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, ${jpeg})`,
+                "photo" in file ? storePhoto(file.photo) : storeClip(file.clip),
                 addMessage,
               ),
             )
@@ -427,7 +498,7 @@ export class ChatRoom extends Context.Service<
         /** Also for a repeat, because the phone only repeats when it did not hear back. */
         const announceMessage = Effect.fnUntraced(function* (chat: ChatId, id: MessageId) {
           const rows = yield* sql`
-            SELECT ${messageColumns} FROM messages LEFT JOIN photos ON photos.id = messages.id
+            SELECT ${messageColumns} FROM messages ${withFiles}
             WHERE messages.id = ${id}`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
           for (const row of rows) {
             yield* host.broadcast({ _tag: "MessageAdded", message: toMessage(chat, row) })
@@ -455,30 +526,68 @@ export class ChatRoom extends Context.Service<
           yield* announceMessage(chat.id, command.id)
         })
 
-        const addPhoto = Effect.fn("ChatRoom.addPhoto")(function* (
-          userId: UserId,
-          photo: NewChatPhoto,
-        ) {
+        const addFile = Effect.fn("ChatRoom.addFile")(function* (userId: UserId, file: NewFile) {
+          const { id } = "photo" in file ? file.photo : file.clip
           const chat = yield* chatFor(userId)
           if (goodbyeIn(chat) !== undefined) return yield* new ChatNotFound()
           if (!canAdd(chat, userId)) return yield* new ChatPaused()
-          yield* checkPhotosToday(userId, photo.id)
-          yield* store(userId, photo.id, "", photo)
+          yield* checkFilesToday(userId, file)
+          yield* store(userId, id, "", file)
           yield* noteAnswered(chat)
-          yield* announceMessage(chat.id, photo.id)
+          yield* announceMessage(chat.id, id)
         })
 
-        const openPhoto = Effect.fn("ChatRoom.openPhoto")(function* (id: MessageId, key: string) {
-          const chat = Option.getOrUndefined(yield* stored)
-          const now = yield* Clock.currentTimeMillis
-          if (chat === undefined || (chat.ends_at !== null && chat.ends_at <= now)) return null
-          const [file] = yield* sql`
-            SELECT jpeg FROM photos WHERE id = ${id} AND key = ${key} AND state <> 'checking'`.pipe(
-            Effect.flatMap(decodeFiles),
-            Effect.orDie,
-          )
-          return file === undefined ? null : new Uint8Array(file.jpeg)
+        const setWords = Effect.fn("ChatRoom.setWords")(function* (
+          userId: UserId,
+          { id, words }: Extract<ChatCommand, { _tag: "Words" }>,
+        ) {
+          const chat = yield* chatFor(userId)
+          const changed = yield* sql`
+            UPDATE clips SET words = ${words} WHERE id = ${id} AND kind = 'voice' AND words IS NULL
+              AND id IN (SELECT id FROM messages WHERE sender = ${userId})
+            RETURNING id`.pipe(Effect.orDie)
+          if (changed.length > 0) yield* announceMessage(chat.id, id)
         })
+
+        /** Files are only there for as long as the chat is. */
+        const whileOpen = <A>(find: Effect.Effect<A | null>) =>
+          Effect.gen(function* () {
+            const chat = Option.getOrUndefined(yield* stored)
+            const now = yield* Clock.currentTimeMillis
+            if (chat === undefined || (chat.ends_at !== null && chat.ends_at <= now)) return null
+            return yield* find
+          })
+
+        const isClip = (id: MessageId, key: string) =>
+          sql`clips.id = ${id} AND key = ${key} AND state <> 'checking'`
+
+        const findClip = (id: MessageId, key: string) =>
+          whileOpen(
+            sql`SELECT length, kind FROM clips WHERE ${isClip(id, key)}`.pipe(
+              Effect.flatMap(decodeLengths),
+              Effect.map(([clip]) => clip ?? null),
+              Effect.orDie,
+            ),
+          )
+        const clipPart = (id: MessageId, key: string, part: number) =>
+          whileOpen(
+            sql`SELECT bytes FROM clip_parts JOIN clips USING (id)
+              WHERE ${isClip(id, key)} AND part = ${part}`.pipe(
+              Effect.flatMap(decodeParts),
+              Effect.map(([found]) => (found ? new Uint8Array(found.bytes) : null)),
+              Effect.orDie,
+            ),
+          )
+
+        const openPhoto = (id: MessageId, key: string) =>
+          whileOpen(
+            sql`SELECT jpeg FROM photos
+              WHERE id = ${id} AND key = ${key} AND state <> 'checking'`.pipe(
+              Effect.flatMap(decodeFiles),
+              Effect.map(([file]) => (file ? new Uint8Array(file.jpeg) : null)),
+              Effect.orDie,
+            ),
+          )
 
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
           const chat = yield* chatFor(userId)
@@ -532,6 +641,8 @@ export class ChatRoom extends Context.Service<
                   VALUES (${userId}, ${line}, ${chat.now})`
                 yield* sql`DELETE FROM messages`
                 yield* sql`DELETE FROM photos`
+                yield* sql`DELETE FROM clips`
+                yield* sql`DELETE FROM clip_parts`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
                 yield* sql`UPDATE chat SET ends_at = ${endsAt}`
@@ -669,6 +780,8 @@ export class ChatRoom extends Context.Service<
               switch (command._tag) {
                 case "Send":
                   return send(userId, command)
+                case "Words":
+                  return setWords(userId, command)
                 case "Keep":
                   return setKeep(userId, command.keep)
                 case "Read":
@@ -683,7 +796,11 @@ export class ChatRoom extends Context.Service<
             yield* tellAll
           }),
           addPhoto: (userId, photo) =>
-            Effect.andThen(oneAtATime.withPermit(addPhoto(userId, photo)), tellAll),
+            Effect.andThen(oneAtATime.withPermit(addFile(userId, { photo })), tellAll),
+          addClip: (userId, clip) =>
+            Effect.andThen(oneAtATime.withPermit(addFile(userId, { clip })), tellAll),
+          findClip,
+          clipPart,
           openPhoto,
           lookAgain,
           onAlarm,
