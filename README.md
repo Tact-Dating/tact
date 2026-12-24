@@ -1,7 +1,7 @@
 # Tact
 
-A dating app for iOS and Android. So far it holds the foundation: a server, an app, and one live
-chat between two test users. The chat deletes itself after 24 hours unless both people keep it.
+A dating app for iOS and Android. So far people can sign up, choose how they sign in, and chat live.
+A chat deletes itself after 24 hours unless both people keep it.
 
 ## Run it
 
@@ -13,8 +13,11 @@ pnpm server   # the server, on http://localhost:1337
 pnpm app      # the app, in a second terminal
 ```
 
-Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign in as Ania in one
-window and as Marek in another (a private window works), then start a chat.
+Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign up in one window and
+as someone else in another (a private window works), then start a chat.
+
+Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
+marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
 
 To see a chat end without waiting a day:
 
@@ -26,7 +29,7 @@ TACT_DEV_CHAT_LIFETIME="2 minutes" pnpm server
 
 ```sh
 pnpm check           # formatting, types and tests
-pnpm check:release   # builds the app and looks for test users in it
+pnpm check:release   # builds the app and looks for test code in it
 pnpm format          # fixes formatting
 ```
 
@@ -35,11 +38,15 @@ pnpm format          # fixes formatting
 | Folder         | What it holds                                                          |
 | -------------- | ---------------------------------------------------------------------- |
 | `packages/api` | Calls, chat messages and their types, shared by the app and the server |
-| `apps/server`  | Cloudflare Worker, one Durable Object per chat, D1 for the chat list   |
+| `apps/server`  | Cloudflare Worker, D1 for accounts, Durable Objects for chats          |
 | `apps/mobile`  | The Expo app                                                           |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
-which is the only place that stores messages.
+which is the only place that stores messages. Each person has a second kind of Durable Object that
+only counts what they send, for the limits over all their chats.
+
+Better Auth keeps users and sessions and checks what Google and Apple say. None of its web calls are
+public: `apps/server/src/accounts` decides who may open an account, and sends and checks phone codes.
 
 ## Rules
 
@@ -47,10 +54,39 @@ which is the only place that stores messages.
   `apps/server/src/region.ts`. The stack's name adds it, so don't pass `name` to a resource. Durable
   Object classes can't contain a hyphen and start with `Tact` instead, like `TactChat`. A test
   checks both. Something shared by all regions would start with `tact-`; nothing is so far.
-- **Test users** live in `src/dev` folders and `packages/api/src/dev.ts`. The released server and
-  app must not contain them. Tests and CI check that. Until sign-in exists, a released server
-  refuses everyone.
+- **Test code**, like the stand-ins for texts, Google and Apple, lives in `src/dev` folders and
+  `packages/api/src/dev.ts`. The released server and app must not contain it. Tests and CI check that.
+- **Region and country** are two things. The region (`eu`) says where data lives and starts every user
+  and chat id. The country (`PL`) is stored with each account and decides which rules apply.
+- **One person, one account:** a disconnected login can't open another account for 30 days, the last
+  login can't be disconnected, and every change needs a fresh confirmation.
+- **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
+  and the server again after it.
+- **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
+  "p•••@gmail.com" and in a scrambled form that can be compared.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
 - **Data location:** the database and the chats are set to stay in the EU, by the same region setting.
-- **Message limits:** the length of a message and how many a person can send are set in
-  `packages/api/src/chat.ts`. The server enforces both.
+- **Message limits:** the length of a message and how many a person can send, in one chat and in all
+  of them, are set in `packages/api/src/chat.ts`. The server enforces them.
+- **Text limits:** how many codes are sent to a number, for an address and in a day are set in
+  `apps/server/src/accounts/PhoneCodes.ts`. Texts cost money, so there is a limit for everyone together.
+
+## Before a release
+
+Nothing here is needed for development. The server reads these when it is deployed. Without its value
+a way to sign in is off, and only the secret is required.
+
+| Setting                 | What it is                                                             |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `TACT_AUTH_SECRET`      | 32 or more random characters. Never change it: that signs everyone out |
+| `TACT_GOOGLE_CLIENT_ID` | A "Web application" client from Google Cloud                           |
+| `TACT_APPLE_CLIENT_IDS` | The app's bundle id and the Services ID, with a comma between them     |
+| `TACT_SMSAPI_TOKEN`     | A token from SMSAPI that may send texts                                |
+| `TACT_SMSAPI_SENDER`    | Optional. A sender name that SMSAPI approved                           |
+
+The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
+`EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
+
+- At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
+- For iPhones, set `ios.bundleIdentifier` and `ios.usesAppleSignIn` in `apps/mobile/app.json`. Apple's
+  sign-in needs the paid developer membership.
