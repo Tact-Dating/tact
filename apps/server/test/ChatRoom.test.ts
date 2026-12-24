@@ -31,6 +31,7 @@ import {
   STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
 import { Badges } from "../src/profiles/Badges.ts"
+import { TEST_BLUR } from "./testJpeg.ts"
 
 const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
 const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
@@ -49,7 +50,7 @@ const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
-  ...["stop", "note", "told", "dates", "date_people", "date_badges"],
+  ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs"],
 ]
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -348,6 +349,7 @@ const clip = (kind: NewChatClip["kind"] = "voice", length = 3): NewChatClip => (
   seconds: 7,
   bars: kind === "voice" ? "0384" : "",
   bytes: Uint8Array.from({ length }, (_, at) => at % 251),
+  blur: kind === "circle" ? TEST_BLUR : null,
 })
 
 const photo = (n = 1) => ({
@@ -356,6 +358,7 @@ const photo = (n = 1) => ({
   width: 1200,
   height: 1600,
   state: "shown" as const,
+  blur: TEST_BLUR,
 })
 
 describe("a photo in a chat", () => {
@@ -378,6 +381,8 @@ describe("a photo in a chat", () => {
       yield* room.addPhoto(ania.id, sent)
       const [, first, again] = yield* Ref.get(events)
       assert.deepStrictEqual(first, again)
+      const shown = first?._tag === "MessageAdded" ? first.message.photo : null
+      assert.strictEqual(shown?.blur, TEST_BLUR)
       assert.deepInclude(inboxes.get(marek.id), { unread: 2, yourTurn: true })
       const { id, key, open } = yield* openLast(room)
       assert.strictEqual(id, sent.id)
@@ -398,6 +403,7 @@ describe("a photo in a chat", () => {
       yield* left.room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
       assert.isNull(yield* gone.open)
       assert.strictEqual((yield* left.sql`SELECT 1 FROM photos`).length, 0)
+      assert.strictEqual((yield* left.sql`SELECT 1 FROM blurs`).length, 0)
       const refused = yield* Effect.flip(left.room.addPhoto(marek.id, photo()))
       assert.strictEqual(refused._tag, "ChatNotFound")
 

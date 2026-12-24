@@ -4,6 +4,8 @@ import { useVideoPlayer, VideoView } from "expo-video"
 import { type ReactNode, useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
+import { BlurView } from "../ui/BlurView.tsx"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Eye, SoundOff, SoundOn } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -18,7 +20,8 @@ export function CircleBubble({
   seconds,
   state = "shown",
   mine,
-  sent = true,
+  sent = 1,
+  blur,
   visible,
   playing,
   onPlay,
@@ -27,7 +30,10 @@ export function CircleBubble({
   seconds: number
   state?: ChatClip["state"]
   mine: boolean
-  sent?: boolean
+  /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
+  sent?: number | null
+  /** Shown until its first picture is there. */
+  blur: string | null
   /** Nothing is loaded for one that is scrolled away. */
   visible: boolean
   playing: boolean
@@ -62,7 +68,7 @@ export function CircleBubble({
     )
   }
   return (
-    <View style={{ gap: 8, opacity: sent ? 1 : 0.55 }}>
+    <View style={{ gap: 8, opacity: sent === null ? 0.55 : 1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${playing ? texts.feed.soundOff : texts.feed.soundOn}`}
@@ -70,7 +76,9 @@ export function CircleBubble({
         style={{ alignSelf: side }}
       >
         <Disc side={side}>
-          {visible && <Film uri={uri} aloud={playing} onEnd={() => onPlay(false)} />}
+          <BlurView blur={blur} gone={false} />
+          {visible && <Film uri={uri} blur={blur} aloud={playing} onEnd={() => onPlay(false)} />}
+          {sent !== null && sent < 1 && <EdgeLine radius={SIZE / 2} thickness={4} done={sent} />}
           <View
             style={{
               position: "absolute",
@@ -113,7 +121,18 @@ const Disc = ({ side, children }: { side: "flex-start" | "flex-end"; children: R
   </View>
 )
 
-function Film({ uri, aloud, onEnd }: { uri: string; aloud: boolean; onEnd: () => void }) {
+function Film({
+  uri,
+  blur,
+  aloud,
+  onEnd,
+}: {
+  uri: string
+  blur: string | null
+  aloud: boolean
+  onEnd: () => void
+}) {
+  const [seen, setSeen] = useState(false)
   const [done, setDone] = useState(0)
   const player = useVideoPlayer(uri, (player) => {
     player.loop = true
@@ -144,8 +163,11 @@ function Film({ uri, aloud, onEnd }: { uri: string; aloud: boolean; onEnd: () =>
         nativeControls={false}
         contentFit="cover"
         playsInline
+        onFirstFrameRender={() => setSeen(true)}
         style={StyleSheet.absoluteFill}
       />
+      <BlurView blur={blur} gone={seen} />
+      {!seen && <EdgeLine radius={SIZE / 2} thickness={4} />}
       {aloud && <Ring size={SIZE} done={done} />}
     </>
   )

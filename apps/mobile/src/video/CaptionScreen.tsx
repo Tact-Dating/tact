@@ -2,20 +2,15 @@ import { type Caption, captionsHideContact, Language, MAX_CAPTION_LENGTH } from 
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  type TextInputProps,
-  View,
-} from "react-native"
+import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native"
 import { spokenLanguageNames } from "../profile/spokenLanguages.ts"
 import { useSaving } from "../saving.ts"
 import { phrasesOfText } from "../speech/phrases.ts"
 import { writeDown } from "../speech/writeDown.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
+import { TextBar } from "../ui/Loading.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
@@ -34,6 +29,7 @@ export function CaptionScreen({
   captions,
   action,
   waiting,
+  sent,
   problem,
   onSave,
   onBack,
@@ -47,6 +43,8 @@ export function CaptionScreen({
   /** What the button says. Without one, changes are saved on the way out. */
   action?: string
   waiting: boolean
+  /** How much of the video is sent while it waits, from 0 to 1. */
+  sent: number
   problem: string | null
   /** Without a button, false means that it was not saved. */
   onSave: (captions: ReadonlyArray<Caption>) => Promise<unknown>
@@ -144,6 +142,7 @@ export function CaptionScreen({
           <View style={{ paddingHorizontal: 12 }}>
             <CaptionText text={caption} />
           </View>
+          {waiting && <EdgeLine radius={24} done={sent} />}
         </Pressable>
         {canListen && languages.length > 1 && (
           <>
@@ -172,7 +171,12 @@ export function CaptionScreen({
         )}
         {writing && (
           <View style={{ alignItems: "center", gap: 10, marginTop: 28 }}>
-            <ActivityIndicator color={colors.text} />
+            {/* Where the lines will be. */}
+            <View accessible={false} style={{ alignSelf: "stretch", gap: 8, marginBottom: 12 }}>
+              {[0, 1, 2].map((at) => (
+                <TextBar key={at} width="100%" height={48} after={at * 200} style={LINE} />
+              ))}
+            </View>
             <Text look="label" accessibilityLiveRegion="polite">
               {texts.video.captions.writing}
             </Text>
@@ -243,7 +247,8 @@ export function CaptionScreen({
           <>
             <MainButton
               label={action}
-              disabled={waiting || refused || result.length === 0}
+              disabled={refused || result.length === 0}
+              waiting={waiting && texts.loading.video}
               onPress={() => save(result)}
             />
             <LinkButton
@@ -258,6 +263,9 @@ export function CaptionScreen({
     </Screen>
   )
 }
+
+/** Like the fields that come in its place. */
+const LINE = { borderRadius: 16, backgroundColor: colors.field }
 
 function Input({ style, ...props }: TextInputProps) {
   return (

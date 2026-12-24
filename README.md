@@ -178,6 +178,14 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
   can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
   a video on the profile, filters that load new people, ways to sign in, the consent and deleting.
+- **Values don't pop in.** `KeepLoaded` (`apps/mobile/src/KeepLoaded.tsx`) loads what the settings, the chats and
+  the own profile show when the app opens, and keeps it in memory until the person signs out. Screens read it
+  with `useLoaded`, which shows the last known value and asks for a new one behind that. Add to `KeepLoaded`
+  whatever a new row in the settings shows.
+- **Blurs:** the phone makes a ThumbHash of every photo and video before it is sent (`apps/mobile/src/ui/blurOf.ts`),
+  about 30 bytes that hold its colors. The server keeps it next to the photo and sends it only where it sends
+  the photo itself, never to someone from whom the photos are hidden. Photos from before get theirs from the
+  phone of their owner. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
@@ -254,6 +262,10 @@ The app is dark, with burgundy for what is selected and white for the main butto
 - **Fonts:** Spectral for titles and Onest for everything else. Both have Polish and Cyrillic letters.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
 - **Drawings** next to an answer are two sets of lines, cream and gold, in `apps/mobile/src/profile/drawings.ts`.
+- **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
+  until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
+  things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
+  is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
 - **People without a photo** get the line drawing in `Portrait`, never a made-up photo.
 
 ## Texts and languages

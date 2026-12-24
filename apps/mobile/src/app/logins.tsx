@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet } from "@effect/atom-react"
 import {
   type Login,
   LoginKind,
@@ -7,7 +7,6 @@ import {
   type PhoneNumber,
   type Provider,
 } from "@tact/api"
-import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { View } from "react-native"
 import { askProvider, providers } from "../account/askProvider.ts"
@@ -26,14 +25,17 @@ import { NumberStep } from "../signup/NumberStep.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
+import { TextBar } from "../ui/Loading.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useAsk } from "../useAsk.ts"
 import { useBack } from "../useBack.ts"
+import { useLoaded } from "../useLoaded.ts"
 
 /** Asking first, then confirming it's them, then the new login if there is one. */
 type Step =
@@ -44,14 +46,15 @@ type Step =
 
 const ORDER = ["list", "ownCode", "newNumber", "newCode", "taken"] as const
 
+const NONE: ReadonlyArray<Login> = []
+
 const LIST: Step = { at: "list" }
 
 export default function Logins() {
   const texts = useTexts()
   const language = useLanguage()
-  const result = useAtomValue(loginsAtom)
-  const refresh = useAtomRefresh(loginsAtom)
-  const logins = AsyncResult.getOrElse(result, (): ReadonlyArray<Login> => [])
+  const loaded = useLoaded(loginsAtom)
+  const logins = loaded.value ?? NONE
   const [step, setStep] = useState<Step>(LIST)
   const [done, setDone] = useState<string | null>(null)
   const { waiting, problem, ask, forget } = useAsk()
@@ -145,26 +148,16 @@ export default function Logins() {
 
     return (
       <SettingsScreen title={texts.logins.title} footer={done !== null && <Done text={done} />}>
-        {AsyncResult.isFailure(result) && logins.length === 0 ? (
-          <View style={{ alignItems: "flex-start" }}>
-            <Text color={colors.quiet}>{texts.common.unreachable}</Text>
-            <LinkButton
-              label={texts.common.tryAgain}
-              onPress={refresh}
-              style={{ marginLeft: -8 }}
-            />
-          </View>
+        {!loaded.failed &&
+          LoginKind.literals.map((kind) => (
+            <LoginRow key={kind} kind={kind} logins={loaded.value} onChange={start} />
+          ))}
+        {loaded.value === undefined ? (
+          <WhileLoading loaded={loaded} />
         ) : (
-          logins.length > 0 && (
-            <>
-              {LoginKind.literals.map((kind) => (
-                <LoginRow key={kind} kind={kind} logins={logins} onChange={start} />
-              ))}
-              <Text look="small" color={colors.quiet} style={{ marginTop: 18 }}>
-                {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
-              </Text>
-            </>
-          )
+          <Text look="small" color={colors.quiet} style={{ marginTop: 18 }}>
+            {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
+          </Text>
         )}
       </SettingsScreen>
     )
@@ -256,11 +249,12 @@ function LoginRow({
   onChange,
 }: {
   kind: LoginKind
-  logins: ReadonlyArray<Login>
+  /** Undefined until we know them. */
+  logins: ReadonlyArray<Login> | undefined
   onChange: (change: Change) => void
 }) {
   const texts = useTexts()
-  const login = logins.find((each) => each.kind === kind)
+  const login = logins?.find((each) => each.kind === kind)
   // Without its key a provider can't be connected in this build.
   const canConnect = kind === "phone" || providers.some((provider) => provider === kind)
   if (login === undefined && !canConnect) return null
@@ -279,11 +273,17 @@ function LoginRow({
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
         <Text look="label">{name}</Text>
-        <Text look="small" color={colors.quiet}>
-          {login ? (login.label ?? texts.logins.hiddenEmail) : texts.logins.notConnected}
-        </Text>
+        {logins === undefined ? (
+          <View style={{ height: 20, justifyContent: "center" }}>
+            <TextBar width={140} height={11} />
+          </View>
+        ) : (
+          <Text look="small" color={colors.quiet}>
+            {login ? (login.label ?? texts.logins.hiddenEmail) : texts.logins.notConnected}
+          </Text>
+        )}
       </View>
-      {login === undefined ? (
+      {logins === undefined ? null : login === undefined ? (
         <LinkButton
           underlined
           label={texts.logins.connect}

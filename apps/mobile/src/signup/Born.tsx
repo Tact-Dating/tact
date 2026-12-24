@@ -113,7 +113,8 @@ export function Born({
         <Problem text={problem} />
         <MainButton
           label={texts.common.continue}
-          disabled={date === null || waiting}
+          disabled={date === null}
+          waiting={waiting && texts.loading.saving}
           onPress={() => setConfirming(true)}
         />
       </View>

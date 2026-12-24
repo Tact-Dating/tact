@@ -39,7 +39,7 @@ import { testProof } from "../src/dev/testProof.ts"
 import { newChatId, newDecisionId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf } from "./startAccounts.ts"
-import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
+import { SECRET_PLACE, TEST_BLUR, testJpeg } from "./testJpeg.ts"
 import { longVideo, testVideo, testVoice } from "./testVideo.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
@@ -84,6 +84,8 @@ const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
 
 let people = 0
 
+const OTHER_BLUR = "zOYFDQCJZo93dnh3h3Znd3iAiQeI"
+
 /** Goes through the whole sign-up, the way the app does. */
 const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck = true) {
   // Not by phone: one address gets only a few codes an hour, and all tests share one.
@@ -107,7 +109,7 @@ const join = Effect.fnUntraced(function* (url: string, name: string) {
   yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
   const id = PhotoId.make(randomUUID())
   const sent = yield* Effect.promise(() =>
-    fetch(`${url}${photoUploadPath(id)}`, {
+    fetch(`${url}${photoUploadPath(id, TEST_BLUR)}`, {
       method: "PUT",
       headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
       body: testJpeg(),
@@ -202,7 +204,9 @@ test(
       chats.find(({ id }) => id === chatId),
     )
     expect(yield* listed).toMatchObject({ peer: { name: "Ola" }, photo: null })
-    expect((yield* ola.client.ListChats())[0]).toMatchObject({ photo: { state: "shown" } })
+    expect((yield* ola.client.ListChats())[0]).toMatchObject({
+      photo: { state: "shown", blur: TEST_BLUR },
+    })
 
     const live = yield* Effect.promise(() => connect(url, chatId, ola.token))
     yield* Effect.promise(() => live.next("Opened"))
@@ -772,12 +776,16 @@ test(
       await expect.poll(() => a.events.at(-1)).toMatchObject({ status: { endsAt: null } })
 
       const send = async (kind: ClipKind, body: Uint8Array<ArrayBuffer>, bars = "") => {
+        const blur = kind === "circle" ? TEST_BLUR : null
         const id = MessageId.make(randomUUID())
-        const answer = await fetch(`${url}${chatClipUploadPath(chat.id, id, kind, bars)}`, {
-          method: "PUT",
-          headers: { authorization: `Bearer ${ania.token}` },
-          body,
-        })
+        const answer = await fetch(
+          `${url}${chatClipUploadPath(chat.id, id, { kind, bars, blur })}`,
+          {
+            method: "PUT",
+            headers: { authorization: `Bearer ${ania.token}` },
+            body,
+          },
+        )
         return { id, status: answer.status }
       }
       const last = () => {
@@ -804,7 +812,9 @@ test(
 
       const circle = await send("circle", longVideo())
       expect(circle.status).toBe(204)
-      await expect.poll(last).toMatchObject({ id: circle.id, clip: { kind: "circle", seconds: 8 } })
+      await expect
+        .poll(last)
+        .toMatchObject({ id: circle.id, clip: { kind: "circle", seconds: 8, blur: TEST_BLUR } })
       const middle = await load("bytes=1999998-2000003")
       expect(middle).toMatchObject({ status: 206, type: "video/mp4" })
       expect(middle.body.length).toBe(6)
@@ -838,11 +848,14 @@ test(
       })
       expect(sent.status).toBe(204)
       const circle = MessageId.make(randomUUID())
-      const filmed = await fetch(`${url}${chatClipUploadPath(chat.id, circle, "circle", "")}`, {
-        method: "PUT",
-        headers: { authorization: `Bearer ${marek.token}` },
-        body: longVideo(),
-      })
+      const filmed = await fetch(
+        `${url}${chatClipUploadPath(chat.id, circle, { kind: "circle", bars: "", blur: null })}`,
+        {
+          method: "PUT",
+          headers: { authorization: `Bearer ${marek.token}` },
+          body: longVideo(),
+        },
+      )
       expect(filmed.status).toBe(204)
       return b
     })
@@ -897,7 +910,7 @@ test(
     }
     const send = (body: Uint8Array<ArrayBuffer>, id: string = randomUUID(), as = token) =>
       Effect.promise(() =>
-        fetch(`${url}${photoUploadPath(id)}`, {
+        fetch(`${url}${photoUploadPath(id, "not a blur")}`, {
           method: "PUT",
           headers: { authorization: `Bearer ${as}` },
           body,
@@ -906,7 +919,12 @@ test(
     const response = yield* send(pictureOf(900_000))
     expect(response.status).toBe(200)
     const photo = Schema.decodeUnknownSync(Photo)(yield* Effect.promise(() => response.json()))
-    expect(photo.state).toBe("shown")
+    expect(photo).toMatchObject({ state: "shown", blur: null })
+    // One from before phones made these gets it later, and only once.
+    for (const blur of [TEST_BLUR, OTHER_BLUR]) {
+      const { photos } = yield* client.BlurPhoto({ id: photo.id, blur })
+      expect(photos[0]?.blur).toBe(TEST_BLUR)
+    }
 
     const load = Effect.promise(async () => {
       const loaded = await fetch(`${url}${photo.path}`)
@@ -944,7 +962,7 @@ test(
     const { token, client } = yield* signUp(url, "Ania")
     const send = (body: Uint8Array<ArrayBuffer>) =>
       Effect.promise(() =>
-        fetch(`${url}${videoUploadPath(randomUUID(), "aboutMe")}`, {
+        fetch(`${url}${videoUploadPath(randomUUID(), "aboutMe", TEST_BLUR)}`, {
           method: "PUT",
           headers: { authorization: `Bearer ${token}` },
           body,
@@ -953,7 +971,9 @@ test(
     const response = yield* send(longVideo())
     expect(response.status).toBe(200)
     const video = Schema.decodeUnknownSync(Video)(yield* Effect.promise(() => response.json()))
-    expect(video).toMatchObject({ state: "shown", topic: "aboutMe", seconds: 8 })
+    expect(video).toMatchObject({
+      ...{ state: "shown", topic: "aboutMe", seconds: 8, blur: TEST_BLUR },
+    })
     expect((yield* client.GetMyProfile()).video?.id).toBe(video.id)
 
     const load = (range?: string) =>

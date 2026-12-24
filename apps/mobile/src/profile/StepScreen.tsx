@@ -76,7 +76,8 @@ export function StepScreen({
         {progress && (
           <MainButton
             label={action ?? texts.common.continue}
-            disabled={disabled || going.waiting || wrong !== null}
+            disabled={disabled || wrong !== null}
+            waiting={going.waiting && texts.loading.saving}
             onPress={() => going.ask(() => onDone(change))}
           />
         )}

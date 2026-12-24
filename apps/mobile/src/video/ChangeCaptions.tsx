@@ -22,6 +22,7 @@ export function ChangeCaptions({
           seconds={video.seconds}
           captions={video.captions}
           waiting={false}
+          sent={0}
           problem={null}
           onSave={onSave}
           onBack={onClose}

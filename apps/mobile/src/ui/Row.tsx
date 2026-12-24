@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { Forward } from "./icons.tsx"
+import { TextBar } from "./Loading.tsx"
 import { Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 
@@ -10,6 +11,7 @@ export function Row({
   title,
   value,
   valueColor = colors.quiet,
+  loading = false,
   end,
   onPress,
 }: {
@@ -18,6 +20,8 @@ export function Row({
   title: string
   value?: string
   valueColor?: string
+  /** The value is on its way. Something of the same size stands there until then. */
+  loading?: boolean
   /** What stands on the right, instead of the arrow. */
   end?: ReactNode
   onPress?: () => void
@@ -36,7 +40,12 @@ export function Row({
       {drawing}
       <View style={{ flex: 1, gap: 2 }}>
         <Text look="label">{title}</Text>
-        {value !== undefined && (
+        {loading && (
+          <View style={{ height: 20, justifyContent: "center" }}>
+            <TextBar width={120} height={11} />
+          </View>
+        )}
+        {!loading && value !== undefined && (
           <Text
             look="small"
             color={valueColor}

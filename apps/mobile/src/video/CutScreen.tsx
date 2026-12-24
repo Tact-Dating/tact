@@ -1,9 +1,10 @@
 import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native"
+import { Pressable, StyleSheet, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Pause, Play } from "../ui/icons.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -86,14 +87,7 @@ export function CutScreen({
           style={StyleSheet.absoluteFill}
         />
         {waiting ? (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              { alignItems: "center", justifyContent: "center", backgroundColor: colors.shade },
-            ]}
-          >
-            <ActivityIndicator color={colors.text} />
-          </View>
+          <EdgeLine radius={24} />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -116,7 +110,11 @@ export function CutScreen({
           </Pressable>
         )}
       </VideoFrame>
-      {cut !== null && <CutBar player={player} length={length} cut={cut} onChange={change} />}
+      {cut !== null && (
+        <View style={waiting && { opacity: 0.45, pointerEvents: "none" }}>
+          <CutBar player={player} length={length} cut={cut} onChange={change} />
+        </View>
+      )}
       <Text
         look="small"
         color={colors.quiet}
@@ -128,7 +126,8 @@ export function CutScreen({
       <View style={{ gap: 4 }}>
         <MainButton
           label={texts.video.use}
-          disabled={waiting || cut === null || broken}
+          disabled={cut === null || broken}
+          waiting={waiting && texts.loading.cutting}
           onPress={() => {
             player.pause()
             if (cut !== null) onUse(cut)

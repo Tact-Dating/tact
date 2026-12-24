@@ -1,8 +1,10 @@
 import type { Video } from "@tact/api"
 import { useVideoPlayer, VideoView } from "expo-video"
+import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { BlurView } from "../ui/BlurView.tsx"
 import { Camera } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -61,16 +63,21 @@ export function VideoRow({ video, onPress }: { video: Video | null; onPress: () 
 
 /** Its first picture. */
 function Still({ video }: { video: Video }) {
+  const [seen, setSeen] = useState(false)
   const player = useVideoPlayer(`${SERVER_URL}${video.path}`, (player) => {
     player.muted = true
   })
   return (
-    <VideoView
-      player={player}
-      nativeControls={false}
-      contentFit="cover"
-      playsInline
-      style={{ width: 56, height: 72, opacity: video.state === "shown" ? 1 : 0.4 }}
-    />
+    <View style={{ width: 56, height: 72, opacity: video.state === "shown" ? 1 : 0.4 }}>
+      <VideoView
+        player={player}
+        nativeControls={false}
+        contentFit="cover"
+        playsInline
+        onFirstFrameRender={() => setSeen(true)}
+        style={{ flex: 1 }}
+      />
+      <BlurView blur={video.blur} gone={seen} />
+    </View>
   )
 }

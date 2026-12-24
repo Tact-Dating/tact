@@ -163,6 +163,10 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentUser, (me) =>
           Effect.andThen(photos.caption(me.id, id, captions), profiles.mine(me.id)),
         ),
+      BlurPhoto: ({ id, blur }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photos.blur(me.id, id, blur), profiles.mine(me.id)),
+        ),
       AskAboutPhoto: withPhoto(photos.askPerson),
       FinishProfile: () =>
         Effect.flatMap(CurrentUser, (me) =>
@@ -180,9 +184,11 @@ export const TactHandlers = TactRpcs.toLayer(
           const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
           const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
           const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
+          const about = yield* profiles.aboutAll(chats.map(({ peer }) => peer.id))
           return chats.map(({ unanswered: _, ...chat }) => ({
             ...chat,
             photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
+            about: about.get(chat.peer.id) ?? null,
           }))
         }),
 
@@ -199,7 +205,8 @@ export const TactHandlers = TactRpcs.toLayer(
           const match = yield* likes.like(yield* CurrentUser, id)
           if (match === null) return { match }
           const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
-          return { match: { ...match, photo } }
+          const about = (yield* profiles.aboutAll([id])).get(id) ?? null
+          return { match: { ...match, photo, about } }
         }),
       SendNote: ({ id, to, text }) =>
         Effect.gen(function* () {

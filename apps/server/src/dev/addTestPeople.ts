@@ -42,6 +42,14 @@ const CAPTIONS = [
   { text: "Like this.", from: 5.5, to: 7 },
 ]
 
+/** What a phone would make of our test pictures. */
+const BLURS = {
+  sunset: "W3kSLQR3eH+HZ4d4iIh4d4iPh/gY",
+  night: "zOYFDQCJZo93dnh3h3Znd3iAiQeI",
+  forest: "HMgVBQCId4+HeIdoiIiHd3eLgMf3",
+  hello: "ztYFBAC8+5pZZkRUlbnMsMUKSQ==",
+} as const
+
 interface TestPerson {
   readonly name: string
   readonly born: string
@@ -170,10 +178,10 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
     })
   const { photos, video } = yield* client.GetMyProfile()
   for (const name of person.photos.slice(photos.length)) {
-    yield* send(photoUploadPath(crypto.randomUUID()), `${name}.jpg`)
+    yield* send(photoUploadPath(crypto.randomUUID(), BLURS[name]), `${name}.jpg`)
   }
   if (person.video && video === null) {
-    yield* send(videoUploadPath(crypto.randomUUID(), person.video), "hello.mp4")
+    yield* send(videoUploadPath(crypto.randomUUID(), person.video, BLURS.hello), "hello.mp4")
   }
   const { video: shown } = yield* client.GetMyProfile()
   if (shown?.captions.length === 0) {
