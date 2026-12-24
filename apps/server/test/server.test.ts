@@ -9,6 +9,7 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  chatPhotoPath,
   chatSocketPath,
   INBOX_PATH,
   INBOX_PING,
@@ -646,6 +647,70 @@ test(
       const wrongChat = await connect(url, newChatId(), ania.token)
       await wrongChat.closing()
       expect(wrongChat.events).toEqual([{ _tag: "Ended" }])
+    })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a photo in a chat reaches the other person and is deleted with the chat",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const zofia = yield* signUp(url, "Zofia")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ status: { endsAt: null } })
+
+      const small = testJpeg()
+      const large = Uint8Array.from([
+        ...small.slice(0, small.length - 2),
+        ...Array(1_200_000).fill(7),
+        ...[0xff, 0xd9],
+      ])
+      const send = async (token: string, body: Uint8Array<ArrayBuffer>, id = randomUUID()) => {
+        const answer = await fetch(`${url}${chatPhotoPath(chat.id, id)}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${token}` },
+          body,
+        })
+        return { status: answer.status, body: await answer.text() }
+      }
+      const id = randomUUID()
+      expect(await send(ania.token, large, id)).toEqual({ status: 204, body: "" })
+      await b.next("MessageAdded")
+      const added = b.events.find((event) => event._tag === "MessageAdded")
+      expect(added).toMatchObject({
+        message: { id, text: "", photo: { state: "shown", width: 1200, height: 1600 } },
+      })
+      const load = async (path = added?.message.photo?.path ?? "") => {
+        const loaded = await fetch(`${url}${path}`)
+        const body = Buffer.from(await loaded.arrayBuffer())
+        return { status: loaded.status, body, cache: loaded.headers.get("cache-control") }
+      }
+      const loaded = await load()
+      expect(loaded).toMatchObject({ status: 200, cache: "private, no-store" })
+      expect(loaded.body.length).toBeGreaterThan(1_200_000)
+      expect(loaded.body.includes(SECRET_PLACE)).toBe(false)
+      expect((await load(`${chatPhotoPath(chat.id, id)}?key=guess`)).status).toBe(404)
+
+      expect(await send(zofia.token, small)).toMatchObject({
+        status: 422,
+        body: '{"reason":"gone"}',
+      })
+      expect(await send(ania.token, testJpeg(100, 100))).toMatchObject({
+        body: '{"reason":"tooSmall"}',
+      })
+      expect((await send("made-up", small)).status).toBe(401)
+
+      a.send({ _tag: "Goodbye", line: "noMatch" })
+      await b.next("SaidGoodbye")
+      expect((await load()).status).toBe(404)
+      for (const { socket } of [a, b]) socket.close()
     })
   }).pipe(Effect.scoped),
   60_000,

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
 import {
+  CHAT_PHOTOS_A_DAY,
   type ChatCommand,
   type ChatEvent,
   ChatId,
@@ -97,7 +98,7 @@ const startChat = Effect.gen(function* () {
         ? Ref.update(events, (all) => [...all, { _tag: "Ended" as const }])
         : Ref.update(sentTo, (all) => [...all, [only, { _tag: "Ended" }] as const]),
     wipe: Effect.gen(function* () {
-      for (const table of ["chat", "keeps", "messages", "reads", "goodbye", "told"])
+      for (const table of ["chat", "keeps", "messages", "photos", "reads", "goodbye", "told"])
         yield* sql.unsafe(`DROP TABLE ${table}`)
     }).pipe(Effect.orDie),
   })
@@ -305,6 +306,110 @@ describe("a chat", () => {
       yield* Effect.flip(room.handle(stranger, say("Hi")))
       yield* Effect.flip(room.handle(stranger, keep(true)))
       assert.deepStrictEqual(yield* messagesFor(ania.id), [])
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a photo in a chat", () => {
+  const photo = (n = 1) => ({
+    id: MessageId.make(crypto.randomUUID()),
+    jpeg: Uint8Array.of(1, 2, n),
+    width: 1200,
+    height: 1600,
+    state: "shown" as const,
+  })
+  /** What the address of the last photo leads to. */
+  const openLast = Effect.fnUntraced(function* (room: ChatRoom["Service"]) {
+    const event = yield* room.enter(marek.id)
+    const path = event._tag === "Opened" ? event.messages.at(-1)?.photo?.path : undefined
+    const url = new URL(path ?? "", "http://tact")
+    const id = MessageId.make(url.pathname.split("/").at(-1) ?? "")
+    const key = url.searchParams.get("key") ?? ""
+    return { id, key, open: room.openPhoto(id, key) }
+  })
+
+  it.effect("is a message that both can load", () =>
+    Effect.gen(function* () {
+      const { room, events, inboxes, sql } = yield* startChat
+      const sent = photo()
+      yield* room.handle(ania.id, say("Look"))
+      yield* room.addPhoto(ania.id, sent)
+      yield* room.addPhoto(ania.id, sent)
+      const [, first, again] = yield* Ref.get(events)
+      assert.deepStrictEqual(first, again)
+      assert.deepInclude(inboxes.get(marek.id), { unread: 2, yourTurn: true })
+      const { id, key, open } = yield* openLast(room)
+      assert.strictEqual(id, sent.id)
+      assert.deepStrictEqual(yield* open, sent.jpeg)
+      assert.isNull(yield* room.openPhoto(id, "guess"))
+      assert.isNull(yield* room.openPhoto(photo().id, key))
+      // Nothing is shown before the check has seen it.
+      yield* sql`UPDATE photos SET state = 'checking'`
+      assert.isNull(yield* open)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is gone after a goodbye, and when the chat ends", () =>
+    Effect.gen(function* () {
+      const left = yield* startChat
+      yield* left.room.addPhoto(ania.id, photo())
+      const gone = yield* openLast(left.room)
+      yield* left.room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
+      assert.isNull(yield* gone.open)
+      assert.strictEqual((yield* left.sql`SELECT 1 FROM photos`).length, 0)
+      const refused = yield* Effect.flip(left.room.addPhoto(marek.id, photo()))
+      assert.strictEqual(refused._tag, "ChatNotFound")
+
+      const ended = yield* startChat
+      yield* ended.room.addPhoto(ania.id, photo())
+      const last = yield* openLast(ended.room)
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      assert.isNull(yield* last.open)
+      assert.strictEqual(yield* ended.storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is gone after a block, and neither of the two can send another", () =>
+    Effect.gen(function* () {
+      const { room, standing, storedTables } = yield* startChat
+      yield* room.addPhoto(ania.id, photo())
+      const last = yield* openLast(room)
+      const [kept] = yield* room.copyFor(marek.id)
+      assert.deepInclude(kept?.photo, { state: "shown" })
+      yield* Ref.set(standing, "gone")
+      yield* room.lookAgain
+      assert.isNull(yield* last.open)
+      assert.strictEqual(yield* storedTables, 0)
+      for (const { id } of [ania, marek]) {
+        const refused = yield* Effect.flip(room.addPhoto(id, photo()))
+        assert.strictEqual(refused._tag, "ChatNotFound")
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is refused from strangers, in a paused chat, and after too many in a day", () =>
+    Effect.gen(function* () {
+      const { room, standing } = yield* startChat
+      const tryIt = (who: UserId, one = photo()) =>
+        room.addPhoto(who, one).pipe(
+          Effect.as("sent"),
+          Effect.catch((error) => Effect.succeed(error._tag)),
+        )
+      assert.strictEqual(yield* tryIt(stranger), "ChatNotFound")
+      yield* Ref.set(standing, "paused")
+      yield* room.lookAgain
+      assert.strictEqual(yield* tryIt(ania.id), "ChatPaused")
+      yield* Ref.set(standing, "open")
+      yield* room.lookAgain
+      const first = photo()
+      assert.strictEqual(yield* tryIt(ania.id, first), "sent")
+      for (let n = 2; n <= CHAT_PHOTOS_A_DAY; n++) {
+        yield* TestClock.adjust("10 seconds")
+        assert.strictEqual(yield* tryIt(ania.id), "sent")
+      }
+      assert.strictEqual(yield* tryIt(ania.id), "TooManyPhotos")
+      assert.strictEqual(yield* tryIt(ania.id, first), "sent")
+      assert.strictEqual(yield* tryIt(marek.id), "sent")
     }).pipe(Effect.scoped),
   )
 })
@@ -524,7 +629,8 @@ describe("an inbox", () => {
   it.effect("works for chats from before there were inboxes", () =>
     Effect.gen(function* () {
       const { sql, directory } = yield* startChat
-      for (const table of ["reads", "goodbye", "told"]) yield* sql.unsafe(`DROP TABLE ${table}`)
+      for (const table of ["photos", "reads", "goodbye", "told"])
+        yield* sql.unsafe(`DROP TABLE ${table}`)
       const inboxes = new Map<UserId, ChatNews>()
       const nothing = () => Effect.void
       const services = yield* Layer.build(

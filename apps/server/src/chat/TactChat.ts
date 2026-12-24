@@ -7,7 +7,9 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  type ChatPhotoRefusal,
   type Message,
+  type MessageId,
   UserId,
 } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
@@ -16,7 +18,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
-import { AllChats, ChatHost, ChatRoom, Inboxes } from "./ChatRoom.ts"
+import { AllChats, ChatHost, ChatRoom, Inboxes, type NewChatPhoto } from "./ChatRoom.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
 import { TactPerson, tactPerson } from "./TactPerson.ts"
@@ -34,6 +36,12 @@ export class TactChat extends Cloudflare.DurableObject<
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
     readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
+    /** Says why the photo was not added, or null when it was. */
+    readonly addPhoto: (
+      userId: UserId,
+      photo: NewChatPhoto,
+    ) => Effect.Effect<ChatPhotoRefusal | null>
+    readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
   }
 >()("TactChat") {}
 
@@ -120,6 +128,19 @@ export const tactChat = (lifetime: Duration.Duration) =>
           open: room.open,
           lookAgain: () => room.lookAgain,
           copyFor: room.copyFor,
+          openPhoto: room.openPhoto,
+          addPhoto: (userId: UserId, photo: NewChatPhoto) => {
+            const because = (reason: ChatPhotoRefusal) => () => Effect.succeed(reason)
+            return room.addPhoto(userId, photo).pipe(
+              Effect.as(null),
+              Effect.catchTags({
+                ChatNotFound: because("gone"),
+                ChatPaused: because("notNow"),
+                TooManyMessages: because("notNow"),
+                TooManyPhotos: because("tooManyToday"),
+              }),
+            )
+          },
           alarm: () => room.onAlarm,
 
           fetch: Effect.gen(function* () {

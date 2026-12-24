@@ -12,6 +12,9 @@ import { Bubble } from "../../chat/Bubble.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
+import type { LiveChat } from "../../chat/liveChat.ts"
+import { PendingPhotoBubble, PhotoBubble } from "../../chat/PhotoBubble.tsx"
+import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
@@ -19,7 +22,7 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
-import { SendArrow, ShieldButton } from "../../ui/icons.tsx"
+import { PhotoCamera, SendArrow, ShieldButton } from "../../ui/icons.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -51,6 +54,7 @@ function Chat({ id }: { id: ChatId }) {
   const [leaving, setLeaving] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const { block, ...asking } = useLeaving()
+  const [taking, setTaking] = useState(false)
 
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
@@ -106,7 +110,7 @@ function Chat({ id }: { id: ChatId }) {
         }
         onBack={goBack}
       />
-      <Messages thread={thread} />
+      <Messages thread={thread} live={live} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
         {isLastCall(thread, now) && !answering && (
           <LastCall
@@ -134,6 +138,7 @@ function Chat({ id }: { id: ChatId }) {
           field={field}
           blocked={thread.limitedUntil !== null || thread.status?.paused === true}
           onSend={(text) => live && Effect.runFork(live.send(text))}
+          onPhoto={() => setTaking(true)}
         />
       </View>
       {choosing && thread.peer !== null && (
@@ -152,6 +157,12 @@ function Chat({ id }: { id: ChatId }) {
             router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
           }}
           onClose={() => setChoosing(false)}
+        />
+      )}
+      {taking && (
+        <TakePhoto
+          onSend={(photo) => live && Effect.runFork(live.sendPhoto(photo))}
+          onClose={() => setTaking(false)}
         />
       )}
       {leaving && (
@@ -189,17 +200,10 @@ function Closed() {
   )
 }
 
-function Messages({ thread }: { thread: Thread }) {
+function Messages({ thread, live }: { thread: Thread; live: LiveChat | null }) {
   const newestFirst = [
-    ...thread.pending.map(({ id, text }) => ({ id, text, mine: true, sent: false })).reverse(),
-    ...thread.messages
-      .map(({ id, text, from }) => ({
-        id,
-        text,
-        mine: from === thread.me,
-        sent: true,
-      }))
-      .reverse(),
+    ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
+    ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
   return (
     <FlatList
@@ -207,11 +211,24 @@ function Messages({ thread }: { thread: Thread }) {
       data={newestFirst}
       keyExtractor={(message) => message.id}
       contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
-      renderItem={({ item }) => (
-        <Bubble mine={item.mine} sent={item.sent}>
-          {item.text}
-        </Bubble>
-      )}
+      renderItem={({ item }) => {
+        const mine = item.isPending || item.from === thread.me
+        if (item.photo === null) {
+          return (
+            <Bubble mine={mine} sent={!item.isPending}>
+              {item.text}
+            </Bubble>
+          )
+        }
+        if (!item.isPending) return <PhotoBubble photo={item.photo} mine={mine} />
+        return (
+          <PendingPhotoBubble
+            photo={item.photo}
+            onRetry={() => live && Effect.runFork(live.retryPhoto(item.id))}
+            onDrop={() => live && Effect.runFork(live.dropPhoto(item.id))}
+          />
+        )
+      }}
     />
   )
 }
@@ -256,10 +273,12 @@ function Composer({
   field,
   blocked,
   onSend,
+  onPhoto,
 }: {
   field: RefObject<ComponentRef<typeof TextInput> | null>
   blocked: boolean
   onSend: (text: string) => void
+  onPhoto: () => void
 }) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
@@ -272,6 +291,21 @@ function Composer({
   }
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={texts.chatPhoto.take}
+        disabled={blocked}
+        onPress={onPhoto}
+        style={({ pressed }) => ({
+          width: 40,
+          height: 48,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed || blocked ? 0.5 : 1,
+        })}
+      >
+        <PhotoCamera />
+      </Pressable>
       <TextInput
         ref={field}
         accessibilityLabel={texts.chat.message}
