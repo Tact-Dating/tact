@@ -60,7 +60,7 @@ const clientFor = (url: string, token: string) =>
 
 const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
   const client = yield* clientFor(url, "")
-  yield* client.SendCode({ phone })
+  yield* client.SendCode({ phone, language: "pl" })
   const text = yield* client.ReadTestText({ ending: phone.slice(-3) })
   const code = /\d{6}/.exec(text ?? "")?.[0] ?? ""
   return yield* client.SignIn({ proof: { _tag: "Phone", phone, code } })
@@ -75,7 +75,7 @@ const signUp = Effect.fnUntraced(function* (url: string, name: string) {
   yield* client.SetBirthDate({ birthDate: "1995-04-23" })
   yield* client.SetName({ name })
   const me = yield* client.SetMatching({
-    matching: { sex: "woman", wantsToMeet: ["man"], consent: 1 },
+    matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "pl" } },
   })
   expect(me).toMatchObject({ name, next: null })
   return { id: me.id, token, client }
@@ -322,7 +322,7 @@ test(
       await b.next("StatusChanged")
       expect(b.events.at(-1)).toMatchObject({ status: { paused: true } })
     })
-    const back = yield* ania.client.AgreeAgain({ consent: 1 })
+    const back = yield* ania.client.AgreeAgain({ consent: { version: 1, language: "en" } })
     expect(back.consent?.withdrawnAt).toBeNull()
     yield* Effect.promise(async () => {
       await expect.poll(() => b.events.at(-1)).toMatchObject({ status: { paused: false } })
@@ -343,7 +343,9 @@ test(
     const ania = yield* clientFor(url, token)
     yield* ania.SetBirthDate({ birthDate: "1995-04-23" })
     yield* ania.SetName({ name: "Ania" })
-    yield* ania.SetMatching({ matching: { sex: "woman", wantsToMeet: ["man"], consent: 1 } })
+    yield* ania.SetMatching({
+      matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "en" } },
+    })
     const marek = yield* signUp(url, "Marek")
     const chat = yield* ania.StartTestChat({ with: marek.id })
     const b = yield* Effect.promise(() => connect(url, chat.id, marek.token))

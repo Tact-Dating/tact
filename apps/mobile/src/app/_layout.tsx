@@ -2,6 +2,7 @@ import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
 import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular"
+import { Spectral_400Regular } from "@expo-google-fonts/spectral/400Regular"
 import { hasWithdrawn, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
 import { useFonts } from "expo-font"
@@ -70,7 +71,12 @@ function KeepSession() {
 }
 
 export default function Layout() {
-  const [ready, failed] = useFonts({ Inter_400Regular, Inter_600SemiBold, Newsreader_400Regular })
+  const [ready, failed] = useFonts({
+    Inter_400Regular,
+    Inter_600SemiBold,
+    Newsreader_400Regular,
+    Spectral_400Regular,
+  })
   if (!ready && !failed) return null
   return (
     <RegistryProvider>

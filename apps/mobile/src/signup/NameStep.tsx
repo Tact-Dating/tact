@@ -1,18 +1,22 @@
 import { NAME_LENGTH, type NameProblem, nameProblem } from "@tact/api"
 import { useState } from "react"
-import { Pressable, TextInput, View } from "react-native"
+import { Pressable, TextInput, useWindowDimensions, View } from "react-native"
+import type { Texts } from "../texts/languages.ts"
+import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, fonts, night } from "../ui/theme.ts"
+import { titleFont } from "../ui/titleFont.ts"
 import { useAsk } from "../useAsk.ts"
-import { madeUpName } from "./madeUpNames.ts"
+import { madeUpName } from "./madeUpName.ts"
 
-const words: Record<NameProblem, string> = {
-  length: `Use ${NAME_LENGTH.min} to ${NAME_LENGTH.max} characters.`,
-  contact: "Leave out numbers, links and other apps. You can share them in a chat.",
-  staff: "This name sounds like someone who works at Tact. Pick another one.",
-}
+const words = (wrong: NameProblem, { name }: Texts) =>
+  wrong === "length" ? name.length(NAME_LENGTH.min, NAME_LENGTH.max) : name[wrong]
+
+/** The largest size at which the name fits, in a few steps so it rarely jumps while typing. */
+const nameSize = (name: string, room: number) =>
+  [46, 34, 28].find((size) => name.length * size * 0.62 <= room) ?? 21
 
 export function NameStep({
   known,
@@ -21,23 +25,26 @@ export function NameStep({
   known: string | null
   onDone: (name: string) => Promise<string | null>
 }) {
+  const texts = useTexts()
+  const language = useLanguage()
+  const { width } = useWindowDimensions()
   const [typed, setTyped] = useState(known ?? "")
   const { waiting, problem, ask, forget } = useAsk()
   const name = typed.trim().replace(/\s+/g, " ")
   const wrong = nameProblem(name)
   // Nobody needs to hear that a name is too short while they start typing it.
-  const note = wrong === null || wrong === "length" ? null : words[wrong]
+  const note = wrong === null || wrong === "length" ? null : words(wrong, texts)
   const save = () => {
     if (wrong === null) void ask(() => onDone(name))
   }
   return (
     <Screen on="dark">
       <Text look="sheet" color={night.text} accessibilityRole="header" style={{ fontSize: 32 }}>
-        What should we call you?
+        {texts.name.title}
       </Text>
       <View style={{ gap: 20, alignItems: "flex-start" }}>
         <TextInput
-          accessibilityLabel="What should we call you?"
+          accessibilityLabel={texts.name.title}
           value={typed}
           onChangeText={(next) => {
             setTyped(next)
@@ -47,7 +54,7 @@ export function NameStep({
           autoComplete="off"
           autoCorrect={false}
           autoCapitalize="words"
-          placeholder="Your name"
+          placeholder={texts.name.placeholder}
           placeholderTextColor={night.tileLine}
           returnKeyType="done"
           onSubmitEditing={save}
@@ -58,16 +65,16 @@ export function NameStep({
             borderBottomWidth: 2,
             borderColor: colors.sun,
             color: colors.sun,
-            fontFamily: fonts.title,
+            fontFamily: titleFont(typed || texts.name.placeholder, language),
             // Long names have to fit too.
-            fontSize: typed.length > 14 ? 34 : 46,
+            fontSize: nameSize(typed, Math.min(width, 480) - 52),
             letterSpacing: -0.8,
           }}
         />
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            setTyped(madeUpName(typed))
+            setTyped(madeUpName(language, typed))
             forget()
           }}
           style={({ pressed }) => ({
@@ -81,15 +88,18 @@ export function NameStep({
           })}
         >
           <Text color={night.text} style={{ fontFamily: fonts.strong, fontSize: 15 }}>
-            Surprise me
+            {texts.name.surprise}
           </Text>
         </Pressable>
-        <Text color={night.quiet}>
-          Your real name or any other. The feed never shows it, only your chats do.
-        </Text>
+        <Text color={night.quiet}>{texts.name.text}</Text>
         <Problem dark text={note ?? problem} />
       </View>
-      <MainButton label="Continue" on="dark" disabled={wrong !== null || waiting} onPress={save} />
+      <MainButton
+        label={texts.common.continue}
+        on="dark"
+        disabled={wrong !== null || waiting}
+        onPress={save}
+      />
     </Screen>
   )
 }

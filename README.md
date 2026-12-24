@@ -81,6 +81,25 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Text limits:** how many codes are sent to a number, for an address and in a day are set in
   `apps/server/src/accounts/PhoneCodes.ts`. Texts cost money, so there is a limit for everyone together.
 
+## Texts and languages
+
+The app speaks Polish, English, Ukrainian, Russian, German and Spanish. It follows the phone, and
+people can pick another language in the settings. English is used when we don't have the phone's.
+
+- **Where:** `apps/mobile/src/texts` has one file per language, with a group for each screen. `en.ts`
+  sets the shape, so a text that is missing in another language is a type error.
+- **In a screen:** `const texts = useTexts()`, then `texts.settings.title`. A text with a value in it
+  is a function. Code outside a screen takes `texts: Texts` as an argument.
+- **From the server:** only reasons, like `wrongCode`, never sentences. The one exception is the text
+  message with a code, in `apps/server/src/accounts/codeText.ts`.
+- **Tone:** informal and short. Translate the meaning, not the words. Never use a form that says
+  whether the reader is a man or a woman, like a Polish or Russian past tense.
+- **Consent:** its exact words are in `packages/api/src/account.ts`. The server stores the version and
+  the language someone agreed in.
+- **Made-up names:** `apps/mobile/src/signup/names` has own lists for each language, not translations.
+- **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
+  show everything that is missing.
+
 ## Before a release
 
 Nothing here is needed for development. The server reads these when it is deployed. Without its value

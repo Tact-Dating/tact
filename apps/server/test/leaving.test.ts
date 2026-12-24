@@ -8,8 +8,8 @@ import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newChatId } from "../src/region.ts"
 import { phoneOf, providerProof, reasonOf, startAccounts } from "./startAccounts.ts"
 
-const VERSION = MATCHING_CONSENT.version
-const matching = { sex: "woman", wantsToMeet: ["man"], consent: VERSION } as const
+const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
+const matching = { sex: "woman", wantsToMeet: ["man"], consent } as const
 
 const start = Effect.gen(function* () {
   const all = yield* startAccounts()
@@ -108,7 +108,7 @@ describe("the consent", () => {
 
       yield* TestClock.adjust("28 days")
       yield* accounts.cleanUp
-      const again = yield* accounts.agreeAgain(withdrawn, VERSION)
+      const again = yield* accounts.agreeAgain(withdrawn, { ...consent, language: "pl" })
       assert.isNull(again.consent?.withdrawnAt)
       assert.isNull(again.next)
       yield* personOf(yield* accounts.verify(token))
@@ -117,8 +117,11 @@ describe("the consent", () => {
       assert.deepStrictEqual(yield* answers, ["woman", '["man"]'])
       const given = (yield* rows("consents")).filter((row) => row.about === "matching")
       assert.deepStrictEqual(
-        given.map((row) => row.withdrawn_at === null),
-        [false, true],
+        given.map((row) => [row.language, row.withdrawn_at === null]),
+        [
+          ["en", false],
+          ["pl", true],
+        ],
       )
     }).pipe(Effect.scoped),
   )
@@ -144,7 +147,7 @@ describe("the consent", () => {
       const { me, token } = yield* signInWith(yield* phoneProof(phoneOf(1)))
       const withdrawn = yield* accounts.withdrawConsent(yield* finish(me))
       yield* TestClock.adjust("30 days")
-      const asked = yield* accounts.agreeAgain(withdrawn, VERSION)
+      const asked = yield* accounts.agreeAgain(withdrawn, consent)
       assert.strictEqual(asked.next, "matching")
       assert.isNumber(asked.consent?.withdrawnAt)
       assert.deepStrictEqual(yield* answers, [null, null])
@@ -203,7 +206,7 @@ it.effect("the chat list knows who withdrew and who is gone", () =>
     yield* accounts.withdrawConsent(ania)
     assert.strictEqual(yield* directory.standingOf(people), "paused")
     yield* TestClock.adjust("1 minute")
-    yield* accounts.agreeAgain(ania, VERSION)
+    yield* accounts.agreeAgain(ania, consent)
     assert.strictEqual(yield* directory.standingOf(people), "open")
     assert.deepStrictEqual(yield* directory.leftBehind, [])
     yield* accounts.deleteAccount(marek.id)

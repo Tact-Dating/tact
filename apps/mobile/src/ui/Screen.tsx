@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
 import { type Look, looks } from "./theme.ts"
 
@@ -25,6 +26,7 @@ export function Screen({
   onBack?: () => void
   children: ReactNode
 }) {
+  const texts = useTexts()
   const insets = useSafeAreaInsets()
   const corner = useContext(ScreenCorner)
   return (
@@ -49,7 +51,7 @@ export function Screen({
         >
           {(onBack || corner) && (
             <View style={{ flexDirection: "row", minHeight: 44 }}>
-              {onBack && <BackButton label="Back" on={on} onPress={onBack} />}
+              {onBack && <BackButton label={texts.common.back} on={on} onPress={onBack} />}
               <View style={{ marginLeft: "auto", marginRight: -8 }}>{corner}</View>
             </View>
           )}

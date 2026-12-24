@@ -95,7 +95,7 @@ export const startAccounts = (
 
     const lastCode = Effect.map(Ref.get(texts), (all) => /\d{6}/.exec(all.at(-1)?.text ?? "")?.[0])
     const phoneProof = Effect.fnUntraced(function* (phone: PhoneNumber) {
-      yield* codes.send(phone, undefined)
+      yield* codes.send(phone, "en", undefined)
       return { _tag: "Phone", phone, code: (yield* lastCode) ?? "" } satisfies LoginProof
     })
     const signInWith = (proof: LoginProof) =>

@@ -5,8 +5,10 @@ import {
   ageOn,
   ConsentWithdrawn,
   hasWithdrawn,
+  type Language,
   type LoginProof,
   type Matching,
+  type MatchingConsent,
   type Me,
   type Person,
   type SignedIn,
@@ -54,7 +56,7 @@ export class Accounts extends Context.Service<
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
     readonly withdrawConsent: (me: Me) => Effect.Effect<Me>
-    readonly agreeAgain: (me: Me, version: number) => Effect.Effect<Me>
+    readonly agreeAgain: (me: Me, consent: MatchingConsent) => Effect.Effect<Me>
     /** Deletes the account at once. Its chats are not part of this. */
     readonly deleteAccount: (id: UserId) => Effect.Effect<void>
     /** Deletes what has been kept for as long as we promised, and no longer. */
@@ -87,11 +89,16 @@ export class Accounts extends Context.Service<
         return { id, name, next: nextStep(profile), consent } satisfies Me
       })
 
-      const agreeTo = Effect.fnUntraced(function* (id: UserId, about: string, version: number) {
+      const agreeTo = Effect.fnUntraced(function* (
+        id: UserId,
+        about: string,
+        version: number,
+        language: Language | null,
+      ) {
         const now = yield* Clock.currentTimeMillis
         yield* sql`
-          INSERT INTO consents (user_id, about, version, given_at)
-          SELECT ${id}, ${about}, ${version}, ${now} WHERE NOT EXISTS (
+          INSERT INTO consents (user_id, about, version, language, given_at)
+          SELECT ${id}, ${about}, ${version}, ${language}, ${now} WHERE NOT EXISTS (
             SELECT 1 FROM consents WHERE user_id = ${id} AND about = ${about}
               AND version = ${version} AND withdrawn_at IS NULL)`.pipe(Effect.orDie)
       })
@@ -133,7 +140,7 @@ export class Accounts extends Context.Service<
           INSERT INTO profiles (user_id, country, created_at)
           VALUES (${id}, ${COUNTRY}, ${now})`.pipe(Effect.orDie)
         // The sign-in screen says that going on means agreeing to them.
-        yield* agreeTo(id, "terms", TERMS_VERSION)
+        yield* agreeTo(id, "terms", TERMS_VERSION, null)
         return id
       })
 
@@ -186,7 +193,7 @@ export class Accounts extends Context.Service<
         }),
         setMatching: Effect.fn("Accounts.setMatching")(function* (me, matching) {
           // The proof comes first, so the answers are never here without it.
-          yield* agreeTo(me.id, "matching", matching.consent)
+          yield* agreeTo(me.id, "matching", matching.consent.version, matching.consent.language)
           yield* sql`
             UPDATE profiles SET sex = ${matching.sex},
               wants_to_meet = ${JSON.stringify(matching.wantsToMeet)}
@@ -202,12 +209,12 @@ export class Accounts extends Context.Service<
           )
           return yield* read(me.id)
         }),
-        agreeAgain: Effect.fn("Accounts.agreeAgain")(function* (me, version) {
+        agreeAgain: Effect.fn("Accounts.agreeAgain")(function* (me, consent) {
           // The hourly clean-up can be late, and 30 days are 30 days.
           yield* deleteOldAnswers(me.id)
           const now = yield* read(me.id)
           if (now.next === "matching") return now
-          yield* agreeTo(me.id, "matching", version)
+          yield* agreeTo(me.id, "matching", consent.version, consent.language)
           return yield* read(me.id)
         }),
         deleteAccount,

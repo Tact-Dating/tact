@@ -40,7 +40,8 @@ export const TactHandlers = TactRpcs.toLayer(
     const directory = yield* ChatDirectory
     const chatsOf = yield* ChatsOf
     return {
-      SendCode: ({ phone }, { headers }) => codes.send(phone, addressOf(headers)),
+      SendCode: ({ phone, language }, { headers }) =>
+        codes.send(phone, language, addressOf(headers)),
       SignIn: ({ proof }) => accounts.signIn(proof),
 
       GetMe: () => Effect.map(CurrentAccount, ({ me }) => me),
@@ -69,8 +70,10 @@ export const TactHandlers = TactRpcs.toLayer(
         ),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
-      SendOwnCode: (_, { headers }) =>
-        Effect.flatMap(caller, ({ userId }) => logins.sendOwnCode(userId, addressOf(headers))),
+      SendOwnCode: ({ language }, { headers }) =>
+        Effect.flatMap(caller, ({ userId }) =>
+          logins.sendOwnCode(userId, language, addressOf(headers)),
+        ),
       ConfirmItsMe: ({ proof }) => Effect.flatMap(caller, (me) => logins.confirm(me, proof)),
       ConnectLogin: ({ proof }) => Effect.flatMap(caller, (me) => logins.connect(me, proof)),
       DisconnectLogin: ({ kind }) => Effect.flatMap(caller, (me) => logins.disconnect(me, kind)),

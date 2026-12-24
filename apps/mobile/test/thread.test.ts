@@ -9,6 +9,7 @@ import {
   write,
 } from "../src/chat/thread.ts"
 import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
+import { en } from "../src/texts/en.ts"
 
 const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
 const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
@@ -60,17 +61,17 @@ describe("a chat on the phone", () => {
 
 it("says how long a chat has left", () => {
   const hour = 3_600_000
-  expect(timeLeft(24 * hour, 0)).toBe("Disappears in 24 h")
-  expect(timeLeft(hour + 1, 0)).toBe("Disappears in 2 h")
-  expect(timeLeft(hour, 0)).toBe("Disappears in 1 h")
-  expect(timeLeft(hour - 60_000, 0)).toBe("Disappears in 59 min")
-  expect(timeLeft(1, 0)).toBe("Disappears in 1 min")
-  expect(timeLeft(0, 0)).toBe("Disappearing now")
-  expect(timeLeft(null, 0)).toBe("No time limit")
+  expect(timeLeft(24 * hour, 0, en)).toBe("Disappears in 24 h")
+  expect(timeLeft(hour + 1, 0, en)).toBe("Disappears in 2 h")
+  expect(timeLeft(hour, 0, en)).toBe("Disappears in 1 h")
+  expect(timeLeft(hour - 60_000, 0, en)).toBe("Disappears in 59 min")
+  expect(timeLeft(1, 0, en)).toBe("Disappears in 1 min")
+  expect(timeLeft(0, 0, en)).toBe("Disappearing now")
+  expect(timeLeft(null, 0, en)).toBe("No time limit")
 })
 
 it("says when more messages can be sent", () => {
-  expect(limitNote(40_000, 0)).toBe("Too many messages. You can send more in 1 min.")
-  expect(limitNote(5 * 3_600_000, 0)).toBe("Too many messages. You can send more in 5 h.")
-  expect(limitNote(0, 3000)).toBe("Too many messages. You can send more in 1 min.")
+  expect(limitNote(40_000, 0, en)).toBe("Too many messages. You can send more in 1 min.")
+  expect(limitNote(5 * 3_600_000, 0, en)).toBe("Too many messages. You can send more in 5 h.")
+  expect(limitNote(0, 3000, en)).toBe("Too many messages. You can send more in 1 min.")
 })

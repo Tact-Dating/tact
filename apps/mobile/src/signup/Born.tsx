@@ -2,6 +2,8 @@ import { ADULT_AGE, ageOn, isRealDate } from "@tact/api"
 import { useEffect, useRef, useState } from "react"
 import { View } from "react-native"
 import Svg, { Path } from "react-native-svg"
+import type { Texts } from "../texts/languages.ts"
+import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -11,20 +13,6 @@ import { localDay } from "./today.ts"
 import { Wheel } from "./Wheel.tsx"
 
 const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1))
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-]
 const THIS_YEAR = new Date().getFullYear()
 const YEARS = Array.from({ length: 100 }, (_, index) => String(THIS_YEAR - index))
 
@@ -44,13 +32,11 @@ const rowsOf = (date: string | null): Rows => {
 const dateOf = ({ day, month, year }: Rows) =>
   [THIS_YEAR - year + 1, String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-")
 
-const noteFor = (rows: Rows, date: string | null) => {
+const noteFor = (rows: Rows, date: string | null, { born }: Texts) => {
   const chosen = rows.day > 0 && rows.month > 0 && rows.year > 0
-  if (chosen && date === null) return "That date doesn't exist. Check the day."
+  if (chosen && date === null) return born.noSuchDate
   const age = date === null ? 0 : ageOn(localDay(), date)
-  return age >= ADULT_AGE
-    ? `You're ${age}. People see your age, never the date.`
-    : "People see your age, never the date. You can't change it later."
+  return age >= ADULT_AGE ? born.yourAge(age) : born.rule
 }
 
 export function Born({
@@ -65,6 +51,7 @@ export function Born({
   onBack: () => void
   onDone: (date: string) => Promise<string | null>
 }) {
+  const texts = useTexts()
   const [start] = useState(() => rowsOf(known))
   const [rows, setRows] = useState(start)
   const { waiting, problem, ask } = useAsk()
@@ -83,14 +70,14 @@ export function Born({
   return (
     <Screen on="dark" onBack={onBack}>
       <Text look="big" color={night.text} accessibilityRole="header">
-        When were you born?
+        {texts.born.title}
       </Text>
       <View style={{ gap: 24 }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Lines />
           <View style={{ width: 60 }}>
             <Wheel
-              name="Day"
+              name={texts.born.day}
               rows={DAYS}
               start={start.day}
               onChange={(day) => setRows((rows) => ({ ...rows, day }))}
@@ -98,15 +85,15 @@ export function Born({
           </View>
           <View style={{ flex: 1 }}>
             <Wheel
-              name="Month"
-              rows={MONTHS}
+              name={texts.born.month}
+              rows={texts.born.months}
               start={start.month}
               onChange={(month) => setRows((rows) => ({ ...rows, month }))}
             />
           </View>
           <View style={{ width: 84 }}>
             <Wheel
-              name="Year"
+              name={texts.born.year}
               rows={YEARS}
               start={start.year}
               onChange={(year) => setRows((rows) => ({ ...rows, year }))}
@@ -114,13 +101,13 @@ export function Born({
           </View>
         </View>
         <Text color={night.quiet} accessibilityLiveRegion="polite" style={{ minHeight: 48 }}>
-          {noteFor(rows, date)}
+          {noteFor(rows, date, texts)}
         </Text>
       </View>
       <View style={{ gap: 12 }}>
         <Problem dark text={problem} />
         <MainButton
-          label="Continue"
+          label={texts.common.continue}
           on="dark"
           disabled={date === null || waiting}
           onPress={() => date !== null && ask(() => onDone(date))}

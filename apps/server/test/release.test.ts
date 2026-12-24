@@ -72,7 +72,7 @@ test(
       const phone = phoneOf(1)
       expect(await call("ListChats", null)).toContain("Unauthorized")
       expect(await call("SignIn", { proof })).toContain("unavailable")
-      expect(await call("SendCode", { phone })).toContain("unavailable")
+      expect(await call("SendCode", { phone, language: "pl" })).toContain("unavailable")
       expect(await call("ReadTestText", { ending: phone.slice(-3) })).not.toContain("Success")
       expect(await call("StartTestChat", { with: newUserId() })).not.toContain("Success")
       expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)

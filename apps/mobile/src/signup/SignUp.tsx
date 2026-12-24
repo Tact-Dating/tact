@@ -3,10 +3,10 @@ import { ADULT_AGE, ageOn, type Login, type LoginProof, type Me, type PhoneNumbe
 import { AsyncResult } from "effect/reactivity"
 import { type ComponentProps, useCallback, useState } from "react"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
-import { leavingTexts } from "../account/leavingTexts.ts"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
+import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { ScreenCorner } from "../ui/Screen.tsx"
 import { useBack } from "../useBack.ts"
@@ -71,6 +71,8 @@ function BeforeSignIn({
   birthDate: string | null
   onBirthDate: (date: string) => void
 }) {
+  const texts = useTexts()
+  const language = useLanguage()
   const [step, setStep] = useState<Step>({ at: "welcome" })
   const setSession = useAtomSet(sessionAtom)
   const signIn = useAtomSet(TactApi.mutation("SignIn"), { mode: "promiseExit" })
@@ -79,9 +81,10 @@ function BeforeSignIn({
   const enter = async (proof: LoginProof) => {
     const exit = await signIn({ payload: { proof } })
     if (exit._tag === "Success") setSession(exit.value)
-    return problemOf(exit)
+    return problemOf(exit, texts)
   }
-  const send = async (phone: PhoneNumber) => problemOf(await sendCode({ payload: { phone } }))
+  const send = async (phone: PhoneNumber) =>
+    problemOf(await sendCode({ payload: { phone, language } }), texts)
 
   const goBack = {
     welcome: undefined,
@@ -145,17 +148,14 @@ function AfterSignIn({
   onDeleted,
   ...steps
 }: ComponentProps<typeof Steps> & { onDeleted: () => void }) {
+  const texts = useTexts()
   const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
   const [deleting, setDeleting] = useState(false)
   return (
     <>
       <ScreenCorner
         value={
-          <LinkButton
-            on="dark"
-            label={leavingTexts.deleting.title}
-            onPress={() => setDeleting(true)}
-          />
+          <LinkButton on="dark" label={texts.deleting.title} onPress={() => setDeleting(true)} />
         }
       >
         <Steps {...steps} />
@@ -176,6 +176,7 @@ function Steps({
   birthDate: string | null
   onTooYoung: () => void
 }) {
+  const texts = useTexts()
   const [session, setSession] = useAtom(sessionAtom)
   const [renaming, setRenaming] = useState(false)
   const saveBirthDate = useAtomSet(TactApi.mutation("SetBirthDate"), { mode: "promiseExit" })
@@ -195,7 +196,7 @@ function Steps({
     const failure = failureOf(exit)
     if (failure !== null && failure !== "other" && failure.reason === "tooYoung") onTooYoung()
     if (exit._tag === "Success") update(exit.value)
-    return problemOf(exit)
+    return problemOf(exit, texts)
   }
 
   const onName = me.next === "name" || renaming
@@ -214,7 +215,7 @@ function Steps({
             update(exit.value)
             setRenaming(false)
           }
-          return problemOf(exit)
+          return problemOf(exit, texts)
         }}
       />
     )
@@ -225,7 +226,7 @@ function Steps({
       onDone={async (matching) => {
         const exit = await saveMatching({ payload: { matching } })
         if (exit._tag === "Success") update(exit.value)
-        return problemOf(exit)
+        return problemOf(exit, texts)
       }}
     />
   )

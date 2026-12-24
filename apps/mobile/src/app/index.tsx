@@ -10,6 +10,7 @@ import { Hidden } from "../account/Hidden.tsx"
 import { chatsAtom } from "../api.ts"
 import { timeLeft } from "../chat/timeLeft.ts"
 import { sessionAtom } from "../session.ts"
+import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { CogButton } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -29,6 +30,7 @@ export default function Home() {
 }
 
 function Chats() {
+  const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const result = useAtomValue(chatsAtom)
@@ -44,10 +46,10 @@ function Chats() {
     <View style={{ flex: 1, paddingTop: insets.top + 24, paddingHorizontal: 20 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text look="title" accessibilityRole="header">
-          Chats
+          {texts.chats.title}
         </Text>
         {/* Moves to the own profile once there is one. */}
-        <CogButton label="Settings" onPress={() => router.push("/settings")} />
+        <CogButton label={texts.settings.title} onPress={() => router.push("/settings")} />
       </View>
       <FlatList
         data={open}
@@ -61,11 +63,15 @@ function Chats() {
         ListEmptyComponent={
           AsyncResult.isFailure(result) ? (
             <View style={{ alignItems: "flex-start" }}>
-              <Text color={colors.soft}>Can't reach Tact right now.</Text>
-              <LinkButton label="Try again" onPress={refresh} style={{ marginLeft: -8 }} />
+              <Text color={colors.soft}>{texts.common.unreachable}</Text>
+              <LinkButton
+                label={texts.common.tryAgain}
+                onPress={refresh}
+                style={{ marginLeft: -8 }}
+              />
             </View>
           ) : AsyncResult.isSuccess(result) ? (
-            <Text color={colors.soft}>Nothing here yet.</Text>
+            <Text color={colors.soft}>{texts.chats.empty}</Text>
           ) : undefined
         }
       />
@@ -88,6 +94,7 @@ function ChatCard({
   color: string | undefined
 }) {
   const router = useRouter()
+  const texts = useTexts()
   return (
     <Pressable
       accessibilityRole="button"
@@ -101,7 +108,7 @@ function ChatCard({
       })}
     >
       <Text look="strong">{chat.peer.name}</Text>
-      <Text look="small">{timeLeft(chat.endsAt, now)}</Text>
+      <Text look="small">{timeLeft(chat.endsAt, now, texts)}</Text>
     </Pressable>
   )
 }

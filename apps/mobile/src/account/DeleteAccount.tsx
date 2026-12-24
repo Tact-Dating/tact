@@ -1,9 +1,9 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { Login } from "@tact/api"
 import { TactApi } from "../api.ts"
+import { useTexts } from "../texts/useTexts.ts"
 import { Sheet } from "../ui/Sheet.tsx"
 import { useAsk } from "../useAsk.ts"
-import { leavingTexts } from "./leavingTexts.ts"
 import { problemOf } from "./problems.ts"
 import { useLeave } from "./useLeave.ts"
 
@@ -17,7 +17,8 @@ export function DeleteAccount({
   onClose: () => void
   onDeleted?: () => void
 }) {
-  const texts = leavingTexts.deleting
+  const texts = useTexts()
+  const { deleting } = texts
   const deleteAccount = useAtomSet(TactApi.mutation("DeleteAccount"), { mode: "promiseExit" })
   const leave = useLeave()
   const { waiting, problem, ask } = useAsk()
@@ -26,10 +27,10 @@ export function DeleteAccount({
   return (
     <Sheet
       danger
-      title={texts.question}
-      text={hasApple ? `${texts.text} ${texts.apple}` : texts.text}
-      action={texts.action}
-      keep={texts.keep}
+      title={deleting.question}
+      text={hasApple ? `${deleting.text} ${deleting.apple}` : deleting.text}
+      action={deleting.action}
+      keep={deleting.keep}
       waiting={waiting}
       problem={problem}
       onClose={onClose}
@@ -41,7 +42,7 @@ export function DeleteAccount({
             onDeleted?.()
             leave()
           }
-          return problemOf(exit)
+          return problemOf(exit, texts)
         })
       }
     />

@@ -15,7 +15,11 @@
       }
     },
     "web": { "output": "single" },
-    "plugins": ["expo-router", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-localization", { "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"] }]
+    ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }
 }
