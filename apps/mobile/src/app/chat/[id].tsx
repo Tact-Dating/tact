@@ -17,7 +17,7 @@ import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
-import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { isOnHold, limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
@@ -121,9 +121,11 @@ function Chat({ id }: { id: ChatId }) {
           line={
             thread.phase === "connecting"
               ? texts.chat.connecting
-              : dates.ahead && thread.status?.endsAt !== null
-                ? texts.dates.openUntil
-                : timeLeft(thread.status?.endsAt ?? null, now, texts)
+              : thread.status?.paused && isOnHold(thread.status.endsAt, now)
+                ? texts.chats.paused
+                : dates.ahead && thread.status?.endsAt !== null
+                  ? texts.dates.openUntil
+                  : timeLeft(thread.status?.endsAt ?? null, now, texts)
           }
           end={
             thread.peer !== null && (

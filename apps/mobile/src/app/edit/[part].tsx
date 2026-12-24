@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { profileAtom } from "../../api.ts"
+import { BadgesPart } from "../../badges/BadgesPart.tsx"
 import { AttractsStep } from "../../profile/AttractsStep.tsx"
 import { BasicsStep } from "../../profile/BasicsStep.tsx"
 import { HereForStep } from "../../profile/HereForStep.tsx"
@@ -18,6 +19,7 @@ const parts = {
   photos: PhotosStep,
   line: LineStep,
   attracts: AttractsStep,
+  badges: BadgesPart,
   hereFor: HereForStep,
   basics: BasicsStep,
   who: WhoPart,

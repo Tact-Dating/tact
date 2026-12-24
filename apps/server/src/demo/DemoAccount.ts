@@ -1,8 +1,10 @@
 import {
+  DateId,
   type LoginProof,
   MATCHING_CONSENT,
   MessageId,
   PhotoId,
+  PICKS_FOR_BADGE,
   type ProfileDetails,
   UserId,
   WantsToMeet,
@@ -53,6 +55,7 @@ const profileRow = (person: Someone, now: number) => ({
   drinking: person.drinking,
   height: person.height,
   shows_sign: person.showsSign ? 1 : 0,
+  hidden_badges: JSON.stringify(person.hiddenBadges),
   seen_by: person.seenBy,
   min_age: 18,
   max_age: 60,
@@ -61,9 +64,13 @@ const profileRow = (person: Someone, now: number) => ({
   square_east: squareFor(person)?.east ?? null,
 })
 
+/** At five in the afternoon, UTC. That is the early evening in Warsaw. */
+const inDays = (days: number, now: number) => new Date(now).setUTCHours(24 * days + 17, 0, 0, 0)
+
 /** What happens in a chat before the reviewers see it. */
-const stepsOf = (chat: DemoChat, me: UserId): ReadonlyArray<ChatStep> => {
+const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatStep> => {
   const idOf = { me, them: chat.with.id }
+  const { asksOut } = chat
   return [
     ...chat.says.map(([who, text]): ChatStep => {
       const id = MessageId.make(crypto.randomUUID())
@@ -71,6 +78,20 @@ const stepsOf = (chat: DemoChat, me: UserId): ReadonlyArray<ChatStep> => {
     }),
     ...(chat.read ? [[me, { _tag: "Read", seq: chat.says.length }] satisfies ChatStep] : []),
     ...chat.keptBy.map((who): ChatStep => [idOf[who], { _tag: "Keep", keep: true }]),
+    ...(asksOut
+      ? [
+          [
+            chat.with.id,
+            {
+              _tag: "AskForDate",
+              id: DateId.make(crypto.randomUUID()),
+              startsAt: inDays(asksOut.inDays, now),
+              idea: asksOut.idea,
+              place: asksOut.place,
+            },
+          ] satisfies ChatStep,
+        ]
+      : []),
     ...(chat.goodbye
       ? [[chat.with.id, { _tag: "Goodbye", line: chat.goodbye }] satisfies ChatStep]
       : []),
@@ -173,6 +194,16 @@ export class DemoAccount extends Context.Service<
           FROM ${eachOf(everyone.map(({ id }) => ({ id })))}
           WHERE NOT EXISTS (SELECT 1 FROM consents WHERE user_id = value->>'id'
             AND about = 'matching' AND withdrawn_at IS NULL)`
+        // As if they came from people who have left since then.
+        const badges = everyone.flatMap(({ id, badges }) =>
+          badges.flatMap((badge) => Array.from({ length: PICKS_FOR_BADGE }, () => ({ id, badge }))),
+        )
+        yield* sql`
+          DELETE FROM badge_picks
+          WHERE receiver_id IN (SELECT value->>'id' FROM ${eachOf(everyone.map(({ id }) => ({ id })))})`
+        yield* sql`
+          INSERT INTO badge_picks (receiver_id, badge, counts_from)
+          SELECT value->>'id', value->>'badge', ${now} FROM ${eachOf(badges)}`
         yield* addMissingPictures(everyone, now)
       })
 
@@ -200,7 +231,7 @@ export class DemoAccount extends Context.Service<
               ...(chat.endsIn && { lifetime: Duration.toMillis(Duration.hours(chat.endsIn)) }),
             })
             .pipe(
-              Effect.andThen(chatsOf.play(chat.id, stepsOf(chat, me.id))),
+              Effect.andThen(chatsOf.play(chat.id, stepsOf(chat, me.id, now))),
               // The rest of the app can still be tried without one of the chats.
               Effect.catchCause((cause) => Effect.logError("A demo chat is not ready", cause)),
             )

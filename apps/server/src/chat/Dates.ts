@@ -12,6 +12,7 @@ import {
   OPEN_AFTER_DATE,
   UserId,
 } from "@tact/api"
+import { CopiedDate } from "@tact/api/moderation"
 import { Duration, Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
 
@@ -49,10 +50,14 @@ const PersonRow = Schema.Struct({
   seen: Schema.Int,
 })
 const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
+const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
 
 type Command<Tag extends ChatCommand["_tag"]> = Extract<ChatCommand, { _tag: Tag }>
+
+/** More than the two can need, and few enough to read. */
+const DATES_IN_COPY = 50
 
 /** The last date of a chat, and what only one of the two may know about it. */
 export interface StoredDate {
@@ -79,6 +84,9 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     yield* sql`CREATE TABLE IF NOT EXISTS date_people (
       date TEXT NOT NULL, person TEXT NOT NULL, coming INTEGER NOT NULL DEFAULT 0,
       outcome TEXT, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (date, person))`
+    // Who has picked badges. Which ones is not kept in the chat.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_badges (
+      date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
   })
 
   const last = Effect.gen(function* () {
@@ -115,6 +123,14 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       isNewFor: (userId) => row.version > (rowOf(userId)?.seen ?? 0),
     } satisfies StoredDate
   })
+
+  /** The newest dates for a report, the oldest of them first. Not how they went, which stays secret. */
+  const asked = sql`
+    SELECT asked_by AS askedBy, asked_at AS askedAt, state, ended_by AS endedBy,
+      starts_at AS startsAt, idea, place
+    FROM (SELECT * FROM dates ORDER BY nth DESC LIMIT ${DATES_IN_COPY}) ORDER BY nth`.pipe(
+    Effect.flatMap(decodeAsked),
+  )
 
   /** Everything up to now was on the screen of this person. */
   const markSeen = Effect.fnUntraced(function* (userId: UserId) {
@@ -241,6 +257,17 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     return true
   })
 
+  /** Says whether someone may pick badges now. They can once, after a date that they liked. */
+  const mayPick = Effect.fnUntraced(function* (userId: UserId, id: DateId) {
+    const stored = yield* current
+    if (stored?.date.id !== id || stored.outcomeOf(userId) !== "liked") return false
+    const picked = yield* sql`SELECT 1 FROM date_badges WHERE date = ${id} AND person = ${userId}`
+    return picked.length === 0
+  })
+
+  const hasPicked = (userId: UserId, id: DateId) =>
+    sql`INSERT INTO date_badges (date, person) VALUES (${id}, ${userId}) ON CONFLICT DO NOTHING`
+
   /** What the list of chats says about it to one person. */
   const newsFor = (
     { date, outcomeOf }: StoredDate,
@@ -264,6 +291,7 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
   return {
     createTables,
     current,
+    asked,
     /** Whether there ever was one in this chat, so that its end can have moved. */
     any: Effect.map(sql`SELECT 1 FROM dates LIMIT 1`, (rows) => rows.length > 0),
     markSeen,
@@ -272,8 +300,14 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     cancel,
     confirm,
     sayHowItWent,
+    mayPick,
+    hasPicked,
     newsFor,
     nextMoment,
-    forget: Effect.andThen(sql`DELETE FROM dates`, sql`DELETE FROM date_people`),
+    forget: Effect.all([
+      sql`DELETE FROM dates`,
+      sql`DELETE FROM date_people`,
+      sql`DELETE FROM date_badges`,
+    ]),
   }
 }
