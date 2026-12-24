@@ -1,10 +1,28 @@
-import type { Person } from "@tact/api"
+import { SignedIn } from "@tact/api"
+import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
+import { storage } from "./storage.ts"
 
-export interface Session {
-  readonly me: Person
-  readonly token: string
-}
+export type Session = typeof SignedIn.Type
 
-/** Who is signed in. It is lost when the app closes until real sign-in stores it. */
-export const sessionAtom = Atom.make<Session | null>(null).pipe(Atom.keepAlive)
+const KEY = "tact-session"
+const SessionJson = Schema.fromJsonString(SignedIn)
+const decode = Schema.decodeUnknownOption(SessionJson)
+const encode = Schema.encodeSync(SessionJson)
+
+const current = Atom.make<Session | null>(Option.getOrNull(decode(storage.read(KEY)))).pipe(
+  Atom.keepAlive,
+)
+
+/** Who is signed in. The phone remembers it until they sign out. */
+export const sessionAtom = Atom.writable(
+  (get) => get(current),
+  (ctx, session: Session | null) => {
+    if (session === null) storage.remove(KEY)
+    else storage.write(KEY, encode(session))
+    ctx.set(current, session)
+  },
+)
+
+/** Changes only when someone signs in or out, not with every step of sign-up. */
+export const tokenAtom = Atom.map(sessionAtom, (session) => session?.token ?? "")

@@ -1,16 +1,38 @@
 import { Context, Schema } from "effect"
 import { RpcMiddleware } from "effect/rpc"
+import type { Me } from "./account.ts"
 import type { Person } from "./chat.ts"
 
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
 
-/** The signed-in person making the request. */
+/** Signed in, but a sign-up step is missing. */
+export class SignUpUnfinished extends Schema.TaggedError<SignUpUnfinished>()(
+  "SignUpUnfinished",
+  {},
+) {}
+
+export interface Account {
+  readonly me: Me
+  readonly sessionId: string
+}
+
+/** The signed-in account, which may still be in the middle of sign-up. */
+export class CurrentAccount extends Context.Service<CurrentAccount, Account>()(
+  "@tact/api/CurrentAccount",
+) {}
+
+export class AccountAuthentication extends RpcMiddleware.Service<
+  AccountAuthentication,
+  { provides: CurrentAccount }
+>()("@tact/api/AccountAuthentication", { error: Unauthorized }) {}
+
+/** The signed-in person making the request. They have finished sign-up. */
 export class CurrentUser extends Context.Service<CurrentUser, Person>()("@tact/api/CurrentUser") {}
 
 export class Authentication extends RpcMiddleware.Service<
   Authentication,
   { provides: CurrentUser }
->()("@tact/api/Authentication", { error: Unauthorized }) {}
+>()("@tact/api/Authentication", { error: Schema.Union([Unauthorized, SignUpUnfinished]) }) {}
 
 /**
  * A browser's WebSocket can't send an Authorization header, so the token travels

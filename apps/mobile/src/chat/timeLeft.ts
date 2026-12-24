@@ -12,7 +12,7 @@ export const timeLeft = (endsAt: number | null, now: number): string => {
 export const limitNote = (limitedUntil: number, now: number): string =>
   `Too many messages. You can send more in ${hoursOrMinutes(Math.max(limitedUntil - now, 1))}.`
 
-const hoursOrMinutes = (left: number) => {
+export const hoursOrMinutes = (left: number) => {
   const minutes = Math.ceil(left / MINUTE)
   return minutes >= 60 ? `${Math.ceil(left / HOUR)} h` : `${minutes} min`
 }

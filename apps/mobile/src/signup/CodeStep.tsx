@@ -1,0 +1,101 @@
+import { CODE_LENGTH } from "@tact/api"
+import { type ComponentType, useState } from "react"
+import { TextInput, View } from "react-native"
+import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Screen } from "../ui/Screen.tsx"
+import { Problem, Text } from "../ui/Text.tsx"
+import { fonts, type Look, looks } from "../ui/theme.ts"
+import { useAsk } from "../useAsk.ts"
+
+const FillInCode: ComponentType<{
+  ending: string
+  on: Look
+  onCode: (code: string) => void
+}> | null = __DEV__ ? require("../dev/FillInCode.tsx").FillInCode : null
+
+export function CodeStep({
+  on,
+  to,
+  onBack,
+  onAgain,
+  onDone,
+}: {
+  on: Look
+  /** The number, or the hidden form of it. */
+  to: string
+  onBack: () => void
+  onAgain: () => Promise<string | null>
+  onDone: (code: string) => Promise<string | null>
+}) {
+  const [code, setCode] = useState("")
+  const [sentAgain, setSentAgain] = useState(false)
+  const { waiting, problem, ask, forget } = useAsk()
+  const { text, soft, field, line } = looks[on]
+  const ready = code.length === CODE_LENGTH && !waiting
+  const check = () => {
+    if (ready) void ask(() => onDone(code))
+  }
+  return (
+    <Screen on={on} onBack={onBack}>
+      <View style={{ gap: 14 }}>
+        <Text look="big" color={text} accessibilityRole="header">
+          Enter the code
+        </Text>
+        <Text look="lead" color={soft}>
+          We sent six digits to {spaced(to)}.
+        </Text>
+        <TextInput
+          accessibilityLabel="Six digit code"
+          value={code}
+          onChangeText={(next) => {
+            setCode(next.replace(/\D/g, "").slice(0, CODE_LENGTH))
+            forget()
+          }}
+          autoFocus
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          placeholder="······"
+          placeholderTextColor={line}
+          onSubmitEditing={check}
+          style={{
+            height: 76,
+            marginTop: 10,
+            borderWidth: 1.5,
+            borderColor: line,
+            borderRadius: 20,
+            backgroundColor: field,
+            color: text,
+            fontFamily: fonts.title,
+            fontSize: 38,
+            letterSpacing: 10,
+            textAlign: "center",
+            fontVariant: ["lining-nums", "tabular-nums"],
+          }}
+        />
+        <Problem dark={on === "dark"} text={problem} />
+        <LinkButton
+          label={sentAgain ? "Sent again" : "Send it again"}
+          on={on}
+          disabled={waiting}
+          onPress={() =>
+            ask(async () => {
+              const problem = await onAgain()
+              setSentAgain(problem === null)
+              if (problem === null) setCode("")
+              return problem
+            })
+          }
+          style={{ alignSelf: "center" }}
+        />
+      </View>
+      <View style={{ gap: 12 }}>
+        {FillInCode && <FillInCode ending={to.slice(-3)} on={on} onCode={setCode} />}
+        <MainButton label="Continue" on={on} disabled={!ready} onPress={check} />
+      </View>
+    </Screen>
+  )
+}
+
+/** "+48512345678" reads better as "+48 512 345 678". The hidden form stays as it is. */
+const spaced = (to: string) => to.replace(/^(\+48)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4")

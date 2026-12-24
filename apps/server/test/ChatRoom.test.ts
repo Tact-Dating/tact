@@ -6,13 +6,13 @@ import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
-import { CHAT_LIFETIME, ChatHost, ChatRoom } from "../src/chat/ChatRoom.ts"
+import { AllChats, CHAT_LIFETIME, ChatHost, ChatRoom } from "../src/chat/ChatRoom.ts"
 
-const ania: Person = { id: UserId.make("ania"), name: "Ania" }
-const marek: Person = { id: UserId.make("marek"), name: "Marek" }
-const stranger = UserId.make("stranger")
+const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
+const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
+const stranger = UserId.make("eu_a0000000-0000-4000-8000-000000000003")
 const chat = {
-  id: ChatId.make("0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+  id: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
   people: [ania, marek],
 } as const
 
@@ -48,6 +48,8 @@ const startChat = Effect.gen(function* () {
   const alarm = yield* Ref.make<Fiber.Fiber<void> | undefined>(undefined)
   const alarmsLate = yield* Ref.make(false)
   const listDown = yield* Ref.make(false)
+  const waitInAllChats = yield* Ref.make(0)
+  const countingTakes = yield* Ref.make(0)
   const scope = yield* Effect.scope
 
   const clearAlarm = Effect.gen(function* () {
@@ -87,6 +89,14 @@ const startChat = Effect.gen(function* () {
       ChatRoom.layer({ lifetime: CHAT_LIFETIME }).pipe(
         Layer.provide([
           Layer.succeed(ChatHost, host),
+          Layer.succeed(AllChats, {
+            countMessage: () =>
+              Effect.gen(function* () {
+                const time = yield* Ref.get(countingTakes)
+                if (time > 0) yield* Effect.sleep(time)
+                return yield* Ref.get(waitInAllChats)
+              }),
+          }),
           Layer.succeed(SqlClient.SqlClient, sql),
           Layer.succeed(ChatDirectory, {
             ...directory,
@@ -112,7 +122,17 @@ const startChat = Effect.gen(function* () {
     sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`.pipe(
       Effect.map((rows) => rows.length),
     )
-  return { room, directory, events, alarmsLate, listDown, messagesFor, storedTables }
+  return {
+    room,
+    directory,
+    events,
+    alarmsLate,
+    listDown,
+    waitInAllChats,
+    countingTakes,
+    messagesFor,
+    storedTables,
+  }
 })
 
 describe("a chat", () => {
@@ -183,6 +203,41 @@ describe("a chat", () => {
       })
       yield* TestClock.adjust(Duration.toMillis("24 hours") - passed)
       yield* room.handle(ania.id, say("One more"))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("stores nothing when the person sent too much in all chats together", () =>
+    Effect.gen(function* () {
+      const { room, messagesFor, waitInAllChats } = yield* startChat
+      const id = MessageId.make(crypto.randomUUID())
+      const message = say("Hi", id)
+      yield* Ref.set(waitInAllChats, 5000)
+      const refused = yield* Effect.flip(room.handle(ania.id, message))
+      assert.deepInclude(refused, { _tag: "TooManyMessages", id, retryAfter: 5000 })
+      yield* Ref.set(waitInAllChats, 0)
+      yield* room.handle(ania.id, message)
+      assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("keeps the order in which things were sent, also when counting is slow", () =>
+    Effect.gen(function* () {
+      const { room, events, countingTakes } = yield* startChat
+      yield* Ref.set(countingTakes, 1000)
+      const sent = yield* Effect.all(
+        [
+          room.handle(ania.id, say("Shall we keep this?")),
+          room.handle(ania.id, keep(true)),
+          room.handle(marek.id, keep(true)),
+        ],
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild)
+      yield* TestClock.adjust(1000)
+      yield* Fiber.join(sent)
+      assert.deepStrictEqual(
+        (yield* Ref.get(events)).map((event) => event._tag),
+        ["MessageAdded", "StatusChanged", "StatusChanged"],
+      )
     }).pipe(Effect.scoped),
   )
 

@@ -4,11 +4,11 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { type Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { SERVER_URL } from "./server.ts"
-import { sessionAtom } from "./session.ts"
+import { tokenAtom } from "./session.ts"
 
 /** Calls go out as the signed-in person. Signing in as someone else starts over. */
 export const rpcProtocol = (get: Atom.AtomContext) => {
-  const token = get(sessionAtom)?.token ?? ""
+  const token = get(tokenAtom)
   return RpcClient.layerProtocolHttp({
     url: `${SERVER_URL}/rpc`,
     transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
@@ -23,3 +23,7 @@ export class TactApi extends AtomRpc.Service<TactApi>()("@tact/mobile/TactApi", 
 export const CHATS_KEY = "chats"
 
 export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys: [CHATS_KEY] })
+
+export const LOGINS_KEY = "logins"
+
+export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })

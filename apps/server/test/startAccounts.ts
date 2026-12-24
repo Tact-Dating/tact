@@ -1,0 +1,125 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { SqliteClient } from "@effect/sql-sqlite-node"
+import { type AccountError, type LoginProof, PhoneNumber, type Provider } from "@tact/api"
+import type { TestIdToken } from "@tact/api/dev"
+import { Clock, Context, Effect, Layer, Redacted, Ref } from "effect"
+import { SqlClient } from "effect/sql"
+import { TestClock } from "effect/testing"
+import { Accounts } from "../src/accounts/Accounts.ts"
+import { AuthDatabase, SignInSettings } from "../src/accounts/Auth.ts"
+import { Logins } from "../src/accounts/Logins.ts"
+import { accountsLayer } from "../src/accounts/layer.ts"
+import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
+import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
+import { isTestToken } from "../src/dev/testProvider.ts"
+
+const migration = readFileSync(new URL("../migrations/0002_accounts.sql", import.meta.url), "utf8")
+
+/** A number that differs for each `n`. */
+export const phoneOf = (n: number) => PhoneNumber.make(`+48${500_000_000 + n}`)
+
+export const sha256 = (text: string) =>
+  crypto.subtle
+    .digest("SHA-256", new TextEncoder().encode(text))
+    .then((bytes) => Buffer.from(bytes).toString("hex"))
+
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
+
+/** The login that the stand-in for Google or Apple gives out. */
+export const providerProof = (provider: Provider, email: string, over: { nonce?: string } = {}) =>
+  Effect.promise(async (): Promise<LoginProof> => {
+    const nonce = crypto.randomUUID()
+    const claims: typeof TestIdToken.Type = {
+      iss: "tact-test-provider",
+      provider,
+      sub: Buffer.from(email).toString("hex"),
+      email,
+      email_verified: true,
+      nonce: over.nonce ?? (await sha256(nonce)),
+    }
+    return { _tag: "Provider", provider, nonce, idToken: `${encode({})}.${encode(claims)}.x` }
+  })
+
+/** The account part of the server, with a real database and texts that go nowhere. */
+export const startAccounts = (
+  settings: Omit<SignInSettings["Service"], "secret"> = {
+    clientIds: { google: ["test"], apple: ["test"] },
+    isTestToken,
+  },
+) =>
+  Effect.gen(function* () {
+    // Better Auth looks at the real clock, so the test clock starts there too.
+    yield* TestClock.setTime(Date.now())
+    const folder = yield* Effect.acquireRelease(
+      Effect.sync(() => mkdtempSync(join(tmpdir(), "tact-"))),
+      (path) => Effect.sync(() => rmSync(path, { recursive: true })),
+    )
+    const filename = join(folder, "test.db")
+    const database = yield* Effect.acquireRelease(
+      Effect.sync(() => new DatabaseSync(filename)),
+      (open) => Effect.sync(() => open.close()),
+    )
+    database.exec(migration)
+
+    const texts = yield* Ref.make<ReadonlyArray<{ to: PhoneNumber; text: string }>>([])
+    const textsDown = yield* Ref.make(false)
+    const services = yield* Layer.build(
+      accountsLayer.pipe(
+        Layer.provide([
+          Layer.succeed(AuthDatabase, database),
+          Layer.succeed(SignInSettings, {
+            secret: Redacted.make("a-secret-that-is-only-used-in-these-tests"),
+            ...settings,
+          }),
+          Layer.succeed(TextMessages, {
+            send: (to, text) =>
+              Effect.gen(function* () {
+                if (yield* Ref.get(textsDown)) return yield* new TextNotSent({ why: "test" })
+                yield* Ref.update(texts, (all) => [...all, { to, text }])
+              }),
+          }),
+        ]),
+        Layer.provideMerge(SqliteClient.layer({ filename })),
+      ),
+    )
+    const sql = Context.get(services, SqlClient.SqlClient)
+    const accounts = Context.get(services, Accounts)
+    const logins = Context.get(services, Logins)
+    const codes = Context.get(services, PhoneCodes)
+
+    const lastCode = Effect.map(Ref.get(texts), (all) => /\d{6}/.exec(all.at(-1)?.text ?? "")?.[0])
+    const phoneProof = Effect.fnUntraced(function* (phone: PhoneNumber) {
+      yield* codes.send(phone, undefined)
+      return { _tag: "Phone", phone, code: (yield* lastCode) ?? "" } satisfies LoginProof
+    })
+    const signInWith = (proof: LoginProof) =>
+      Effect.gen(function* () {
+        const { token, me } = yield* accounts.signIn(proof)
+        const { sessionId } = yield* accounts.verify(token)
+        return { token, me, userId: me.id, sessionId }
+      }).pipe(Effect.catchTag("Unauthorized", Effect.die))
+    const count = (table: string) =>
+      sql`SELECT 1 FROM ${sql(table)}`.pipe(
+        Effect.map((rows) => rows.length),
+        Effect.orDie,
+      )
+    return {
+      accounts,
+      codes,
+      count,
+      lastCode,
+      logins,
+      phoneProof,
+      signInWith,
+      sql,
+      texts,
+      textsDown,
+      now: Clock.currentTimeMillis,
+    }
+  })
+
+export const reasonOf = <A, R>(effect: Effect.Effect<A, AccountError, R>) =>
+  Effect.map(Effect.flip(effect), (error) => error.reason)

@@ -1,29 +1,69 @@
-import { RegistryProvider, useAtomValue } from "@effect/atom-react"
+import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
 import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular"
+import { Unauthorized } from "@tact/api"
+import { Cause } from "effect"
 import { useFonts } from "expo-font"
 import { Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import type { ComponentType } from "react"
+import * as WebBrowser from "expo-web-browser"
+import { useCallback, useEffect, useRef } from "react"
 import { SafeAreaProvider } from "react-native-safe-area-context"
+import { TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
-import { SignIn } from "../ui/SignIn.tsx"
+import { SignUp } from "../signup/SignUp.tsx"
 import { colors } from "../ui/theme.ts"
+import { useOnReturn } from "../useOnReturn.ts"
 
-// Release builds drop this branch, and the test users with it. CI checks that.
-const TestSignIn: ComponentType | null = __DEV__
-  ? require("../dev/TestSignIn.tsx").TestSignIn
-  : null
+// In a browser the sign-in window comes back to this app, which then closes it.
+WebBrowser.maybeCompleteAuthSession()
 
 function Screens() {
   const session = useAtomValue(sessionAtom)
-  if (session === null) return TestSignIn ? <TestSignIn /> : <SignIn />
+  if (session === null || session.me.next !== null) {
+    return (
+      <>
+        <StatusBar style="auto" />
+        <SignUp />
+      </>
+    )
+  }
   return (
-    <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }}
-    />
+    <>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white } }}
+      />
+    </>
   )
+}
+
+/** Notices when the account is gone, or when another phone went on with sign-up. */
+function KeepSession() {
+  const session = useAtomValue(sessionAtom)
+  const setSession = useAtomSet(sessionAtom)
+  const getMe = useAtomSet(TactApi.mutation("GetMe"), { mode: "promiseExit" })
+  const checkOnce = useRef(session !== null)
+
+  const check = useCallback(async () => {
+    if (session === null) return
+    const exit = await getMe({ payload: undefined })
+    const answer = () => {
+      if (exit._tag === "Success") return { ...session, me: exit.value }
+      return Cause.squash(exit.cause) instanceof Unauthorized ? null : session
+    }
+    // Something newer can have happened while the server was asked.
+    setSession((now) => (now === session ? answer() : now))
+  }, [session, getMe, setSession])
+
+  useEffect(() => {
+    if (!checkOnce.current) return
+    checkOnce.current = false
+    void check()
+  }, [check])
+  useOnReturn(check)
+  return null
 }
 
 export default function Layout() {
@@ -32,7 +72,7 @@ export default function Layout() {
   return (
     <RegistryProvider>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <KeepSession />
         <Screens />
       </SafeAreaProvider>
     </RegistryProvider>

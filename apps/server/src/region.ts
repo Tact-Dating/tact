@@ -1,3 +1,5 @@
+import { ChatId, UserId } from "@tact/api"
+
 /**
  * The one setting for where this copy of Tact runs. It is part of every resource
  * name, and it is where Cloudflare must keep the database and the chats.
@@ -12,3 +14,7 @@ export const REGION = "eu"
  * generated name, prefix included.
  */
 export const STACK_NAME = `tact-${REGION}`
+
+/** Ids say which region holds the data, whatever that person's country is. */
+export const newUserId = () => UserId.make(`${REGION}_${crypto.randomUUID()}`)
+export const newChatId = () => ChatId.make(`${REGION}_${crypto.randomUUID()}`)
