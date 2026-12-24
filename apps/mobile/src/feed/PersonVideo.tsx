@@ -8,6 +8,8 @@ import { useTexts } from "../texts/useTexts.ts"
 import { SoundOff, SoundOn } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { CaptionText } from "../video/CaptionText.tsx"
+import { captionAt } from "../video/captions.ts"
 
 /** Plays again and again while it is in front, without sound until someone wants it. */
 export function PersonVideo({
@@ -23,6 +25,7 @@ export function PersonVideo({
   const texts = useTexts()
   const [muted, setMuted] = useState(true)
   const [done, setDone] = useState(0)
+  const [caption, setCaption] = useState<string | null>(null)
   const player = useVideoPlayer(`${SERVER_URL}${video.path}`, (player) => {
     player.loop = true
     player.muted = true
@@ -35,9 +38,10 @@ export function PersonVideo({
     player.muted = muted
     player.audioMixingMode = muted ? "mixWithOthers" : "auto"
   }, [player, muted])
-  useEventListener(player, "timeUpdate", ({ currentTime }) =>
-    setDone(Math.min(1, currentTime / Math.max(1, player.duration))),
-  )
+  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    setDone(Math.min(1, currentTime / Math.max(1, player.duration)))
+    setCaption(captionAt(video.captions, currentTime))
+  })
 
   return (
     <>
@@ -58,6 +62,7 @@ export function PersonVideo({
       <View
         style={{ position: "absolute", left: 22, right: 22, bottom: 92, pointerEvents: "box-none" }}
       >
+        <CaptionText text={caption} />
         <View
           style={{
             flexDirection: "row",
