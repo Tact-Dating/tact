@@ -5,6 +5,7 @@ import { useRouter } from "expo-router"
 import { Pressable } from "react-native"
 import { listLogins } from "../account/changes.ts"
 import { loginsAtom, TactApi } from "../api.ts"
+import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -22,6 +23,7 @@ export default function Settings() {
         value={listLogins(logins) || " "}
         onPress={() => router.push("/logins")}
       />
+      <FaceCheckRow />
       <Row
         title="Sign out"
         onPress={() => {

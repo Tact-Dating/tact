@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { texts } from "../../face/texts.ts"
+import { sessionAtom } from "../../session.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -19,7 +21,10 @@ const isChatId = Schema.is(ChatId)
 
 export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  return isChatId(id) ? <Chat id={id} /> : <Redirect href="/" />
+  const faceCheck = useAtomValue(sessionAtom)?.me.faceCheck
+  if (!isChatId(id)) return <Redirect href="/" />
+  // The server refuses the connection, so there is nothing to show.
+  return faceCheck?.state === "passed" ? <Chat id={id} /> : <Closed />
 }
 
 function Chat({ id }: { id: ChatId }) {
@@ -78,6 +83,28 @@ function Chat({ id }: { id: ChatId }) {
         />
       </View>
     </KeyboardAvoidingView>
+  )
+}
+
+function Closed() {
+  const router = useRouter()
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
+      <Text look="title" accessibilityRole="header">
+        {texts.closed.title}
+      </Text>
+      <Text color={colors.soft}>{texts.closed.hint}</Text>
+      <MainButton
+        label={texts.startShort}
+        onPress={() => router.push("/face-check")}
+        style={{ marginTop: 10 }}
+      />
+      <LinkButton
+        label="Back to chats"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        style={{ alignSelf: "center" }}
+      />
+    </View>
   )
 }
 

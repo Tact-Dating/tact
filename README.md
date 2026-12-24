@@ -1,6 +1,6 @@
 # Tact
 
-A dating app for iOS and Android. So far people can sign up, choose how they sign in, and chat live.
+A dating app for iOS and Android. So far people can sign up, pass the face check, choose how they sign in, and chat live.
 A chat deletes itself after 24 hours unless both people keep it.
 
 ## Run it
@@ -14,10 +14,27 @@ pnpm app      # the app, in a second terminal
 ```
 
 Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign up in one window and
-as someone else in another (a private window works), then start a chat.
+as someone else in another (a private window works), then start a chat. Both have to pass the face check
+first. A browser and Expo Go have no camera for it, so "Test" buttons make the moves there.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
+
+### With the real face check, on your own iPhone
+
+This needs a Mac with Xcode and a free Apple account, not the paid membership. A simulator won't do.
+
+1. In Xcode, open Settings, Accounts, and sign in with your Apple account.
+2. Connect the iPhone with a cable. In its settings, turn on Privacy & Security, Developer Mode.
+3. Keep `pnpm server` running, and in a second terminal run `pnpm iphone`. Pick your iPhone and your
+   "Personal Team" when asked. The first build takes a while.
+4. If the iPhone doesn't trust the app: Settings, General, VPN & Device Management, your account, Trust.
+
+If Apple says that the bundle id is taken, change `dating.tact.development` in `apps/mobile/app.json`.
+Apps built with a free account stop opening after 7 days. Run `pnpm iphone` again then. For an Android
+phone, install Android Studio, turn on USB debugging and run `pnpm android`.
+
+### A shorter chat
 
 To see a chat end without waiting a day:
 
@@ -62,6 +79,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
+- **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
+  passed. No picture, and nothing measured on a face, may be sent or stored. The server believes the
+  phone, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
+  others notice, like a like or a chat, use `CheckedAuthentication`, which needs a passed check.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
@@ -88,5 +109,5 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
 
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
-- For iPhones, set `ios.bundleIdentifier` and `ios.usesAppleSignIn` in `apps/mobile/app.json`. Apple's
-  sign-in needs the paid developer membership.
+- In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
+  phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.

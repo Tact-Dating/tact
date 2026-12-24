@@ -9,6 +9,8 @@ export const colors = {
   coral: "#FF9B82",
   lilac: "#C3B4FF",
   sky: "#A9E4FF",
+  /** Words about something wrong or missing, on a light screen. */
+  alarm: "#A3202C",
   /** Background of a main button that can't be pressed yet. */
   off: "#8A8C9C",
 } as const

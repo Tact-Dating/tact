@@ -3,6 +3,7 @@ import { ADULT_AGE, ageOn, type LoginProof, type Me, type PhoneNumber } from "@t
 import { useCallback, useState } from "react"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { TactApi } from "../api.ts"
+import { FaceCheck } from "../face/FaceCheck.tsx"
 import { sessionAtom } from "../session.ts"
 import { useBack } from "../useBack.ts"
 import { Born } from "./Born.tsx"
@@ -139,6 +140,7 @@ function AfterSignIn({
 }) {
   const [session, setSession] = useAtom(sessionAtom)
   const [renaming, setRenaming] = useState(false)
+  const [postponed, setPostponed] = useState(false)
   const saveBirthDate = useAtomSet(TactApi.mutation("SetBirthDate"), { mode: "promiseExit" })
   const saveName = useAtomSet(TactApi.mutation("SetName"), { mode: "promiseExit" })
   const saveMatching = useAtomSet(TactApi.mutation("SetMatching"), { mode: "promiseExit" })
@@ -159,11 +161,16 @@ function AfterSignIn({
     return problemOf(exit)
   }
 
+  // It belongs after the date of birth. Later the settings offer it.
+  const checksFace = me.next === "name" && me.faceCheck.state !== "passed" && !postponed
   const onName = me.next === "name" || renaming
   useBack(me.next === "birthDate" ? leave : onName ? undefined : () => setRenaming(true))
 
   if (me.next === "birthDate") {
     return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
+  }
+  if (checksFace) {
+    return <FaceCheck standing={me.faceCheck} onLater={() => setPostponed(true)} onDone={update} />
   }
   if (onName) {
     return (
