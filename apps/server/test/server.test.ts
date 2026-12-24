@@ -9,6 +9,8 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  type ClipKind,
+  chatClipUploadPath,
   chatPhotoPath,
   chatSocketPath,
   INBOX_PATH,
@@ -37,7 +39,7 @@ import { newChatId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf } from "./startAccounts.ts"
 import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
-import { longVideo } from "./testVideo.ts"
+import { longVideo, testVideo, testVoice } from "./testVideo.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
 // there, so these chats end after a few seconds instead of 24 hours.
@@ -666,6 +668,68 @@ test(
       a.send({ _tag: "Goodbye", line: "noMatch" })
       await b.next("SaidGoodbye")
       expect((await load()).status).toBe(404)
+      for (const { socket } of [a, b]) socket.close()
+    })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a voice message and a round video can be played by the other person",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ status: { endsAt: null } })
+
+      const send = async (kind: ClipKind, body: Uint8Array<ArrayBuffer>, bars = "") => {
+        const id = MessageId.make(randomUUID())
+        const answer = await fetch(`${url}${chatClipUploadPath(chat.id, id, kind, bars)}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${ania.token}` },
+          body,
+        })
+        return { id, status: answer.status }
+      }
+      const last = () => {
+        const event = b.events.at(-1)
+        return event?._tag === "MessageAdded" ? event.message : null
+      }
+      const load = async (range: string) => {
+        const loaded = await fetch(`${url}${last()?.clip?.path}`, { headers: { range } })
+        const { status, headers } = loaded
+        const body = Buffer.from(await loaded.arrayBuffer())
+        return { status, type: headers.get("content-type"), body }
+      }
+
+      const voice = await send("voice", testVoice(), "0123456789")
+      expect(voice.status).toBe(204)
+      await expect.poll(last).toMatchObject({
+        id: voice.id,
+        clip: { kind: "voice", state: "shown", seconds: 7, bars: "0123456789", words: null },
+      })
+      expect(await load("bytes=0-1")).toMatchObject({ status: 206, type: "audio/mp4" })
+      expect((await load("bytes=0-")).body.includes("52.2297N")).toBe(false)
+      a.send({ _tag: "Words", id: voice.id, words: "Coffee tomorrow?" })
+      await expect.poll(last).toMatchObject({ clip: { words: "Coffee tomorrow?" } })
+
+      const circle = await send("circle", longVideo())
+      expect(circle.status).toBe(204)
+      await expect.poll(last).toMatchObject({ id: circle.id, clip: { kind: "circle", seconds: 8 } })
+      const middle = await load("bytes=1999998-2000003")
+      expect(middle).toMatchObject({ status: 206, type: "video/mp4" })
+      expect(middle.body.length).toBe(6)
+
+      expect((await send("voice", testVideo())).status).toBe(422)
+      expect((await send("circle", testVoice())).status).toBe(422)
+      expect((await send("voice", testVoice(), "loud")).status).toBe(404)
+      a.send({ _tag: "Goodbye", line: "noMatch" })
+      await b.next("SaidGoodbye")
       for (const { socket } of [a, b]) socket.close()
     })
   }).pipe(Effect.scoped),
