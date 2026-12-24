@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import type { ChatDate, Message, MessageId } from "@tact/api"
 import { Effect } from "effect"
 import { useState } from "react"
@@ -7,6 +8,7 @@ import { isShown, placeOf } from "../dates/place.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
+import { sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
@@ -104,6 +106,8 @@ function Pending({
   onPlay: (play: boolean) => void
 }) {
   const texts = useTexts()
+  const part = useAtomValue(sentAtom(id))
+  const sent = trouble === null ? part : null
   if (file === null) {
     return (
       <Bubble mine sent={false}>
@@ -111,15 +115,15 @@ function Pending({
       </Bubble>
     )
   }
-  const own = { ...shared, mine: true, sent: false }
+  const own = { ...shared, mine: true }
   return (
     <View>
       {file.kind === "photo" ? (
-        <PendingPhoto photo={file} />
+        <PendingPhoto photo={file} sent={sent} />
       ) : file.kind === "voice" ? (
-        <VoiceBubble {...file} {...own} words={null} />
+        <VoiceBubble {...file} {...own} sent={false} words={null} />
       ) : (
-        <CircleBubble {...file} {...own} />
+        <CircleBubble {...file} {...own} blur={null} sent={sent} />
       )}
       {trouble !== null && (
         <NotSent

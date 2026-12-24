@@ -1,4 +1,4 @@
-import type { LoginProof } from "@tact/api"
+import type { LoginProof, Provider } from "@tact/api"
 import { useRef, useState } from "react"
 import { type HostInstance, View } from "react-native"
 import { askProvider, providers } from "../account/askProvider.ts"
@@ -25,6 +25,7 @@ export function SignIn({
 }) {
   const texts = useTexts()
   const { waiting, problem, ask } = useAsk()
+  const [asked, setAsked] = useState<Provider | null>(null)
   // The photo takes the room that the words leave, down from the top of the screen.
   const [wordsAt, setWordsAt] = useState(0)
   const words = useRef<HostInstance>(null)
@@ -57,8 +58,10 @@ export function SignIn({
                   />
                 }
                 disabled={waiting}
+                waiting={waiting && asked === provider && texts.loading.signIn}
                 onPress={() =>
                   ask(async () => {
+                    setAsked(provider)
                     const proof = await askProvider(provider)
                     return proof === null ? null : onProof(proof)
                   })

@@ -25,6 +25,7 @@ export function ChangeCaptions({
           captions={video.captions}
           action={texts.steps.save}
           waiting={false}
+          sent={0}
           problem={null}
           onSave={(captions) => {
             onSave(captions)

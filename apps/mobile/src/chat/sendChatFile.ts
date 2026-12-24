@@ -3,26 +3,35 @@ import {
   type ChatPhotoRefusal,
   ChatPhotoRefused,
   chatClipUploadPath,
-  chatPhotoPath,
+  chatPhotoUploadPath,
   MAX_CLIP_BYTES,
   MAX_PHOTO_BYTES,
   type MessageId,
 } from "@tact/api"
 import { Schema } from "effect"
-import { sendFile } from "../video/sendVideo.ts"
+import { blurOf, blurOfVideo } from "../ui/blurOf.ts"
+import { type OnSent, sendFile } from "../video/sendVideo.ts"
 import type { LocalFile } from "./thread.ts"
 
 const decodeRefused = Schema.decodeUnknownSync(Schema.fromJsonString(ChatPhotoRefused))
 
-const send = (chat: ChatId, id: MessageId, file: LocalFile, token: string) => {
+const send = async (
+  chat: ChatId,
+  id: MessageId,
+  file: LocalFile,
+  token: string,
+  onSent: OnSent,
+) => {
   if (file.kind === "photo") {
-    const allowed = { type: "image/jpeg", most: MAX_PHOTO_BYTES }
-    return sendFile(chatPhotoPath(chat, id), file.uri, token, allowed)
+    const allowed = { type: "image/jpeg", most: MAX_PHOTO_BYTES, onSent }
+    return sendFile(chatPhotoUploadPath(chat, id, await blurOf(file.uri)), file.uri, token, allowed)
   }
   const { kind, bars } = file
-  return sendFile(chatClipUploadPath(chat, id, kind, bars), file.uri, token, {
+  const blur = kind === "circle" ? await blurOfVideo(file.uri) : null
+  return sendFile(chatClipUploadPath(chat, id, { kind, bars, blur }), file.uri, token, {
     type: kind === "voice" ? "audio/mp4" : "video/mp4",
     most: MAX_CLIP_BYTES[kind],
+    onSent,
   })
 }
 

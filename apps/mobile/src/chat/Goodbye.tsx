@@ -52,7 +52,11 @@ export function GoodbyeSheet({
           </Pressable>
         ))}
       </View>
-      <MainButton label={texts.goodbye.send} disabled={sending} onPress={() => onSend(picked)} />
+      <MainButton
+        label={texts.goodbye.send}
+        waiting={sending && texts.loading.sending}
+        onPress={() => onSend(picked)}
+      />
       <LinkButton label={texts.goodbye.back} onPress={onClose} style={{ alignSelf: "center" }} />
     </BottomSheet>
   )

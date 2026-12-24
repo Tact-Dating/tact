@@ -20,7 +20,8 @@ export function AttractsStep({ profile: { details }, progress, onBack, onDone }:
       title={texts.attracts.title}
       progress={progress}
       onBack={onBack}
-      disabled={waiting}
+      disabled={false}
+      waiting={waiting}
       problem={problem}
       onAction={() => ask(() => onDone({ tastes }))}
       above={

@@ -1,4 +1,5 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { Blur, blurQuery } from "./blur.ts"
 
 /** Made by the phone, so a photo sent twice after a lost connection is stored once. */
 export const PhotoId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("PhotoId"))
@@ -33,11 +34,13 @@ export const Photo = Schema.Struct({
   state: PhotoState,
   /** Where to load it from, on our server. It works for a day or two, for anyone who has it. */
   path: Schema.String,
+  blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Photo = typeof Photo.Type
 
 /** Adding a photo is no RPC, because those would turn it into a long text first. */
-export const photoUploadPath = (id: string) => `/photos/${id}`
+export const photoUploadPath = (id: string, blur: string | null) =>
+  [`/photos/${id}`, ...blurQuery(blur)].join("?")
 
 export const PhotoRefusal = Schema.Literals([
   /** Not a JPEG, or too large. */

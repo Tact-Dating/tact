@@ -1,0 +1,80 @@
+import type { ChatPhoto, Photo } from "@tact/api"
+import { Image, type ImageProps } from "expo-image"
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
+import { SERVER_URL } from "../server.ts"
+import { colors } from "./theme.ts"
+
+/** Not for one that was there already, so nothing flickers on the way back. */
+const APPEAR = { duration: 280, effect: "cross-dissolve", skipOnCacheHit: "all" } as const
+
+/**
+ * A picture from our server. Until it is there, its own colors are, very blurred. The
+ * place it stands in has to clip it.
+ */
+export function PhotoView({
+  photo,
+  fit = "cover",
+  hidden = false,
+  blurring = 30,
+  inMemory = false,
+  local,
+  priority = "normal",
+  label,
+  style,
+}: {
+  photo: Pick<Photo | ChatPhoto, "path" | "blur">
+  fit?: "cover" | "contain"
+  /** Too revealing to show before someone asks for it. */
+  hidden?: boolean
+  /** How much `hidden` blurs. Small pictures need less. */
+  blurring?: number
+  /** The phone must not store a copy. */
+  inMemory?: boolean
+  /** The same picture on this phone, which is there at once. */
+  local?: string | undefined
+  priority?: NonNullable<ImageProps["priority"]>
+  label?: string
+  style?: StyleProp<ViewStyle>
+}) {
+  return (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        { overflow: "hidden", backgroundColor: fit === "cover" ? colors.deepBurgundy : undefined },
+        style,
+      ]}
+    >
+      <Image
+        {...(label === undefined ? { accessible: false } : { accessibilityLabel: label })}
+        source={{ uri: `${SERVER_URL}${photo.path}` }}
+        placeholder={
+          local !== undefined
+            ? { uri: local }
+            : photo.blur === null
+              ? null
+              : { thumbhash: photo.blur }
+        }
+        placeholderContentFit={fit}
+        contentFit={fit}
+        transition={APPEAR}
+        blurRadius={hidden ? blurring : 0}
+        cachePolicy={inMemory ? "memory" : "disk"}
+        priority={priority}
+        // Blurring leaves a lighter edge, which goes outside.
+        style={{ position: "absolute", inset: hidden ? -blurring * 1.3 : 0 }}
+      />
+    </View>
+  )
+}
+
+/** Loads pictures that someone will see soon. It doesn't matter when that fails. */
+export const loadAhead = (photos: ReadonlyArray<Pick<Photo, "path">>) => {
+  if (photos.length === 0) return
+  const urls = photos.map(({ path }) => `${SERVER_URL}${path}`)
+  Image.prefetch(urls, { cachePolicy: "disk" }).catch(() => undefined)
+}
+
+/** Empties what this phone keeps of the pictures it has shown. */
+export const forgetPictures = () => {
+  Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]).catch(() => undefined)
+}

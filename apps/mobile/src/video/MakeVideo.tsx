@@ -45,6 +45,8 @@ export function MakeVideo({
   const [film, setFilm] = useState<string | null>(null)
   const [piece, setPiece] = useState<Piece | null>(null)
   const { waiting, problem, ask, forget } = useAsk()
+  /** How much of the video is sent, from 0 to 1. */
+  const [sent, setSent] = useState(0)
 
   const dropPiece = () => {
     // Browsers cut nothing, so there it is the film itself.
@@ -75,7 +77,8 @@ export function MakeVideo({
   // Trying again after a lost connection sends the same id, so nothing is there twice.
   const send = ({ id, uri }: Piece, captions: ReadonlyArray<Caption>) =>
     ask(async () => {
-      const refusal = await sendVideo(id, topic, uri, token).catch((error: unknown) => {
+      setSent(0)
+      const refusal = await sendVideo(id, topic, uri, token, setSent).catch((error: unknown) => {
         console.warn(error)
         return "unreachable" as const
       })
@@ -102,6 +105,7 @@ export function MakeVideo({
             spoken={spoken}
             action={texts.video.captions.put}
             waiting={waiting}
+            sent={sent}
             problem={problem}
             onSave={(captions) => void send(piece, captions)}
             onBack={back}

@@ -3,9 +3,10 @@ import { Image } from "expo-image"
 import { useState } from "react"
 import { Modal, Pressable, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
-import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Eye, PictureButton } from "../ui/icons.tsx"
+import { PhotoView } from "../ui/PhotoView.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import type { LocalPhoto } from "./thread.ts"
@@ -48,7 +49,8 @@ export function PhotoBubble({ photo, mine }: { photo: ChatPhoto; mine: boolean }
         onPress={() => (hidden ? setRevealed(true) : setOpen(true))}
         style={[frame(mine), sizeIn(photo)]}
       >
-        <Picture path={photo.path} fit="cover" blurred={hidden} />
+        {/* The chat disappears, so the phone must not store a copy. */}
+        <PhotoView inMemory photo={photo} hidden={hidden} />
         {hidden && (
           <View
             style={[
@@ -63,28 +65,6 @@ export function PhotoBubble({ photo, mine }: { photo: ChatPhoto; mine: boolean }
       </Pressable>
       {open && <WholePhoto photo={photo} label={label} onClose={() => setOpen(false)} />}
     </>
-  )
-}
-
-function Picture({
-  path,
-  fit,
-  blurred = false,
-}: {
-  path: string
-  fit: "cover" | "contain"
-  blurred?: boolean
-}) {
-  return (
-    <Image
-      accessible={false}
-      source={{ uri: `${SERVER_URL}${path}` }}
-      contentFit={fit}
-      blurRadius={blurred ? 30 : 0}
-      // The chat disappears, so the phone must not store a copy.
-      cachePolicy="memory"
-      style={StyleSheet.absoluteFill}
-    />
   )
 }
 
@@ -111,7 +91,7 @@ function Whole({ photo, label, onClose }: Parameters<typeof WholePhoto>[0]) {
   const insets = useSafeAreaInsets()
   return (
     <View accessibilityLabel={label} style={{ flex: 1, backgroundColor: colors.ground }}>
-      <Picture path={photo.path} fit="contain" />
+      <PhotoView inMemory photo={photo} fit="contain" />
       <View style={{ position: "absolute", top: insets.top + 18, left: 24 }}>
         <PictureButton icon="close" label={texts.chatPhoto.closePhoto} onPress={onClose} />
       </View>
@@ -120,17 +100,25 @@ function Whole({ photo, label, onClose }: Parameters<typeof WholePhoto>[0]) {
 }
 
 /** One that is on its way, or didn't get there. */
-export function PendingPhoto({ photo }: { photo: LocalPhoto }) {
+export function PendingPhoto({
+  photo,
+  sent,
+}: {
+  photo: LocalPhoto
+  /** How much is sent, from 0 to 1. Null when it stopped. */
+  sent: number | null
+}) {
   const texts = useTexts()
   return (
-    <View style={[frame(true), sizeIn(photo), { opacity: 0.55 }]}>
+    <View style={[frame(true), sizeIn(photo)]}>
       <Image
         accessibilityLabel={texts.chatPhoto.yours}
         source={{ uri: photo.uri }}
         contentFit="cover"
         cachePolicy="memory"
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { opacity: sent === null ? 0.55 : 1 }]}
       />
+      {sent !== null && <EdgeLine radius={20} done={sent} />}
     </View>
   )
 }

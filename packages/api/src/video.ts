@@ -1,4 +1,5 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { Blur, blurQuery } from "./blur.ts"
 import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
@@ -46,6 +47,8 @@ export const Video = Schema.Struct({
   state: PhotoState,
   /** Like the one of a photo. */
   path: Schema.String,
+  /** Of its first picture. */
+  blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   topic: VideoTopic,
   seconds: Schema.Int,
   /** Empty when there are none. */
@@ -54,4 +57,5 @@ export const Video = Schema.Struct({
 export type Video = typeof Video.Type
 
 /** A new video takes the place of the last one. Refusals are the same as for photos. */
-export const videoUploadPath = (id: string, topic: VideoTopic) => `/videos/${id}?topic=${topic}`
+export const videoUploadPath = (id: string, topic: VideoTopic, blur: string | null) =>
+  [`/videos/${id}?topic=${topic}`, ...blurQuery(blur)].join("&")

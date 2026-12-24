@@ -85,6 +85,7 @@ describe("the queue and a case", () => {
         state: "shown",
         width: 1,
         height: 1,
+        blur: null,
         path: "/chats/x/photos/y?key=z",
       } as const
       const id = MessageId.make(crypto.randomUUID())
@@ -94,6 +95,7 @@ describe("the queue and a case", () => {
         seconds: 3,
         bars: "",
         words: null,
+        blur: null,
         path: "/chats/x/clips/y?key=z",
         length: 1_500_000,
       } as const

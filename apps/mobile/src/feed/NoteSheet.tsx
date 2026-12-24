@@ -68,6 +68,7 @@ export function NoteSheet({
           icon={<Diamond size={20} color={disabled ? colors.onOff : colors.onWhite} />}
           label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
           disabled={disabled}
+          waiting={waiting && texts.loading.sending}
           onPress={() => (isOut ? onBuy() : void ask(onSend))}
         />
         <LinkButton

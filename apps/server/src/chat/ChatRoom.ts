@@ -104,9 +104,11 @@ export interface NewChatPhoto {
   readonly width: number
   readonly height: number
   readonly state: ChatPhoto["state"]
+  readonly blur: string | null
 }
 
-export interface NewChatClip extends Pick<ChatClip, "kind" | "state" | "seconds" | "bars"> {
+export interface NewChatClip
+  extends Pick<ChatClip, "kind" | "state" | "seconds" | "bars" | "blur"> {
   readonly id: MessageId
   readonly bytes: Uint8Array
 }
@@ -144,10 +146,11 @@ const MessageRow = Schema.Struct({
   state: Schema.NullOr(ChatPhoto.fields.state),
   width: Schema.NullOr(Schema.Int),
   height: Schema.NullOr(Schema.Int),
+  blur: ChatPhoto.fields.blur,
   clip: Schema.NullOr(
     Schema.fromJsonString(
       Schema.Struct({
-        ...Struct.omit(ChatClip.fields, ["path"]),
+        ...Struct.omit(ChatClip.fields, ["path", "blur"]),
         key: Schema.String,
         length: Schema.Int,
       }),
@@ -187,15 +190,16 @@ const canAdd = (chat: ChatRow, userId: UserId) => {
 
 const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 
-const photoOf = (chat: ChatId, { id, key, state, width, height }: MessageRow): ChatPhoto | null => {
+const photoOf = (chat: ChatId, { id, key, blur, ...row }: MessageRow): ChatPhoto | null => {
+  const { state, width, height } = row
   if (key === null || state === null || width === null || height === null) return null
-  return { state, width, height, path: `${chatPhotoPath(chat, id)}?key=${key}` }
+  return { state, width, height, blur, path: `${chatPhotoPath(chat, id)}?key=${key}` }
 }
 
-const clipOf = (chat: ChatId, { id, clip }: MessageRow): ChatClip | null => {
+const clipOf = (chat: ChatId, { id, clip, blur }: MessageRow): ChatClip | null => {
   if (clip === null) return null
   const { key, length: _, ...rest } = clip
-  return { ...rest, path: `${chatClipPath(chat, id)}?key=${key}` }
+  return { ...rest, blur, path: `${chatClipPath(chat, id)}?key=${key}` }
 }
 
 const toMessage = (chat: ChatId, row: MessageRow): Message => ({
@@ -313,6 +317,8 @@ export class ChatRoom extends Context.Service<
             seconds INTEGER NOT NULL, bars TEXT NOT NULL, words TEXT, length INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS clip_parts (
             id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part))`
+          // Of photos and clips. A table of its own, because older chats have the other two.
+          yield* sql`CREATE TABLE IF NOT EXISTS blurs (id TEXT PRIMARY KEY, blur TEXT NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
@@ -482,13 +488,14 @@ export class ChatRoom extends Context.Service<
         // Without the pictures themselves, which would all be in memory at once.
         const messageColumns = sql.literal(
           `messages.id, seq, sender, text, sent_at,
-            photos.key, photos.state, photos.width, photos.height,
+            photos.key, photos.state, photos.width, photos.height, blur,
             CASE WHEN clips.id IS NOT NULL THEN json_object('key', clips.key, 'kind', kind,
               'state', clips.state, 'seconds', seconds, 'bars', bars, 'words', words,
               'length', length) END AS clip`,
         )
         const withFiles = sql.literal(
-          "LEFT JOIN photos ON photos.id = messages.id LEFT JOIN clips ON clips.id = messages.id",
+          `LEFT JOIN photos ON photos.id = messages.id LEFT JOIN clips ON clips.id = messages.id
+            LEFT JOIN blurs ON blurs.id = messages.id`,
         )
 
         /** The messages that the app and a report get. Older ones stay where they are. */
@@ -580,6 +587,11 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        const storeBlur = ({ id, blur }: NewChatPhoto | NewChatClip) =>
+          blur === null
+            ? Effect.void
+            : Effect.asVoid(sql`INSERT INTO blurs (id, blur) VALUES (${id}, ${blur})`)
+
         const store = Effect.fnUntraced(
           function* (userId: UserId, id: MessageId, text: string, file?: NewFile) {
             const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${id}`
@@ -597,10 +609,11 @@ export class ChatRoom extends Context.Service<
               FROM messages WHERE sender = ${userId}`
             if (file === undefined) return yield* addMessage
             yield* sql.withTransaction(
-              Effect.andThen(
-                "photo" in file ? storePhoto(file.photo) : storeClip(file.clip),
-                addMessage,
-              ),
+              Effect.gen(function* () {
+                yield* "photo" in file ? storePhoto(file.photo) : storeClip(file.clip)
+                yield* storeBlur("photo" in file ? file.photo : file.clip)
+                yield* addMessage
+              }),
             )
           },
           Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
@@ -842,6 +855,7 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM photos`
                 yield* sql`DELETE FROM clips`
                 yield* sql`DELETE FROM clip_parts`
+                yield* sql`DELETE FROM blurs`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
                 yield* dates.forget

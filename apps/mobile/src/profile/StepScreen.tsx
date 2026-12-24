@@ -13,6 +13,7 @@ export function StepScreen({
   onBack,
   action,
   disabled,
+  waiting = false,
   problem,
   onAction,
   above,
@@ -23,6 +24,7 @@ export function StepScreen({
   /** What the button says, when it isn't "Continue" or "Save". */
   action?: string | undefined
   disabled: boolean
+  waiting?: boolean
   problem: string | null
   onAction: () => void
   /** Right above and under the button. */
@@ -45,6 +47,7 @@ export function StepScreen({
         <MainButton
           label={action ?? (progress ? texts.common.continue : texts.steps.save)}
           disabled={disabled}
+          waiting={waiting && texts.loading.saving}
           onPress={onAction}
         />
         {below}

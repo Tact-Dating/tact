@@ -34,6 +34,7 @@ export function CodeStep({
   const [code, setCode] = useState("")
   const [sentAgain, setSentAgain] = useState(false)
   const { waiting, problem, ask, forget } = useAsk()
+  const [asksAgain, setAsksAgain] = useState(false)
   const ready = code.length === CODE_LENGTH && !waiting
   const check = () => {
     if (ready) void ask(() => onDone(code))
@@ -72,7 +73,9 @@ export function CodeStep({
           disabled={waiting}
           onPress={() =>
             ask(async () => {
+              setAsksAgain(true)
               const problem = await onAgain()
+              setAsksAgain(false)
               setSentAgain(problem === null)
               if (problem === null) setCode("")
               return problem
@@ -83,7 +86,12 @@ export function CodeStep({
       </View>
       <View style={{ gap: 12 }}>
         {FillInCode && <FillInCode ending={to.slice(-3)} onCode={setCode} />}
-        <MainButton label={texts.common.continue} disabled={!ready} onPress={check} />
+        <MainButton
+          label={texts.common.continue}
+          disabled={!ready}
+          waiting={waiting && (asksAgain ? texts.loading.sendCode : texts.loading.code)}
+          onPress={check}
+        />
       </View>
     </Screen>
   )
