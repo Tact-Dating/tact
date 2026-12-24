@@ -149,6 +149,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
+- **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
+  already online. So whoever merges later takes the next free number. That is safe as long as its contents
+  stay the same, also for databases that have it already.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
