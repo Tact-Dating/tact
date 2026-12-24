@@ -140,6 +140,8 @@ export class AccountError extends Schema.TaggedError<AccountError>()("AccountErr
     "confirmFirst",
     /** The only way to sign in can't be disconnected. */
     "lastWay",
+    /** This person was banned from Tact. */
+    "banned",
     /** Under 18. Nothing about this person is kept. */
     "tooYoung",
   ]),

@@ -29,6 +29,7 @@ export const pl: Texts = {
     otherWay: "Masz już konto z tym adresem e-mail. Zaloguj się tak jak wcześniej.",
     confirmFirst: "To trwało za długo. Zacznij od nowa.",
     lastWay: "To twój jedyny sposób logowania, więc zostaje.",
+    banned: "To konto jest zablokowane za łamanie naszych zasad.",
     tooYoung: "Tact jest od 18 lat.",
   },
   welcome: {

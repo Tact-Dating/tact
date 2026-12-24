@@ -100,6 +100,37 @@ people can pick another language in the settings. English is used when we don't 
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
+## The test server
+
+After every merge to `main`, once the checks pass, GitHub puts the server online as the stage `test`.
+The address is in the summary of that run, under Actions, and stays the same. To use it in an app,
+build the app with `EXPO_PUBLIC_SERVER_URL` set to it.
+
+It is the released server, without the development test calls. Until texts, Google and Apple are set
+up, the way in is a test number: +48 100 000 000 to 009, each its own person. They get no text. The code
+is the last digit of the number, four zeros, and what should happen. For +48 100 000 007:
+
+| Code     | What happens                                      |
+| -------- | ------------------------------------------------- |
+| `700001` | Signs in                                          |
+| `700002` | The account is banned                             |
+| `700003` | The number was disconnected and rests for 30 days |
+| `700004` | The code is too old                               |
+| Others   | The code is wrong                                 |
+
+Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
+
+The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
+
+| Secret                  | What it is                                                                |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                      |
+| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
+| `TACT_AUTH_SECRET`      | See below                                                                 |
+
+The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
+resources, so never delete it.
+
 ## Before a release
 
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
@@ -110,6 +141,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_AUTH_SECRET`      | 32 or more random characters. Never change it: that signs everyone out |
 | `TACT_GOOGLE_CLIENT_ID` | A "Web application" client from Google Cloud                           |
 | `TACT_APPLE_CLIENT_IDS` | The app's bundle id and the Services ID, with a comma between them     |
+| `TACT_TEST_NUMBERS`     | Optional. "yes" lets test numbers in. Never where real people are      |
 | `TACT_SMSAPI_TOKEN`     | A token from SMSAPI that may send texts                                |
 | `TACT_SMSAPI_SENDER`    | Optional. A sender name that SMSAPI approved                           |
 

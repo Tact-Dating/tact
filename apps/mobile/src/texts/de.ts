@@ -32,6 +32,7 @@ export const de: Texts = {
     otherWay: "Mit dieser E-Mail gibt es schon ein Konto. Melde dich so an wie beim letzten Mal.",
     confirmFirst: "Das hat zu lange gedauert. Fang bitte noch mal an.",
     lastWay: "Das ist deine einzige Anmeldung, deshalb bleibt sie.",
+    banned: "Dieses Konto ist gesperrt, weil es gegen unsere Regeln verstoßen hat.",
     tooYoung: "Tact ist ab 18.",
   },
   welcome: {
