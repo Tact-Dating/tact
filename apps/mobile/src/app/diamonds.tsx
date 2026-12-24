@@ -7,11 +7,12 @@ import { Pressable, View } from "react-native"
 import { DIAMONDS_KEY, diamondsAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
-import { DiamondPile } from "../ui/icons.tsx"
+import { DiamondRow } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
+import { On } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { colors, surfaces } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useAsk } from "../useAsk.ts"
 import { useLoaded } from "../useLoaded.ts"
@@ -48,6 +49,7 @@ export default function Shop() {
 
   return (
     <SettingsScreen
+      surface="pine"
       title={texts.diamonds.shopTitle}
       footer={
         <View style={{ gap: 14, marginTop: 24 }}>
@@ -55,7 +57,7 @@ export default function Shop() {
           {diamonds === undefined ? (
             <WhileLoading loaded={loaded} />
           ) : (
-            <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
+            <Text look="small" color="soft" style={{ textAlign: "center" }}>
               {isOpen ? texts.diamonds.testPrices : texts.diamonds.closed}
             </Text>
           )}
@@ -68,7 +70,7 @@ export default function Shop() {
         </View>
       }
     >
-      <Text color={colors.soft} style={{ marginBottom: 24 }}>
+      <Text look="lead" color="soft" style={{ marginBottom: 24 }}>
         {texts.diamonds.shopText}
       </Text>
       <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
@@ -87,27 +89,26 @@ export default function Shop() {
               disabled={waiting}
               onPress={() => !picked && setPicked(pick(each))}
               style={{
-                minHeight: 96,
-                paddingHorizontal: 22,
+                minHeight: 84,
+                paddingHorizontal: 20,
                 flexDirection: "row",
                 alignItems: "center",
-                borderWidth: 1,
-                borderColor: picked ? colors.burgundyLine : colors.choiceLine,
-                borderRadius: 22,
-                backgroundColor: picked ? colors.burgundy : colors.field,
+                gap: 12,
+                borderRadius: 18,
+                backgroundColor: picked ? colors.butter : surfaces.pine.tile,
               }}
             >
-              <DiamondPile count={at + 1} />
-              <Text look="title" style={{ flex: 1 }}>
-                {PACKS[each]}
-              </Text>
-              {diamonds === undefined && !loaded.failed ? (
-                <TextBar onPhoto={picked} width={72} />
-              ) : (
-                <Text look="strong" style={{ fontSize: 17 }}>
-                  {price}
+              <On surface={picked ? "butter" : "pine"}>
+                <DiamondRow count={at + 1} />
+                <Text look="step" style={{ flex: 1 }}>
+                  {String(PACKS[each])}
                 </Text>
-              )}
+                {diamonds === undefined && !loaded.failed ? (
+                  <TextBar width={72} />
+                ) : (
+                  <Text look="strong">{price}</Text>
+                )}
+              </On>
             </Pressable>
           )
         })}

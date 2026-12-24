@@ -4,9 +4,9 @@ import { roomAbove } from "../src/ui/roomAbove.ts"
 it("makes room above a tight title without moving what is around it", () => {
   const { padding, top, bottom } = roomAbove(37, 41)
   assert.closeTo(padding + top + bottom, 0, 0.001)
-  // From the baseline to the top edge there has to be room for an "Й", 0.862 of the size.
-  const baseline = padding + 41 - 37 * 0.463
-  assert.isAbove(baseline, 37 * 0.862)
+  // From the baseline to the top edge there has to be room for an "Й", 0.879 of the size.
+  const baseline = padding + 41 - 37 * 0.42
+  assert.isAbove(baseline, 37 * 0.879)
 })
 
 it("leaves lines alone that are high enough", () => {

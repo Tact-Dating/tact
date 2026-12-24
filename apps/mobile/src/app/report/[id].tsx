@@ -12,7 +12,6 @@ import { NoteField } from "../../ui/NoteField.tsx"
 import { Screen } from "../../ui/Screen.tsx"
 import { Slides } from "../../ui/Slides.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
-import { colors } from "../../ui/theme.ts"
 
 const ORDER = ["form", "sent"] as const
 
@@ -39,12 +38,14 @@ function Report({ id }: { id: UserId }) {
   return (
     <Slides order={ORDER} at={sent ? "sent" : "form"}>
       {sent ? (
-        <Screen>
+        <Screen scene="shore" topHeight={360}>
           <View style={{ gap: 14 }}>
             <Text look="title" accessibilityRole="header">
               {texts.report.doneTitle}
             </Text>
-            <Text color={colors.soft}>{texts.report.doneText}</Text>
+            <Text look="lead" color="soft">
+              {texts.report.doneText}
+            </Text>
           </View>
           <MainButton label={texts.report.done} onPress={leave} />
         </Screen>
@@ -54,7 +55,7 @@ function Report({ id }: { id: UserId }) {
             <Text look="title" accessibilityRole="header">
               {texts.report.title}
             </Text>
-            <Text color={colors.soft} style={{ marginTop: 14, marginBottom: 20 }}>
+            <Text look="lead" color="soft" style={{ marginTop: 14, marginBottom: 20 }}>
               {texts.report.text}
             </Text>
             <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
@@ -62,6 +63,7 @@ function Report({ id }: { id: UserId }) {
                 <Choice
                   key={each}
                   one
+                  wide
                   label={texts.report.reasons[each]}
                   picked={reason === each}
                   onPress={() => setReason(each)}

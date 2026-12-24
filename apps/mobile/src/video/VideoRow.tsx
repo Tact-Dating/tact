@@ -5,9 +5,9 @@ import { Pressable, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
-import { Camera } from "../ui/icons.tsx"
+import { Camera, Forward } from "../ui/icons.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 /** The own video under the photos, or the offer to film one. */
 export function VideoRow({ video, onPress }: { video: Video | null; onPress: () => void }) {
@@ -22,41 +22,33 @@ export function VideoRow({ video, onPress }: { video: Video | null; onPress: () 
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 16,
-        marginTop: 12,
-        padding: 8,
-        borderRadius: 16,
-        backgroundColor: colors.field,
-        opacity: pressed ? 0.6 : 1,
-      })}
+      style={({ pressed }) => ({ marginTop: 18, opacity: pressed ? 0.6 : 1 })}
     >
-      <View
+      <Paper
+        surface="paper"
+        seed={6}
+        tilt={0.5}
         style={{
-          width: 56,
-          height: 72,
-          borderRadius: 10,
-          overflow: "hidden",
+          minHeight: 76,
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.bubble,
+          gap: 14,
+          paddingVertical: 12,
+          paddingHorizontal: 18,
         }}
       >
         {video === null ? <Camera /> : <Still key={video.id} video={video} />}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text look="label">{video === null ? texts.video.film : texts.video.yours}</Text>
-        <Text look="small" color={video?.state === "refused" ? colors.rose : colors.quiet}>
-          {about}
-        </Text>
-      </View>
-      {video !== null && (
-        <Text look="label" style={{ paddingRight: 12 }}>
-          {texts.video.change}
-        </Text>
-      )}
+        <View style={{ flex: 1 }}>
+          <Text look="heading">{video === null ? texts.video.film : texts.video.yours}</Text>
+          <Text
+            color={video?.state === "refused" ? "danger" : "text"}
+            style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}
+          >
+            {about}
+          </Text>
+        </View>
+        {video !== null && <Forward />}
+      </Paper>
     </Pressable>
   )
 }
@@ -68,7 +60,14 @@ function Still({ video }: { video: Video }) {
     player.muted = true
   })
   return (
-    <View style={{ width: 56, height: 72, opacity: video.state === "shown" ? 1 : 0.4 }}>
+    <View
+      style={{
+        width: 52,
+        height: 52,
+        overflow: "hidden",
+        opacity: video.state === "shown" ? 1 : 0.4,
+      }}
+    >
       <VideoView
         player={player}
         nativeControls={false}

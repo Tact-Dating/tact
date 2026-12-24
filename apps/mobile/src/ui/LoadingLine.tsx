@@ -8,7 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated"
-import { colors } from "./theme.ts"
+import { useSurface } from "./surface.tsx"
 import { useReducedMotion } from "./useReducedMotion.ts"
 
 /** How long the part that moves is. */
@@ -16,6 +16,7 @@ const PART = 0.3
 
 /** Moves along a line whose end nobody knows yet. It fills the place it stands in. */
 export function LoadingLine() {
+  const { text } = useSurface()
   const still = useReducedMotion()
   const [width, setWidth] = useState(0)
   const at = useSharedValue(0)
@@ -43,7 +44,7 @@ export function LoadingLine() {
             width: `${PART * 100}%`,
             height: "100%",
             borderRadius: 2,
-            backgroundColor: colors.text,
+            backgroundColor: text,
           },
           move,
         ]}

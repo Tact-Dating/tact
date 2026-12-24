@@ -6,12 +6,12 @@ export interface Place {
   readonly height: number
 }
 
-const GAP = 10
+const GAP = 6
 
 /** The main photo is big, and the two others are one below the other on its right. */
 export const photoPlaces = (width: number): ReadonlyArray<Place> => {
-  const main = ((width - GAP) * 224) / 332
-  const height = (main * 302) / 224
+  const main = ((width - GAP) * 204) / 336
+  const height = (main * 252) / 204
   const x = main + GAP
   const small = { width: width - x, height: (height - GAP) / 2 }
   return [

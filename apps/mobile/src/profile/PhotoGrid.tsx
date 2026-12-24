@@ -48,8 +48,8 @@ export function PhotoGrid({
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       // Before it is known how wide it is, this is close.
       style={{
-        marginTop: 28,
-        ...(width === 0 ? { aspectRatio: 332 / 302 } : { height: places[0]?.height }),
+        marginTop: 24,
+        ...(width === 0 ? { aspectRatio: 342 / 252 } : { height: places[0]?.height }),
       }}
     >
       {width > 0 && (

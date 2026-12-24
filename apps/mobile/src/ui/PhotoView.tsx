@@ -40,7 +40,7 @@ export function PhotoView({
     <View
       style={[
         StyleSheet.absoluteFill,
-        { overflow: "hidden", backgroundColor: fit === "cover" ? colors.deepBurgundy : undefined },
+        { overflow: "hidden", backgroundColor: fit === "cover" ? colors.toCome : undefined },
         style,
       ]}
     >

@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import Svg, { Rect } from "react-native-svg"
-import { colors } from "./theme.ts"
+import { useSurface } from "./surface.tsx"
 import { useReducedMotion } from "./useReducedMotion.ts"
 
 const MovingRect = Animated.createAnimatedComponent(Rect)
@@ -28,7 +28,7 @@ export function EdgeLine({
   radius,
   done,
   thickness = 3,
-  color = colors.text,
+  color,
 }: {
   radius: number
   /** From 0 to 1. */
@@ -36,6 +36,7 @@ export function EdgeLine({
   thickness?: number
   color?: string
 }) {
+  const { text } = useSurface()
   const still = useReducedMotion()
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 })
   const runs = done === undefined
@@ -64,7 +65,7 @@ export function EdgeLine({
   )
   const shape = {
     ...{ x: thickness / 2, y: thickness / 2, width: w, height: h, rx: corner, ry: corner },
-    ...{ fill: "none", stroke: color, strokeWidth: thickness },
+    ...{ fill: "none", stroke: color ?? text, strokeWidth: thickness },
   }
   return (
     <View

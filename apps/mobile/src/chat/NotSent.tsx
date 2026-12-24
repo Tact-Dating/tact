@@ -2,7 +2,6 @@ import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import type { FileTrouble } from "./thread.ts"
 
 /** The same file would only be refused again for the other reasons. */
@@ -25,7 +24,7 @@ export function NotSent({
     <View>
       <Text
         look="small"
-        color={colors.rose}
+        color="danger"
         accessibilityLiveRegion="polite"
         style={{ alignSelf: "flex-end", textAlign: "right", maxWidth: "78%", marginTop: 6 }}
       >

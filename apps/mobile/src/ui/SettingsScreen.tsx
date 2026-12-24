@@ -1,13 +1,34 @@
 import { useRouter } from "expo-router"
+import { StatusBar } from "expo-status-bar"
 import type { ReactNode } from "react"
 import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
+import { Hills } from "./Paper.tsx"
+import { On, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
-import { colors } from "./theme.ts"
+import { surfaces } from "./theme.ts"
 
+/** White like the chats, or `pine` for what is more than a list. */
 export function SettingsScreen({
+  surface = "white",
+  ...props
+}: {
+  surface?: "white" | "pine"
+  title: string
+  footer?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <On surface={surface}>
+      <StatusBar style={surfaces[surface].dark ? "light" : "dark"} />
+      <Page {...props} />
+    </On>
+  )
+}
+
+function Page({
   title,
   footer,
   children,
@@ -17,30 +38,33 @@ export function SettingsScreen({
   children: ReactNode
 }) {
   const texts = useTexts()
+  const { ground } = useSurface()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.ground }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        width: "100%",
-        maxWidth: 480,
-        alignSelf: "center",
-        paddingTop: insets.top + 8,
-        paddingBottom: insets.bottom + 20,
-        paddingHorizontal: 24,
-      }}
-    >
-      <BackButton
-        label={texts.common.back}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-      />
-      <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>
-        {title}
-      </Text>
-      <View style={{ flex: 1 }}>{children}</View>
-      {footer}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: ground }}>
+      <Hills />
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          width: "100%",
+          maxWidth: 480,
+          alignSelf: "center",
+          paddingTop: insets.top + 8,
+          paddingBottom: insets.bottom + 20,
+          paddingHorizontal: 24,
+        }}
+      >
+        <BackButton
+          label={texts.common.back}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        />
+        <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>
+          {title}
+        </Text>
+        <View style={{ flex: 1 }}>{children}</View>
+        {footer}
+      </ScrollView>
+    </View>
   )
 }

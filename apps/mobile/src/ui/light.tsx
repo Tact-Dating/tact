@@ -65,14 +65,14 @@ export function LightButton({ on, onPress }: { on: boolean; onPress: () => void 
         gap: 6,
         // Shows where it is on any background, also on the bright screen itself.
         borderWidth: 1,
-        borderColor: on ? colors.onWhite : colors.fieldLine,
+        borderColor: on ? colors.ink : colors.paper,
         borderRadius: 22,
         backgroundColor: on ? colors.white : colors.label,
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Bulb color={on ? colors.onWhite : colors.text} />
-      <Text look="label" color={on ? colors.onWhite : colors.text} style={{ fontSize: 15 }}>
+      <Bulb color={on ? colors.ink : colors.white} />
+      <Text look="label" color={on ? colors.ink : colors.white} style={{ fontSize: 15 }}>
         {texts.common.light}
       </Text>
     </Pressable>

@@ -8,7 +8,7 @@ const WIDTH = 4
 export function Ring({
   size,
   done,
-  color = colors.text,
+  color = colors.butter,
 }: {
   size: number
   /** From 0 to 1. */
@@ -27,7 +27,7 @@ export function Ring({
         { transform: [{ rotate: "-90deg" }], pointerEvents: "none" },
       ]}
     >
-      <Circle {...circle} strokeWidth={WIDTH} strokeOpacity={0.25} />
+      <Circle {...circle} stroke={colors.toCome} strokeWidth={WIDTH} />
       <Circle
         {...circle}
         strokeWidth={WIDTH}

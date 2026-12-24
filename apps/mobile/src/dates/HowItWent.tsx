@@ -1,12 +1,12 @@
 import type { DateOutcome, Photo } from "@tact/api"
 import { useState } from "react"
-import { Image, useWindowDimensions, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
-import { Shade } from "../ui/Shade.tsx"
+import { Scene } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { QuestionScreen } from "./QuestionScreen.tsx"
 
 const REASONS = ["moved", "cancelledTogether", "iCouldNot", "theyDidNotCome"] as const
@@ -30,7 +30,6 @@ export function HowItWent({
   onClose: () => void
 }) {
   const texts = useTexts()
-  const { height } = useWindowDimensions()
   const [why, setWhy] = useState(false)
   const wrong = (
     <LinkButton
@@ -42,103 +41,120 @@ export function HowItWent({
 
   if (why) {
     return (
-      <QuestionScreen background={colors.ground} onBack={() => setWhy(false)} onClose={onClose}>
-        <Question title={texts.dates.whyTitle} text={texts.dates.onlyWe(name)} />
-        {REASONS.map((reason) => (
-          <SecondButton
-            key={reason}
-            label={texts.dates.outcomes[reason]}
-            disabled={waiting}
-            onPress={() => onSay(reason)}
-            style={{ marginTop: 12 }}
-          />
-        ))}
+      <QuestionScreen scene="window" topHeight={290} onBack={() => setWhy(false)} onClose={onClose}>
+        <View>
+          <Question title={texts.dates.whyTitle} text={texts.dates.onlyWe(name)} />
+          <View style={{ gap: 10, marginTop: 20 }}>
+            {REASONS.map((reason) => (
+              <SecondButton
+                key={reason}
+                label={texts.dates.outcomes[reason]}
+                disabled={waiting}
+                onPress={() => onSay(reason)}
+              />
+            ))}
+          </View>
+        </View>
         {wrong}
       </QuestionScreen>
     )
   }
 
-  const size = height * 0.6
   return (
     <QuestionScreen
-      background={colors.ground}
-      onClose={onClose}
-      behind={
-        photo && (
-          <View
-            accessible={false}
-            style={{ position: "absolute", top: 0, left: 0, right: 0, height: size }}
-          >
-            <PhotoView photo={photo} hidden={photo.state === "blurred"} blurring={40} />
-            <Shade edge="top" height={110} />
-            <Shade edge="bottom" height={size * 0.6} />
-          </View>
+      topHeight={312}
+      top={() =>
+        photo ? (
+          <PhotoView photo={photo} hidden={photo.state === "blurred"} blurring={40} />
+        ) : (
+          <Scene name="window" />
         )
       }
+      onClose={onClose}
     >
-      <Question title={texts.dates.howTitle} text={texts.dates.onlyWe(name)} />
-      <MainButton
-        label={texts.dates.outcomes.liked}
-        disabled={waiting}
-        onPress={() => onSay("liked")}
-        style={{ marginTop: 12 }}
-      />
-      <SecondButton
-        label={texts.dates.outcomes.notForMe}
-        disabled={waiting}
-        onPress={() => onSay("notForMe")}
-        style={{ marginTop: 12 }}
-      />
-      <SecondButton
-        label={texts.dates.itDidNot}
-        disabled={waiting}
-        onPress={() => setWhy(true)}
-        style={{ marginTop: 12 }}
-      />
-      {wrong}
+      <Question title={texts.dates.howTitle(name)} text={texts.dates.howText(name)} />
+      <View>
+        <View style={{ gap: 12 }}>
+          <Answer
+            {...texts.dates.yesAgain}
+            seed={2}
+            disabled={waiting}
+            onPress={() => onSay("liked")}
+          />
+          <Answer
+            {...texts.dates.notAgain}
+            seed={5}
+            disabled={waiting}
+            onPress={() => onSay("notForMe")}
+          />
+          <Answer
+            {...texts.dates.itDidNot}
+            seed={8}
+            disabled={waiting}
+            onPress={() => setWhy(true)}
+          />
+        </View>
+        {wrong}
+      </View>
     </QuestionScreen>
   )
 }
 
 const Question = ({ title, text }: { title: string; text: string }) => (
-  <>
-    <Text look="huge" accessibilityRole="header">
+  <View>
+    <Text look="title" accessibilityRole="header">
       {title}
     </Text>
-    <Text color={colors.soft} style={{ marginTop: 10, marginBottom: 16 }}>
+    <Text look="lead" color="soft" style={{ marginTop: 12 }}>
       {text}
     </Text>
-  </>
+  </View>
+)
+
+/** One of the answers, and what happens after it. */
+const Answer = ({
+  title,
+  text,
+  seed,
+  disabled,
+  onPress,
+}: {
+  title: string
+  text: string
+  seed: number
+  disabled: boolean
+  onPress: () => void
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityState={{ disabled }}
+    disabled={disabled}
+    onPress={onPress}
+    style={({ pressed }) => ({ opacity: disabled ? 0.55 : pressed ? 0.7 : 1 })}
+  >
+    <Paper surface="paper" seed={seed} style={{ paddingVertical: 13, paddingHorizontal: 20 }}>
+      <Text look="strong">{title}</Text>
+      <Text color="soft" style={{ fontSize: 15, lineHeight: 21, marginTop: 2 }}>
+        {text}
+      </Text>
+    </Paper>
+  </Pressable>
 )
 
 /** Both said that they liked it. The only way to learn anything about the other's answer. */
 export function BothLiked({ onPlan, onClose }: { onPlan: () => void; onClose: () => void }) {
   const texts = useTexts()
   return (
-    <QuestionScreen
-      background={colors.deepBurgundy}
-      onClose={onClose}
-      top={
-        <Image
-          accessible={false}
-          source={require("../../assets/hands.png")}
-          resizeMode="contain"
-          style={{ width: "100%", height: 260, marginTop: 60 }}
+    <QuestionScreen surface="butter" scene="couple" topHeight={420} onClose={onClose}>
+      <Question title={texts.dates.bothLiked} text={texts.dates.bothLikedText} />
+      <View>
+        <MainButton label={texts.dates.planNext} onPress={onPlan} />
+        <LinkButton
+          label={texts.dates.back}
+          onPress={onClose}
+          style={{ alignSelf: "center", marginTop: 4 }}
         />
-      }
-    >
-      <Text look="huge" accessibilityRole="header">
-        {texts.dates.bothLiked}
-      </Text>
-      <Text color={colors.soft} style={{ marginTop: 12, marginBottom: 32 }}>
-        {texts.dates.bothLikedText}
-      </Text>
-      <MainButton label={texts.dates.planNext} onPress={onPlan} />
-      <LinkButton
-        label={texts.dates.back}
-        onPress={onClose}
-        style={{ alignSelf: "center", marginTop: 6 }}
-      />
+      </View>
     </QuestionScreen>
   )
 }

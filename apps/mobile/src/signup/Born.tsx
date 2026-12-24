@@ -4,10 +4,10 @@ import { useWindowDimensions, View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { localDay } from "./today.ts"
 import { ROW, WHEEL_HEIGHT, Wheel } from "./Wheel.tsx"
@@ -105,7 +105,11 @@ export function Born({
             />
           </View>
         </View>
-        <Text color={colors.quiet} accessibilityLiveRegion="polite" style={{ minHeight: 48 }}>
+        <Text
+          color="soft"
+          accessibilityLiveRegion="polite"
+          style={{ minHeight: 48, textAlign: "center" }}
+        >
           {noteFor(rows, date, texts)}
         </Text>
       </View>
@@ -141,15 +145,15 @@ export function Born({
 
 /** Behind the row in the middle, which is the one that is picked. */
 const Middle = () => (
-  <View
+  <Paper
+    surface="butter"
+    seed={5}
     style={{
       position: "absolute",
-      top: (WHEEL_HEIGHT - ROW) / 2,
-      left: 0,
-      right: 0,
-      height: ROW,
-      borderRadius: ROW / 2,
-      backgroundColor: colors.burgundy,
+      top: (WHEEL_HEIGHT - ROW) / 2 - 4,
+      left: -6,
+      right: -6,
+      height: ROW + 8,
       pointerEvents: "none",
     }}
   />

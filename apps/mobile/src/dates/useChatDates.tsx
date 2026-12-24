@@ -168,7 +168,7 @@ export const useChatDates = ({
     if (date !== null && asks !== null && later !== `${date.id} ${asks}`) {
       return (
         <DateNotice
-          title={asks === "stillOn" ? texts.dates.stillOn : texts.dates.howTitle}
+          title={asks === "stillOn" ? texts.dates.stillOn : texts.dates.howTitle(name)}
           action={texts.dates.answer}
           onAction={() => setOpen(asks)}
           onLater={() => setLater(`${date.id} ${asks}`)}

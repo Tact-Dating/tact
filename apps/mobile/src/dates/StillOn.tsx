@@ -1,8 +1,8 @@
 import type { ChatDate, UserId } from "@tact/api"
+import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { partOf, timeText } from "./days.ts"
 import { QuestionScreen } from "./QuestionScreen.tsx"
 
@@ -25,7 +25,7 @@ export function StillOn({
   onClose: () => void
 }) {
   const texts = useTexts()
-  const { startsAt, coming, place } = date
+  const { startsAt, coming, idea, place } = date
   const iAm = coming.some((id) => id === me)
   const theyAre = coming.some((id) => id !== me)
   const [title, text] = !iAm
@@ -33,38 +33,31 @@ export function StillOn({
     : theyAre
       ? [texts.dates.bothComing(name), ""]
       : [texts.dates.youAreComing, texts.dates.notAnswered(name)]
+  // Coming together with the hour, so that nobody has to look it up in the chat.
+  const what = [idea && texts.dates.ideas[idea], timeText(startsAt), place]
+    .filter(Boolean)
+    .join(", ")
   return (
-    <QuestionScreen
-      background={colors.deepBurgundy}
-      onClose={onClose}
-      top={
-        <Text
-          look="huge"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={{ fontSize: 136, lineHeight: 140, letterSpacing: -7.5, marginLeft: -6 }}
-        >
-          {timeText(startsAt)}
+    <QuestionScreen scene="sunrise" topHeight={400} onClose={onClose}>
+      <View>
+        <Text look="huge" accessibilityRole="header">
+          {title}
         </Text>
-      }
-    >
-      <Text look="huge" accessibilityRole="header">
-        {title}
-      </Text>
-      <Text color={colors.ring} style={{ marginTop: 12, marginBottom: 32 }}>
-        {[place, text].filter(Boolean).join("\n")}
-      </Text>
+        <Text look="lead" color="soft" style={{ marginTop: 14 }}>
+          {[`${what}.`, text].filter(Boolean).join(" ")}
+        </Text>
+      </View>
       {iAm ? (
         <MainButton label={texts.dates.back} onPress={onClose} />
       ) : (
-        <>
+        <View>
           <MainButton label={texts.dates.coming} disabled={!connected} onPress={onComing} />
           <LinkButton
             label={texts.dates.notComing}
             onPress={onCancel}
-            style={{ alignSelf: "center", marginTop: 6 }}
+            style={{ alignSelf: "center", marginTop: 4 }}
           />
-        </>
+        </View>
       )}
     </QuestionScreen>
   )

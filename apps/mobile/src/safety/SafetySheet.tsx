@@ -1,6 +1,6 @@
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { LinkButton, MainButton, SmallButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -37,11 +37,11 @@ export function SafetySheet({
       </Text>
       {inChat && (
         <>
-          <Text color={colors.quiet} style={{ marginBottom: 10 }}>
+          <Text color="soft" style={{ marginBottom: 10 }}>
             {texts.safety.text(chatWith)}
           </Text>
           <MainButton label={texts.lastCall.goodbye} disabled={waiting} onPress={onGoodbye} />
-          <Text look="label" style={{ marginTop: 16 }}>
+          <Text look="heading" style={{ marginTop: 16 }}>
             {texts.safety.wrong}
           </Text>
         </>
@@ -50,7 +50,7 @@ export function SafetySheet({
         <Way
           label={texts.safety.block}
           hint={hasChat ? texts.safety.blockHint : texts.safety.personBlockHint}
-          waiting={waiting && texts.loading.moment}
+          waiting={waiting}
           onPress={onBlock}
         />
         <Way
@@ -69,23 +69,29 @@ export function SafetySheet({
 
 function Way({
   hint,
+  danger = false,
+  disabled,
+  waiting = false,
   ...button
 }: {
   label: string
   hint: string
   danger?: boolean
   disabled?: boolean
-  waiting?: string | false
+  waiting?: boolean
   onPress: () => void
 }) {
   return (
     <View style={{ flex: 1, gap: 8 }}>
-      <SecondButton {...button} accessibilityHint={hint} style={{ minHeight: 48 }} />
-      <Text
-        look="small"
-        color={colors.soft}
-        style={{ fontSize: 13, lineHeight: 19, textAlign: "center" }}
-      >
+      <SmallButton
+        {...button}
+        main={danger}
+        waiting={waiting}
+        disabled={disabled === true}
+        accessibilityHint={hint}
+        {...(danger && !disabled && { style: { backgroundColor: colors.brick } })}
+      />
+      <Text look="small" color="soft" style={{ fontSize: 13, lineHeight: 19, textAlign: "center" }}>
         {hint}
       </Text>
     </View>

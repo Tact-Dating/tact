@@ -2,8 +2,9 @@ import { Look, lineProblem, MAX_LINE_LENGTH } from "@tact/api"
 import { useState } from "react"
 import { Pressable, TextInput, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
+import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, fonts, lookColors } from "../ui/theme.ts"
+import { colors, lookSurfaces, surfaces, titleFont } from "../ui/theme.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -24,6 +25,7 @@ export function LineStep({
   return (
     <StepScreen
       title={texts.line.title}
+      text={texts.line.text}
       progress={progress}
       onBack={onBack}
       onDone={onDone}
@@ -32,7 +34,7 @@ export function LineStep({
       typing={typing}
       wrong={wrong && texts.line[wrong]}
     >
-      <Text look="label" style={{ marginTop: 26, marginBottom: 12 }}>
+      <Text look="label" style={{ marginTop: 22, marginBottom: 8 }}>
         {texts.line.look}
       </Text>
       <View
@@ -52,18 +54,31 @@ export function LineStep({
               height: 50,
               padding: 4,
               borderWidth: 2,
-              borderColor: each === look ? colors.text : "transparent",
+              borderColor: each === look ? colors.butter : "transparent",
               borderRadius: 25,
             }}
           >
-            <View style={{ flex: 1, borderRadius: 19, backgroundColor: lookColors[each] }} />
+            <View
+              style={{
+                flex: 1,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.45)",
+                borderRadius: 19,
+                backgroundColor: surfaces[lookSurfaces[each]].ground,
+              }}
+            />
           </Pressable>
         ))}
       </View>
-      <Text look="label" style={{ marginTop: 30, marginBottom: 12 }}>
-        {texts.line.about}
-      </Text>
-      <View style={{ borderRadius: 24, backgroundColor: lookColors[look] }}>
+      <Paper
+        surface="butter"
+        seed={9}
+        tilt={-1}
+        style={{ marginTop: 22, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 14 }}
+      >
+        <Text look="label" style={{ fontSize: 15 }}>
+          {texts.line.about}
+        </Text>
         <TextInput
           accessibilityLabel={texts.line.about}
           multiline
@@ -73,29 +88,26 @@ export function LineStep({
           onBlur={() => setTyping(false)}
           maxLength={MAX_LINE_LENGTH}
           placeholder={texts.line.placeholder}
-          placeholderTextColor="rgba(255,248,238,0.55)"
-          selectionColor={colors.gold}
-          keyboardAppearance="dark"
+          placeholderTextColor="rgba(23,48,47,0.5)"
+          selectionColor={colors.pine}
+          keyboardAppearance="light"
           textAlignVertical="top"
           style={{
-            height: 208,
-            paddingTop: 24,
-            paddingHorizontal: 24,
-            color: colors.text,
-            fontFamily: fonts.title,
-            fontSize: 28,
-            lineHeight: 35,
-            letterSpacing: -0.7,
+            height: 196,
+            marginTop: 4,
+            padding: 0,
+            color: colors.ink,
+            fontFamily: titleFont(typed || texts.line.placeholder),
+            fontSize: 32,
+            lineHeight: 38,
+            letterSpacing: -0.3,
+            outlineWidth: 0,
           }}
         />
-        <Text
-          look="small"
-          color={colors.soft}
-          style={{ alignSelf: "flex-end", paddingHorizontal: 20, paddingBottom: 14 }}
-        >
+        <Text look="small" color="soft" style={{ alignSelf: "flex-end" }}>
           {typed.length} / {MAX_LINE_LENGTH}
         </Text>
-      </View>
+      </Paper>
     </StepScreen>
   )
 }

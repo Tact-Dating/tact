@@ -7,7 +7,6 @@ import { MainButton } from "../ui/Button.tsx"
 import { RangeSlider } from "../ui/RangeSlider.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { DistanceFilter } from "./DistanceFilter.tsx"
 
 /** Never says how many people fit, because a small number would make Tact look empty. */
@@ -31,7 +30,7 @@ export function FilterSheet({
 
   return (
     <BottomSheet close={texts.filters.close} onClose={onClose}>
-      <Text look="title" accessibilityRole="header">
+      <Text look="step" accessibilityRole="header">
         {texts.filters.title}
       </Text>
       <View style={{ marginTop: 16 }}>
@@ -44,8 +43,10 @@ export function FilterSheet({
       </View>
       <View style={{ marginTop: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text look="label">{texts.filters.age}</Text>
-          <Text color={colors.soft}>{texts.filters.ages(String(minAge), ageWords(maxAge))}</Text>
+          <Text look="heading">{texts.filters.age}</Text>
+          <Text look="label" style={{ fontSize: 15 }}>
+            {texts.filters.ages(String(minAge), ageWords(maxAge))}
+          </Text>
         </View>
         <RangeSlider
           labels={[texts.filters.youngest, texts.filters.oldest]}

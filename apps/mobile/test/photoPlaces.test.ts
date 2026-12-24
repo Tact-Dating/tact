@@ -11,8 +11,8 @@ it("knows which photo is under a finger", () => {
   const places = photoPlaces(342)
   assert.strictEqual(placeUnder(places, 3, 100, 150), 0)
   assert.strictEqual(placeUnder(places, 3, 300, 40), 1)
-  assert.strictEqual(placeUnder(places, 3, 300, 280), 2)
+  assert.strictEqual(placeUnder(places, 3, 300, 220), 2)
   // There is no photo in the third place yet, and nothing outside.
-  assert.strictEqual(placeUnder(places, 2, 300, 280), -1)
+  assert.strictEqual(placeUnder(places, 2, 300, 220), -1)
   assert.strictEqual(placeUnder(places, 3, 100, 600), -1)
 })

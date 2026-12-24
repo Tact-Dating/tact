@@ -12,8 +12,8 @@ import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
+import type { Color } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 export default function SafetyNewsRoute() {
   // Signed out: the welcome screen is moving in, and nothing can be loaded any more.
@@ -82,7 +82,7 @@ function Nothing({ onClose }: { onClose: () => void }) {
 function Waiting({ onClose }: { onClose: () => void }) {
   const texts = useTexts()
   return (
-    <Screen>
+    <Screen surface="night" scene="night" topHeight={320}>
       <Words title={texts.decision.waiting.title} text={texts.decision.waiting.text} />
       <MainButton label={texts.safetyNews.gotIt} onPress={onClose} />
     </Screen>
@@ -105,13 +105,13 @@ function Item({
   if (item.kind === "answer") {
     const { name, acted } = item.answer
     return (
-      <Screen>
+      <Screen scene="shore" topHeight={320}>
         <View style={{ gap: 14 }}>
           <Words
             title={safetyNews.answer.title}
             text={acted ? safetyNews.answer.acted : safetyNews.answer.nothing}
           />
-          {name !== null && <Text color={colors.quiet}>{safetyNews.answer.about(name)}</Text>}
+          {name !== null && <Text color="soft">{safetyNews.answer.about(name)}</Text>}
         </View>
         <MainButton label={safetyNews.gotIt} onPress={onNext} />
       </Screen>
@@ -120,18 +120,18 @@ function Item({
   if (item.kind === "wrong") {
     const { title, text, back, action } = safetyNews.wrong
     return (
-      <Screen background={colors.deepBurgundy}>
+      <Screen surface="butter" scene="sunrise" topHeight={380}>
         <Words
           title={title}
           text={item.decision.measure === "warning" ? text : `${text} ${back}`}
-          color={colors.text}
+          color="text"
         />
         <MainButton label={action} onPress={onNext} />
       </Screen>
     )
   }
   return (
-    <Screen>
+    <Screen surface="night" scene="night" topHeight={260}>
       <View style={{ gap: 24 }}>
         <Words {...safetyNews[item.kind]} />
         <DecisionFacts decision={item.decision} />
@@ -157,17 +157,9 @@ function Item({
   )
 }
 
-const Words = ({
-  title,
-  text,
-  color = colors.soft,
-}: {
-  title: string
-  text: string
-  color?: string
-}) => (
-  <View style={{ gap: 14, marginTop: 14 }}>
-    <Text look="huge" accessibilityRole="header">
+const Words = ({ title, text, color = "soft" }: { title: string; text: string; color?: Color }) => (
+  <View style={{ gap: 14 }}>
+    <Text look="title" accessibilityRole="header">
       {title}
     </Text>
     <Text look="lead" color={color}>

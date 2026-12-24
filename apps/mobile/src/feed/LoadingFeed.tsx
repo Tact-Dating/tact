@@ -1,11 +1,12 @@
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
-import { BackButton, FilterButton } from "../ui/icons.tsx"
-import { SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
-import { DrawnPortrait } from "../ui/Portrait.tsx"
-import { Shade } from "../ui/Shade.tsx"
-import { colors } from "../ui/theme.ts"
+import { PictureButton } from "../ui/icons.tsx"
+import { Breathing, SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
+import { Nobody } from "../ui/Person.tsx"
+import { Scene } from "../ui/Scene.tsx"
+import { On, useSurface } from "../ui/surface.tsx"
+import { FirstPage } from "./FirstPage.tsx"
 
 /** Stands where the first person will be, before we know who that is, or when we can't. */
 export function LoadingFeed({
@@ -28,53 +29,85 @@ export function LoadingFeed({
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const { slow, startOver } = useSlow(!failed)
+  const waits = !slow && !failed
   return (
-    <View style={{ width, height, overflow: "hidden", backgroundColor: colors.deepBurgundy }}>
+    <On surface="brick">
       <View
-        accessible={!slow && !failed}
+        accessible={waits}
         accessibilityLabel={texts.loading.now}
         accessibilityState={{ busy: true }}
-        style={{
-          position: "absolute",
-          inset: 0,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingBottom: height * 0.18,
-        }}
+        style={{ width, height, overflow: "hidden" }}
       >
-        <DrawnPortrait width={Math.min(width * 0.8, height * 0.42)} />
-      </View>
-      <Shade edge="bottom" height={430} />
-      <View style={{ position: "absolute", left: 22, right: 22, bottom: 14 }}>
-        {slow || failed ? (
-          <SlowNote
-            failed={failed}
-            onAgain={() => {
-              startOver()
-              onAgain()
+        <FirstPage
+          height={height}
+          picture={
+            <>
+              <Scene name="river" />
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-end" }}>
+                <Breathing style={{ width: "82%", height: "76%" }}>
+                  <Nobody color="rgba(251,246,234,0.72)" />
+                </Breathing>
+              </View>
+            </>
+          }
+          buttons={waits}
+        >
+          {waits ? (
+            <>
+              <TextBar width="94%" height={26} />
+              <TextBar width="66%" height={26} after={150} style={{ marginTop: 12 }} />
+              <View style={{ flexDirection: "row", gap: 12, marginTop: 20 }}>
+                <TextBar width={54} height={46} after={300} />
+                <View style={{ justifyContent: "center", gap: 10 }}>
+                  <TextBar width={170} after={300} />
+                  <TextBar width={110} after={450} />
+                </View>
+              </View>
+            </>
+          ) : (
+            <SlowNote
+              failed={failed}
+              onAgain={() => {
+                startOver()
+                onAgain()
+              }}
+            />
+          )}
+        </FirstPage>
+        {waits && !onBack && (
+          <View
+            style={{
+              position: "absolute",
+              bottom: 24,
+              left: 0,
+              right: 0,
+              flexDirection: "row",
+              justifyContent: "center",
+              gap: 18,
             }}
-          />
-        ) : (
-          <>
-            <TextBar onPhoto width={300} height={26} />
-            <TextBar onPhoto width={220} height={26} after={150} style={{ marginTop: 12 }} />
-            <View style={{ minHeight: 58, justifyContent: "center", gap: 10, marginTop: 16 }}>
-              <TextBar onPhoto width={150} after={300} />
-              <TextBar onPhoto width={110} after={450} />
-            </View>
-          </>
+          >
+            <Place after={300} />
+            <Place after={450} />
+          </View>
         )}
       </View>
-      {onBack && (
-        <View style={{ position: "absolute", top: insets.top + 8, left: 24 }}>
-          <BackButton label={texts.common.back} onPress={onBack} />
-        </View>
-      )}
-      {onFilters && (
-        <View style={{ position: "absolute", top: insets.top + 8, left: 24 }}>
-          <FilterButton label={texts.filters.open} onPress={onFilters} />
-        </View>
-      )}
-    </View>
+      <View style={{ position: "absolute", top: insets.top + 8, left: 16 }}>
+        {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
+        {onFilters && (
+          <PictureButton icon="filter" label={texts.filters.open} onPress={onFilters} />
+        )}
+      </View>
+    </On>
+  )
+}
+
+/** Where a round button will be. */
+const Place = ({ after }: { after: number }) => {
+  const { tile } = useSurface()
+  return (
+    <Breathing
+      after={after}
+      style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: tile }}
+    />
   )
 }

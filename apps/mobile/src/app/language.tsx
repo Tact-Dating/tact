@@ -6,7 +6,7 @@ import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
 import { Tick } from "../ui/icons.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { surfaces } from "../ui/theme.ts"
 
 export default function PickLanguage() {
   const texts = useTexts()
@@ -29,14 +29,14 @@ export default function PickLanguage() {
                 alignItems: "center",
                 justifyContent: "space-between",
                 borderBottomWidth: 1,
-                borderColor: colors.hairline,
+                borderColor: surfaces.white.line,
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Text look={on ? "label" : "body"}>
+              <Text look="item">
                 {language === null ? texts.language.asPhone : languageNames[language]}
               </Text>
-              {on && <Tick />}
+              {on && <Tick size={22} />}
             </Pressable>
           )
         })}

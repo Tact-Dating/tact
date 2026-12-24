@@ -3,8 +3,8 @@ import { useEffect } from "react"
 import { Pressable } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { notSavedAtom } from "../ahead.ts"
+import { Paper } from "./Paper.tsx"
 import { Problem } from "./Text.tsx"
-import { colors } from "./theme.ts"
 
 const STAYS = 7000
 
@@ -26,12 +26,11 @@ export function NotSaved() {
         top: insets.top + 8,
         left: 24,
         right: 24,
-        padding: 14,
-        borderRadius: 18,
-        backgroundColor: colors.notice,
       }}
     >
-      <Problem text={note} />
+      <Paper surface="paper" style={{ padding: 16 }}>
+        <Problem text={note} />
+      </Paper>
     </Pressable>
   )
 }

@@ -13,10 +13,10 @@ import { Who } from "../signup/Who.tsx"
 import { dayText } from "../texts/dayText.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { useBack } from "../useBack.ts"
 
@@ -62,19 +62,18 @@ export default function Consent() {
           />
         ) : (
           <SettingsScreen
+            surface="pine"
             title={withdrawnAt === null ? texts.consent.title : texts.consent.withdrawnTitle}
           >
             <View style={{ flex: 1, gap: 18 }}>
-              <View
-                style={{
-                  padding: 20,
-                  borderRadius: 24,
-                  backgroundColor: withdrawnAt === null ? colors.burgundy : colors.field,
-                }}
+              <Paper
+                surface={withdrawnAt === null ? "paper" : "mint"}
+                seed={15}
+                style={{ marginTop: 6, paddingVertical: 18, paddingHorizontal: 20 }}
               >
                 <Text>{MATCHING_CONSENT.text[language]}</Text>
-              </View>
-              <Text color={colors.soft}>
+              </Paper>
+              <Text color="soft">
                 {withdrawnAt === null
                   ? texts.consent.given(dayText(givenAt, texts))
                   : next === "matching"

@@ -78,7 +78,7 @@ export function Slides<At extends string>({
     leaving === null ? [shown] : forward ? [leaving, shown] : [shown, leaving]
 
   return (
-    <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.ground }}>
+    <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.pine }}>
       {scenes.map((scene) => {
         const leaves = scene === leaving
         const onTop = scene === scenes.at(-1)

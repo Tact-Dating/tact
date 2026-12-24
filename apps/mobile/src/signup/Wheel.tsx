@@ -36,7 +36,7 @@ export function Wheel({
   const texts = useTexts()
   const [middle, setMiddle] = useState(start)
   // "Septiembre" has to fit between the other two wheels.
-  const big = useWindowDimensions().width < 360 ? 18 : 22
+  const big = useWindowDimensions().width < 360 ? 23 : 30
   const list = useRef<ScrollViewInstance>(null)
   const [turned] = useState(() => new Animated.Value(start * ROW))
   const all = [name, ...rows]
@@ -126,9 +126,9 @@ const RowText = memo(function RowText({
     })
   }
   const look = {
-    look: "label",
+    look: "heading",
     numberOfLines: 1,
-    style: { fontSize: size, lineHeight: size * 1.4 },
+    style: { fontSize: size, lineHeight: size * 1.3 },
   } satisfies ComponentProps<typeof Text>
 
   return (
@@ -136,14 +136,14 @@ const RowText = memo(function RowText({
       style={{
         opacity: byDistance([
           [0, 1],
-          [1, 1],
-          [2, 0.6],
+          [1, 0.8],
+          [2, 0.45],
         ]),
         transform: [
           {
             scale: byDistance([
               [0, 1],
-              [1, 0.86],
+              [1, 0.8],
             ]),
           },
         ],
@@ -158,7 +158,7 @@ const RowText = memo(function RowText({
           ]),
         }}
       >
-        <Text {...look} color={colors.quiet}>
+        <Text {...look} color="text">
           {text}
         </Text>
       </Animated.View>
@@ -173,7 +173,7 @@ const RowText = memo(function RowText({
           ]),
         }}
       >
-        <Text {...look} color={colors.text}>
+        <Text {...look} color={colors.ink}>
           {text}
         </Text>
       </Animated.View>

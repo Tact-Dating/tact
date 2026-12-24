@@ -45,7 +45,7 @@ export function CircleWindow({
             height: size - 20,
             borderRadius: size / 2,
             overflow: "hidden",
-            backgroundColor: colors.bubble,
+            backgroundColor: colors.pine,
           }}
         >
           {Source && recording.clip === null && (
@@ -55,12 +55,13 @@ export function CircleWindow({
         <Ring
           size={size}
           done={recording.seconds / longest("circle")}
-          color={lit ? litColors.text : colors.text}
+          color={lit ? litColors.text : colors.butter}
         />
       </View>
       {recording.after === null && (
         <View style={{ flexDirection: "row", gap: 12 }}>
           <PictureButton
+            light
             icon="turn"
             label={texts.chatPhoto.turn}
             onPress={() => setFacing(facing === "front" ? "back" : "front")}

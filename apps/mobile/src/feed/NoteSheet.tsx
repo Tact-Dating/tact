@@ -2,11 +2,11 @@ import { MAX_MESSAGE_LENGTH } from "@tact/api"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
-import { Field } from "../ui/Field.tsx"
-import { Diamond } from "../ui/icons.tsx"
+import { PlainField } from "../ui/Field.tsx"
+import { BlueDiamond, Diamond } from "../ui/icons.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors, fonts } from "../ui/theme.ts"
+import { colors, titleFont } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 
 /**
@@ -35,15 +35,20 @@ export function NoteSheet({
   const disabled = waiting || (!isOut && text.trim() === "")
   return (
     <BottomSheet close={texts.diamonds.notNow} onClose={onClose}>
-      <Text look="title" accessibilityRole="header">
-        {texts.diamonds.noteTitle}
-      </Text>
-      <Text color={colors.quiet} style={{ marginBottom: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <BlueDiamond size={56} />
+        <Text look="step" accessibilityRole="header" style={{ flex: 1 }}>
+          {texts.diamonds.noteTitle}
+        </Text>
+      </View>
+      <Text color="soft" style={{ marginVertical: 8 }}>
         {texts.diamonds.noteText}
       </Text>
-      <Field
+      <Text look="label" style={{ fontSize: 15 }}>
+        {texts.diamonds.note}
+      </Text>
+      <PlainField
         accessibilityLabel={texts.diamonds.note}
-        placeholder={texts.diamonds.note}
         multiline
         maxLength={MAX_MESSAGE_LENGTH}
         editable={!waiting}
@@ -52,20 +57,17 @@ export function NoteSheet({
           onText(next)
           forget()
         }}
-        textAlignVertical="top"
         style={{
-          height: 118,
-          paddingVertical: 16,
-          paddingHorizontal: 18,
-          fontFamily: fonts.text,
-          fontSize: 17,
-          lineHeight: 25,
+          height: 122,
+          fontFamily: titleFont(text),
+          fontSize: 23,
+          lineHeight: 28,
         }}
       />
       <Problem text={problem} />
       <View style={{ marginTop: 10 }}>
         <MainButton
-          icon={<Diamond size={20} color={disabled ? colors.onOff : colors.onWhite} />}
+          icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
           label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
           disabled={disabled}
           waiting={waiting && texts.loading.sending}

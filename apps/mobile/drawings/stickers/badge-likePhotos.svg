@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -8 132 132">
+<path d="M42 84 L34 118 L46 111 L54 120 L60 88 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 84 L86 118 L74 111 L66 120 L60 88 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106.0 50.0 Q115.6 62.7 101.4 70.0 Q105.7 86.5 88.7 86.0 Q83.9 99.6 70.2 94.8 Q60.0 108.2 49.8 94.8 Q35.1 101.8 31.3 86.0 Q16.8 84.4 18.6 70.0 Q2.6 63.1 14.0 50.0 Q5.2 37.5 18.6 30.0 Q16.1 15.0 31.3 14.0 Q34.4 -3.1 49.8 5.2 Q60.0 -5.3 70.2 5.2 Q84.9 -1.7 88.7 14.0 Q105.5 13.7 101.4 30.0 Q113.6 37.8 106.0 50.0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 84 L34 118 L46 111 L54 120 L60 88 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 84 L86 118 L74 111 L66 120 L60 88 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106.0 50.0 Q115.6 62.7 101.4 70.0 Q105.7 86.5 88.7 86.0 Q83.9 99.6 70.2 94.8 Q60.0 108.2 49.8 94.8 Q35.1 101.8 31.3 86.0 Q16.8 84.4 18.6 70.0 Q2.6 63.1 14.0 50.0 Q5.2 37.5 18.6 30.0 Q16.1 15.0 31.3 14.0 Q34.4 -3.1 49.8 5.2 Q60.0 -5.3 70.2 5.2 Q84.9 -1.7 88.7 14.0 Q105.5 13.7 101.4 30.0 Q113.6 37.8 106.0 50.0 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 24 H82 V76 H38 Z" fill="#FFFAEE" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M43 29 H77 V63 H43 Z" fill="#C3B4FF" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M47 63 Q49 55 60 55 Q71 55 73 63 Z" fill="#12131C"/>
+<path d="M51 45 a9 10 0 1 0 18 0 a9 10 0 1 0 -18 0 Z" fill="#EDBE99" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 71 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z" fill="#9FE3C0" stroke="#12131C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M76 71 L81 76 L88 66" fill="none" stroke="#12131C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -3,8 +3,11 @@ import { View } from "react-native"
 import { LightButton, useBrightScreen } from "../ui/light.tsx"
 import { Screen, ScreenCorner } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, litColors } from "../ui/theme.ts"
+import { litColors } from "../ui/theme.ts"
 import { FaceWindow } from "./FaceWindow.tsx"
+
+/** What is around the window has one color, so nothing may lie behind it. */
+export const PLAIN = <View />
 
 /** The window of the face check, with words above and buttons below. */
 export function ScanLayout({
@@ -27,17 +30,17 @@ export function ScanLayout({
 }) {
   useBrightScreen(light)
   const screen = (
-    <Screen lit={light} {...(onBack && { onBack })}>
+    <Screen behind={PLAIN} lit={light} {...(onBack && { onBack })}>
       <View accessibilityLiveRegion="polite" style={{ minHeight: 92, gap: 8 }}>
         <Text
           look="step"
           accessibilityRole="header"
-          color={light ? litColors.text : colors.text}
+          color={light ? litColors.text : "text"}
           style={{ textAlign: "center" }}
         >
           {title}
         </Text>
-        <Text color={light ? litColors.text : colors.quiet} style={{ textAlign: "center" }}>
+        <Text color={light ? litColors.text : "soft"} style={{ textAlign: "center" }}>
           {hint}
         </Text>
       </View>

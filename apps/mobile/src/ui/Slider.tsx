@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { PanResponder, View } from "react-native"
-import { colors } from "./theme.ts"
+import { useSurface } from "./surface.tsx"
 
 export const SLIDER_THUMB = 28
 const THUMB = SLIDER_THUMB
@@ -23,6 +23,7 @@ export function Slider({
   words: string
   onChange: (value: number) => void
 }) {
+  const { text, main, line } = useSurface()
   const [width, setWidth] = useState(0)
   const shown = value ?? Math.round((min + max) / 2)
   const way = Math.max(1, width - THUMB)
@@ -67,7 +68,7 @@ export function Slider({
     >
       {/* Nothing in here may catch the finger, or its place would be measured from there. */}
       <View style={{ height: 44, justifyContent: "center", pointerEvents: "none" }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.off }} />
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: line }} />
         {value !== null && (
           <View
             style={{
@@ -75,7 +76,7 @@ export function Slider({
               width: left + THUMB / 2,
               height: 4,
               borderRadius: 2,
-              backgroundColor: colors.slider,
+              backgroundColor: main,
             }}
           />
         )}
@@ -86,7 +87,7 @@ export function Slider({
             width: THUMB,
             height: THUMB,
             borderRadius: THUMB / 2,
-            backgroundColor: value === null ? colors.faint : colors.white,
+            backgroundColor: value === null ? text : main,
           }}
         />
       </View>

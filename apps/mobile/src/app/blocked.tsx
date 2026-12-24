@@ -11,12 +11,11 @@ import Animated, {
 import { useAhead } from "../ahead.ts"
 import { BLOCKED_KEY, blockedAhead, blockedAtom, FEED_KEY, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { SecondButton } from "../ui/Button.tsx"
-import { Breathing, TextBar } from "../ui/Loading.tsx"
-import { Portrait } from "../ui/Portrait.tsx"
+import { SmallButton } from "../ui/Button.tsx"
+import { TextBar } from "../ui/Loading.tsx"
+import { PersonPhoto } from "../ui/Person.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useLoaded } from "../useLoaded.ts"
 
@@ -35,11 +34,11 @@ export default function BlockedPeople() {
     <SettingsScreen title={texts.blocked.title}>
       {people !== undefined ? (
         <>
-          {people.map((person) => (
-            <Person key={person.id} person={person} onUnblock={() => free(person)} />
+          {people.map((person, at) => (
+            <Person key={person.id} at={at} person={person} onUnblock={() => free(person)} />
           ))}
           <Animated.View layout={MOVE_UP}>
-            <Text color={colors.quiet} style={{ fontSize: 15, marginTop: 18 }}>
+            <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
               {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
             </Text>
           </Animated.View>
@@ -48,7 +47,7 @@ export default function BlockedPeople() {
         <WhileLoading loaded={blocked}>
           {[0, 1, 2].map((at) => (
             <View key={at} style={row}>
-              <Breathing after={at * 150} style={PLACE} />
+              <PersonPhoto width={86} height={102} loading at={at} />
               <TextBar width={120} after={at * 150} />
             </View>
           ))}
@@ -66,15 +65,18 @@ const row = {
   flexDirection: "row",
   alignItems: "center",
   gap: 14,
-  minHeight: 84,
-  borderBottomWidth: 1,
-  borderColor: colors.hairline,
+  marginTop: 18,
 } as const
 
-/** Where a photo will be. */
-const PLACE = { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.deepBurgundy }
-
-function Person({ person, onUnblock }: { person: BlockedPerson; onUnblock: () => void }) {
+function Person({
+  person,
+  at,
+  onUnblock,
+}: {
+  person: BlockedPerson
+  at: number
+  onUnblock: () => void
+}) {
   const texts = useTexts()
   // There is no name to show for someone from the feed.
   const who = person.name ?? String(person.age)
@@ -84,11 +86,11 @@ function Person({ person, onUnblock }: { person: BlockedPerson; onUnblock: () =>
   }))
   return (
     <Animated.View style={[row, fade]} layout={MOVE_UP}>
-      <Portrait size={54} photo={person.photo} />
-      <Text look="label" style={{ flex: 1, fontSize: 17 }}>
+      <PersonPhoto width={86} height={102} at={at} photo={person.photo} />
+      <Text look="heading" style={{ flex: 1 }}>
         {who}
       </Text>
-      <SecondButton
+      <SmallButton
         label={texts.blocked.unblock}
         accessibilityLabel={texts.blocked.unblockWho(who)}
         disabled={going}
@@ -96,7 +98,7 @@ function Person({ person, onUnblock }: { person: BlockedPerson; onUnblock: () =>
           setGoing(true)
           setTimeout(onUnblock, FADES)
         }}
-        style={{ minHeight: 44, paddingHorizontal: 16 }}
+        main={false}
       />
     </Animated.View>
   )

@@ -2,11 +2,13 @@ import { useAtomValue } from "@effect/atom-react"
 import { hasWithdrawn } from "@tact/api"
 import { Tabs } from "expo-router/js-tabs"
 import { Easing } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Hidden } from "../../account/Hidden.tsx"
 import { useInbox } from "../../inbox/atoms.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { TabIcon } from "../../ui/icons.tsx"
+import { EDGE, TornEdge } from "../../ui/Paper.tsx"
 import { colors } from "../../ui/theme.ts"
 import { useReducedMotion } from "../../ui/useReducedMotion.ts"
 
@@ -15,6 +17,9 @@ const SWITCH = {
   animation: "timing",
   config: { duration: 240, easing: Easing.out(Easing.cubic) },
 } as const
+
+/** Without what the phone itself needs below it. */
+const BAR = 62
 
 export default function TabsLayout() {
   const session = useAtomValue(sessionAtom)
@@ -28,6 +33,7 @@ const BarWithInbox = () => <Bar hasNews={useInbox()} />
 function Bar({ hasNews }: { hasNews: boolean }) {
   const texts = useTexts()
   const fades = useReducedMotion()
+  const insets = useSafeAreaInsets()
   return (
     <Tabs
       screenOptions={{
@@ -36,9 +42,20 @@ function Bar({ hasNews }: { hasNews: boolean }) {
         // screen that goes deeper slides in as a whole.
         animation: fades ? "fade" : "shift",
         transitionSpec: SWITCH,
-        sceneStyle: { backgroundColor: colors.ground },
+        sceneStyle: { backgroundColor: colors.pine },
         tabBarShowLabel: false,
-        tabBarStyle: { backgroundColor: colors.ground, borderTopWidth: 0, elevation: 0 },
+        tabBarStyle: {
+          height: BAR + insets.bottom,
+          paddingTop: 8,
+          backgroundColor: colors.paper,
+          borderTopWidth: 0,
+          elevation: 0,
+          boxShadow: "0 -4px 10px rgba(10,30,27,0.2)",
+        },
+        // Its points stand out over the screen, which goes on behind them.
+        tabBarBackground: () => (
+          <TornEdge color={colors.paper} fiber={false} style={{ top: 1 - EDGE }} />
+        ),
       }}
     >
       <Tabs.Screen

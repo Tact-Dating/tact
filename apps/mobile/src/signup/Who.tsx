@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { Choice, MainButton } from "../ui/Button.tsx"
 import { Tick } from "../ui/icons.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -30,6 +31,9 @@ export function Who({
         <Text look="title" accessibilityRole="header">
           {texts.who.title}
         </Text>
+        <Text look="lead" color="soft" style={{ marginTop: -14 }}>
+          {texts.who.text}
+        </Text>
         <Choices
           title={texts.who.me}
           options={texts.who.meOptions}
@@ -49,33 +53,35 @@ export function Who({
         />
       </View>
       <View style={{ gap: 14 }}>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: agreed }}
-          aria-checked={agreed}
-          onPress={() => setAgreed((before) => !before)}
-          style={{ flexDirection: "row", gap: 14 }}
-        >
-          <View
-            style={{
-              width: 26,
-              height: 26,
-              borderWidth: 1,
-              borderColor: agreed ? colors.burgundyLine : colors.fieldLine,
-              borderRadius: 8,
-              backgroundColor: agreed ? colors.burgundy : colors.field,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+        <Paper surface="paper" seed={4} style={{ padding: 18 }}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: agreed }}
+            aria-checked={agreed}
+            onPress={() => setAgreed((before) => !before)}
+            style={{ flexDirection: "row", gap: 14 }}
           >
-            {agreed && <Tick />}
-          </View>
-          {/* The words are the ones in the privacy policy. */}
-          <Text look="small" color={colors.soft} style={{ flex: 1 }}>
-            {MATCHING_CONSENT.text[language]}
-          </Text>
-        </Pressable>
-        <Text look="small" color={colors.quiet} style={{ marginLeft: 40, marginBottom: 6 }}>
+            <View
+              style={{
+                width: 26,
+                height: 26,
+                borderWidth: 1.5,
+                borderColor: colors.pine,
+                borderRadius: 4,
+                backgroundColor: agreed ? colors.pine : colors.white,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {agreed && <Tick color={colors.white} />}
+            </View>
+            {/* The words are the ones in the privacy policy. */}
+            <Text look="small" style={{ flex: 1 }}>
+              {MATCHING_CONSENT.text[language]}
+            </Text>
+          </Pressable>
+        </Paper>
+        <Text look="small" color="soft" style={{ marginBottom: 2 }}>
           {texts.who.shown}
         </Text>
         <Problem text={problem} />
@@ -115,7 +121,7 @@ export function Choices({
 }) {
   return (
     <View style={{ gap: 12 }} accessibilityRole={one ? "radiogroup" : undefined}>
-      <Text look="label">{title}</Text>
+      <Text look="heading">{title}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {Sex.literals.map((value) => (
           <Choice

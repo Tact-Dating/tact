@@ -16,10 +16,10 @@ import { colors } from "../ui/theme.ts"
 /** In milliseconds. The feed waits this long, so that people see their heart before it moves on. */
 export const LIKE_TAKES = 700
 
-const SIZE = 58
+const SIZE = 62
 
 /**
- * The heart. Once it is tapped, it beats and the button turns burgundy. A second one
+ * The heart. Once it is tapped, it beats and the button turns dark. A second one
  * flies up, because the finger still covers the button. With less motion turned on in
  * the phone's settings, only the color changes.
  */
@@ -61,7 +61,7 @@ export function LikeButton({ liked, onPress }: { liked: boolean; onPress: () => 
   }))
 
   return (
-    <View style={{ width: SIZE, height: SIZE }}>
+    <View style={styles.place}>
       <Animated.View style={[styles.over, styles.ring, ring]} />
       <Pressable
         accessibilityRole="button"
@@ -73,20 +73,26 @@ export function LikeButton({ liked, onPress }: { liked: boolean; onPress: () => 
       >
         <Animated.View style={[styles.button, beating]}>
           <Animated.View style={[styles.over, styles.fill, spreading]} />
-          <Heart color={colors.burgundy} />
+          <Heart color={colors.ink} />
           <Animated.View style={[styles.over, lighter]}>
-            <Heart color={colors.text} />
+            <Heart color={colors.butter} />
           </Animated.View>
         </Animated.View>
       </Pressable>
       <Animated.View style={[styles.over, flying]}>
-        <Heart color={colors.text} />
+        <Heart color={colors.butter} />
       </Animated.View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  place: {
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
+    boxShadow: "0 4px 10px rgba(10,30,27,0.35)",
+  },
   over: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -99,9 +105,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.white,
+    backgroundColor: colors.butter,
   },
-  // A little larger, or a white line would stay at the edge.
-  fill: { inset: -1, borderRadius: SIZE / 2, backgroundColor: colors.burgundy },
-  ring: { borderRadius: SIZE / 2, borderWidth: 2, borderColor: colors.text },
+  // A little larger, or a yellow line would stay at the edge.
+  fill: { inset: -1, borderRadius: SIZE / 2, backgroundColor: colors.ink },
+  ring: { borderRadius: SIZE / 2, borderWidth: 2, borderColor: colors.butter },
 })

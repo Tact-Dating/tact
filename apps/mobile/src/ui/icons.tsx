@@ -1,6 +1,7 @@
 import type { LoginKind } from "@tact/api"
 import { Pressable, View } from "react-native"
 import Svg, { Path } from "react-native-svg"
+import { useSurface } from "./surface.tsx"
 import { colors } from "./theme.ts"
 
 const GOOGLE = [
@@ -28,7 +29,8 @@ const APPLE =
 const PHONE =
   "M7.500 2.500h9a1.500 1.500 0 0 1 1.500 1.500v16a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 6 20V4a1.500 1.500 0 0 1 1.500-1.500z M10.500 18.500h3"
 
-export function LoginIcon({ kind, color = colors.text }: { kind: LoginKind; color?: string }) {
+export function LoginIcon({ kind, color }: { kind: LoginKind; color?: string }) {
+  const { text } = useSurface()
   if (kind === "google") {
     return (
       <Svg width={22} height={22} viewBox="0 0 48 48">
@@ -41,9 +43,15 @@ export function LoginIcon({ kind, color = colors.text }: { kind: LoginKind; colo
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {kind === "apple" ? (
-        <Path d={APPLE} fill={color} />
+        <Path d={APPLE} fill={color ?? text} />
       ) : (
-        <Path d={PHONE} fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+        <Path
+          d={PHONE}
+          fill="none"
+          stroke={color ?? text}
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
       )}
     </Svg>
   )
@@ -54,7 +62,7 @@ const COG =
 
 const Line = ({
   d,
-  color = colors.text,
+  color,
   size = 24,
   width = 1.8,
 }: {
@@ -62,18 +70,21 @@ const Line = ({
   color?: string
   size?: number
   width?: number
-}) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
-    <Path
-      d={d}
-      fill="none"
-      stroke={color}
-      strokeWidth={width}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-)
+}) => {
+  const { text } = useSurface()
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+      <Path
+        d={d}
+        fill="none"
+        stroke={color ?? text}
+        strokeWidth={width}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  )
+}
 
 interface IconButtonProps {
   readonly label: string
@@ -107,39 +118,53 @@ function IconButton({
 }
 
 export const BackButton = (props: IconButtonProps) => (
-  <IconButton {...props} path="M15 5l-7 7 7 7" />
-)
-export const CogButton = (props: IconButtonProps) => <IconButton {...props} path={COG} />
-
-export const FilterButton = (props: IconButtonProps) => (
-  <IconButton {...props} path="M4 8 H20 M4 16 H20 M9 5.5 V10.5 M15 13.5 V18.5" />
+  <IconButton {...props} path={ON_PICTURE.back} />
 )
 
 interface OnPictureProps extends IconButtonProps {
   readonly icon: keyof typeof ON_PICTURE
 }
 const ON_PICTURE = {
+  back: "M15 5l-7 7 7 7",
   close: "M6 6L18 18M18 6L6 18",
   turn: "M4 11A8 8 0 0 1 18.500 7.500M19 3.500V8H14.500M20 13A8 8 0 0 1 5.500 16.500M5 20.500V16H9.500",
+  cog: COG,
+  filter: "M4 8 H20 M4 16 H20 M9 5.5 V10.5 M15 13.5 V18.5",
+  soundOff: "M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5",
+  soundOn:
+    "M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 C18 10.5 18 13.5 16.5 15 M19 6.5 C22 9.5 22 14.5 19 17.5",
 } as const
 
-/** Round and dark, so that it can be seen on any picture. */
-export const PictureButton = ({ icon, label, onPress }: OnPictureProps) => (
+/**
+ * Round, so that it can be seen on any picture. `light` is for what people need there,
+ * and the others stay in the background.
+ */
+export const PictureButton = ({
+  icon,
+  label,
+  light = false,
+  onPress,
+}: OnPictureProps & { light?: boolean }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
     onPress={onPress}
     style={({ pressed }) => ({
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: light ? 48 : 44,
+      height: light ? 48 : 44,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.label,
+      backgroundColor: light ? colors.paper : colors.label,
       opacity: pressed ? 0.6 : 1,
     })}
   >
-    <Line d={ON_PICTURE[icon]} width={1.7} />
+    <Line
+      d={ON_PICTURE[icon]}
+      color={light ? colors.ink : colors.white}
+      size={icon === "cog" ? 22 : 24}
+      width={1.8}
+    />
   </Pressable>
 )
 
@@ -153,36 +178,48 @@ export const Heart = ({ color }: { color: string }) => (
 )
 const DIAMOND = "M7 4 H17 L21 9 L12 20 L3 9 Z M3 9 H21 M9 9 L12 20 L15 9"
 
-export const Diamond = ({ color = colors.gold, size = 27 }: { color?: string; size?: number }) => (
-  <Line d={DIAMOND} color={color} size={size} width={1.7} />
+export const Diamond = ({ color, size = 27 }: { color?: string; size?: number }) => (
+  <Line d={DIAMOND} {...(color && { color })} size={size} width={1.7} />
 )
 
-/** Diamonds that lie over each other, so each one hides a part of the one before. */
-export const DiamondPile = ({ count }: { count: number }) => (
-  <View style={{ flexDirection: "row", width: 92 }}>
+/** A diamond on a round piece of blue paper. */
+export const BlueDiamond = ({ size }: { size: number }) => (
+  <View
+    style={{
+      width: size,
+      height: size,
+      borderRadius: size / 2,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.sky,
+    }}
+  >
+    <Diamond color={colors.ink} size={size * 0.56} />
+  </View>
+)
+
+export const DiamondRow = ({ count }: { count: number }) => (
+  <View style={{ flexDirection: "row", gap: 3, width: 92 }}>
     {Array.from({ length: count }, (_, at) => (
-      <Svg
-        // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
-        key={at}
-        width={36}
-        height={36}
-        viewBox="0 0 24 24"
-        style={{ marginLeft: at === 0 ? 0 : -13 }}
-      >
-        <Path
-          d={DIAMOND}
-          fill={colors.bubble}
-          stroke={colors.gold}
-          strokeWidth={1.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
+      <BlueDiamond key={at} size={28} />
     ))}
   </View>
 )
-export const Camera = () => (
-  <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" color={colors.gold} width={1.6} />
+export const Camera = () => <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" size={28} />
+export const PhotoCameraIcon = () => (
+  <Line
+    d="M3 7.5 H7.5 L9 5 H15 L16.500 7.500 H21 V19 H3 Z M12 9.500 a3.500 3.500 0 1 0 0.010 0 Z"
+    size={52}
+    width={1.5}
+  />
+)
+export const Pencil = () => (
+  <Line
+    d="M4 20 L5 15.5 L15.5 5 L19 8.500 L8.500 19 Z M13 7.500 L16.500 11"
+    size={28}
+    width={1.7}
+  />
 )
 export const SoundOff = ({ size = 24 }: { size?: number }) => (
   <Line
@@ -198,7 +235,7 @@ export const SoundOn = ({ size = 24 }: { size?: number }) => (
     width={1.6}
   />
 )
-export const Bulb = ({ color = colors.text }: { color?: string }) => (
+export const Bulb = ({ color = colors.white }: { color?: string }) => (
   <Line
     d="M9 17.5 C9 15 6 13.5 6 9.5 a6 6 0 0 1 12 0 C18 13.5 15 15 15 17.5 Z M10 21 H14"
     color={color}
@@ -206,18 +243,17 @@ export const Bulb = ({ color = colors.text }: { color?: string }) => (
     width={1.6}
   />
 )
-export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.onWhite} width={2.6} />
+export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.ink} width={2.6} />
 export const Play = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24">
-    <Path d="M8 5 L19 12 L8 19 Z" fill={colors.onWhite} />
+    <Path d="M8 5 L19 12 L8 19 Z" fill={colors.ink} />
   </Svg>
 )
 export const Pin = () => (
   <Line
     d="M12 21 C7 15 5.5 12.5 5.5 9.5 a6.5 6.5 0 0 1 13 0 C18.5 12.5 17 15 12 21 Z M12 7 a2.5 2.5 0 1 0 0.01 0 Z"
-    color={colors.gold}
-    size={34}
-    width={1.3}
+    size={30}
+    width={1.6}
   />
 )
 export const Eye = () => (
@@ -244,7 +280,12 @@ export const TabIcon = ({
   hasNews?: boolean
 }) => (
   <View>
-    <Line d={TABS[tab]} color={focused ? colors.text : colors.faint} size={26} width={1.6} />
+    <Line
+      d={TABS[tab]}
+      color={focused ? colors.ink : "#71827F"}
+      size={26}
+      width={focused ? 2.2 : 1.7}
+    />
     {hasNews && (
       <View
         style={{
@@ -255,23 +296,30 @@ export const TabIcon = ({
           height: 12,
           borderRadius: 6,
           borderWidth: 2,
-          borderColor: colors.ground,
-          backgroundColor: colors.rose,
+          borderColor: colors.paper,
+          backgroundColor: colors.news,
         }}
       />
     )}
   </View>
 )
 
-export const Plus = ({ color = colors.quiet }: { color?: string }) => (
-  <Line d="M12 5V19M5 12H19" color={color} width={1.6} />
-)
+export const Plus = () => <Line d="M12 5V19M5 12H19" />
 
 /** Leads to another screen. */
-export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
+export const Forward = () => {
+  const { soft } = useSurface()
+  return <Line d="M9 5l7 7-7 7" color={soft} size={20} width={1.7} />
+}
 const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 
-export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
+export const Shield = ({ color, size = 24 }: { color?: string; size?: number }) => (
+  <Line d={SHIELD} {...(color && { color })} size={size} />
+)
+export const ShieldDone = () => <Line d={`${SHIELD} M8.500 12L11 14.500L15.500 9.500`} size={28} />
+export const PhoneIcon = ({ color }: { color?: string }) => (
+  <Line d={PHONE} {...(color && { color })} />
+)
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
 export const DotsButton = (props: IconButtonProps) => (
   <IconButton {...props} path="M5 12h0.010M12 12h0.010M19 12h0.010" width={3} />
@@ -302,15 +350,6 @@ export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )
 
-export const Tick = ({ size = 18 }: { size?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24">
-    <Path
-      d="M5 12.5l4.5 4.5L19 7.5"
-      fill="none"
-      stroke={colors.text}
-      strokeWidth={2.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
+export const Tick = ({ size = 18, color }: { size?: number; color?: string }) => (
+  <Line d="M5 12.5l4.5 4.5L19 7.5" {...(color && { color })} size={size} width={2.4} />
 )

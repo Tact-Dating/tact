@@ -1,5 +1,5 @@
-/** Ascent and descent of Spectral, as parts of its size. */
-const NATURAL_LINE = 1.059 + 0.463
+/** Ascent and descent of the fonts of our titles, as parts of its size. */
+const NATURAL_LINE = 0.92 + 0.42
 
 /** Enough for a letter with an accent, like "Й" at the start of a title. */
 const ACCENT = 0.1

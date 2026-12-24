@@ -1,9 +1,8 @@
 import type { ChatSummary, Taste } from "@tact/api"
 import { ScrollView, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { OvalPhoto } from "../ui/OvalPhoto.tsx"
+import { PersonPhoto } from "../ui/Person.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 /** Before the first message: who it is, and something to begin with. */
 export function NewChat({
@@ -28,18 +27,20 @@ export function NewChat({
         paddingVertical: 20,
       }}
     >
-      <OvalPhoto photo={photo} hidden={photo?.state === "blurred"} label={peer.name} />
+      <View accessible accessibilityRole="image" accessibilityLabel={peer.name}>
+        <PersonPhoto width={196} height={246} photo={photo} />
+      </View>
       {shared !== undefined && (
-        <Text look="label" color={colors.gold} style={{ textAlign: "center" }}>
+        <Text color="soft" style={{ textAlign: "center" }}>
           {texts.feed.both[shared]}
         </Text>
       )}
       {about !== null && about.line !== "" && (
         <View style={{ gap: 8 }}>
-          <Text look="step" style={{ fontSize: 28, lineHeight: 34, textAlign: "center" }}>
+          <Text look="step" style={{ fontSize: 28, lineHeight: 32, textAlign: "center" }}>
             {about.line}
           </Text>
-          <Text look="small" color={colors.quiet} style={{ textAlign: "center" }}>
+          <Text look="small" color="soft" style={{ textAlign: "center" }}>
             {texts.loading.profileOf(peer.name)}
           </Text>
         </View>

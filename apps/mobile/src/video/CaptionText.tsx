@@ -15,12 +15,12 @@ export function CaptionText({ text }: { text: string | null }) {
         marginBottom: 12,
         paddingVertical: 6,
         paddingHorizontal: 14,
-        borderRadius: 14,
-        backgroundColor: colors.label,
+        borderRadius: 4,
+        backgroundColor: colors.paper,
         pointerEvents: "none",
       }}
     >
-      <Text look="lead" style={{ textAlign: "center" }}>
+      <Text look="lead" color={colors.ink} style={{ textAlign: "center" }}>
         {text}
       </Text>
     </View>

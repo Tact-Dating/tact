@@ -1,15 +1,17 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Me, MyProfile } from "@tact/api"
 import { useRouter } from "expo-router"
+import { View } from "react-native"
 import { profileAtom } from "../../api.ts"
-import { partDrawings } from "../../profile/drawings.ts"
 import { spokenLanguageNames } from "../../profile/spokenLanguages.ts"
 import { sessionAtom } from "../../session.ts"
 import type { Texts } from "../../texts/languages.ts"
 import { useTexts } from "../../texts/useTexts.ts"
-import { Drawing } from "../../ui/Drawing.tsx"
+import { Paper } from "../../ui/Paper.tsx"
+import { PersonPhoto } from "../../ui/Person.tsx"
 import { Row } from "../../ui/Row.tsx"
 import { SettingsScreen } from "../../ui/SettingsScreen.tsx"
+import { Sticker, type StickerName } from "../../ui/Sticker.tsx"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
 import { useLoaded } from "../../useLoaded.ts"
 
@@ -30,7 +32,7 @@ export default function EditProfile() {
         PARTS.filter((part) => part !== "badges" || loaded.value?.badges.length).map((part) => (
           <Row
             key={part}
-            drawing={<Drawing lines={partDrawings[part]} size={36} />}
+            drawing={<PartPicture part={part} profile={loaded.value} />}
             title={titleOf(part, texts)}
             loading={values === undefined}
             value={values?.[part] || texts.edit.nothing}
@@ -39,6 +41,38 @@ export default function EditProfile() {
         ))}
     </SettingsScreen>
   )
+}
+
+/** What the row is about, in a picture. The words are next to it. */
+function PartPicture({ part, profile }: { part: Part; profile: MyProfile | undefined }) {
+  if (part === "photos") {
+    return (
+      <PersonPhoto
+        width={60}
+        height={60}
+        border={5}
+        photo={profile?.photos[0]}
+        loading={profile === undefined}
+      />
+    )
+  }
+  return (
+    <View style={{ width: 60, alignItems: "center" }}>
+      {part === "line" ? (
+        <Paper surface="butter" seed={8} style={{ width: 44, height: 36 }} />
+      ) : (
+        <Sticker name={STICKERS[part]} height={48} />
+      )}
+    </View>
+  )
+}
+
+const STICKERS: Record<Exclude<Part, "photos" | "line">, StickerName> = {
+  attracts: "humor",
+  badges: "badge-kind",
+  hereFor: "toothbrushes",
+  basics: "height",
+  who: "curiosity",
 }
 
 const titleOf = (part: Part, texts: Texts) => {

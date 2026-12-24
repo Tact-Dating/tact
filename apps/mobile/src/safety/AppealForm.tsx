@@ -36,7 +36,7 @@ export function AppealForm({
       return problemOf(exit, texts)
     })
   return (
-    <Screen onBack={onClose}>
+    <Screen surface="night" onBack={onClose}>
       <View>
         <Text look="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
           {texts.appeal.title}
@@ -46,6 +46,7 @@ export function AppealForm({
             <Choice
               key={each}
               one
+              wide
               label={texts.appeal.reasons[each]}
               picked={reason === each}
               onPress={() => setReason(each)}

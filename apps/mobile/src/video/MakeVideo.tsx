@@ -11,6 +11,8 @@ import { profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { useBrightScreen } from "../ui/light.tsx"
+import { Hills } from "../ui/Paper.tsx"
+import { On } from "../ui/surface.tsx"
 import { colors, litColors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { CaptionScreen } from "./CaptionScreen.tsx"
@@ -144,21 +146,24 @@ function Room({ lit, children }: { lit: boolean; children: React.ReactNode }) {
   const insets = useSafeAreaInsets()
   useBrightScreen(lit)
   return (
-    <View style={{ flex: 1, backgroundColor: lit ? litColors.ground : colors.ground }}>
-      <StatusBar style={lit ? "dark" : "light"} />
-      <View
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 480,
-          alignSelf: "center",
-          paddingTop: insets.top + 24,
-          paddingBottom: Math.max(insets.bottom, 12),
-          paddingHorizontal: 24,
-        }}
-      >
-        {children}
+    <On surface={lit ? "white" : "pine"}>
+      <View style={{ flex: 1, backgroundColor: lit ? litColors.ground : colors.pine }}>
+        <Hills />
+        <StatusBar style={lit ? "dark" : "light"} />
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: 480,
+            alignSelf: "center",
+            paddingTop: insets.top + 24,
+            paddingBottom: Math.max(insets.bottom, 12),
+            paddingHorizontal: 24,
+          }}
+        >
+          {children}
+        </View>
       </View>
-    </View>
+    </On>
   )
 }

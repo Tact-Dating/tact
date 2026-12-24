@@ -8,22 +8,21 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
-import { tasteDrawings } from "../profile/drawings.ts"
+import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { Drawing } from "../ui/Drawing.tsx"
-import { BackButton, Diamond, DotsButton, Eye, FilterButton } from "../ui/icons.tsx"
+import { Diamond, DotsButton, PictureButton } from "../ui/icons.tsx"
+import { Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
-import { PortraitLines } from "../ui/Portrait.tsx"
-import { Shade } from "../ui/Shade.tsx"
+import { Scene } from "../ui/Scene.tsx"
+import { Sticker } from "../ui/Sticker.tsx"
+import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, lookColors } from "../ui/theme.ts"
+import { colors, lookSurfaces, surfaces } from "../ui/theme.ts"
 import { Details } from "./Details.tsx"
+import { FirstPage, PICTURE, WordsPaper } from "./FirstPage.tsx"
 import { LikeButton } from "./LikeButton.tsx"
 import { PersonVideo } from "./PersonVideo.tsx"
 import { type Sideways, type Swipes, useSideways, useSwipes } from "./swiping.ts"
-
-/** What stays free on the right, for the diamond and the heart. */
-const BUTTONS_ROOM = 58 + 10 + 58 + 14
 
 interface PersonPagesProps {
   readonly person: FeedPerson
@@ -107,67 +106,45 @@ export const PersonPages = memo(function PersonPages({
   useSideways(sideways, slot, pages)
   const next = () => scheduleOnUI(pages.step, 1)
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.value }] }))
-  // While the words leave, the photo stays where it is and grows a little.
+  // The photo is as large as it is alone, and drawn smaller while the words are under it.
+  // When they leave, it stays where it is and grows into the room.
+  const wide = Math.round(width / PICTURE)
   const still = useAnimatedStyle(() => {
     const gone = interpolate(offset.value, [width, width * 2], [0, 1], Extrapolation.CLAMP)
-    return { transform: [{ translateX: gone * width }, { scale: 1 + gone * 0.08 }] }
+    return { transform: [{ translateX: gone * width }, { scale: PICTURE + gone * (1 - PICTURE) }] }
   })
 
   const top = inset + 8
+  const surface = lookSurfaces[details.look]
+  const { ground } = surfaces[surface]
   const about = [
     ...(name === undefined ? [] : [name]),
     String(age),
     ...(person.distance === null ? [] : [texts.feed.away(person.distance)]),
     ...(online ? [texts.feed.online] : []),
   ].join(", ")
-  const shared = details.tastes.find((taste) => ownTastes.includes(taste))
   const isHidden = (photo: Pick<Photo, "id" | "state">) =>
     photo.state === "blurred" && !seen.includes(photo.id)
   const press = (photo: Pick<Photo, "id" | "state"> | undefined) =>
     photo && isHidden(photo) ? setSeen([...seen, photo.id]) : next()
 
-  const paddingRight = onLike ? BUTTONS_ROOM : 0
-
+  const hasButtons = onLike !== undefined
+  const { hereFor } = details
   const words = (
     <>
-      {photos.length === 0
-        ? person.hidesPhotos && (
-            <Text look="label" color={colors.gold} style={{ fontSize: 15, marginBottom: 10 }}>
-              {texts.feed.photosLater}
-            </Text>
-          )
-        : shared && (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 10 }}>
-              <Drawing lines={tasteDrawings[shared]} size={26} />
-              <Text look="label" color={colors.gold} style={{ flexShrink: 1, fontSize: 15 }}>
-                {texts.feed.both[shared]}
-              </Text>
-            </View>
-          )}
       {details.line !== "" && (
-        <Text look="step" style={{ fontSize: 33, lineHeight: 38, marginBottom: 16 }}>
+        <Text look="step" style={{ fontSize: 32, lineHeight: 36 }}>
           {details.line}
         </Text>
       )}
-      <View style={{ minHeight: 58, justifyContent: "center", paddingRight }}>
-        <Text look="label" style={{ fontSize: 15 }}>
-          {about}
-        </Text>
-        {details.hereFor && (
-          <Text look="label" style={{ fontSize: 15 }}>
-            {texts.feed.hereFor[details.hereFor]}
-          </Text>
-        )}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 }}>
+        {hereFor && <Sticker name={hereForStickers[hereFor]} height={54} />}
+        <View style={{ flex: 1 }}>
+          {hereFor && <Text look="strong">{texts.feed.hereFor[hereFor]}</Text>}
+          <Text>{about}</Text>
+        </View>
       </View>
     </>
-  )
-
-  const inShort = (
-    <View style={{ minHeight: 58, justifyContent: "center", paddingRight }}>
-      <Text look="label" style={{ fontSize: 15 }}>
-        {about}
-      </Text>
-    </View>
   )
 
   /** `place` is where the page is in the row, which starts with a copy of the last one. */
@@ -178,31 +155,37 @@ export const PersonPages = memo(function PersonPages({
       <Page key={place} width={width} hidden={copy || page !== 0}>
         {main ? (
           <>
-            <Animated.View style={[StyleSheet.absoluteFill, !copy && still]}>
+            <Animated.View
+              style={[
+                {
+                  position: "absolute",
+                  top: 0,
+                  left: (width - wide) / 2,
+                  width: wide,
+                  height,
+                  overflow: "hidden",
+                  transformOrigin: "top",
+                },
+                copy ? { transform: [{ scale: PICTURE }] } : still,
+              ]}
+            >
               <PhotoView photo={main} hidden={isHidden(main)} priority={active ? "high" : "low"} />
             </Animated.View>
-            <Shade edge="bottom" height={430} />
+            <WordsPaper height={height} buttons={hasButtons}>
+              {words}
+            </WordsPaper>
           </>
         ) : (
-          <View
-            style={{
-              position: "absolute",
-              inset: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              paddingBottom: height * 0.18,
-              backgroundColor: lookColors[details.look],
-            }}
-          >
-            <PortraitLines width={Math.min(width * 0.8, height * 0.42)} />
-          </View>
+          <FirstPage height={height} buttons={hasButtons} picture={<NoPhotos person={person} />}>
+            {words}
+          </FirstPage>
         )}
         <PhotoButton
           label={main ? texts.photos.one(1) : texts.feed.more}
           hidden={main !== undefined && isHidden(main)}
+          upTo={PICTURE}
           onPress={() => press(main)}
         />
-        <Words>{words}</Words>
       </Page>
     )
   }
@@ -213,147 +196,151 @@ export const PersonPages = memo(function PersonPages({
   )
 
   return (
-    <View style={{ width, height, overflow: "hidden", backgroundColor: colors.ground }}>
-      <Animated.View
-        style={[{ flexDirection: "row", width: (count + 2) * width, height: "100%" }, row]}
-      >
-        {last(0)}
-        {first(1)}
-        {photos.map((photo, at) => (
-          <Page key={photo.id} width={width} hidden={page !== at + 1}>
-            {/* The photo of the first page still shows here. */}
-            {at > 0 && (
-              <PhotoView
-                photo={photo}
+    <On surface={surface}>
+      <View style={{ width, height, overflow: "hidden", backgroundColor: ground }}>
+        <Animated.View
+          style={[{ flexDirection: "row", width: (count + 2) * width, height: "100%" }, row]}
+        >
+          {last(0)}
+          {first(1)}
+          {photos.map((photo, at) => (
+            <Page key={photo.id} width={width} hidden={page !== at + 1}>
+              {/* The photo of the first page still shows here. */}
+              {at > 0 && (
+                <PhotoView
+                  photo={photo}
+                  hidden={isHidden(photo)}
+                  priority={active ? "normal" : "low"}
+                />
+              )}
+              <PhotoButton
+                label={texts.photos.one(at + 1)}
                 hidden={isHidden(photo)}
-                priority={active ? "normal" : "low"}
+                onPress={() => press(photo)}
               />
-            )}
-            <Shade edge="bottom" height={190} />
-            <PhotoButton
-              label={texts.photos.one(at + 1)}
-              hidden={isHidden(photo)}
-              onPress={() => press(photo)}
-            />
-            <Words>{inShort}</Words>
-          </Page>
-        ))}
-        {video && (
-          <Page key={video.id} width={width} hidden={page !== count - 2}>
-            {isHidden(video) ? (
-              <PhotoButton label={texts.feed.video} hidden onPress={() => press(video)} />
-            ) : (
-              // Phones can play only a few videos at once, so the others are not even loaded.
-              active &&
-              page === count - 2 && (
-                <PersonVideo video={video} onPress={() => press(video)}>
-                  <Shade edge="bottom" height={340} />
-                </PersonVideo>
-              )
-            )}
-            <Words>{inShort}</Words>
-          </Page>
-        )}
-        {last(count)}
-        {first(count + 1)}
-      </Animated.View>
+            </Page>
+          ))}
+          {video && (
+            <Page key={video.id} width={width} hidden={page !== count - 2}>
+              {isHidden(video) ? (
+                <PhotoButton label={texts.feed.video} hidden onPress={() => press(video)} />
+              ) : (
+                // Phones can play only a few videos at once, so the others are not even loaded.
+                active &&
+                page === count - 2 && (
+                  <PersonVideo video={video} buttons={hasButtons} onPress={() => press(video)} />
+                )
+              )}
+            </Page>
+          )}
+          {last(count)}
+          {first(count + 1)}
+        </Animated.View>
 
-      {page < count - 1 && photos.length > 0 && <Shade edge="top" height={top + 90} />}
-      <View
-        style={{
-          position: "absolute",
-          top,
-          left: 24,
-          right: 24,
-          height: 44,
-          flexDirection: "row",
-          justifyContent: "space-between",
-          pointerEvents: "box-none",
-        }}
-      >
         <View
-          accessible
-          accessibilityLabel={texts.feed.page(page + 1, count)}
-          // Screen readers take the swipes for themselves.
-          accessibilityActions={[
-            { name: "nextPage", label: texts.feed.nextPage },
-            ...(people
-              ? [
-                  { name: "nextPerson", label: texts.feed.nextPerson },
-                  { name: "personBefore", label: texts.feed.personBefore },
-                ]
-              : []),
-          ]}
-          onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-            if (actionName === "nextPage") next()
-            else if (people) scheduleOnUI(people.step, actionName === "nextPerson" ? 1 : -1)
-          }}
           style={{
             position: "absolute",
-            inset: 0,
+            top,
+            left: 16,
+            right: 16,
+            height: 44,
             flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 7,
-            pointerEvents: "none",
+            justifyContent: "space-between",
+            pointerEvents: "box-none",
           }}
         >
-          {Array.from({ length: count }, (_, at) => (
-            <View
-              // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
-              key={at}
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 4,
-                backgroundColor: colors.text,
-                opacity: at === page ? 1 : 0.45,
-              }}
-            />
-          ))}
-        </View>
-        {onFilters && <FilterButton label={texts.filters.open} onPress={onFilters} />}
-        {onBack && <BackButton label={texts.common.back} onPress={onBack} />}
-        {page === count - 1 && (
-          <View style={{ marginRight: -10 }}>
-            <DotsButton label={texts.safety.more} onPress={() => onSafety(person)} />
-          </View>
-        )}
-      </View>
-      {page === 0 && note}
-      <View
-        style={{
-          position: "absolute",
-          right: 22,
-          bottom: 14,
-          flexDirection: "row",
-          gap: 10,
-          pointerEvents: "box-none",
-        }}
-      >
-        {onDiamond && (
-          <RoundButton
-            label={texts.diamonds.open}
-            color={colors.label}
-            onPress={() => onDiamond(person)}
+          <View
+            accessible
+            accessibilityLabel={texts.feed.page(page + 1, count)}
+            // Screen readers take the swipes for themselves.
+            accessibilityActions={[
+              { name: "nextPage", label: texts.feed.nextPage },
+              ...(people
+                ? [
+                    { name: "nextPerson", label: texts.feed.nextPerson },
+                    { name: "personBefore", label: texts.feed.personBefore },
+                  ]
+                : []),
+            ]}
+            onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+              if (actionName === "nextPage") next()
+              else if (people) scheduleOnUI(people.step, actionName === "nextPerson" ? 1 : -1)
+            }}
+            style={{
+              position: "absolute",
+              inset: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              pointerEvents: "none",
+            }}
           >
-            <Diamond />
-          </RoundButton>
-        )}
-        {onLike && <LikeButton liked={liked} onPress={() => onLike(person)} />}
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                paddingVertical: 7,
+                paddingHorizontal: 10,
+                borderRadius: 12,
+                backgroundColor: colors.label,
+              }}
+            >
+              {Array.from({ length: count }, (_, at) => (
+                <View
+                  // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
+                  key={at}
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 4,
+                    backgroundColor: colors.paper,
+                    opacity: at === page ? 1 : 0.45,
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+          {onFilters && (
+            <PictureButton icon="filter" label={texts.filters.open} onPress={onFilters} />
+          )}
+          {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
+          {page === count - 1 && (
+            <View style={{ marginLeft: "auto", marginRight: -6 }}>
+              <DotsButton label={texts.safety.more} onPress={() => onSafety(person)} />
+            </View>
+          )}
+        </View>
+        {page === 0 && note}
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 24,
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: 18,
+            pointerEvents: "box-none",
+          }}
+        >
+          {onDiamond && (
+            <RoundButton label={texts.diamonds.open} onPress={() => onDiamond(person)}>
+              <Diamond color={colors.ink} />
+            </RoundButton>
+          )}
+          {onLike && <LikeButton liked={liked} onPress={() => onLike(person)} />}
+        </View>
       </View>
-    </View>
+    </On>
   )
 })
 
 function RoundButton({
   label,
-  color,
   onPress,
   children,
 }: {
   label: string
-  color: string
   onPress: () => void
   children: ReactNode
 }) {
@@ -363,12 +350,13 @@ function RoundButton({
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 58,
-        height: 58,
-        borderRadius: 29,
+        width: 62,
+        height: 62,
+        borderRadius: 31,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: color,
+        backgroundColor: colors.paper,
+        boxShadow: "0 4px 10px rgba(10,30,27,0.35)",
         transform: [{ scale: pressed ? 0.92 : 1 }],
       })}
     >
@@ -399,14 +387,44 @@ function Page({
   )
 }
 
+/** The sea stands for someone who doesn't show their photos, or has none. */
+function NoPhotos({ person: { hidesPhotos } }: { person: FeedPerson }) {
+  const texts = useTexts()
+  return (
+    <>
+      <Scene name="shore" />
+      {hidesPhotos && (
+        <View
+          style={{
+            position: "absolute",
+            bottom: 62,
+            alignSelf: "center",
+            paddingVertical: 7,
+            paddingHorizontal: 14,
+            borderRadius: 14,
+            backgroundColor: colors.label,
+          }}
+        >
+          <Text look="label" color={colors.white} style={{ fontSize: 14, lineHeight: 19 }}>
+            {texts.feed.photosLater}
+          </Text>
+        </View>
+      )}
+    </>
+  )
+}
+
 /** All of a photo can be pressed: to see it, or to go on. */
 function PhotoButton({
   label,
   hidden,
+  upTo = 1,
   onPress,
 }: {
   label: string
   hidden: boolean
+  /** How much of the page shows the photo. The words on this button stand in its middle. */
+  upTo?: number
   onPress: () => void
 }) {
   const texts = useTexts()
@@ -415,32 +433,20 @@ function PhotoButton({
       accessibilityRole="button"
       accessibilityLabel={hidden ? `${label}, ${texts.feed.tapToSee}` : label}
       onPress={onPress}
-      style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
+      style={StyleSheet.absoluteFill}
     >
       {hidden && (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            paddingVertical: 14,
-            paddingHorizontal: 22,
-            marginBottom: 60,
-            borderRadius: 26,
-            backgroundColor: colors.label,
-          }}
-        >
-          <Eye />
-          <Text look="label">{texts.feed.tapToSee}</Text>
+        <View style={{ height: `${upTo * 88}%`, alignItems: "center", justifyContent: "center" }}>
+          <Paper
+            surface="paper"
+            seed={11}
+            tilt={-1}
+            style={{ paddingVertical: 14, paddingHorizontal: 24 }}
+          >
+            <Text look="label">{texts.feed.tapToSee}</Text>
+          </Paper>
         </View>
       )}
     </Pressable>
   )
 }
-
-/** Fingers go through the words to the photo behind them. */
-const Words = ({ children }: { children: ReactNode }) => (
-  <View style={{ position: "absolute", left: 22, right: 22, bottom: 14, pointerEvents: "none" }}>
-    {children}
-  </View>
-)

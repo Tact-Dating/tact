@@ -43,7 +43,7 @@ export function Film({
   const [trouble, setTrouble] = useState<FilmTrouble | null>(null)
   const [tooShort, setTooShort] = useState(false)
   const filming = startedAt !== null
-  const ink = light ? litColors.text : colors.text
+  const ink = light ? litColors.text : "text"
   const LargeButton = light ? SecondButton : MainButton
   const dark = light && { backgroundColor: litColors.text }
 
@@ -134,7 +134,7 @@ export function Film({
             backgroundColor: colors.label,
           }}
         >
-          <Text look="small" style={{ textAlign: "center" }}>
+          <Text look="small" color={colors.white} style={{ textAlign: "center" }}>
             {tip}
           </Text>
         </View>
@@ -156,7 +156,7 @@ export function Film({
                   width: 14,
                   height: 14,
                   borderRadius: 3,
-                  backgroundColor: light ? colors.rose : colors.burgundy,
+                  backgroundColor: light ? colors.peach : colors.brick,
                 }}
               />
             }

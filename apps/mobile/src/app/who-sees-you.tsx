@@ -5,9 +5,12 @@ import { Pressable, View } from "react-native"
 import { useAhead } from "../ahead.ts"
 import { profileAtom, SEEN_BY_KEY, seenByAhead, seenByAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { Frame } from "../ui/Paper.tsx"
+import { Nobody } from "../ui/Person.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
-import { PortraitLines } from "../ui/Portrait.tsx"
+import { Scene } from "../ui/Scene.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
+import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
@@ -22,15 +25,15 @@ export default function WhoSeesYou() {
   const main = profile?.photos[0]
 
   const pictures: Record<SeenBy, ReactNode> = {
-    everyone: main ? <PhotoView photo={main} /> : <PortraitLines width={62} />,
-    withoutPhotos: <PortraitLines width={62} />,
-    nobody: null,
+    everyone: main ? <PhotoView photo={main} /> : <Nobody color={colors.toCome} />,
+    withoutPhotos: <Scene name="shore" />,
+    nobody: <Scene name="night" />,
   }
   return (
     <SettingsScreen title={texts.seenBy.title}>
       {!seen.failed && (
         <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 10 }}>
-          {SeenBy.literals.map((seenBy) => {
+          {SeenBy.literals.map((seenBy, at) => {
             const picked = seen.value === seenBy
             const { title, text } = texts.seenBy.options[seenBy]
             return (
@@ -51,36 +54,25 @@ export default function WhoSeesYou() {
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 16,
-                  padding: 18,
-                  borderWidth: 1,
-                  borderRadius: 22,
-                  borderColor: picked ? colors.burgundyLine : colors.choiceLine,
-                  backgroundColor: picked ? colors.burgundy : colors.field,
+                  padding: 16,
+                  borderRadius: 18,
+                  backgroundColor: picked ? colors.pine : colors.mint,
                 }}
               >
-                <View
-                  style={{
-                    width: 72,
-                    height: 92,
-                    borderRadius: 14,
-                    overflow: "hidden",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    ...(pictures[seenBy] === null
-                      ? { borderWidth: 2, borderStyle: "dashed", borderColor: colors.faint }
-                      : { backgroundColor: colors.deepBurgundy }),
-                  }}
-                >
-                  {pictures[seenBy]}
-                </View>
-                <View style={{ flex: 1, gap: 5 }}>
-                  <Text look="step" style={{ fontSize: 24, lineHeight: 28 }}>
-                    {title}
-                  </Text>
-                  <Text look="small" color={colors.soft}>
-                    {text}
-                  </Text>
-                </View>
+                <On surface={picked ? "pine" : "mint"}>
+                  <Frame
+                    seed={at * 4 + 2}
+                    tilt={at % 2 === 0 ? -2 : 1.5}
+                    border={6}
+                    style={{ width: 84, height: 98 }}
+                  >
+                    {pictures[seenBy]}
+                  </Frame>
+                  <View style={{ flex: 1, gap: 5 }}>
+                    <Text look="heading">{title}</Text>
+                    <Text style={{ fontSize: 15, lineHeight: 21 }}>{text}</Text>
+                  </View>
+                </On>
               </Pressable>
             )
           })}

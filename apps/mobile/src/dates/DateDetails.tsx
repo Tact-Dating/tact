@@ -5,7 +5,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { surfaces } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { longWhen } from "./days.ts"
 
@@ -42,10 +42,10 @@ export function DateDetails({
   if (cancelling) {
     return (
       <BottomSheet close={texts.dates.keepIt} onClose={onClose}>
-        <Text look="title" accessibilityRole="header">
+        <Text look="step" accessibilityRole="header">
           {texts.dates.cancelTitle}
         </Text>
-        <Text color={colors.quiet} style={{ marginBottom: 14 }}>
+        <Text color="soft" style={{ marginBottom: 14 }}>
           {texts.dates.cancelText(name)}
         </Text>
         <MainButton
@@ -63,6 +63,7 @@ export function DateDetails({
     )
   }
 
+  const { line } = surfaces.paper
   const lines = [
     [texts.dates.when, longWhen(date.startsAt, now, texts)],
     ...(date.idea === null ? [] : [[texts.dates.idea, texts.dates.ideas[date.idea]]]),
@@ -71,7 +72,7 @@ export function DateDetails({
   ]
   return (
     <BottomSheet close={texts.dates.back} onClose={onClose}>
-      <Text look="title" accessibilityRole="header" style={{ marginBottom: 6 }}>
+      <Text look="step" accessibilityRole="header" style={{ marginBottom: 6 }}>
         {texts.dates.detailsTitle(name)}
       </Text>
       {lines.map(([label, value]) => (
@@ -84,19 +85,22 @@ export function DateDetails({
             gap: 20,
             paddingVertical: 12,
             borderBottomWidth: 1,
-            borderColor: colors.hairline,
+            borderColor: line,
           }}
         >
-          <Text color={colors.quiet}>{label}</Text>
-          <Text style={{ flexShrink: 1, textAlign: "right" }}>{value}</Text>
+          <Text color="soft">{label}</Text>
+          <Text look="label" style={{ flexShrink: 1, textAlign: "right" }}>
+            {value}
+          </Text>
         </View>
       ))}
-      <Text look="small" color={colors.quiet} style={{ marginTop: 6, marginBottom: 12 }}>
+      <Text look="small" color="soft" style={{ marginTop: 6, marginBottom: 12 }}>
         {texts.dates.safety}
       </Text>
       <MainButton label={texts.dates.back} onPress={onClose} />
       {isAhead(date, now) && (
         <LinkButton
+          danger
           label={texts.dates.cancel}
           onPress={() => setCancelling(true)}
           style={{ alignSelf: "center" }}

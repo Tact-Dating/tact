@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { hasWithdrawn, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
+import { StatusBar } from "expo-status-bar"
 import { useState } from "react"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -13,8 +14,8 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
+import { Screen } from "../../ui/Screen.tsx"
 import { Text } from "../../ui/Text.tsx"
-import { colors } from "../../ui/theme.ts"
 import { useLoaded } from "../../useLoaded.ts"
 
 const isUserId = Schema.is(UserId)
@@ -52,13 +53,17 @@ function Person({ id }: { id: UserId }) {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
   if (person === null) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
-        <Text look="title" accessibilityRole="header">
-          {texts.person.goneTitle}
-        </Text>
-        <Text color={colors.soft}>{texts.person.goneText}</Text>
-        <MainButton label={texts.common.back} onPress={goBack} style={{ marginTop: 10 }} />
-      </View>
+      <Screen surface="night" scene="night">
+        <View style={{ gap: 14 }}>
+          <Text look="title" accessibilityRole="header">
+            {texts.person.goneTitle}
+          </Text>
+          <Text look="lead" color="soft">
+            {texts.person.goneText}
+          </Text>
+        </View>
+        <MainButton label={texts.common.back} onPress={goBack} />
+      </Screen>
     )
   }
   const { width, height } = size
@@ -69,6 +74,7 @@ function Person({ id }: { id: UserId }) {
         setSize({ width: layout.width, height: Math.round(layout.height) })
       }
     >
+      <StatusBar style="light" />
       {height > 0 &&
         (person === undefined ? (
           <LoadingFeed

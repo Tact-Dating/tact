@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -8 132 132">
+<path d="M42 84 L34 118 L46 111 L54 120 L60 88 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 84 L86 118 L74 111 L66 120 L60 88 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106.0 50.0 Q115.6 62.7 101.4 70.0 Q105.7 86.5 88.7 86.0 Q83.9 99.6 70.2 94.8 Q60.0 108.2 49.8 94.8 Q35.1 101.8 31.3 86.0 Q16.8 84.4 18.6 70.0 Q2.6 63.1 14.0 50.0 Q5.2 37.5 18.6 30.0 Q16.1 15.0 31.3 14.0 Q34.4 -3.1 49.8 5.2 Q60.0 -5.3 70.2 5.2 Q84.9 -1.7 88.7 14.0 Q105.5 13.7 101.4 30.0 Q113.6 37.8 106.0 50.0 Z" fill="#FFFAEE" stroke="#FFFAEE" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 84 L34 118 L46 111 L54 120 L60 88 Z" fill="#12131C" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 84 L86 118 L74 111 L66 120 L60 88 Z" fill="#12131C" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106.0 50.0 Q115.6 62.7 101.4 70.0 Q105.7 86.5 88.7 86.0 Q83.9 99.6 70.2 94.8 Q60.0 108.2 49.8 94.8 Q35.1 101.8 31.3 86.0 Q16.8 84.4 18.6 70.0 Q2.6 63.1 14.0 50.0 Q5.2 37.5 18.6 30.0 Q16.1 15.0 31.3 14.0 Q34.4 -3.1 49.8 5.2 Q60.0 -5.3 70.2 5.2 Q84.9 -1.7 88.7 14.0 Q105.5 13.7 101.4 30.0 Q113.6 37.8 106.0 50.0 Z" fill="#FF9B82" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M35 50 a25 25 0 1 0 50 0 a25 25 0 1 0 -50 0 Z" fill="#F6D860" stroke="#12131C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M45 45 Q50 38 55 45 M65 45 Q70 38 75 45" fill="none" stroke="#12131C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M44 53 Q60 59 76 53 Q74 70 60 70 Q46 70 44 53 Z" fill="#12131C"/>
+<path d="M52 65 Q60 59 68 65 Q60 70 52 65 Z" fill="#FF9B82"/>
+<path d="M84 48 Q93 58 85 62 Q77 60 84 48 Z" fill="#A9E4FF" stroke="#12131C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
