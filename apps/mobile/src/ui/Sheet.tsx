@@ -27,6 +27,10 @@ import { LinkButton, MainButton } from "./Button.tsx"
 import { Problem, Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
 import { useReducedMotion } from "./useReducedMotion.ts"
+import { useSecondsLeft } from "./useSecondsLeft.ts"
+
+/** How long the last question makes people wait. */
+const BLOCKED_SECONDS = 5
 
 const UP = { duration: 380, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true }
 const DOWN = { duration: 240, easing: Easing.bezier(0.4, 0, 1, 1), useNativeDriver: true }
@@ -180,6 +184,7 @@ export function Sheet({
   onClose,
   text,
   danger = false,
+  blocked,
 }: {
   title: string
   action: string
@@ -192,8 +197,17 @@ export function Sheet({
   text: string
   /** The action can't be undone, so staying is the main button. */
   danger?: boolean
+  /**
+   * For the last of two questions, together with `danger`. The action says this for a few
+   * seconds, and can't be pressed until then. It also stands above the way out, so tapping
+   * twice on the same place in the first question doesn't do it.
+   */
+  blocked?: (seconds: number) => string
 }) {
   const texts = useTexts()
+  const dangerous = (
+    <DangerousAction label={action} blocked={blocked} waiting={waiting} onPress={onAction} />
+  )
   return (
     <BottomSheet close={keep} onClose={onClose}>
       <Text look="title" accessibilityRole="header">
@@ -205,14 +219,9 @@ export function Sheet({
       <Problem text={problem} />
       {danger ? (
         <>
+          {blocked && dangerous}
           <MainButton label={keep} disabled={waiting} onPress={onClose} />
-          <LinkButton
-            danger
-            label={waiting ? texts.loading.moment : action}
-            disabled={waiting}
-            onPress={onAction}
-            style={{ alignSelf: "center" }}
-          />
+          {!blocked && dangerous}
         </>
       ) : (
         <>
@@ -221,5 +230,40 @@ export function Sheet({
         </>
       )}
     </BottomSheet>
+  )
+}
+
+function DangerousAction({
+  label,
+  blocked,
+  waiting,
+  onPress,
+}: {
+  label: string
+  blocked: ((seconds: number) => string) | undefined
+  waiting: boolean
+  onPress: () => void
+}) {
+  const texts = useTexts()
+  const seconds = useSecondsLeft(blocked ? BLOCKED_SECONDS : 0)
+  if (blocked && seconds > 0) {
+    return (
+      // Not faded like other buttons that can't be pressed, because there is something to read.
+      <LinkButton
+        disabled
+        label={blocked(seconds)}
+        color={colors.quiet}
+        style={{ alignSelf: "center", opacity: 1 }}
+      />
+    )
+  }
+  return (
+    <LinkButton
+      danger
+      label={waiting ? texts.loading.moment : label}
+      disabled={waiting}
+      onPress={onPress}
+      style={{ alignSelf: "center" }}
+    />
   )
 }

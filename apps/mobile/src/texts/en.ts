@@ -905,6 +905,12 @@ export const en = {
       "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
     keep: "Keep my account",
     action: "Delete for good",
+    /** The second question, after `question`. */
+    sure: "Are you really sure?",
+    sureText: (diamonds: boolean) =>
+      `Your profile, photos${diamonds ? ", chats and diamonds" : " and chats"} will be gone the moment you delete. Nobody can bring them back, not even us.`,
+    /** Stands instead of `action` until it can be pressed. It must not sound like it happens by itself. */
+    blocked: (seconds: number) => `You can delete in ${seconds} s`,
   },
   language: {
     title: "Language",

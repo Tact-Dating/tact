@@ -860,6 +860,10 @@ export const es: Texts = {
       "Para quitar Tact también de tu cuenta de Apple, busca «Iniciar sesión con Apple» en los ajustes de Apple.",
     keep: "Conservar mi cuenta",
     action: "Eliminar para siempre",
+    sure: "¿Eliminarla de verdad?",
+    sureText: (diamonds) =>
+      `Tu perfil, tus fotos${diamonds ? ", tus chats y tus diamantes" : " y tus chats"} desaparecerán en cuanto elimines la cuenta. Nadie puede recuperarlos, ni siquiera nosotros.`,
+    blocked: (seconds) => `Podrás eliminarla en ${seconds} s`,
   },
   language: {
     title: "Idioma",
