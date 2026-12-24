@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 
 export const UserId = Schema.String.pipe(Schema.brand("UserId"))
 export type UserId = typeof UserId.Type
@@ -11,6 +11,12 @@ export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand(
 export type MessageId = typeof MessageId.Type
 
 export const MAX_MESSAGE_LENGTH = 500
+
+/** How many messages one person can send in one chat. The server counts them. */
+export const MESSAGE_LIMITS = [
+  { messages: 20, within: Duration.minutes(1) },
+  { messages: 1000, within: Duration.days(1) },
+] as const
 
 export const MessageText = Schema.String.check(
   Schema.isPattern(/\S/),
@@ -60,6 +66,11 @@ export const ChatEvent = Schema.Union([
     messages: Schema.Array(Message),
   }),
   Schema.TaggedStruct("MessageAdded", { message: Message }),
+  /**
+   * Over a limit, so this message was not stored. Only its sender hears this.
+   * `retryAfter` is in milliseconds from now, because a phone's clock can be wrong.
+   */
+  Schema.TaggedStruct("SendRefused", { id: MessageId, retryAfter: Schema.Int }),
   Schema.TaggedStruct("StatusChanged", { status: ChatStatus }),
   Schema.TaggedStruct("Ended", {}),
 ])

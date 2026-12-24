@@ -91,9 +91,13 @@ export const tactChat = (lifetime: Duration.Duration) =>
             if (command._tag === "None") {
               return yield* socket.close(ChatClose.badCommand, "Unreadable command")
             }
-            yield* room
-              .handle(userId, command.value)
-              .pipe(Effect.catchTag("ChatNotFound", () => endFor(socket)))
+            yield* room.handle(userId, command.value).pipe(
+              Effect.catchTags({
+                ChatNotFound: () => endFor(socket),
+                TooManyMessages: ({ id, retryAfter }) =>
+                  sendTo(socket, { _tag: "SendRefused", id, retryAfter }),
+              }),
+            )
           }),
         }
       })

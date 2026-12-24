@@ -14,6 +14,8 @@ export interface Thread {
   readonly messages: ReadonlyArray<Message>
   /** Written here, not confirmed by the server yet. Sent again after a reconnect. */
   readonly pending: ReadonlyArray<PendingMessage>
+  /** Set while the server takes no more messages from this person. */
+  readonly limitedUntil: number | null
 }
 
 export const emptyThread: Thread = {
@@ -23,6 +25,7 @@ export const emptyThread: Thread = {
   status: null,
   messages: [],
   pending: [],
+  limitedUntil: null,
 }
 
 const merge = (known: ReadonlyArray<Message>, arrived: ReadonlyArray<Message>) => {
@@ -39,15 +42,25 @@ const withMessages = (thread: Thread, arrived: ReadonlyArray<Message>): Thread =
   }
 }
 
-export const receive = (thread: Thread, event: ChatEvent): Thread => {
+export const receive = (thread: Thread, event: ChatEvent, now: number): Thread => {
   switch (event._tag) {
     case "Opened":
       return withMessages(
-        { ...thread, phase: "open", me: event.me, peer: event.peer, status: event.status },
+        {
+          ...thread,
+          phase: "open",
+          me: event.me,
+          peer: event.peer,
+          status: event.status,
+          limitedUntil: null,
+        },
         event.messages,
       )
     case "MessageAdded":
       return withMessages(thread, [event.message])
+    // The message stays pending, and goes out again when the wait is over.
+    case "SendRefused":
+      return { ...thread, limitedUntil: thread.limitedUntil ?? now + event.retryAfter }
     case "StatusChanged":
       return { ...thread, status: event.status }
     // The chat is deleted for both people, so the phone forgets it too.
@@ -58,6 +71,8 @@ export const receive = (thread: Thread, event: ChatEvent): Thread => {
 
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   thread.phase === "ended" ? thread : { ...thread, pending: [...thread.pending, message] }
+
+export const limitOver = (thread: Thread): Thread => ({ ...thread, limitedUntil: null })
 
 export const disconnected = (thread: Thread): Thread =>
   thread.phase === "ended" ? thread : { ...thread, phase: "connecting" }

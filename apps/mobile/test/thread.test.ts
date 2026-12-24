@@ -1,10 +1,18 @@
-import { MessageId, UserId } from "@tact/api"
+import { type ChatEvent, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
-import { disconnected, emptyThread, keeping, receive, write } from "../src/chat/thread.ts"
-import { timeLeft } from "../src/chat/timeLeft.ts"
+import {
+  disconnected,
+  emptyThread,
+  keeping,
+  receive as receiveAt,
+  type Thread,
+  write,
+} from "../src/chat/thread.ts"
+import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
 
 const me = UserId.make("ania")
 const them = UserId.make("marek")
+const receive = (thread: Thread, event: ChatEvent) => receiveAt(thread, event, 0)
 const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-00000000000${n}`)
 const message = (seq: number, from = them) => ({
   id: uuid(seq),
@@ -59,4 +67,10 @@ it("says how long a chat has left", () => {
   expect(timeLeft(1, 0)).toBe("Disappears in 1 min")
   expect(timeLeft(0, 0)).toBe("Disappearing now")
   expect(timeLeft(null, 0)).toBe("No time limit")
+})
+
+it("says when more messages can be sent", () => {
+  expect(limitNote(40_000, 0)).toBe("Too many messages. You can send more in 1 min.")
+  expect(limitNote(5 * 3_600_000, 0)).toBe("Too many messages. You can send more in 5 h.")
+  expect(limitNote(0, 3000)).toBe("Too many messages. You can send more in 1 min.")
 })

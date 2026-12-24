@@ -3,7 +3,9 @@ import {
   type ChatEvent,
   ChatId,
   type ChatStatus,
+  MESSAGE_LIMITS,
   Message,
+  MessageId,
   Person,
   UserId,
 } from "@tact/api"
@@ -41,6 +43,13 @@ export class ChatHost extends Context.Service<
  */
 export class ChatNotFound extends Schema.TaggedError<ChatNotFound>()("ChatNotFound", {}) {}
 
+/** This person is over one of the limits, so the message was not stored. */
+export class TooManyMessages extends Schema.TaggedError<TooManyMessages>()("TooManyMessages", {
+  id: MessageId,
+  /** Milliseconds until there is room for another message. */
+  retryAfter: Schema.Int,
+}) {}
+
 const ChatRow = Schema.Struct({
   people: Schema.fromJsonString(Schema.Tuple([Person, Person])),
   id: ChatId,
@@ -59,6 +68,8 @@ const decodeChats = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 const decodeMessages = Schema.decodeUnknownEffect(Schema.Array(MessageRow))
 const decodeKeeps = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
 
+const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
+
 const toMessage = (row: typeof MessageRow.Type): Message => ({
   id: row.id,
   seq: row.seq,
@@ -73,7 +84,10 @@ export class ChatRoom extends Context.Service<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly enter: (userId: UserId) => Effect.Effect<ChatEvent, ChatNotFound>
-    readonly handle: (userId: UserId, command: ChatCommand) => Effect.Effect<void, ChatNotFound>
+    readonly handle: (
+      userId: UserId,
+      command: ChatCommand,
+    ) => Effect.Effect<void, ChatNotFound | TooManyMessages>
     readonly onAlarm: Effect.Effect<void>
   }
 >()("@tact/server/ChatRoom") {
@@ -89,9 +103,12 @@ export class ChatRoom extends Context.Service<
           yield* sql`CREATE TABLE IF NOT EXISTS chat (
             id TEXT PRIMARY KEY, people TEXT NOT NULL, ends_at INTEGER)`
           yield* sql`CREATE TABLE IF NOT EXISTS keeps (person TEXT PRIMARY KEY)`
+          // `nth` counts each person's own messages. It makes checking a limit one
+          // lookup, however long the chat gets.
           yield* sql`CREATE TABLE IF NOT EXISTS messages (
             seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
-            sender TEXT NOT NULL, text TEXT NOT NULL, sent_at INTEGER NOT NULL)`
+            sender TEXT NOT NULL, nth INTEGER NOT NULL, text TEXT NOT NULL,
+            sent_at INTEGER NOT NULL, UNIQUE (sender, nth))`
         })
 
         // An ended chat has no tables. Creating them here would store something
@@ -155,14 +172,41 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        /** How long this person must wait before their next message. 0 means not at all. */
+        const waitFor = Effect.fnUntraced(function* (userId: UserId, now: number) {
+          let wait = 0
+          for (const limit of MESSAGE_LIMITS) {
+            // The oldest message that still counts when the limit is used up.
+            const [oldest] = yield* sql`
+              SELECT sent_at FROM messages WHERE sender = ${userId} AND nth =
+                (SELECT MAX(nth) FROM messages WHERE sender = ${userId}) - ${limit.messages - 1}`.pipe(
+              Effect.flatMap(decodeTimes),
+            )
+            if (oldest === undefined) continue
+            wait = Math.max(wait, oldest.sent_at + Duration.toMillis(limit.within) - now)
+          }
+          return wait
+        })
+
         const send = Effect.fn("ChatRoom.send")(function* (
           userId: UserId,
           command: Extract<ChatCommand, { _tag: "Send" }>,
         ) {
           const { now } = yield* chatFor(userId)
-          yield* sql`INSERT INTO messages (id, sender, text, sent_at)
-            VALUES (${command.id}, ${userId}, ${command.text}, ${now})
-            ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${command.id}`
+                if (stored.length > 0) return
+                const retryAfter = yield* waitFor(userId, now)
+                if (retryAfter > 0)
+                  return yield* new TooManyMessages({ id: command.id, retryAfter })
+                yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+                  SELECT ${command.id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${command.text}, ${now}
+                  FROM messages WHERE sender = ${userId}`
+              }),
+            )
+            .pipe(Effect.catchTag(["SqlError", "SchemaError"], Effect.die))
           // A repeat of a stored message is announced again, because the phone
           // only repeats when it did not hear back.
           const rows = yield* sql`SELECT * FROM messages WHERE id = ${command.id}`.pipe(

@@ -9,6 +9,7 @@ import {
   type ChatEvent,
   ChatEventJson,
   chatSocketPath,
+  MESSAGE_LIMITS,
   MessageId,
 } from "@tact/api"
 import { DevRpcs, TEST_USERS } from "@tact/api/dev"
@@ -183,6 +184,28 @@ test(
     })
     const listed = (yield* asAnia.ListChats()).find((each) => each.id === chat.id)
     expect(listed?.endsAt).toBeNull()
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a flood of messages stops at the limit, and only its sender is told",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const asAnia = yield* clientFor(url, ania.token)
+    const chat = yield* asAnia.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      const { messages } = MESSAGE_LIMITS[0]
+      for (let n = 0; n < messages + 5; n++) a.send(say(`${n}`))
+      const count = (events: Array<ChatEvent>, tag: ChatEvent["_tag"]) =>
+        events.filter((event) => event._tag === tag).length
+      await expect.poll(() => count(a.events, "SendRefused")).toBe(5)
+      await expect.poll(() => count(b.events, "MessageAdded")).toBe(messages)
+      expect(count(b.events, "SendRefused")).toBe(0)
+      for (const each of [a, b]) each.socket.close()
+    })
   }).pipe(Effect.scoped),
   60_000,
 )

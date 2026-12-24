@@ -7,9 +7,9 @@ import {
   chatSocketPath,
   MessageId,
 } from "@tact/api"
-import { Data, Duration, Effect, Queue, Ref, Schema, SubscriptionRef } from "effect"
+import { Clock, Data, Duration, Effect, Queue, Ref, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
-import { disconnected, emptyThread, receive, type Thread, write } from "./thread.ts"
+import { disconnected, emptyThread, limitOver, receive, type Thread, write } from "./thread.ts"
 
 export interface LiveChat {
   readonly thread: SubscriptionRef.SubscriptionRef<Thread>
@@ -51,17 +51,33 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const reader = yield* socket.reader
     const writer = yield* socket.writer
 
+    const sendPending = Effect.gen(function* () {
+      const { pending } = yield* SubscriptionRef.get(thread)
+      yield* Queue.offerAll(
+        outgoing,
+        pending.map((message) => ({ _tag: "Send" as const, ...message })),
+      )
+    })
+
     const readUntilEnded = Effect.gen(function* () {
       while (true) {
         for (const data of yield* reader.pull) {
           const event = yield* decodeEvent(data)
-          const next = yield* SubscriptionRef.updateAndGet(thread, (now) => receive(now, event))
-          if (next.phase === "ended") return
+          const now = yield* Clock.currentTimeMillis
+          const before = yield* SubscriptionRef.getAndUpdate(thread, (thread) =>
+            receive(thread, event, now),
+          )
+          if (event._tag === "Ended") return
           if (event._tag === "Opened") {
             yield* Ref.set(failedAttempts, 0)
-            yield* Queue.offerAll(
-              outgoing,
-              next.pending.map((message) => ({ _tag: "Send" as const, ...message })),
+            yield* sendPending
+          }
+          // Several messages can be refused at once. One wait covers them all.
+          if (event._tag === "SendRefused" && before.limitedUntil === null) {
+            yield* Effect.sleep(event.retryAfter).pipe(
+              Effect.andThen(SubscriptionRef.update(thread, limitOver)),
+              Effect.andThen(sendPending),
+              Effect.forkScoped,
             )
           }
         }
@@ -73,10 +89,15 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       yield* writer.write(yield* encodeCommand(command))
     }).pipe(Effect.forever)
 
+    const unanswered = SubscriptionRef.get(thread).pipe(
+      Effect.map(({ limitedUntil, pending }) =>
+        limitedUntil === null ? pending[0]?.id : undefined,
+      ),
+    )
     const noticeSilence = Effect.gen(function* () {
-      const before = (yield* SubscriptionRef.get(thread)).pending[0]?.id
+      const before = yield* unanswered
       yield* Effect.sleep(ANSWER_WITHIN)
-      const after = (yield* SubscriptionRef.get(thread)).pending[0]?.id
+      const after = yield* unanswered
       if (before !== undefined && before === after) return yield* new ConnectionLost()
     }).pipe(Effect.forever)
 

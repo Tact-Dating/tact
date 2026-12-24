@@ -142,6 +142,50 @@ describe("a chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("takes 20 messages a minute from each person", () =>
+    Effect.gen(function* () {
+      const { room, messagesFor } = yield* startChat
+      const first = say("First")
+      yield* room.handle(ania.id, first)
+      yield* TestClock.adjust("40 seconds")
+      for (let n = 2; n <= 20; n++) yield* room.handle(ania.id, say(`${n}`))
+
+      const extra = say("One more")
+      const refused = yield* Effect.flip(room.handle(ania.id, extra))
+      assert.deepInclude(refused, { _tag: "TooManyMessages", retryAfter: 20_000 })
+      // The other person has their own count, and a repeat is not a new message.
+      yield* room.handle(marek.id, say("Hello"))
+      yield* room.handle(ania.id, first)
+      assert.strictEqual((yield* messagesFor(marek.id)).length, 21)
+
+      yield* TestClock.adjust("20 seconds")
+      yield* room.handle(ania.id, extra)
+      assert.strictEqual((yield* messagesFor(marek.id)).at(-1), "One more")
+      yield* Effect.flip(room.handle(ania.id, say("And another")))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("takes 1000 messages a day from each person", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      for (let n = 1; n <= 1000; n++) {
+        yield* room.handle(ania.id, say(`${n}`))
+        yield* TestClock.adjust("3 seconds")
+      }
+      yield* TestClock.adjust("1 hour")
+      const refused = yield* Effect.flip(room.handle(ania.id, say("One more")))
+      const passed = Duration.toMillis("1 hour") + 1000 * 3000
+      assert.deepInclude(refused, {
+        _tag: "TooManyMessages",
+        retryAfter: Duration.toMillis("24 hours") - passed,
+      })
+      yield* TestClock.adjust(Duration.toMillis("24 hours") - passed)
+      yield* room.handle(ania.id, say("One more"))
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("lets nobody else in", () =>
     Effect.gen(function* () {
       const { room, messagesFor } = yield* startChat

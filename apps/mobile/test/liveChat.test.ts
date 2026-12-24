@@ -102,6 +102,32 @@ it.effect("reconnects when a message gets no answer", () =>
   }).pipe(Effect.scoped),
 )
 
+it.effect("keeps a refused message and sends it when the limit is over", () =>
+  Effect.gen(function* () {
+    const { live, sockets, open } = yield* start
+    const socket = yield* open
+    yield* live.send("Hi")
+    yield* live.send("Hello?")
+    yield* settle
+    for (const command of [...socket.commands]) {
+      if (command._tag !== "Send") continue
+      socket.deliver({ _tag: "SendRefused", id: command.id, retryAfter: 40_000 })
+    }
+    yield* settle
+    const limited = yield* SubscriptionRef.get(live.thread)
+    assert.isNotNull(limited.limitedUntil)
+    assert.strictEqual(limited.pending.length, 2)
+
+    yield* TestClock.adjust("39 seconds")
+    assert.strictEqual(socket.commands.length, 2)
+    yield* TestClock.adjust("1 second")
+    assert.isNull((yield* SubscriptionRef.get(live.thread)).limitedUntil)
+    assert.deepStrictEqual(socket.commands.slice(2), socket.commands.slice(0, 2))
+    // Waiting for the limit is not a lost connection.
+    assert.strictEqual(sockets.length, 1)
+  }).pipe(Effect.scoped),
+)
+
 it.effect("stops for good when the chat ends", () =>
   Effect.gen(function* () {
     const { sockets, open, phase } = yield* start

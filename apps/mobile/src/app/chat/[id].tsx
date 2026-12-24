@@ -8,7 +8,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { keeping, type Thread } from "../../chat/thread.ts"
-import { timeLeft } from "../../chat/timeLeft.ts"
+import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -71,7 +71,11 @@ function Chat({ id }: { id: ChatId }) {
       <Messages thread={thread} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
         <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
-        <Composer onSend={(text) => live && Effect.runFork(live.send(text))} />
+        {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
+        <Composer
+          blocked={thread.limitedUntil !== null}
+          onSend={(text) => live && Effect.runFork(live.send(text))}
+        />
       </View>
     </KeyboardAvoidingView>
   )
@@ -132,11 +136,28 @@ function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => v
   )
 }
 
-function Composer({ onSend }: { onSend: (text: string) => void }) {
+/** Reads the time when it appears. The screen's own time can be seconds old. */
+function LimitNote({ until }: { until: number }) {
+  const now = useNow()
+  return (
+    <Text
+      look="small"
+      color={colors.soft}
+      accessibilityLiveRegion="polite"
+      style={{ textAlign: "center", paddingBottom: 8 }}
+    >
+      {limitNote(until, now)}
+    </Text>
+  )
+}
+
+/** While blocked, typing still works and the text stays. */
+function Composer({ blocked, onSend }: { blocked: boolean; onSend: (text: string) => void }) {
   const [draft, setDraft] = useState("")
   const text = draft.trim()
+  const canSend = text !== "" && !blocked
   const send = () => {
-    if (!text) return
+    if (!canSend) return
     onSend(text)
     setDraft("")
   }
@@ -171,7 +192,7 @@ function Composer({ onSend }: { onSend: (text: string) => void }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Send"
-        disabled={!text}
+        disabled={!canSend}
         onPress={send}
         style={({ pressed }) => ({
           width: 48,
@@ -180,7 +201,7 @@ function Composer({ onSend }: { onSend: (text: string) => void }) {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: colors.ink,
-          opacity: text ? (pressed ? 0.7 : 1) : 0.35,
+          opacity: canSend ? (pressed ? 0.7 : 1) : 0.35,
         })}
       >
         <Text color={colors.white} style={{ fontSize: 22, lineHeight: 26 }}>

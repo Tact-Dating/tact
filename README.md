@@ -52,3 +52,5 @@ which is the only place that stores messages.
   refuses everyone.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
 - **Data location:** the database and the chats are set to stay in the EU, by the same region setting.
+- **Message limits:** the length of a message and how many a person can send are set in
+  `packages/api/src/chat.ts`. The server enforces both.
