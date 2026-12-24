@@ -301,6 +301,14 @@ people can pick another language in the settings. English is used when we don't 
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
+## On Android
+
+After every merge to `main` that changes the app, GitHub builds it for Android and opens it once on an emulator
+(`.github/workflows/android.yml`). Pull requests that change native parts are built and opened too. The file is under
+Actions, in the run, as `tact-android`. It uses the test server and runs on 64-bit phones.
+
+It is signed with the key every new Expo project has, which anyone can use. A store needs a key of our own.
+
 ## The landing page
 
 `pnpm --filter @tact/site build` writes the pages to `apps/site/dist`. Polish is at `/`, every other language in
@@ -310,7 +318,9 @@ its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
   phones are the app's own where it has them, so change both.
 - **Nothing from others:** no cookies, no visitor counting, and the fonts come with the page. The headers in
   `apps/site/src/build.ts` make browsers refuse anything else.
-- **Pictures:** only our own drawings. No photos whose owner we don't know, and no made-up people.
+- **Pictures:** only our own paper-cut drawings, in `apps/site/assets`. No photos. The name is always the one in
+  pieces of paper, and no picture has other words in it, because it can't be translated.
+- **Headings:** Newsreader has no Cyrillic letters, so Ukrainian and Russian use Source Serif 4.
 - **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
 - **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
   languages, and shared links get a picture.
@@ -415,6 +425,8 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
   store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
+  phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
