@@ -10,14 +10,15 @@ import {
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { useCallback, useLayoutEffect, useRef, useState } from "react"
-import { FlatList, Platform, View } from "react-native"
+import { useCallback, useRef, useState } from "react"
+import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { CHATS_KEY, feedAtom, profileAtom, TactApi } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
 import { mergeFeed } from "../../feed/mergeFeed.ts"
+import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
 import { sessionAtom } from "../../session.ts"
@@ -62,25 +63,17 @@ function People({ checked }: { checked: boolean }) {
   }
 
   const location = useLocation(newest?.hasLocation ?? null)
-  const list = useRef<FlatList<FeedPerson>>(null)
+  const row = useRef<PeopleHandle>(null)
   const { width, height } = size
-  const goTo = (at: number, animated: boolean) =>
-    list.current?.scrollToOffset({ offset: at * height, animated })
 
-  // When someone above leaves the feed, whoever is on the screen has to stay there.
   const inFront = useRef<UserId | null>(null)
   const [front, setFront] = useState<UserId | null>(null)
+  const onFront = useCallback((id: UserId | null) => {
+    inFront.current = id
+    setFront(id)
+  }, [])
   const focused = useIsFocused()
   const covered = !focused || filtering || match !== null
-  const before = useRef(people)
-  useLayoutEffect(() => {
-    const was = before.current?.findIndex((person) => person.id === inFront.current) ?? -1
-    const now = people?.findIndex((person) => person.id === inFront.current) ?? -1
-    before.current = people
-    if (now >= 0 && was !== now) {
-      list.current?.scrollToOffset({ offset: now * height, animated: false })
-    }
-  }, [people, height])
 
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
@@ -89,9 +82,8 @@ function People({ checked }: { checked: boolean }) {
     const exit = await like({ payload: { id: person.id }, reactivityKeys: [CHATS_KEY] })
     if (exit._tag === "Success") {
       if (exit.value.match) return setMatch(exit.value.match)
-      const at = people?.findIndex(({ id }) => id === person.id) ?? -1
       // Only if they are still looking at the same person.
-      if (at >= 0 && inFront.current === person.id) goTo(at + 1, true)
+      if (inFront.current === person.id) row.current?.goOn()
       return
     }
     setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
@@ -127,26 +119,29 @@ function People({ checked }: { checked: boolean }) {
       }
     >
       {people !== null && height > 0 && (
-        <FlatList
+        <PeopleRow
           // The pages are made for one size.
           key={`${width} ${height}`}
-          ref={list}
-          data={people}
-          keyExtractor={(person) => person.id}
-          extraData={[liked, ownTastes, location.invites, front, covered]}
-          renderItem={({ item, index }) => (
+          ref={row}
+          people={people}
+          height={height}
+          endHeight={endHeight}
+          start={front}
+          onFront={onFront}
+          renderPerson={(person, moves) => (
             <PersonPages
-              person={item}
+              person={person}
               ownTastes={ownTastes}
               width={width}
               height={height}
               inset={insets.top}
-              liked={liked.has(item.id)}
-              active={!covered && item.id === (front ?? people[0]?.id)}
+              liked={liked.has(person.id)}
+              active={!covered && person.id === front}
+              {...moves}
               onLike={pressLike}
               onFilters={openFilters}
               note={
-                index === 0 &&
+                person === people[0] &&
                 location.invites && (
                   <LocationInvitation
                     top={insets.top + 60}
@@ -156,38 +151,11 @@ function People({ checked }: { checked: boolean }) {
               }
             />
           )}
-          getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
-          initialNumToRender={2}
-          windowSize={3}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-          overScrollMode="never"
-          // The end is not as high as a person, so it needs its own place to stop.
-          // Browsers know only whole pages, and stop there on their own.
-          {...(Platform.OS === "web"
-            ? { pagingEnabled: true }
-            : {
-                snapToOffsets: [
-                  ...people.map((_, at) => at * height),
-                  ...(isEmpty ? [] : [(people.length - 1) * height + endHeight]),
-                ],
-                disableIntervalMomentum: true,
-                decelerationRate: "fast",
-              })}
-          scrollEventThrottle={32}
-          onScroll={({ nativeEvent }) => {
-            const at = Math.round(nativeEvent.contentOffset.y / height)
-            inFront.current = people[at]?.id ?? null
-            setFront(inFront.current)
-          }}
-          onLayout={() => {
-            inFront.current ??= people[0]?.id ?? null
-          }}
-          ListFooterComponent={
+          end={
             <End
               height={endHeight}
               empty={isEmpty}
-              onFirst={() => goTo(0, true)}
+              onFirst={() => row.current?.toFirst()}
               onFilters={openFilters}
             />
           }
@@ -226,8 +194,7 @@ function People({ checked }: { checked: boolean }) {
             setFiltering(false)
             setLiked(new Set())
             setPeople(null)
-            inFront.current = null
-            setFront(null)
+            onFront(null)
           }}
         />
       )}
