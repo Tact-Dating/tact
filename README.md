@@ -30,6 +30,9 @@ This needs a Mac with Xcode and a free Apple account, not the paid membership. A
    "Personal Team" when asked. The first build takes a while.
 4. If the iPhone doesn't trust the app: Settings, General, VPN & Device Management, your account, Trust.
 
+If the build stops at signing ("No Accounts" or "No profiles"), sign in to Xcode, delete
+`apps/mobile/ios` and run `pnpm iphone` again. Expo asks Apple for a profile only in a new project.
+
 If Apple says that the bundle id is taken, change `dating.tact.development` in `apps/mobile/app.json`.
 Apps built with a free account stop opening after 7 days. Run `pnpm iphone` again then. For an Android
 phone, install Android Studio, turn on USB debugging and run `pnpm android`.
