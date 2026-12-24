@@ -53,6 +53,7 @@ export const de: Texts = {
   problems: {
     unreachable: "Tact ist gerade nicht erreichbar. Versuch es gleich noch mal.",
     notSaved: "Das wurde nicht gespeichert, es ist wieder wie vorher. Versuch es gleich noch mal.",
+    dropped: (why) => `Das wurde nicht gespeichert. ${why}`,
     unknown: "Da ist etwas schiefgelaufen. Versuch es noch mal.",
     wrongCode: "Das ist nicht der richtige Code. Schau noch mal nach.",
     codeExpired: "Dieser Code gilt nicht mehr. Lass dir einen neuen schicken.",
@@ -151,7 +152,6 @@ export const de: Texts = {
   },
   steps: {
     at: (step, all) => `Schritt ${step} von ${all}`,
-    save: "Speichern",
   },
   photos: {
     title: "Zeig, wer du bist",
@@ -310,6 +310,7 @@ export const de: Texts = {
     basics: "Eckdaten",
     name: "Dein Name",
     nothing: "Noch nichts",
+    pickOne: "Wähl mindestens eine Antwort.",
   },
   feed: {
     title: "Leute",
@@ -378,6 +379,8 @@ export const de: Texts = {
     distance: "Entfernung",
     anyDistance: "Egal wie weit",
     upTo: (km) => `Bis ${km} km`,
+    setDistance: "Entfernung wählen",
+    usesLocation: "Nutzt deinen Standort",
     age: "Alter",
     ages: (from, to) => `${from} bis ${to}`,
     youngest: "Jüngstes Alter",

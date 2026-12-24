@@ -41,6 +41,7 @@ type Pending = {
   readonly sent: number | null
 }
 
+const NOTHING = {}
 const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
@@ -60,7 +61,6 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
-  const going = useAsk()
   const change = usePhotoChanges()
   const tell = useAtomSet(notSavedAtom)
   // Someone can go on to the next step while the other photos are on their way.
@@ -128,15 +128,10 @@ export function PhotosStep({
       title={texts.photos.title}
       progress={progress}
       onBack={onBack}
-      disabled={
-        // The others go on being sent while someone is at the next step.
-        (progress === undefined && adding.waiting) ||
-        (progress !== undefined && photos.every(isRefused))
-      }
-      action={progress ? undefined : texts.basics.done}
-      waiting={going.waiting}
-      problem={going.problem ?? adding.problem}
-      onAction={() => going.ask(() => onDone({}))}
+      onDone={onDone}
+      change={NOTHING}
+      disabled={photos.every(isRefused)}
+      problem={adding.problem}
       above={
         <Text look="small" color={colors.quiet}>
           {texts.photos.note}

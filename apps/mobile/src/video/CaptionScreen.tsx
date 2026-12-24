@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native"
 import { spokenLanguageNames } from "../profile/spokenLanguages.ts"
+import { useSaving } from "../saving.ts"
 import { phrasesOfText } from "../speech/phrases.ts"
 import { writeDown } from "../speech/writeDown.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
@@ -39,12 +40,14 @@ export function CaptionScreen({
   spoken?: ReadonlyArray<string>
   /** Those it has already. Without them, the phone writes down what it hears. */
   captions?: ReadonlyArray<Caption>
-  action: string
+  /** What the button says. Without one, changes are saved on the way out. */
+  action?: string
   waiting: boolean
   /** How much of the video is sent while it waits, from 0 to 1. */
   sent: number
   problem: string | null
-  onSave: (captions: ReadonlyArray<Caption>) => void
+  /** Without a button, false means that it was not saved. */
+  onSave: (captions: ReadonlyArray<Caption>) => Promise<unknown>
   onBack: () => void
 }) {
   const texts = useTexts()
@@ -91,13 +94,24 @@ export function CaptionScreen({
     player.currentTime = at
     player.play()
   }
+  const leave = useSaving({
+    value: result,
+    typing: true,
+    wrong: refused ? texts.line.contact : null,
+    off: action !== undefined,
+    save: async (captions) => (await onSave(captions)) !== false,
+  })
   const save = (all: ReadonlyArray<Caption>) => {
     player.pause()
-    onSave(all)
+    void onSave(all)
+  }
+  const back = () => {
+    leave()
+    onBack()
   }
 
   return (
-    <Screen onBack={waiting ? undefined : onBack}>
+    <Screen onBack={waiting ? undefined : back}>
       <View>
         <Text look="step" accessibilityRole="header">
           {texts.video.captions.title}
@@ -222,18 +236,29 @@ export function CaptionScreen({
       </View>
       <View style={{ gap: 6 }}>
         <Problem text={refused ? texts.line.contact : problem} />
-        <MainButton
-          label={action}
-          disabled={refused || result.length === 0}
-          waiting={waiting && texts.loading.video}
-          onPress={() => save(result)}
-        />
-        <LinkButton
-          label={texts.video.captions.none}
-          disabled={waiting}
-          onPress={() => save([])}
-          style={{ alignSelf: "center" }}
-        />
+        {action === undefined && lines && (
+          <LinkButton
+            label={texts.video.captions.none}
+            onPress={() => setWords("typing")}
+            style={{ alignSelf: "center" }}
+          />
+        )}
+        {action !== undefined && (
+          <>
+            <MainButton
+              label={action}
+              disabled={refused || result.length === 0}
+              waiting={waiting && texts.loading.video}
+              onPress={() => save(result)}
+            />
+            <LinkButton
+              label={texts.video.captions.none}
+              disabled={waiting}
+              onPress={() => save([])}
+              style={{ alignSelf: "center" }}
+            />
+          </>
+        )}
       </View>
     </Screen>
   )

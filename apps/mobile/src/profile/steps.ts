@@ -7,6 +7,11 @@ export interface StepProps {
   /** Only in sign-up. */
   readonly progress?: Progress | undefined
   readonly onBack?: (() => void) | undefined
-  /** Saves the change and goes on. Says in words what went wrong. */
+  /**
+   * Saves the change. In sign-up it then goes on to the next step, and says in words
+   * what went wrong. Later, the step stays open and each change is saved on its own.
+   */
   readonly onDone: (change: ProfileChange) => Promise<string | null>
+  /** Later, when a change could not be saved: starts the step again with what is saved. */
+  readonly onTakenBack?: (() => void) | undefined
 }
