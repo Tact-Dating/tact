@@ -54,6 +54,7 @@ export const es: Texts = {
   problems: {
     unreachable: "Ahora no podemos conectar con Tact. Prueba en un momento.",
     notSaved: "No se ha guardado, así que está como antes. Prueba en un momento.",
+    dropped: (why) => `No se ha guardado. ${why}`,
     unknown: "Algo ha salido mal. Inténtalo otra vez.",
     wrongCode: "Ese no es el código que enviamos. Revísalo y prueba otra vez.",
     codeExpired: "Este código ya no sirve. Pide uno nuevo.",
@@ -151,7 +152,6 @@ export const es: Texts = {
   },
   steps: {
     at: (step, all) => `Paso ${step} de ${all}`,
-    save: "Guardar",
   },
   photos: {
     title: "Muestra cómo eres",
@@ -310,6 +310,7 @@ export const es: Texts = {
     basics: "Lo básico",
     name: "Tu nombre",
     nothing: "Aún nada",
+    pickOne: "Elige al menos una opción.",
   },
   feed: {
     title: "Gente",
@@ -377,6 +378,8 @@ export const es: Texts = {
     distance: "Distancia",
     anyDistance: "Cualquier distancia",
     upTo: (km) => `Hasta ${km} km`,
+    setDistance: "Elegir distancia",
+    usesLocation: "Usa tu ubicación",
     age: "Edad",
     ages: (from, to) => `de ${from} a ${to}`,
     youngest: "Edad mínima",

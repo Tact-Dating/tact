@@ -5,24 +5,28 @@ import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { hereForDrawings } from "./drawings.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
-export function HereForStep({ profile: { details }, progress, onBack, onDone }: StepProps) {
+export function HereForStep({
+  profile: { details },
+  progress,
+  onBack,
+  onDone,
+  onTakenBack,
+}: StepProps) {
   const texts = useTexts()
   const [hereFor, setHereFor] = useState(details.hereFor)
-  const { waiting, problem, ask } = useAsk()
   return (
     <StepScreen
       title={texts.hereFor.title}
       progress={progress}
       onBack={onBack}
+      onDone={onDone}
+      onTakenBack={onTakenBack}
+      change={{ hereFor }}
       disabled={hereFor === null}
-      waiting={waiting}
-      problem={problem}
-      onAction={() => ask(() => onDone({ hereFor }))}
     >
       <View accessibilityRole="radiogroup" style={{ marginTop: 20, marginHorizontal: -24 }}>
         {HereFor.literals.map((each) => (

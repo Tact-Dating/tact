@@ -2,20 +2,20 @@ import { useAtom, useAtomSet } from "@effect/atom-react"
 import { NAME_LENGTH, nameProblem, type Sex } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
-import { problemOf } from "../account/problems.ts"
+import { useBehind } from "../ahead.ts"
 import { TactApi } from "../api.ts"
+import { useSaving } from "../saving.ts"
 import { sessionAtom } from "../session.ts"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { Field } from "../ui/Field.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
 /** The answers from sign-up, to change them later. The consent already covers both. */
-export function WhoPart({ profile: { details }, onBack, onDone }: StepProps) {
+export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: StepProps) {
   const texts = useTexts()
   const [session, setSession] = useAtom(sessionAtom)
   const saveName = useAtomSet(TactApi.mutation("SetName"), { mode: "promiseExit" })
@@ -23,7 +23,8 @@ export function WhoPart({ profile: { details }, onBack, onDone }: StepProps) {
   const [typed, setTyped] = useState(known)
   const [sex, setSex] = useState<Sex>(details.sex)
   const [wantsToMeet, setWantsToMeet] = useState(details.wantsToMeet)
-  const { waiting, problem, ask, forget } = useAsk()
+  const [typing, setTyping] = useState(false)
+  const behind = useBehind()
   const name = typed.trim().replace(/\s+/g, " ")
   const wrong = nameProblem(name)
   const note =
@@ -33,22 +34,36 @@ export function WhoPart({ profile: { details }, onBack, onDone }: StepProps) {
         ? texts.name.length(NAME_LENGTH.min, NAME_LENGTH.max)
         : texts.name[wrong]
 
-  const save = async () => {
-    if (name !== known) {
-      const exit = await saveName({ payload: { name } })
-      if (exit._tag === "Failure") return problemOf(exit, texts)
-      if (session) setSession({ ...session, me: exit.value })
-    }
-    return onDone({ sex, wantsToMeet })
-  }
+  const showName = (name: string) =>
+    setSession((session) => session && { ...session, me: { ...session.me, name } })
+  const leave = useSaving({
+    value: name,
+    typing,
+    wrong: note,
+    save: (name) => {
+      showName(name)
+      return behind(
+        () => saveName({ payload: { name } }),
+        (saved) => saved || showName(known),
+      )
+    },
+    onTakenBack,
+  })
   return (
     <StepScreen
       title={texts.who.title}
-      onBack={onBack}
-      disabled={wrong !== null || wantsToMeet.length === 0}
-      waiting={waiting}
-      problem={note ?? problem}
-      onAction={() => ask(save)}
+      onBack={
+        onBack &&
+        (() => {
+          leave()
+          onBack()
+        })
+      }
+      onDone={onDone}
+      onTakenBack={onTakenBack}
+      change={{ sex, wantsToMeet }}
+      wrong={wantsToMeet.length === 0 ? texts.edit.pickOne : null}
+      problem={note}
       above={
         <Text look="small" color={colors.quiet}>
           {texts.who.shown}
@@ -61,10 +76,9 @@ export function WhoPart({ profile: { details }, onBack, onDone }: StepProps) {
           <Field
             accessibilityLabel={texts.edit.name}
             value={typed}
-            onChangeText={(next) => {
-              setTyped(next)
-              forget()
-            }}
+            onChangeText={setTyped}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
             maxLength={NAME_LENGTH.max}
             autoComplete="off"
             autoCorrect={false}

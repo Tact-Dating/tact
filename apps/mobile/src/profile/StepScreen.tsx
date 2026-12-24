@@ -1,40 +1,69 @@
+import type { ProfileChange } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import { useSaving } from "../saving.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
+import { useAsk } from "../useAsk.ts"
 import type { StepProps } from "./steps.ts"
 
-/** The frame around each step of the profile. */
+/**
+ * The frame around each step of the profile. In sign-up it has a button to go on.
+ * Later there is none, because every change saves itself.
+ */
 export function StepScreen({
   title,
   progress,
   onBack,
+  onDone,
+  onTakenBack,
+  change,
+  typing = false,
+  wrong = null,
   action,
-  disabled,
-  waiting = false,
+  disabled = false,
   problem,
-  onAction,
   above,
   below,
   children,
-}: Pick<StepProps, "progress" | "onBack"> & {
+}: Pick<StepProps, "progress" | "onBack" | "onDone" | "onTakenBack"> & {
   title: string
-  /** What the button says, when it isn't "Continue" or "Save". */
+  /** What this step has to save. */
+  change: ProfileChange
+  /** While words are being typed, which are saved on the way out. */
+  typing?: boolean
+  /** Why it can't be saved like this. */
+  wrong?: string | null
+  /** What the button says, when it isn't "Continue". */
   action?: string | undefined
-  disabled: boolean
-  waiting?: boolean
-  problem: string | null
-  onAction: () => void
+  disabled?: boolean
+  /** Anything else that went wrong on this screen. */
+  problem?: string | null
   /** Right above and under the button. */
   above?: ReactNode
   below?: ReactNode
   children: ReactNode
 }) {
   const texts = useTexts()
+  const going = useAsk()
+  const leave = useSaving({
+    value: change,
+    typing,
+    wrong,
+    off: progress !== undefined,
+    save: async (change) => (await onDone(change)) === null,
+    onTakenBack,
+  })
+  const back =
+    onBack &&
+    (() => {
+      leave()
+      onBack()
+    })
   return (
-    <Screen progress={progress} onBack={onBack}>
+    <Screen progress={progress} onBack={back}>
       <View>
         <Text look="title" accessibilityRole="header">
           {title}
@@ -43,13 +72,15 @@ export function StepScreen({
       </View>
       <View style={{ gap: 14 }}>
         {above}
-        <Problem text={problem} />
-        <MainButton
-          label={action ?? (progress ? texts.common.continue : texts.steps.save)}
-          disabled={disabled}
-          waiting={waiting && texts.loading.saving}
-          onPress={onAction}
-        />
+        <Problem text={wrong ?? problem ?? going.problem} />
+        {progress && (
+          <MainButton
+            label={action ?? texts.common.continue}
+            disabled={disabled || wrong !== null}
+            waiting={going.waiting && texts.loading.saving}
+            onPress={() => going.ask(() => onDone(change))}
+          />
+        )}
         {below}
       </View>
     </Screen>
