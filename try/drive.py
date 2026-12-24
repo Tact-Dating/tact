@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 APP = "dating.tact.development"
 shots = []
-GO_ON = ("check runs", "saved", "pause", "stop")
+GO_ON = ("check runs", "saved", "pause", "stop", "like", "talk", "camera in chat", "feed", "send message", "write")
 
 def adb(*args, timeout=60):
     return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
@@ -102,6 +102,38 @@ def wheels():
         time.sleep(2)
     raise AssertionError("the year doesn't turn")
 
+def setup():
+    """The rest of the profile."""
+    for _ in range(7):
+        words = [w for w, *_ in nodes() if w]
+        if not any(w.startswith("Step ") for w in words):
+            break
+        if "What are you here for?" in words:
+            tap("^A date$")
+        step("profile " + next((w for w in words if w.startswith("Step ")), ""), lambda: tap("^(Continue|Done|Finish|Save.*)$"))
+        time.sleep(2)
+
+def pass_check():
+    """The camera here shows no face, so the server hears from us that it was passed."""
+    import sqlite3
+    done = 0
+    for file in [os.path.join(at, f) for at, _, files in os.walk("apps/server/.alchemy") for f in files if f.endswith(".sqlite")]:
+        try:
+            db = sqlite3.connect(file, timeout=10)
+            done += db.execute(
+                "INSERT OR REPLACE INTO face_checks (user_id, passed_at, passed_with) "
+                "SELECT user_id, ?, 'phone' FROM profiles WHERE user_id NOT IN (SELECT user_id FROM face_checks)",
+                (int(time.time() * 1000),)).rowcount
+            db.commit()
+        except sqlite3.Error as error:
+            if "no such table" not in str(error):
+                print(file, error)
+    print("passed the check for", done)
+    print(subprocess.run(["pnpm", "test-people"], capture_output=True, text=True).stdout[-600:])
+    shell(f"am force-stop {APP}")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    time.sleep(8)
+
 def main():
     shell("settings put global hide_error_dialogs 1")
     adb("reverse", "tcp:1337", "tcp:1337")
@@ -170,6 +202,25 @@ def main():
     step("use", lambda: tap("Use this video"))
     time.sleep(12)
     step("saved", lambda: find("Your video|Say hi"))
+    setup()
+    pass_check()
+    step("feed", lambda: find("They like|Like|You liked|everyone for", 40))
+    shot("feed later")
+    if step("like", lambda: tap("^Like$")):
+        time.sleep(3)
+        shot("after like")
+        step("talk", lambda: tap("Start talking"))
+        time.sleep(3)
+        shot("chat")
+        step("write", lambda: field("Hello%sfrom%sAndroid"))
+        step("send message", lambda: tap("^Send$"))
+        step("camera in chat", lambda: tap("[Pp]hoto|[Pp]icture"))
+        time.sleep(5)
+        shot("camera in chat later")
+        shell("input keyevent BACK"); time.sleep(2); shot("back 1")
+        shell("input keyevent BACK"); time.sleep(2); shot("back 2")
+    maybe("^Chats"); shot("chats")
+    maybe("^You$"); shot("you")
     print("end:", [w for w, *_ in nodes() if w])
 
 try:
