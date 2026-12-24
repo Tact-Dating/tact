@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { nameProblem } from "./name.ts"
@@ -69,14 +69,20 @@ export const MATCHING_CONSENT = {
 /** The version of the terms and the privacy policy that people accept. */
 export const TERMS_VERSION = 1
 
+/** The words someone agreed to. The language shows which of them they saw. */
+export const MatchingConsent = Schema.Struct({
+  version: Schema.Literal(MATCHING_CONSENT.version),
+  language: Language,
+})
+export type MatchingConsent = typeof MatchingConsent.Type
+
 export const Matching = Schema.Struct({
   sex: Sex,
   wantsToMeet: Schema.Array(Sex).check(
     Schema.isMinLength(1),
     Schema.makeFilter((all: ReadonlyArray<Sex>) => new Set(all).size === all.length || "Repeated"),
   ),
-  /** The language shows which of the words they saw. */
-  consent: Schema.Struct({ version: Schema.Literal(MATCHING_CONSENT.version), language: Language }),
+  consent: MatchingConsent,
 })
 export type Matching = typeof Matching.Type
 
@@ -84,12 +90,30 @@ export type Matching = typeof Matching.Type
 export const SignUpStep = Schema.Literals(["birthDate", "name", "matching"])
 export type SignUpStep = typeof SignUpStep.Type
 
+/**
+ * After withdrawing, the answers about sex and who to meet stay this long, so
+ * that people can change their mind. The privacy policy says so.
+ */
+export const WITHDRAWN_ANSWERS_STAY = Duration.days(30)
+
+/** When someone last agreed to MATCHING_CONSENT, and took it back. */
+export const ConsentTimes = Schema.Struct({
+  givenAt: Schema.Int,
+  withdrawnAt: Schema.NullOr(Schema.Int),
+})
+
 export const Me = Schema.Struct({
   id: UserId,
   name: Schema.NullOr(Schema.String),
   next: Schema.NullOr(SignUpStep),
+  /** Null before the first answer. */
+  consent: Schema.NullOr(ConsentTimes),
 })
 export type Me = typeof Me.Type
+
+/** They can only use the settings until they agree again. */
+export const hasWithdrawn = ({ consent }: Pick<Me, "consent">) =>
+  consent !== null && consent.withdrawnAt !== null
 
 export const SignedIn = Schema.Struct({ token: Schema.String, me: Me })
 export type SignedIn = typeof SignedIn.Type

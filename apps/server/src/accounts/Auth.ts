@@ -71,7 +71,6 @@ export class Auth extends Context.Service<
       proof: ProviderProof,
     ) => Effect.Effect<ProviderLogin | null | "unavailable">
     readonly createUser: Effect.Effect<UserId>
-    readonly deleteUser: (id: UserId) => Effect.Effect<void>
     /** Returns the token for the phone. The database alone is not enough to make one. */
     readonly openSession: (userId: UserId) => Effect.Effect<string>
     readonly readSession: (
@@ -180,7 +179,6 @@ export class Auth extends Context.Service<
           )
           return UserId.make(user.id)
         }),
-        deleteUser: (id) => Effect.promise(() => context.internalAdapter.deleteUser(id)),
 
         openSession: (userId) =>
           Effect.promise(async () => {

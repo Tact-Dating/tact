@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -16,9 +16,10 @@ import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 
-const migrations = ["0002_accounts", "0004_consent_language"].map((name) =>
-  readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"),
-)
+const folder = new URL("../migrations/", import.meta.url)
+const migrations = readdirSync(folder)
+  .sort()
+  .map((file) => readFileSync(new URL(file, folder), "utf8"))
 
 /** A number that differs for each `n`. */
 export const phoneOf = (n: number) => PhoneNumber.make(`+48${500_000_000 + n}`)
