@@ -95,10 +95,16 @@ export const SecondButton = (props: LargeButtonProps & { danger?: boolean }) => 
 )
 
 /** An action that belongs to one line of a list. */
-export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
+export function SmallButton({
+  label,
+  waiting = false,
+  ...props
+}: Omit<ButtonProps, "style"> & { waiting?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy: waiting, disabled: waiting }}
+      disabled={waiting}
       {...props}
       style={({ pressed }) => ({
         minHeight: 44,
@@ -106,11 +112,11 @@ export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
         paddingHorizontal: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: colors.white,
+        backgroundColor: waiting ? colors.off : colors.white,
         opacity: pressedOpacity(pressed),
       })}
     >
-      <Text look="strong" color={colors.onWhite} style={{ fontSize: 15 }}>
+      <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
         {label}
       </Text>
     </Pressable>

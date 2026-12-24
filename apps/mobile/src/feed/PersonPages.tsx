@@ -11,13 +11,14 @@ import { scheduleOnUI } from "react-native-worklets"
 import { tasteDrawings } from "../profile/drawings.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
-import { Diamond, DotsButton, Eye, FilterButton, Heart } from "../ui/icons.tsx"
+import { Diamond, DotsButton, Eye, FilterButton } from "../ui/icons.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookColors } from "../ui/theme.ts"
 import { Details } from "./Details.tsx"
+import { LikeButton } from "./LikeButton.tsx"
 import { PersonVideo } from "./PersonVideo.tsx"
 import { type Sideways, type Swipes, useSideways, useSwipes } from "./swiping.ts"
 
@@ -322,14 +323,7 @@ export const PersonPages = memo(function PersonPages({
         >
           <Diamond />
         </RoundButton>
-        <RoundButton
-          label={liked ? texts.feed.liked : texts.feed.like}
-          color={liked ? colors.burgundy : colors.white}
-          disabled={liked}
-          onPress={() => onLike(person)}
-        >
-          <Heart color={liked ? colors.text : colors.burgundy} />
-        </RoundButton>
+        <LikeButton liked={liked} onPress={() => onLike(person)} />
       </View>
     </View>
   )
@@ -338,13 +332,11 @@ export const PersonPages = memo(function PersonPages({
 function RoundButton({
   label,
   color,
-  disabled = false,
   onPress,
   children,
 }: {
   label: string
   color: string
-  disabled?: boolean
   onPress: () => void
   children: ReactNode
 }) {
@@ -352,8 +344,6 @@ function RoundButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         width: 58,
