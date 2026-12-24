@@ -505,7 +505,7 @@ export class ChatRoom extends Context.Service<
         ) {
           const chat = yield* chatFor(userId)
           const changed = yield* sql`
-            UPDATE clips SET words = ${words} WHERE id = ${id} AND words IS NULL
+            UPDATE clips SET words = ${words} WHERE id = ${id} AND kind = 'voice' AND words IS NULL
               AND id IN (SELECT id FROM messages WHERE sender = ${userId})
             RETURNING id`.pipe(Effect.orDie)
           if (changed.length > 0) yield* announceMessage(chat.id, id)

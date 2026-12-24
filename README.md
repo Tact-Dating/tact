@@ -152,10 +152,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
-  once the chat shows it. The sender's phone writes down what was said (`writeDown`) and sends the words after it,
-  in the language of the app. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a
-  finger on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a
-  browser, two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
+  once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
+  on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
+  two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
+- **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
+  the language of the app. Round videos have none on purpose.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.

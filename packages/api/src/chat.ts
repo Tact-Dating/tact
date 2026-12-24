@@ -89,7 +89,8 @@ export const ChatClip = Schema.Struct({
   seconds: Schema.Int,
   /** Empty for a round video. */
   bars: LoudnessBars,
-  /** What was said, written down by the phone that sent it. Null when it can't do that. */
+  /** What was said in a voice message, written down by the phone that sent it. Null when it
+   * can't do that, and for a round video. */
   words: Schema.NullOr(Schema.String),
   /** Like the one of a photo. */
   path: Schema.String,
@@ -142,7 +143,7 @@ export type GoodbyeLine = typeof GoodbyeLine.Type
 /** What the phone sends over a chat's WebSocket. */
 export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Send", { id: MessageId, text: MessageText }),
-  /** What was said in the own clip, once the phone has written it down. */
+  /** What was said in the own voice message, once the phone has written it down. */
   Schema.TaggedStruct("Words", {
     id: MessageId,
     words: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(MAX_CLIP_WORDS)),

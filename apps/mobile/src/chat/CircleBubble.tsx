@@ -8,7 +8,6 @@ import { Eye, SoundOff, SoundOn } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
-import { ClipWords } from "./ClipWords.tsx"
 import { Ring } from "./Ring.tsx"
 
 const SIZE = 172
@@ -18,7 +17,6 @@ export function CircleBubble({
   uri,
   seconds,
   state = "shown",
-  words,
   mine,
   sent = true,
   visible,
@@ -28,7 +26,6 @@ export function CircleBubble({
   uri: string
   seconds: number
   state?: ChatClip["state"]
-  words: string | null
   mine: boolean
   sent?: boolean
   /** Nothing is loaded for one that is scrolled away. */
@@ -94,11 +91,6 @@ export function CircleBubble({
           </View>
         </Disc>
       </Pressable>
-      {words !== null && (
-        <View style={{ alignSelf: side, maxWidth: "78%", paddingHorizontal: 4 }}>
-          <ClipWords words={words} color={colors.soft} />
-        </View>
-      )}
     </View>
   )
 }

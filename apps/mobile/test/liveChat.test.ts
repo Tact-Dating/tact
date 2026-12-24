@@ -343,3 +343,30 @@ it.effect("sends what was said in a voice message once it is written down", () =
     assert.deepStrictEqual(second.commands, [command])
   }).pipe(Effect.scoped),
 )
+
+it.effect("does not write down a round video", () =>
+  Effect.gen(function* () {
+    const { live, open, files } = yield* start
+    const socket = yield* open
+    files.words = "See you there"
+    yield* Effect.forkChild(live.sendFile({ ...voice, kind: "circle", bars: "" }))
+    yield* settle
+    const [waiting] = (yield* SubscriptionRef.get(live.thread)).pending
+    if (waiting === undefined) return assert.fail("The round video is not shown")
+    socket.deliver({
+      _tag: "MessageAdded",
+      message: {
+        id: waiting.id,
+        seq: 1,
+        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        text: "",
+        photo: null,
+        clip: { kind: "circle", state: "shown", seconds: 4, bars: "", words: null, path: "/clip" },
+        sentAt: 1,
+      },
+    })
+    yield* settle
+    assert.deepStrictEqual(socket.commands, [])
+    assert.deepStrictEqual(files.forgotten, [voice.uri])
+  }).pipe(Effect.scoped),
+)

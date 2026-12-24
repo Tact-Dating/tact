@@ -143,9 +143,9 @@ export const disconnected = (thread: Thread): Thread =>
 export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
   isOver(thread) ? thread : { ...thread, leaving: line }
 
-/** Own clips that the other person can't read yet. */
+/** Own voice messages that the other person can't read yet. */
 export const withoutWords = ({ me, messages }: Thread) =>
-  messages.filter(({ from, clip }) => from === me && clip !== null && clip.words === null)
+  messages.filter(({ from, clip }) => from === me && clip?.kind === "voice" && clip.words === null)
 
 /** The number of the newest message, or 0. */
 export const lastSeq = ({ messages }: Thread) => messages.at(-1)?.seq ?? 0

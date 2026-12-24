@@ -65,14 +65,14 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   readonly isVisible: () => boolean
   /** Says why the server didn't take the file, or null when it did. */
   readonly uploadFile: (id: MessageId, file: LocalFile) => Promise<ChatPhotoRefusal | null>
-  /** What is said in the file, or null when the phone can't tell. */
+  /** What is said in a voice message, or null when the phone can't tell. */
   readonly wordsIn: (file: LocalFile) => Promise<string | null>
   /** Deletes the file from the phone. */
   readonly forgetFile: (file: LocalFile) => void
 }) {
   const thread = yield* SubscriptionRef.make(emptyThread)
   const outgoing = yield* Queue.unbounded<ChatCommand>()
-  /** What was said in the own clips, for as long as the server may not know it. */
+  /** What was said in the own voice messages, for as long as the server may not know it. */
   const words = new Map<MessageId, string>()
   const socket = yield* Socket.makeWebSocket(options.serverUrl + chatSocketPath(options.chatId), {
     protocols: [CHAT_SUBPROTOCOL, options.token],
@@ -171,11 +171,11 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (phase === "open") yield* Queue.offer(outgoing, command)
     })
 
-  /** Writing it down can take longer than sending it, so the words follow the clip. */
+  /** Writing it down can take longer than sending it, so the words follow the voice message. */
   const writeDown = Effect.fnUntraced(function* (id: MessageId, file: LocalFile) {
-    if (file.kind === "photo" || words.has(id)) return
+    if (file.kind !== "voice" || words.has(id)) return
     const said = yield* Effect.tryPromise(() => options.wordsIn(file)).pipe(
-      Effect.tapError((error) => Effect.logWarning("A clip was not written down", error)),
+      Effect.tapError((error) => Effect.logWarning("A voice message was not written down", error)),
       Effect.orElseSucceed(() => null),
     )
     if (said === null) return

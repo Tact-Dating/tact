@@ -457,6 +457,17 @@ describe("a voice message or a round video", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("has no words when it is a round video", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      const sent = clip("circle")
+      yield* room.addClip(ania.id, sent)
+      yield* room.handle(ania.id, { _tag: "Words", id: sent.id, words: "See you there" })
+      const { message } = yield* last(room)
+      assert.deepInclude(message?.clip, { kind: "circle", words: null })
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("is gone after a goodbye, and has a limit for each kind", () =>
     Effect.gen(function* () {
       const { room, sql } = yield* startChat

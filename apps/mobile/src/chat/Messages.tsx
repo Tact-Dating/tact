@@ -84,13 +84,13 @@ function Pending({
       </Bubble>
     )
   }
-  const own = { ...shared, words: null, mine: true, sent: false }
+  const own = { ...shared, mine: true, sent: false }
   return (
     <View>
       {file.kind === "photo" ? (
         <PendingPhoto photo={file} />
       ) : file.kind === "voice" ? (
-        <VoiceBubble {...file} {...own} />
+        <VoiceBubble {...file} {...own} words={null} />
       ) : (
         <CircleBubble {...file} {...own} />
       )}
