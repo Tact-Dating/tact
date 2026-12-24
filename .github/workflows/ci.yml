@@ -46,6 +46,8 @@ jobs:
       - name: Deploy, and check that the server answers
         shell: bash
         run: |
+          # GitHub turns a secret that nobody has set into an empty text.
+          if [ -z "$TACT_REVIEWER_LOGIN" ]; then unset TACT_REVIEWER_LOGIN; fi
           pnpm deploy:test | tee deploy.log
           url=$(grep -oE 'https://tact-eu-api-[a-z0-9.-]+\.workers\.dev' deploy.log | tail -1)
           curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 "$url/health"
