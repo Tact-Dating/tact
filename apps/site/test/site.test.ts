@@ -54,7 +54,8 @@ it("names other languages to search engines once it has an address", async () =>
   expect(page).toContain('hreflang="pl" href="https://example.com/">')
 })
 
-it("escapes texts, and keeps a single letter with the next word", () => {
+it("escapes texts, and keeps single letters and dashes where they belong", () => {
   expect(html`<p>${'<b> & "w domu"'}</p>`.text).toBe("<p>&lt;b&gt; &amp; &quot;w domu&quot;</p>")
   expect(html`${"spotkanie w Warszawie"}`.text).toBe("spotkanie w\u00a0Warszawie")
+  expect(html`${"Конец — тоже ответ"}`.text).toBe("Конец\u00a0— тоже ответ")
 })

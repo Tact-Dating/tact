@@ -8,9 +8,12 @@ export class Html {
 
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
 
-/** Curly apostrophes, and no line that ends with a single letter, like "w" in Polish. */
+/** Curly apostrophes, no line that ends with a single letter, like "w" in Polish, and none that starts with a dash. */
 const typeset = (text: string) =>
-  text.replaceAll("'", "’").replace(/(?<=^|[\s\u00a0(„«])(\p{L}) (?=\S)/gu, "$1\u00a0")
+  text
+    .replaceAll("'", "’")
+    .replace(/(?<=^|[\s\u00a0(„«])(\p{L}) (?=\S)/gu, "$1\u00a0")
+    .replaceAll(" —", "\u00a0—")
 
 const toText = (value: string | Html | readonly Html[]): string =>
   typeof value === "string"
