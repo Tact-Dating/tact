@@ -66,8 +66,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Tact shows only the photos you pick on your profile.",
-          "microphonePermission": "Tact records sound only while you film a video for your profile.",
-        "NSSpeechRecognitionUsageDescription": "Tact writes down what you say, so that people can read it. This happens on your phone."
+          "microphonePermission": "Tact records sound only while you film a video for your profile."
         }
       ],
       [
