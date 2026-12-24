@@ -29,20 +29,22 @@ export const useLocation = (hasLocation: boolean | null) => {
   const sent = useRef<Square | null>(null)
 
   const use = useCallback(
-    async (now: Location.LocationPermissionResponse) => {
+    async (now: Location.LocationPermissionResponse): Promise<boolean> => {
       setPermission(now)
       if (!now.granted) {
         // They took it back in the phone's settings.
         if (hasLocation) await send({ payload: { square: null }, reactivityKeys: [FEED_KEY] })
         sent.current = null
-        return
+        return false
       }
       const square = await findSquare()
-      if (square === null) return
+      if (square === null) return false
       const { north, east } = sent.current ?? {}
-      if (hasLocation && square.north === north && square.east === east) return
+      if (hasLocation && square.north === north && square.east === east) return true
       const exit = await send({ payload: { square }, reactivityKeys: [FEED_KEY] })
-      if (exit._tag === "Success") sent.current = square
+      if (exit._tag !== "Success") return false
+      sent.current = square
+      return true
     },
     [hasLocation, send],
   )
@@ -54,13 +56,15 @@ export const useLocation = (hasLocation: boolean | null) => {
   useFocusEffect(look)
   useOnReturn(look)
 
-  /** Opens the phone's own question, or its settings once it doesn't ask any more. */
+  /** Opens the phone's own question, or its settings once it doesn't ask any more. False without a place. */
   const ask = useCallback(async () => {
     const now = await Location.getForegroundPermissionsAsync().catch(() => null)
-    if (now === null) return
+    if (now === null) return false
     if (now.granted || now.canAskAgain) {
-      await use(now.granted ? now : await Location.requestForegroundPermissionsAsync())
-    } else await Linking.openSettings()
+      return use(now.granted ? now : await Location.requestForegroundPermissionsAsync())
+    }
+    await Linking.openSettings()
+    return false
   }, [use])
 
   return { ask, invites: hasLocation === false && permission?.status === "undetermined" }
