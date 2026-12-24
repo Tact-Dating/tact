@@ -34,7 +34,9 @@ import {
 
 export type DateCommand = Extract<
   ChatCommand,
-  { _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" }
+  {
+    _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" | "PickBadges"
+  }
 >
 
 export interface LiveChat {

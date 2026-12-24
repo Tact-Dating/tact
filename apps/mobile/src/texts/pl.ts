@@ -676,6 +676,25 @@ export const pl: Texts = {
       tooMany: "Dużo zaproszeń jak na jeden dzień. Spróbuj jutro.",
     },
   },
+  badges: {
+    title: (name) => `Jak było z: ${name}?`,
+    hint: "Wybierz do trzech. Odznaka pojawia się, gdy wybiorą ją trzy osoby po randce. Nikt nie dowie się, kto to był.",
+    done: "Gotowe",
+    yours: "Twoje odznaki",
+    yoursHint:
+      "Wybrały je osoby po randkach z tobą. Inni widzą na twoim profilu do trzech. Dotknij odznaki, aby ją ukryć.",
+    allHidden: "Wszystkie ukryte",
+    names: {
+      funny: "Poczucie humoru",
+      sexy: "Seksapil",
+      kind: "Życzliwość",
+      smart: "Inteligencja",
+      listener: "Umie słuchać",
+      stories: "Świetne historie",
+      onTime: "Punktualność",
+      likePhotos: "Jak na zdjęciach",
+    },
+  },
   addMenu: {
     open: "Dodaj coś",
     title: "Dodaj do czatu",

@@ -208,7 +208,8 @@ test(
           ["Demo Kinga", 2, true, true, false, 24],
           ["Demo Tomek", 0, false, true, false, 2.7],
           ["Demo Lena", 0, false, false, false, 24],
-          ["Demo Adam", 0, false, false, false, null],
+          // Asks for a date, which counts as something new.
+          ["Demo Adam", 1, false, false, false, null],
           ["Demo Iga", 0, false, false, true, 24],
         ])
         return { token, people, chats }

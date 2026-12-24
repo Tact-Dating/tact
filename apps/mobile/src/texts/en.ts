@@ -720,6 +720,26 @@ export const en = {
     },
   },
   /** Behind the "+" in a chat. */
+  badges: {
+    title: (name: string) => `What was ${name} like?`,
+    hint: "Pick up to three. A badge shows once three dates have picked it, and nobody learns who did.",
+    done: "Done",
+    yours: "Your badges",
+    yoursHint:
+      "Your dates picked these. Others see up to three on your profile. Tap one to hide it.",
+    allHidden: "All hidden",
+    /** Without a gender, because nobody knows whom it is about. */
+    names: {
+      funny: "Funny",
+      sexy: "Sexy",
+      kind: "Kind",
+      smart: "Smart",
+      listener: "Good listener",
+      stories: "Great stories",
+      onTime: "On time",
+      likePhotos: "True to photos",
+    },
+  },
   addMenu: {
     open: "Add something",
     title: "Add to the chat",
