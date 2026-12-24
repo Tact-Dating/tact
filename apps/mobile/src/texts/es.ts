@@ -395,6 +395,7 @@ export const es: Texts = {
     yourTurnFor: (wait) => `Te toca, quedan ${wait}`,
     kept: "Conserváis este chat",
     saidGoodbye: "Se ha despedido",
+    paused: "En pausa por ahora",
   },
   tact: {
     about: "Mensajes de la app",
@@ -460,6 +461,79 @@ export const es: Texts = {
     doneTitle: "Gracias por avisarnos",
     doneText: "Una persona leerá tu denuncia. No volveréis a veros.",
     done: "Listo",
+  },
+  decision: {
+    rules: {
+      threats: "Amenazas o insultos",
+      sexual: "Contenido sexual no deseado",
+      fake: "Hacerse pasar por otra persona",
+      money: "Pedir dinero o vender algo",
+      under18: "Ser menor de 18 años",
+      other: "Otra infracción de las normas",
+    },
+    about: "De qué se trata",
+    note: "De moderación",
+    byPerson: "Lo ha decidido una persona, no un ordenador.",
+    askAgain: "Pedir otra revisión",
+    tooLate: "El plazo para pedir otra revisión ha terminado.",
+    waiting: {
+      title: "Lo miraremos otra vez",
+      text: "Una persona leerá lo que has escrito. Te responderemos aquí, normalmente en tres días y como máximo en 14.",
+    },
+  },
+  closed: {
+    title: "Tu cuenta está cerrada",
+    text: "Moderación ha revisado esta cuenta y la ha cerrado.",
+    again: "Si vuelves a entrar, verás esta pantalla.",
+    finalTitle: "Sigue cerrada",
+    finalText:
+      "Lo hemos revisado todo otra vez y estamos de acuerdo con la primera decisión. No volveremos a abrir esta cuenta.",
+    gone: "Tu perfil ya no está en Tact y nadie puede verlo.",
+  },
+  appeal: {
+    title: "¿En qué nos hemos equivocado?",
+    reasons: {
+      notMe: "No he sido yo",
+      joke: "Era una broma",
+      revenge: "Alguien quiere vengarse de mí",
+      other: "Otra cosa",
+    },
+    note: "¿Quieres añadir algo?",
+    send: "Enviar",
+    notNow: "Ahora no",
+  },
+  safetyNews: {
+    gotIt: "Entendido",
+    warning: {
+      title: "Esto es una advertencia",
+      text: "Moderación ha leído una denuncia sobre ti y ha visto una infracción de las normas. Si vuelve a pasar, podemos cerrar tu cuenta.",
+    },
+    warningStays: {
+      title: "La advertencia se mantiene",
+      text: "Lo hemos revisado todo otra vez y estamos de acuerdo con la primera decisión.",
+    },
+    checkStays: {
+      title: "Seguimos necesitando la prueba facial",
+      text: "Lo hemos revisado todo otra vez y estamos de acuerdo con la primera decisión. Hasta que la pases, nadie te ve.",
+    },
+    wrong: {
+      title: "Nos hemos equivocado",
+      text: "Lo hemos revisado todo otra vez y no estamos de acuerdo con la primera decisión. Lo sentimos. No contará en tu historial.",
+      back: "Tu perfil ha vuelto.",
+      action: "Volver a Tact",
+    },
+    photo: {
+      title: "Hemos quitado una foto o tu vídeo",
+      text: "Moderación ha decidido que no puede estar en Tact. Puedes pedir otra revisión en tus fotos.",
+      action: "Ver mis fotos",
+    },
+    answer: {
+      title: "Hemos leído tu denuncia",
+      about: (name) => `Era sobre ${name}.`,
+      acted: "Gracias. Hemos tomado medidas. Cuáles son queda entre esa persona y nosotros.",
+      nothing:
+        "Gracias. No hemos encontrado nada que infrinja las normas. Aun así, no volveréis a veros.",
+    },
   },
   blocked: {
     title: "Personas bloqueadas",
@@ -656,6 +730,9 @@ export const es: Texts = {
     againWhy:
       "Moderación necesita saber que detrás de esta cuenta hay una persona real. Hasta entonces nadie te ve y tus chats están cerrados.",
     againMore: "Lo pedimos cuando algo en una cuenta genera dudas, por ejemplo una denuncia.",
+    mistake: "¿Es un error?",
+    askModerator: "Pedir que lo mire otra persona de moderación",
+    lookingAgain: "Lo estamos mirando otra vez. También puedes hacer la prueba sin más.",
     privacy: "Sin DNI. El escaneo se queda en tu teléfono.",
     start: "Empezar la prueba",
     later: "Luego, primero echo un vistazo",

@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { CurrentAccount, CurrentUser, Person, PhoneNumber } from "@tact/api"
-import { DevRpcs, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
+import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
 import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
@@ -11,6 +11,7 @@ import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
+import { ChatsOf } from "../chat/ChatsOf.ts"
 import type { DateTimes } from "../chat/Dates.ts"
 import { tactChat } from "../chat/TactChat.ts"
 import { DemoAccount } from "../demo/DemoAccount.ts"
@@ -24,7 +25,7 @@ import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
 import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
-import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
+import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
@@ -78,6 +79,7 @@ export default Cloudflare.Worker(
         const sql = yield* SqlClient.SqlClient
         const accounts = yield* Accounts
         const photos = yield* Photos
+        const told = yield* ChatsOf
         const profiles = yield* Profiles
         const othersThan = (me: Person) =>
           sql`SELECT user_id AS id, name FROM profiles JOIN face_checks USING (user_id)
@@ -101,7 +103,9 @@ export default Cloudflare.Worker(
               return { id, peer, photo: null, endsAt }
             }),
           AskMeForFaceCheck: () =>
-            Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),
+            Effect.flatMap(CurrentAccount, ({ me }) =>
+              Effect.tap(accounts.askForFaceCheck(me.id), () => told.lookAgain(me.id)),
+            ),
           DecideMyPhoto: ({ id, state }) =>
             Effect.flatMap(CurrentUser, (me) =>
               Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),
@@ -113,6 +117,7 @@ export default Cloudflare.Worker(
     const services = Layer.mergeAll(
       testHandlers,
       TactHandlers,
+      moderationLayer([{ name: "Test", key: TEST_MODERATOR_KEY }]),
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(

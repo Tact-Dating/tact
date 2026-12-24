@@ -54,15 +54,19 @@ jobs:
         shell: bash
         run: |
           # GitHub turns a secret that nobody has set into an empty text.
+          if [ -z "$TACT_MODERATOR_KEYS" ]; then unset TACT_MODERATOR_KEYS; fi
           if [ -z "$TACT_REVIEWER_LOGIN" ]; then unset TACT_REVIEWER_LOGIN; fi
           pnpm deploy:test | tee deploy.log
           url=$(grep -oE 'https://tact-eu-api-[a-z0-9.-]+\.workers\.dev' deploy.log | tail -1)
           curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 "$url/health"
           echo "The test server is at $url" >> "$GITHUB_STEP_SUMMARY"
+          page=$(grep -oE 'https://tact-eu-moderation-[a-z0-9.-]+\.workers\.dev' deploy.log | tail -1)
+          echo "The moderators' page is at $page" >> "$GITHUB_STEP_SUMMARY"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
+          TACT_MODERATOR_KEYS: ${{ secrets.TACT_MODERATOR_KEYS }}
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
           TACT_TEST_NUMBERS: "yes"
           TACT_PHOTO_CHECK_STAND_IN: "yes"

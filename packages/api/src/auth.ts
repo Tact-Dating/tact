@@ -17,6 +17,9 @@ export class ConsentWithdrawn extends Schema.TaggedError<ConsentWithdrawn>()(
   {},
 ) {}
 
+/** A moderator closed this account. */
+export class AccountClosed extends Schema.TaggedError<AccountClosed>()("AccountClosed", {}) {}
+
 export interface Account {
   readonly me: Me
   readonly sessionId: string
@@ -39,7 +42,7 @@ export class Authentication extends RpcMiddleware.Service<
   Authentication,
   { provides: CurrentUser }
 >()("@tact/api/Authentication", {
-  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn]),
+  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn, AccountClosed]),
 }) {}
 
 /** This person has to pass the face check first, see faceCheck.ts. */
@@ -50,7 +53,13 @@ export class CheckedAuthentication extends RpcMiddleware.Service<
   CheckedAuthentication,
   { provides: CurrentUser }
 >()("@tact/api/CheckedAuthentication", {
-  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn, FaceCheckNeeded]),
+  error: Schema.Union([
+    Unauthorized,
+    SignUpUnfinished,
+    ConsentWithdrawn,
+    AccountClosed,
+    FaceCheckNeeded,
+  ]),
 }) {}
 
 /**

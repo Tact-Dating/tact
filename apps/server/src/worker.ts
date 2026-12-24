@@ -18,9 +18,10 @@ import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { tactPhotos } from "./profiles/TactPhotos.ts"
 import { releaseConfig } from "./releaseConfig.ts"
-import { cleanUpEveryHour, makeFetch, TactHandlers } from "./routes.ts"
+import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
+import { readModerators } from "./safety/moderators.ts"
 
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
 export default Cloudflare.Worker(
@@ -35,9 +36,11 @@ export default Cloudflare.Worker(
       reviewer,
       photoCheckStandIn,
       purchaseStandIn,
+      moderatorKeys,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
+    const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
     })
@@ -57,6 +60,7 @@ export default Cloudflare.Worker(
     })
     const services = Layer.mergeAll(
       TactHandlers,
+      moderationLayer(moderators),
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(

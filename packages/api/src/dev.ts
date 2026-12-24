@@ -55,6 +55,9 @@ export class DevRpcs extends TactRpcs.merge(TestRpcs) {}
 /** The development server's page that stands in for Google and Apple. */
 export const TEST_PROVIDER_PATH = "/test-provider"
 
+/** Opens the moderators' page on this computer. */
+export const TEST_MODERATOR_KEY = "the-key-of-the-test-moderator-on-this-computer"
+
 /** What the stand-in puts into its token. It is not signed, so only development accepts it. */
 export const TestIdToken = Schema.Struct({
   iss: Schema.Literal("tact-test-provider"),

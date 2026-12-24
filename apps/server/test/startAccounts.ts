@@ -7,7 +7,6 @@ import {
   type AccountError,
   type ChatId,
   type LoginProof,
-  type Message,
   PhoneNumber,
   type PhotoId,
   type UserId,
@@ -22,6 +21,7 @@ import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
+import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
@@ -35,7 +35,9 @@ import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
+import { Decisions } from "../src/safety/Decisions.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
+import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -69,7 +71,13 @@ export const startAccounts = (
 
     const texts = yield* Ref.make<ReadonlyArray<{ to: PhoneNumber; text: string }>>([])
     const textsDown = yield* Ref.make(false)
-    const pictures = new Map<PhotoId, Uint8Array>()
+    const pictures = new Map<string, Uint8Array>()
+    const owners = new Map<PhotoId, string>()
+    /** A picture is found by its id. The copy that a report has of it needs the report's too. */
+    const keyOf = (owner: string, id: PhotoId) => {
+      if (!owners.has(id)) owners.set(id, owner)
+      return owners.get(id) === owner ? id : `${owner}/${id}`
+    }
     const picturesDown = yield* Ref.make(false)
     const verdict = yield* Ref.make<"checking" | "shown" | "blurred" | "refused">("shown")
     const unlessDown = <A>(work: () => A) =>
@@ -80,7 +88,7 @@ export const startAccounts = (
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
-    const said = yield* Ref.make<ReadonlyArray<Message>>([])
+    const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const services = yield* Layer.build(
       Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
@@ -98,6 +106,8 @@ export const startAccounts = (
             endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
             copyBetween: () => Ref.get(said),
+            loadPhoto: () => Effect.succeed(new Uint8Array([1])),
+            loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,
             endLeftBehind: Effect.void,
           }),
@@ -106,16 +116,20 @@ export const startAccounts = (
             watch: () => Ref.get(verdict),
           }),
           Layer.succeed(PhotoFiles, {
-            put: (_, id, jpeg) => unlessDown(() => void pictures.set(id, jpeg)),
-            get: (_, id) => unlessDown(() => pictures.get(id) ?? null),
-            putVideo: (_, id, mp4) => unlessDown(() => void pictures.set(id, mp4)),
-            getVideoPart: (_, id, part) =>
+            put: (owner, id, jpeg) => unlessDown(() => void pictures.set(keyOf(owner, id), jpeg)),
+            get: (owner, id) => unlessDown(() => pictures.get(keyOf(owner, id)) ?? null),
+            putVideo: (owner, id, mp4) =>
+              unlessDown(() => void pictures.set(keyOf(owner, id), mp4)),
+            getVideoPart: (owner, id, part) =>
               unlessDown(
-                () => pictures.get(id)?.slice(part * VIDEO_PART, (part + 1) * VIDEO_PART) ?? null,
+                () =>
+                  pictures
+                    .get(keyOf(owner, id))
+                    ?.slice(part * VIDEO_PART, (part + 1) * VIDEO_PART) ?? null,
               ),
-            remove: (_, ids) =>
+            remove: (owner, ids) =>
               unlessDown(() => {
-                for (const id of ids) pictures.delete(id)
+                for (const id of ids) pictures.delete(keyOf(owner, id))
               }),
           }),
         ]),
@@ -171,6 +185,8 @@ export const startAccounts = (
       logins,
       opened,
       phoneProof,
+      decisions: Context.get(services, Decisions),
+      moderation: Context.get(services, Moderation),
       played,
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),

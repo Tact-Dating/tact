@@ -26,3 +26,9 @@ export const sessionAtom = Atom.writable(
 
 /** Changes only when someone signs in or out, not with every step of sign-up. */
 export const tokenAtom = Atom.map(sessionAtom, (session) => session?.token ?? "")
+
+/**
+ * Counts up when the server says something that doesn't fit the session, such as that the
+ * account is closed. The app then asks it again who is signed in.
+ */
+export const askWhoIAmAtom = Atom.keepAlive(Atom.make(0))
