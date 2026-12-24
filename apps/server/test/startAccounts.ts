@@ -19,8 +19,9 @@ import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
-import type { NewChat } from "../src/chat/ChatDirectory.ts"
+import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
+import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
@@ -69,8 +70,9 @@ export const startAccounts = (
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
     const opened = new Map<ChatId, NewChat>()
+    const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const services = yield* Layer.build(
-      Layer.merge(Feeds.layer, Likes.layer).pipe(
+      Layer.mergeAll(Feeds.layer, Likes.layer, DemoAccount.layer).pipe(
         Layer.provideMerge(profilesLayer),
         Layer.provide([
           Layer.succeed(ChatsOf, {
@@ -79,6 +81,8 @@ export const startAccounts = (
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
+            play: (id, steps) => Effect.sync(() => void played.set(id, steps)),
+            endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: () => Effect.void,
             leave: () => Effect.void,
             endLeftBehind: Effect.void,
@@ -144,12 +148,14 @@ export const startAccounts = (
       accounts,
       codes,
       count,
+      demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
       logins,
       opened,
       phoneProof,
+      played,
       photos: Context.get(services, Photos),
       profiles: Context.get(services, Profiles),
       pictures,

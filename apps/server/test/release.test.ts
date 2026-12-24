@@ -1,10 +1,17 @@
 import { fileURLToPath } from "node:url"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
-import { CHAT_SUBPROTOCOL, chatSocketPath, PROVIDER_RETURN_PATH } from "@tact/api"
+import {
+  CHAT_SUBPROTOCOL,
+  chatSocketPath,
+  INBOX_PATH,
+  type InboxEvent,
+  InboxEventJson,
+  PROVIDER_RETURN_PATH,
+} from "@tact/api"
 import { TEST_PROVIDER_PATH } from "@tact/api/dev"
 import * as Alchemy from "alchemy"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { rolldown } from "rolldown"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { testProof } from "../src/dev/testProof.ts"
@@ -16,10 +23,12 @@ import { phoneOf } from "./startAccounts.ts"
 vitestBeforeAll(() => {
   process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
   process.env.TACT_TEST_NUMBERS = "yes"
+  process.env.TACT_REVIEWER_LOGIN = "+48107654321:482913"
 })
 vitestAfterAll(() => {
   delete process.env.TACT_AUTH_SECRET
   delete process.env.TACT_TEST_NUMBERS
+  delete process.env.TACT_REVIEWER_LOGIN
 })
 
 // The server that gets deployed, run on this computer.
@@ -111,6 +120,77 @@ test(
       expect(await signIn("300001")).toContain("birthDate")
     })
   }),
+)
+
+test(
+  "store reviewers find people and a chat in every state, also the second time",
+  Effect.gen(function* () {
+    const { url } = yield* stack
+    yield* Effect.promise(async () => {
+      const call = async (tag: string, payload: unknown, token = "") => {
+        const response = await fetch(`${url}/rpc`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
+        })
+        const [answer] = await response.json()
+        expect(answer.exit._tag).toBe("Success")
+        return answer.exit.value
+      }
+      const phone = "+48107654321"
+      const review = async () => {
+        await call("SendCode", { phone, language: "en" })
+        const { token, me } = await call("SignIn", {
+          proof: { _tag: "Phone", phone, code: "482913" },
+        })
+        expect(me).toMatchObject({ name: "Sam", next: null, hasProfile: true })
+
+        const { people } = await call("GetFeed", null, token)
+        expect(people).toHaveLength(6)
+        const picture = await fetch(`${url}${people[0].photos[0].path}`)
+        expect(picture.headers.get("content-type")).toBe("image/jpeg")
+        expect((await picture.arrayBuffer()).byteLength).toBeGreaterThan(10_000)
+
+        const chats: ReadonlyArray<{ id: string; peer: { name: string } }> = await call(
+          "ListChats",
+          null,
+          token,
+        )
+        const socket = new WebSocket(`${url?.replace("http", "ws")}${INBOX_PATH}`, [
+          CHAT_SUBPROTOCOL,
+          token,
+        ])
+        const inbox = await new Promise<InboxEvent>((resolve) => {
+          socket.addEventListener("message", ({ data }) =>
+            resolve(Schema.decodeUnknownSync(InboxEventJson)(data)),
+          )
+        })
+        socket.close()
+        const news = inbox._tag === "Inbox" ? inbox.chats : []
+        expect(news).toHaveLength(chats.length)
+        const hoursLeft = (endsAt: number | null) =>
+          endsAt === null ? null : Math.round((endsAt - Date.now()) / 360_000) / 10
+        const states = chats.map(({ id, peer }) => {
+          const { unread, isNew, yourTurn, saidGoodbye, endsAt } =
+            news.find((each) => each.id === id) ?? expect.fail(`Nothing about ${peer.name}`)
+          return [peer.name, unread, isNew, yourTurn, saidGoodbye, hoursLeft(endsAt)]
+        })
+        expect(states).toEqual([
+          ["Demo Kinga", 2, true, true, false, 24],
+          ["Demo Tomek", 0, false, true, false, 2.7],
+          ["Demo Lena", 0, false, false, false, 24],
+          ["Demo Adam", 0, false, false, false, null],
+          ["Demo Iga", 0, false, false, true, 24],
+        ])
+        return { token, people }
+      }
+      const { token, people } = await review()
+      const { match } = await call("Like", { id: people[0].id }, token)
+      expect(match.peer.name).toMatch(/^Demo /)
+      await review()
+    })
+  }),
+  30_000,
 )
 
 test(

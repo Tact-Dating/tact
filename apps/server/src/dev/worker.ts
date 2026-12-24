@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { CurrentAccount, CurrentUser, Person, type PhoneNumber } from "@tact/api"
+import { CurrentAccount, CurrentUser, Person, PhoneNumber } from "@tact/api"
 import { DevRpcs, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
 import { Config, Effect, Layer, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -12,6 +12,7 @@ import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { DemoAccount } from "../demo/DemoAccount.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Likes } from "../feed/Likes.ts"
 import { profilesLayer } from "../profiles/layer.ts"
@@ -27,6 +28,7 @@ import { isTestToken, testProviderPage } from "./testProvider.ts"
 const testSettings = Layer.succeed(SignInSettings, {
   secret: Redacted.make("only-for-development-and-not-secret-at-all"),
   clientIds: { google: ["test"], apple: ["test"] },
+  reviewer: { phone: PhoneNumber.make("+48101234567"), code: Redacted.make("123456") },
   isTestToken,
 })
 
@@ -104,7 +106,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, DemoAccount.layer)),
       Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([ChatDirectory.layer, photoFiles, PhotoCheck.standIn, testSettings, testTexts]),

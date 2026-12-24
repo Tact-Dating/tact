@@ -1,11 +1,16 @@
-import { ChatId, type ChatSummary, type Person, UserId } from "@tact/api"
+import { type ChatCommand, ChatId, type ChatSummary, type Person, UserId } from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 export interface NewChat {
   readonly id: ChatId
   readonly people: readonly [Person, Person]
+  /** In milliseconds. Only the chats of the demo account are shorter than others. */
+  readonly lifetime?: number
 }
+
+/** What one of the two does, as if their phone had asked for it. */
+export type ChatStep = readonly [person: UserId, command: ChatCommand]
 
 const ChatRow = Schema.Struct({
   id: ChatId,

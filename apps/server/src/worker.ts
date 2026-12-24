@@ -9,6 +9,7 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { profilesLayer } from "./profiles/layer.ts"
@@ -23,8 +24,16 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { secret, google, apple, testNumbers, photoCheckStandIn, smsapiToken, smsapiSender } =
-      yield* releaseConfig
+    const {
+      secret,
+      google,
+      apple,
+      testNumbers,
+      reviewer,
+      photoCheckStandIn,
+      smsapiToken,
+      smsapiSender,
+    } = yield* releaseConfig
     const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
     })
@@ -33,6 +42,7 @@ export default Cloudflare.Worker(
       secret,
       clientIds: { google, apple },
       testNumbers,
+      reviewer,
     })
     const texts = Option.match(smsapiToken, {
       onNone: () => TextMessages.none,
@@ -46,7 +56,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, DemoAccount.layer)),
       Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([

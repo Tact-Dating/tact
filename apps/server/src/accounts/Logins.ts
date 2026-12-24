@@ -83,7 +83,7 @@ export class Logins extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const auth = yield* Auth
       const codes = yield* PhoneCodes
-      const { testNumbers } = yield* SignInSettings
+      const { reviewer, testNumbers } = yield* SignInSettings
       const { scramble } = yield* Scrambler
 
       const prove = Effect.fn("Logins.prove")(function* (proof: LoginProof) {
@@ -129,9 +129,12 @@ export class Logins extends Context.Service<
 
       /** A disconnected login rests for everyone but the person it came from. */
       const checkRested = Effect.fnUntraced(function* (login: ProvenLogin, userId: UserId | null) {
-        // There are only ten, so testers can use one again after deleting its account.
-        if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
-          return
+        // There are only a few, so testers and store reviewers can use one again after
+        // deleting its account.
+        if (login.kind === "phone") {
+          if (login.id === reviewer?.phone) return
+          if (testNumbers && isTestNumber(PhoneNumber.make(login.id))) return
+        }
         const now = yield* Clock.currentTimeMillis
         const [rest] = yield* sql`
           SELECT until FROM released_logins

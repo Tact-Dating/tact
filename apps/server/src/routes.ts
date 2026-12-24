@@ -25,6 +25,7 @@ import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
@@ -54,6 +55,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const demo = yield* DemoAccount
 
     /** Changes one of the caller's photos and answers with the whole profile. */
     const withPhoto =
@@ -64,7 +66,15 @@ export const TactHandlers = TactRpcs.toLayer(
     return {
       SendCode: ({ phone, language }, { headers }) =>
         codes.send(phone, language, addressOf(headers)),
-      SignIn: ({ proof }) => accounts.signIn(proof),
+      SignIn: ({ proof }) =>
+        Effect.flatMap(accounts.signIn(proof), (signedIn) =>
+          demo.isReviewer(proof)
+            ? Effect.andThen(
+                demo.prepare(signedIn.me.id),
+                Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
+              )
+            : Effect.succeed(signedIn),
+        ),
 
       GetMe: () => Effect.map(CurrentAccount, ({ me }) => me),
       SetBirthDate: ({ birthDate }) =>
@@ -235,6 +245,8 @@ export const makeFetch = (options: {
     const here = chats.jurisdiction(REGION)
     const chatsOf = ChatsOf.layer({
       open: (chat) => here.getByName(chat.id).open(chat),
+      play: (id, steps) => here.getByName(id).play(steps),
+      end: (id) => here.getByName(id).end(),
       lookAgain: (id) => here.getByName(id).lookAgain(),
       forget: (id) =>
         Effect.andThen(

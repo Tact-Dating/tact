@@ -14,7 +14,7 @@ import { Context, type Duration, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
-import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
+import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { AllChats, ChatHost, ChatRoom, Inboxes } from "./ChatRoom.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
@@ -32,6 +32,8 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
+    readonly play: (steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
+    readonly end: () => Effect.Effect<void>
   }
 >()("TactChat") {}
 
@@ -117,6 +119,11 @@ export const tactChat = (lifetime: Duration.Duration) =>
         return {
           open: room.open,
           lookAgain: () => room.lookAgain,
+          play: (steps: ReadonlyArray<ChatStep>) =>
+            Effect.forEach(steps, ([userId, command]) => room.handle(userId, command), {
+              discard: true,
+            }).pipe(Effect.orDie),
+          end: () => room.end,
           alarm: () => room.onAlarm,
 
           fetch: Effect.gen(function* () {
