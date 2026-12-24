@@ -5,6 +5,7 @@ import {
   type ChatEvent,
   ChatEventJson,
   ChatId,
+  type ChatPhotoRefusal,
   MessageId,
   UserId,
 } from "@tact/api"
@@ -57,12 +58,23 @@ const start = Effect.gen(function* () {
     return socket as unknown as WebSocket
   })
   const screen = { visible: true }
+  const photos = {
+    answer: null as ChatPhotoRefusal | null | "no network",
+    sent: [] as Array<MessageId>,
+    forgotten: [] as Array<string>,
+  }
   const live = yield* connectChat({
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
+    uploadPhoto: async (id) => {
+      if (photos.answer === "no network") throw new Error("No network")
+      photos.sent.push(id)
+      return photos.answer
+    },
+    forgetPhoto: ({ uri }) => photos.forgotten.push(uri),
   }).pipe(Effect.provide(webSockets))
   yield* settle
   const open = Effect.gen(function* () {
@@ -74,7 +86,7 @@ const start = Effect.gen(function* () {
     return socket
   })
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
-  return { live, sockets, open, phase, screen }
+  return { live, sockets, open, phase, screen, photos }
 })
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
@@ -170,6 +182,7 @@ const theirs = (seq: number): ChatEvent => ({
     seq,
     from: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
     text: "Hi",
+    photo: null,
     sentAt: seq,
   },
 })
@@ -244,5 +257,61 @@ it.effect("sends nothing after a note until the other person answered", () =>
     socket.deliver({ _tag: "StatusChanged", status: { ...status, waitsFor: null } })
     yield* settle
     assert.strictEqual(socket.commands.length, sent + 1)
+  }).pipe(Effect.scoped),
+)
+
+const picture = { uri: "file://evening.jpg", width: 1200, height: 1600 }
+
+it.effect("shows a photo until the server has it, and then deletes it from the phone", () =>
+  Effect.gen(function* () {
+    const { live, sockets, open, photos } = yield* start
+    const socket = yield* open
+    yield* Effect.forkChild(live.sendPhoto(picture))
+    yield* TestClock.adjust("1 minute")
+    // It goes another way than texts, and waiting for it is no lost connection.
+    assert.deepStrictEqual(socket.commands, [])
+    assert.strictEqual(sockets.length, 1)
+    const [waiting] = (yield* SubscriptionRef.get(live.thread)).pending
+    if (waiting === undefined) return assert.fail("The photo is not shown")
+    assert.deepStrictEqual(waiting.photo, { ...picture, trouble: null })
+    assert.deepStrictEqual(photos, { answer: null, sent: [waiting.id], forgotten: [] })
+
+    socket.deliver({
+      _tag: "MessageAdded",
+      message: {
+        id: waiting.id,
+        seq: 1,
+        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        text: "",
+        photo: { state: "shown", width: 1200, height: 1600, path: "/photo" },
+        sentAt: 1,
+      },
+    })
+    yield* settle
+    const thread = yield* SubscriptionRef.get(live.thread)
+    assert.strictEqual(thread.pending.length, 0)
+    assert.strictEqual(thread.messages[0]?.photo?.path, "/photo")
+    assert.deepStrictEqual(photos.forgotten, [picture.uri])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("says why a photo was not sent, and tries again only when asked", () =>
+  Effect.gen(function* () {
+    const { live, open, photos } = yield* start
+    yield* open
+    const waiting = Effect.map(SubscriptionRef.get(live.thread), ({ pending }) => pending[0])
+    photos.answer = "no network"
+    yield* live.sendPhoto(picture)
+    const lost = yield* waiting
+    assert.strictEqual(lost?.photo?.trouble, "unreachable")
+    if (lost === undefined) return assert.fail("The photo is gone")
+
+    photos.answer = "refused"
+    yield* live.retryPhoto(lost.id)
+    assert.deepStrictEqual(photos.sent, [lost.id])
+    assert.strictEqual((yield* waiting)?.photo?.trouble, "refused")
+    yield* live.dropPhoto(lost.id)
+    assert.isUndefined(yield* waiting)
+    assert.deepStrictEqual(photos.forgotten, [picture.uri])
   }).pipe(Effect.scoped),
 )

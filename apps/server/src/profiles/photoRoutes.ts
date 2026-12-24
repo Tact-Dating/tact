@@ -9,7 +9,7 @@ import {
   VideoTopic,
 } from "@tact/api"
 import { Effect, Schema } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Accounts, personOf } from "../accounts/Accounts.ts"
 import { bearerToken } from "../Sessions.ts"
 import { type PhotoNotAdded, Photos } from "./Photos.ts"
@@ -17,6 +17,10 @@ import { type PhotoNotAdded, Photos } from "./Photos.ts"
 const isPhotoId = Schema.is(PhotoId)
 
 const isVideoTopic = Schema.is(VideoTopic)
+
+/** Also when it doesn't say how long it is. */
+export const isLongerThan = (most: number, headers: Headers.Headers) =>
+  !(Number(headers["content-length"] ?? Number.NaN) <= most)
 
 /** Reads what a signed-in person sends, and answers with what `add` makes of it. */
 const upload = Effect.fnUntraced(function* <A>(
@@ -28,8 +32,7 @@ const upload = Effect.fnUntraced(function* <A>(
   const accounts = yield* Accounts
   const me = yield* Effect.flatMap(accounts.verify(bearerToken(request.headers)), personOf)
   // Before reading it, so nobody can fill the server's memory.
-  const length = Number(request.headers["content-length"] ?? Number.NaN)
-  if (!(length <= most)) return HttpServerResponse.empty({ status: 413 })
+  if (isLongerThan(most, request.headers)) return HttpServerResponse.empty({ status: 413 })
   return yield* add(me.id, new Uint8Array(yield* request.arrayBuffer)).pipe(
     Effect.flatMap((added) => HttpServerResponse.schemaJson(schema)(added)),
     Effect.catchTag("PhotoNotAdded", ({ reason }) =>

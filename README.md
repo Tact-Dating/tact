@@ -148,10 +148,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
   Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
   the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
-  something, the sender can't send anything else in that chat (`waitsFor`), and this has to hold for every new
+  something, the sender can't send anything else in that chat (`canAdd`), and this has to hold for every new
   kind of message. Photos that someone hides stay hidden from the sender until then too.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
+- **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
+  it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
+  chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.

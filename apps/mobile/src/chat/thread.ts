@@ -1,5 +1,6 @@
 import type {
   ChatEvent,
+  ChatPhotoRefusal,
   ChatStatus,
   GoodbyeLine,
   Message,
@@ -8,9 +9,25 @@ import type {
   UserId,
 } from "@tact/api"
 
+/** A photo that is still on the phone. */
+export interface LocalPhoto {
+  readonly uri: string
+  readonly width: number
+  readonly height: number
+}
+
+export type PhotoTrouble = ChatPhotoRefusal | "unreachable"
+
+export interface PendingPhoto extends LocalPhoto {
+  /** Why it is not there yet, or null while it is on its way. */
+  readonly trouble: PhotoTrouble | null
+}
+
 export interface PendingMessage {
   readonly id: MessageId
   readonly text: string
+  /** Photos go to the server another way, and only a tap sends them again. */
+  readonly photo: PendingPhoto | null
 }
 
 /** What one phone knows about a chat. */
@@ -92,6 +109,25 @@ const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
 
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
+
+/** Notes how sending a photo is going. */
+export const photoTrouble = (thread: Thread, id: MessageId, trouble: PhotoTrouble | null) => ({
+  ...thread,
+  pending: thread.pending.map((message) =>
+    message.id === id && message.photo !== null
+      ? { ...message, photo: { ...message.photo, trouble } }
+      : message,
+  ),
+})
+
+/** Gives up on a message that never reached the server. */
+export const drop = (thread: Thread, id: MessageId): Thread => ({
+  ...thread,
+  pending: thread.pending.filter((message) => message.id !== id),
+})
+
+/** What goes out over the connection to the chat. */
+export const pendingTexts = ({ pending }: Thread) => pending.filter(({ photo }) => photo === null)
 
 export const limitOver = (thread: Thread): Thread => ({ ...thread, limitedUntil: null })
 

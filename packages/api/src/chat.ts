@@ -1,6 +1,6 @@
 import { Duration, Effect, Schema } from "effect"
 import { ChatId, UserId } from "./ids.ts"
-import { Photo } from "./photo.ts"
+import { Photo, PhotoRefusal } from "./photo.ts"
 
 /** Made by the phone, so a message sent twice after a lost connection is stored once. */
 export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
@@ -34,12 +34,44 @@ export const MessageText = Schema.String.check(
 export const Person = Schema.Struct({ id: UserId, name: Schema.String })
 export type Person = typeof Person.Type
 
+/** A photo in a chat. It is deleted together with the chat. */
+export const ChatPhoto = Schema.Struct({
+  /** A refused one never gets into the chat. */
+  state: Schema.Literals(["checking", "shown", "blurred"]),
+  width: Schema.Int,
+  height: Schema.Int,
+  /** Where to load it from. It works for as long as the photo is there. */
+  path: Schema.String,
+})
+export type ChatPhoto = typeof ChatPhoto.Type
+
+/** How many photos one person can send in one chat within a day. */
+export const CHAT_PHOTOS_A_DAY = 30
+
+/** The message that a photo becomes gets the same id. */
+export const chatPhotoPath = (chat: ChatId, id: string) => `/chats/${chat}/photos/${id}`
+
+export const ChatPhotoRefusal = Schema.Literals([
+  ...PhotoRefusal.literals.filter((reason) => reason !== "noRoom"),
+  /** It shows sex or nudity. */
+  "refused",
+  /** Over a limit for messages, or one of the two can't chat right now. */
+  "notNow",
+  /** The chat is over. */
+  "gone",
+])
+export type ChatPhotoRefusal = typeof ChatPhotoRefusal.Type
+/** The answer to an upload that didn't become a message. */
+export const ChatPhotoRefused = Schema.Struct({ reason: ChatPhotoRefusal })
+
 export const Message = Schema.Struct({
   id: MessageId,
   /** Position in the chat. The phone sorts by it and drops repeats. */
   seq: Schema.Int,
   from: UserId,
+  /** Empty for a photo. */
   text: Schema.String,
+  photo: Schema.NullOr(ChatPhoto).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   sentAt: Schema.Int,
 })
 export type Message = typeof Message.Type

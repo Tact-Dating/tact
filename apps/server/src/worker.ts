@@ -62,11 +62,11 @@ export default Cloudflare.Worker(
       Layer.provide([
         ChatDirectory.layer,
         photoFiles,
-        photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none,
         purchaseStandIn ? Store.standIn : Store.none,
         settings,
         texts,
       ]),
+      Layer.provideMerge(photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
