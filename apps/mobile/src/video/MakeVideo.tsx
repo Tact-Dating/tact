@@ -107,7 +107,7 @@ export function MakeVideo({
             waiting={waiting}
             sent={sent}
             problem={problem}
-            onSave={(captions) => void send(piece, captions)}
+            onSave={(captions) => send(piece, captions)}
             onBack={back}
           />
         ) : (

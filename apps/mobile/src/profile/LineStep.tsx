@@ -4,15 +4,20 @@ import { Pressable, TextInput, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts, lookColors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
-export function LineStep({ profile: { details }, progress, onBack, onDone }: StepProps) {
+export function LineStep({
+  profile: { details },
+  progress,
+  onBack,
+  onDone,
+  onTakenBack,
+}: StepProps) {
   const texts = useTexts()
   const [look, setLook] = useState(details.look)
   const [typed, setTyped] = useState(details.line)
-  const { waiting, problem, ask, forget } = useAsk()
+  const [typing, setTyping] = useState(false)
   const line = typed.trim().replace(/\n{2,}/g, "\n")
   const wrong = lineProblem(line)
 
@@ -21,10 +26,11 @@ export function LineStep({ profile: { details }, progress, onBack, onDone }: Ste
       title={texts.line.title}
       progress={progress}
       onBack={onBack}
-      disabled={wrong !== null}
-      waiting={waiting}
-      problem={wrong === null ? problem : texts.line[wrong]}
-      onAction={() => ask(() => onDone({ look, line }))}
+      onDone={onDone}
+      onTakenBack={onTakenBack}
+      change={{ look, line }}
+      typing={typing}
+      wrong={wrong && texts.line[wrong]}
     >
       <Text look="label" style={{ marginTop: 26, marginBottom: 12 }}>
         {texts.line.look}
@@ -62,10 +68,9 @@ export function LineStep({ profile: { details }, progress, onBack, onDone }: Ste
           accessibilityLabel={texts.line.about}
           multiline
           value={typed}
-          onChangeText={(next) => {
-            setTyped(next)
-            forget()
-          }}
+          onChangeText={setTyped}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
           maxLength={MAX_LINE_LENGTH}
           placeholder={texts.line.placeholder}
           placeholderTextColor="rgba(255,248,238,0.55)"

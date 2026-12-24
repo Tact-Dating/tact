@@ -174,6 +174,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.
+- **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
+  (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
+  can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
+  a video on the profile, filters that load new people, ways to sign in, the consent and deleting.
 - **Values don't pop in.** `KeepLoaded` (`apps/mobile/src/KeepLoaded.tsx`) loads what the settings, the chats and
   the own profile show when the app opens, and keeps it in memory until the person signs out. Screens read it
   with `useLoaded`, which shows the last known value and asks for a new one behind that. Add to `KeepLoaded`

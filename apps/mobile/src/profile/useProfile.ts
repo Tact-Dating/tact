@@ -13,7 +13,7 @@ export const useSaveProfile = () => {
     problemOf(await save({ payload: { change }, reactivityKeys: [PROFILE_KEY] }), texts)
 }
 
-/** The same without waiting for the server. */
+/** The same without waiting for the server. Says if it was saved. */
 export const useChangeProfile = () => {
   const change = useAhead(profileAhead)
   const save = useAtomSet(TactApi.mutation("SaveProfile"), { mode: "promiseExit" })

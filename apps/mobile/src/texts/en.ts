@@ -52,6 +52,8 @@ export const en = {
   problems: {
     unreachable: "Can't reach Tact right now. Try again in a moment.",
     notSaved: "That wasn't saved, so it's back as it was. Try again in a moment.",
+    /** `why` is a sentence that says what to change. */
+    dropped: (why: string) => `That wasn't saved. ${why}`,
     unknown: "Something went wrong. Try again.",
     wrongCode: "That's not the code we sent. Check it and try again.",
     codeExpired: "This code doesn't work anymore. Send a new one.",
@@ -153,7 +155,6 @@ export const en = {
   /** The steps after sign-up. "Edit profile" opens the same ones. */
   steps: {
     at: (step: number, all: number) => `Step ${step} of ${all}`,
-    save: "Save",
   },
   photos: {
     title: "Show who you are",
@@ -326,6 +327,7 @@ export const en = {
     basics: "The basics",
     name: "Your name",
     nothing: "Nothing yet",
+    pickOne: "Pick at least one.",
   },
   feed: {
     title: "People",
@@ -411,6 +413,9 @@ export const en = {
     distance: "Distance",
     anyDistance: "Any distance",
     upTo: (km: number) => `Up to ${km} km`,
+    /** On the button before the phone asks for the location. Apple refuses words like "Allow" or "Enable" there. */
+    setDistance: "Set distance",
+    usesLocation: "Uses your location",
     age: "Age",
     ages: (from: string, to: string) => `${from} to ${to}`,
     youngest: "Youngest age",
