@@ -40,7 +40,6 @@ export const uk: Texts = {
     cutting: "Обрізаємо відео",
     video: "Зберігаємо відео",
     moment: "Хвилинку",
-    profileOf: (name) => `З профілю: ${name}`,
   },
   time: {
     minutes: (n) => `${n} хв`,
@@ -177,7 +176,8 @@ export const uk: Texts = {
   },
   video: {
     film: "Привітайся на відео",
-    offer: "До 30 секунд",
+    add: "Додай відео",
+    offer: "За бажанням, до 30 секунд",
     yours: "Твоє відео",
     change: "Змінити",
     seconds: (n) => `${n} с`,
@@ -291,7 +291,7 @@ export const uk: Texts = {
     },
     showSign: "Показати",
     signShown: "Видно всім",
-    done: "Готово",
+    done: "Почати перегляд",
   },
   you: {
     title: "Ти",
@@ -694,6 +694,7 @@ export const uk: Texts = {
     },
     bothLiked: "Ви обоє хочете зустрітися знову",
     bothLikedText: "Цей чат більше не має обмеження часу. Не поспішайте.",
+    nextTime: "Наступного разу",
     planNext: "Запланувати наступне",
     want: (name) => `${name}: може, зустрінетеся?`,
     notYet: "Ще ні",

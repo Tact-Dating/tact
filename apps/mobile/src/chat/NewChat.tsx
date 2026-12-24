@@ -30,20 +30,15 @@ export function NewChat({
       <View accessible accessibilityRole="image" accessibilityLabel={peer.name}>
         <PersonPhoto width={196} height={246} photo={photo} />
       </View>
+      {about !== null && about.line !== "" && (
+        <Text look="step" style={{ fontSize: 28, lineHeight: 32, textAlign: "center" }}>
+          {about.line}
+        </Text>
+      )}
       {shared !== undefined && (
         <Text color="soft" style={{ textAlign: "center" }}>
           {texts.feed.both[shared]}
         </Text>
-      )}
-      {about !== null && about.line !== "" && (
-        <View style={{ gap: 8 }}>
-          <Text look="step" style={{ fontSize: 28, lineHeight: 32, textAlign: "center" }}>
-            {about.line}
-          </Text>
-          <Text look="small" color="soft" style={{ textAlign: "center" }}>
-            {texts.loading.profileOf(peer.name)}
-          </Text>
-        </View>
       )}
     </ScrollView>
   )

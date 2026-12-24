@@ -124,6 +124,7 @@ export function Composer({
                 borderColor: "#7D918F",
                 borderRadius: 24,
                 backgroundColor: colors.white,
+                outlineStyle: "solid",
                 outlineWidth: 0,
                 fontFamily: fonts.text,
                 fontSize: 16,

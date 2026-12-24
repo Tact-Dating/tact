@@ -10,7 +10,7 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 
 /** How far the picture goes on behind the title. It is only the plain ground there. */
-const OVERLAP = 12
+const OVERLAP = 4
 
 export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: () => void }) {
   const texts = useTexts()

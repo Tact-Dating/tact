@@ -59,11 +59,20 @@ const STICKERS = {
 export type StickerName = keyof typeof STICKERS
 
 /** The small pictures that go with an answer. The words are always next to it. */
-export const Sticker = ({ name, height }: { name: StickerName; height: number }) => (
+export const Sticker = ({
+  name,
+  height,
+  fill = false,
+}: {
+  name: StickerName
+  height: number
+  /** For the tall ones: over the whole width, with a little cut off at the top and the bottom. */
+  fill?: boolean
+}) => (
   <Image
     accessible={false}
     source={STICKERS[name]}
-    contentFit="contain"
+    contentFit={fill ? "cover" : "contain"}
     style={{ height, width: (height * 84) / 72, flexShrink: 0 }}
   />
 )

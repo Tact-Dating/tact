@@ -3,7 +3,7 @@ import { useState } from "react"
 import { View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { MainButton, SmallButton } from "../ui/Button.tsx"
+import { Choice, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -56,15 +56,16 @@ export function NameStep({
           onSubmitEditing={save}
         />
         <Problem text={note ?? problem} />
-        <SmallButton
-          main={false}
-          label={texts.name.surprise}
-          style={{ alignSelf: "flex-start" }}
-          onPress={() => {
-            setTyped(madeUpName(language, typed))
-            forget()
-          }}
-        />
+        <View style={{ alignItems: "flex-start" }}>
+          <Choice
+            label={texts.name.surprise}
+            picked={false}
+            onPress={() => {
+              setTyped(madeUpName(language, typed))
+              forget()
+            }}
+          />
+        </View>
       </View>
       <MainButton
         label={texts.common.continue}

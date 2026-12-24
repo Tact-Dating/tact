@@ -15,7 +15,7 @@ import { colors } from "../ui/theme.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { FaceWindow, RING } from "./FaceWindow.tsx"
 import { Scan } from "./Scan.tsx"
-import { PLAIN, ScanLayout } from "./ScanLayout.tsx"
+import { ScanLayout } from "./ScanLayout.tsx"
 
 const ORDER = ["intro", "appeal", "check"] as const
 
@@ -116,7 +116,7 @@ function Intro({
 }) {
   const texts = useTexts()
   return (
-    <Screen behind={PLAIN}>
+    <Screen>
       <View style={{ gap: 12, marginTop: 4 }}>
         <Text look="title" accessibilityRole="header">
           {again ? texts.face.againTitle : texts.face.title}

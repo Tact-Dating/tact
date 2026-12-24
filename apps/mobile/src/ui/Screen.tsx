@@ -85,6 +85,9 @@ export const Screen = ({ surface = "pine", ...props }: ScreenProps) => (
   </On>
 )
 
+/** A white arrow can be read there without a button around it. */
+const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "lantern", "night"]
+
 /** The height of the phone that the screens were drawn for. */
 const DRAWN = 844
 
@@ -103,9 +106,10 @@ function Page({
   const corner = useContext(ScreenCorner)
   const { ground } = useSurface()
   const window = useWindowDimensions()
+  const onPicture = top !== undefined || (scene !== undefined && !DARK_SCENES.includes(scene))
   const hasTop = scene !== undefined || top !== undefined
   const height = hasTop ? Math.round(topHeight * Math.min(1.1, window.height / DRAWN)) : 0
-  const hasBar = onBack !== undefined || corner !== null || progress !== undefined
+  const hasBar = onBack !== undefined || (corner !== null && !hasTop) || progress !== undefined
   // Over a picture the bar floats, so that the picture reaches up to the edge of the phone.
   const bar = hasBar && (
     <View
@@ -115,17 +119,17 @@ function Page({
       ]}
     >
       {progress && <ProgressBars {...progress} />}
-      {onBack && top !== undefined && (
+      {onBack && onPicture && (
         <PictureButton icon="back" label={texts.common.back} onPress={onBack} />
       )}
-      {onBack && top === undefined && (
+      {onBack && !onPicture && (
         <BackButton
           label={texts.common.back}
           onPress={onBack}
           {...(lit && { color: litColors.text })}
         />
       )}
-      <View style={{ marginLeft: "auto", marginRight: -8 }}>{corner}</View>
+      <View style={{ marginLeft: "auto", marginRight: -8 }}>{!hasTop && corner}</View>
     </View>
   )
   return (
@@ -143,7 +147,8 @@ function Page({
           {hasTop && (
             <View style={{ height, overflow: "hidden" }}>
               {scene ? <Scene name={scene} /> : top?.(height)}
-              <TornEdge style={{ bottom: -3 }} />
+              {/* The lantern hangs over a hill that goes on below. */}
+              {scene !== "lantern" && <TornEdge style={{ bottom: -3 }} />}
             </View>
           )}
           <View
@@ -161,6 +166,10 @@ function Page({
             <View style={{ flex: 1, justifyContent: "space-between", gap: 24, marginTop: 8 }}>
               {children}
             </View>
+            {/* It couldn't be read on the picture. */}
+            {hasTop && corner !== null && (
+              <View style={{ alignItems: "center", marginTop: 8, marginBottom: -8 }}>{corner}</View>
+            )}
           </View>
           {hasTop && bar}
         </ScrollView>

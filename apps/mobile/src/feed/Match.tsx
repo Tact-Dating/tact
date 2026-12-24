@@ -23,6 +23,7 @@ export function Match({
   const texts = useTexts()
   const window = useWindowDimensions()
   const { value: profile } = useLoaded(profileAtom)
+  const shared = chat.about?.tastes.find((taste) => profile?.details.tastes.includes(taste))
   const size = Math.min(1, window.height / 844)
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
@@ -44,6 +45,11 @@ export function Match({
             <Text look="huge" accessibilityRole="header" style={{ textAlign: "center" }}>
               {texts.match.title(chat.peer.name)}
             </Text>
+            {shared !== undefined && (
+              <Text look="lead" style={{ marginTop: 14, textAlign: "center" }}>
+                {texts.feed.both[shared]}
+              </Text>
+            )}
           </View>
           <View>
             <Text look="lead" style={{ marginBottom: 18, textAlign: "center" }}>

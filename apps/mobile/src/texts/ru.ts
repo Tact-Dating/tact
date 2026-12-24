@@ -40,7 +40,6 @@ export const ru: Texts = {
     cutting: "Обрезаем видео",
     video: "Сохраняем видео",
     moment: "Секунду",
-    profileOf: (name) => `Из профиля: ${name}`,
   },
   time: {
     minutes: (n) => `${n} мин`,
@@ -178,7 +177,8 @@ export const ru: Texts = {
   },
   video: {
     film: "Поздоровайся на видео",
-    offer: "До 30 секунд",
+    add: "Добавь видео",
+    offer: "По желанию, до 30 секунд",
     yours: "Твоё видео",
     change: "Изменить",
     seconds: (n) => `${n} с`,
@@ -292,7 +292,7 @@ export const ru: Texts = {
     },
     showSign: "Показать",
     signShown: "Видно всем",
-    done: "Готово",
+    done: "Начать просмотр",
   },
   you: {
     title: "Ты",
@@ -694,6 +694,7 @@ export const ru: Texts = {
     },
     bothLiked: "Вы оба хотите встретиться снова",
     bothLikedText: "У этого чата больше нет ограничения времени. Не спешите.",
+    nextTime: "В следующий раз",
     planNext: "Запланировать следующее",
     want: (name) => `${name}: может, встретитесь?`,
     notYet: "Ещё нет",

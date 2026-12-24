@@ -39,7 +39,7 @@ export function FaceDrawing({ move, sad = false }: { move?: Move | undefined; sa
   return (
     <View style={StyleSheet.absoluteFill}>
       <Scene name="river" />
-      <Svg width="100%" height="100%" viewBox="-135 -183 270 366">
+      <Svg width="100%" height="100%" viewBox="-135 -183 270 366" style={StyleSheet.absoluteFill}>
         <G transform="translate(0 12) scale(1.12)">
           <Path d={HAIR} fill="#5B2A20" />
           <Path d={NECK} fill="#D99A76" />

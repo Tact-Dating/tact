@@ -1,6 +1,7 @@
 import {
   type ChatId,
   type DateId,
+  type DateIdea,
   type DateQuestion,
   dateQuestion,
   isAhead,
@@ -62,6 +63,8 @@ export const useChatDates = ({
   const asks = question === "answer" ? null : question
 
   const [open, setOpen] = useState<Open>("nothing")
+  /** What they picked for the next one, right after a date. */
+  const [idea, setIdea] = useState<DateIdea | null>(null)
   // A question fills the screen only when they come in. It never interrupts what they write.
   const [cameIn, setCameIn] = useState(false)
   if (!cameIn && connected && now > 0) {
@@ -73,7 +76,10 @@ export const useChatDates = ({
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
-  const close = () => setOpen("nothing")
+  const close = () => {
+    setIdea(null)
+    setOpen("nothing")
+  }
   const tell = (command: DateCommand) => live && Effect.runFork(live.aboutDate(command))
 
   const said = saying !== null && saying === date?.id && outcome !== null
@@ -97,10 +103,25 @@ export const useChatDates = ({
     if (open === "ask") {
       const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (
-        <AskDateSheet thread={thread} before={mine ? date : null} onAsk={tell} onClose={close} />
+        <AskDateSheet
+          thread={thread}
+          before={mine ? date : null}
+          idea={idea}
+          onAsk={tell}
+          onClose={close}
+        />
       )
     }
-    if (open === "bothLiked") return <BothLiked onPlan={() => setOpen("ask")} onClose={close} />
+    if (open === "bothLiked")
+      return (
+        <BothLiked
+          onPlan={(picked) => {
+            setIdea(picked)
+            setOpen("ask")
+          }}
+          onClose={close}
+        />
+      )
     if (date === null || date.state !== "agreed") return null
     if (open === "stillOn") {
       return (

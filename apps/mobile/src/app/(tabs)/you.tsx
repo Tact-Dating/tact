@@ -22,7 +22,7 @@ import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
 /** How high the photo is on a phone like in the design, of its 844 points. */
-const PHOTO = 400 / 844
+const PHOTO = 366 / 844
 
 /** The own profile. */
 export default function You() {
@@ -98,6 +98,9 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const router = useRouter()
   const { details } = loaded.value ?? {}
   const { value: diamonds, failed } = useLoaded(diamondsAtom)
+  // What keeps others from seeing them comes first.
+  const seen = isSeen(me, loaded.value)
+  const standing = <Standing me={me} profile={loaded.value} />
   return (
     <>
       {details === undefined ? (
@@ -116,7 +119,7 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
       )}
       <View style={{ flex: 1, minHeight: 18 }} />
       <View style={{ gap: 14 }}>
-        <Standing me={me} profile={loaded.value} />
+        {!seen && standing}
         <TornRow
           surface="butter"
           seed={2}
@@ -132,6 +135,7 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
           }
           onPress={() => router.push("/edit")}
         />
+        {seen && standing}
         <TornRow
           surface="sky"
           seed={8}
@@ -212,6 +216,11 @@ function TornRow({
   )
 }
 
+/** Until the photos are known, someone who passed the check counts as seen. */
+const isSeen = (me: Me, profile: MyProfile | undefined) =>
+  me.faceCheck.state === "passed" &&
+  profile?.photos.some(({ state }) => state === "shown" || state === "blurred") !== false
+
 /** Why others can't see the profile, and what to do about it, or that the check is passed. */
 function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
   const texts = useTexts()
@@ -228,8 +237,7 @@ function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
       />
     )
   }
-  const states = profile?.photos.map(({ state }) => state)
-  if (states?.some((state) => state === "shown" || state === "blurred") !== false) {
+  if (isSeen(me, profile)) {
     return (
       <TornRow
         {...paper}
@@ -239,7 +247,7 @@ function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
       />
     )
   }
-  return states.includes("checking") ? (
+  return profile?.photos.some(({ state }) => state === "checking") ? (
     <TornRow
       {...paper}
       icon={<Shield size={28} />}

@@ -24,12 +24,15 @@ const FIRST = { part: "evening", time: "19:00" } as const
 export function AskDateSheet({
   thread,
   before,
+  idea: first,
   onAsk,
   onClose,
 }: {
   thread: Thread
   /** An own question that they change. */
   before: ChatDate | null
+  /** What they picked already, before this opened. */
+  idea: DateIdea | null
   onAsk: (ask: Ask) => void
   onClose: () => void
 }) {
@@ -37,13 +40,13 @@ export function AskDateSheet({
   const now = useNow()
   // Midnight can pass while this is open. The days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
-  const first = days.findIndex(
+  const firstDay = days.findIndex(
     (day) => before !== null && day.toDateString() === new Date(before.startsAt).toDateString(),
   )
-  const [day, setDay] = useState(first < 0 ? (days[1] as Date) : (days[first] as Date))
+  const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
   const [part, setPart] = useState(before === null ? FIRST.part : partOf(before.startsAt))
   const [time, setTime] = useState<string>(before === null ? FIRST.time : timeText(before.startsAt))
-  const [idea, setIdea] = useState(before?.idea ?? null)
+  const [idea, setIdea] = useState(before?.idea ?? first)
   const [place, setPlace] = useState(before?.place ?? "")
   const [sent, setSent] = useState<Ask | null>(null)
 
@@ -140,18 +143,7 @@ export function AskDateSheet({
           />
         ))}
       </Four>
-      <Four label={texts.dates.whichIdea}>
-        {DateIdea.literals.map((each) => (
-          <Tile
-            key={each}
-            picked={each === idea}
-            label={texts.dates.ideas[each]}
-            // A second tap takes it off again, because it can be left out.
-            onPress={() => setIdea(each === idea ? null : each)}
-            sticker={ideaStickers[each]}
-          />
-        ))}
-      </Four>
+      <Ideas picked={idea} onPick={setIdea} />
       <Text look="label" style={{ fontSize: 15, marginTop: 4 }}>
         {texts.dates.place}
       </Text>
@@ -180,6 +172,31 @@ export function AskDateSheet({
       />
       <LinkButton label={texts.dates.notNow} onPress={onClose} style={{ alignSelf: "center" }} />
     </BottomSheet>
+  )
+}
+
+/** What to do on a date. It can be left out. */
+export function Ideas({
+  picked,
+  onPick,
+}: {
+  picked: DateIdea | null
+  onPick: (idea: DateIdea | null) => void
+}) {
+  const texts = useTexts()
+  return (
+    <Four label={texts.dates.whichIdea}>
+      {DateIdea.literals.map((each) => (
+        <Tile
+          key={each}
+          picked={each === picked}
+          label={texts.dates.ideas[each]}
+          // A second tap takes it off again.
+          onPress={() => onPick(each === picked ? null : each)}
+          sticker={ideaStickers[each]}
+        />
+      ))}
+    </Four>
   )
 }
 
@@ -240,7 +257,7 @@ function Tile({
         style,
       ]}
     >
-      {sticker !== undefined && <Sticker name={sticker} height={54} />}
+      {sticker !== undefined && <Sticker fill name={sticker} height={54} />}
       {children ?? (
         <Text
           look="label"

@@ -1,4 +1,4 @@
-import type { DateOutcome, Photo } from "@tact/api"
+import type { DateIdea, DateOutcome, Photo } from "@tact/api"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
@@ -7,6 +7,7 @@ import { Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
+import { Ideas } from "./AskDateSheet.tsx"
 import { QuestionScreen } from "./QuestionScreen.tsx"
 
 const REASONS = ["moved", "cancelledTogether", "iCouldNot", "theyDidNotCome"] as const
@@ -142,13 +143,26 @@ const Answer = ({
 )
 
 /** Both said that they liked it. The only way to learn anything about the other's answer. */
-export function BothLiked({ onPlan, onClose }: { onPlan: () => void; onClose: () => void }) {
+export function BothLiked({
+  onPlan,
+  onClose,
+}: {
+  onPlan: (idea: DateIdea | null) => void
+  onClose: () => void
+}) {
   const texts = useTexts()
+  const [idea, setIdea] = useState<DateIdea | null>(null)
   return (
-    <QuestionScreen surface="butter" scene="couple" topHeight={420} onClose={onClose}>
-      <Question title={texts.dates.bothLiked} text={texts.dates.bothLikedText} />
+    <QuestionScreen surface="butter" scene="couple" topHeight={350} onClose={onClose}>
       <View>
-        <MainButton label={texts.dates.planNext} onPress={onPlan} />
+        <Question title={texts.dates.bothLiked} text={texts.dates.bothLikedText} />
+        <Text look="item" style={{ marginTop: 18, marginBottom: 8 }}>
+          {texts.dates.nextTime}
+        </Text>
+        <Ideas picked={idea} onPick={setIdea} />
+      </View>
+      <View>
+        <MainButton label={texts.dates.planNext} onPress={() => onPlan(idea)} />
         <LinkButton
           label={texts.dates.back}
           onPress={onClose}

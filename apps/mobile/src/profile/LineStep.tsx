@@ -93,6 +93,8 @@ export function LineStep({
           keyboardAppearance="light"
           textAlignVertical="top"
           style={{
+            // Otherwise the browser puts it under the paper.
+            position: "relative",
             height: 196,
             marginTop: 4,
             padding: 0,
@@ -101,6 +103,7 @@ export function LineStep({
             fontSize: 32,
             lineHeight: 38,
             letterSpacing: -0.3,
+            outlineStyle: "solid",
             outlineWidth: 0,
           }}
         />

@@ -154,7 +154,7 @@ function LookFirst({
   const texts = useTexts()
   return (
     <Layout
-      framed
+      framed={photo.width / photo.height}
       title={texts.chatPhoto.look}
       onClose={onClose}
       picture={
@@ -177,15 +177,15 @@ function Layout({
   title,
   picture,
   corner,
-  framed = false,
+  framed,
   onClose,
   children,
 }: {
   title: string
   picture: React.ReactNode
   corner?: React.ReactNode
-  /** On torn paper, once it is taken. */
-  framed?: boolean
+  /** Its shape, to put it on torn paper once it is taken. */
+  framed?: number
   onClose: () => void
   children: React.ReactNode
 }) {
@@ -211,9 +211,26 @@ function Layout({
       <StatusBar style="light" />
       <View accessibilityLabel={title} style={{ flex: 1, backgroundColor: colors.pine }}>
         <Hills />
-        {framed ? (
-          <View style={{ flex: 1, paddingTop: insets.top + 76, paddingHorizontal: 26 }}>
-            <Frame seed={5} tilt={-1.5} border={10} style={{ flex: 1 }}>
+        {framed !== undefined ? (
+          <View
+            style={{
+              flex: 1,
+              paddingTop: insets.top + 76,
+              paddingHorizontal: 26,
+              justifyContent: "center",
+            }}
+          >
+            <Frame
+              seed={5}
+              tilt={-1.5}
+              border={10}
+              style={{
+                aspectRatio: framed,
+                maxWidth: "100%",
+                maxHeight: "100%",
+                alignSelf: "center",
+              }}
+            >
               {picture}
             </Frame>
           </View>
@@ -231,7 +248,7 @@ function Layout({
           }}
         >
           {/* The paper goes over the lower edge of what the camera sees. */}
-          {!framed && (
+          {framed === undefined && (
             <View
               style={{
                 position: "absolute",

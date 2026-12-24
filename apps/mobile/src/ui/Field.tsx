@@ -35,6 +35,8 @@ export function Field({
         value={value}
         style={[
           {
+            // Otherwise the browser puts it under the paper.
+            position: "relative",
             width: "100%",
             height: 46,
             padding: 0,
@@ -42,6 +44,7 @@ export function Field({
             fontFamily: titleFont(value ?? ""),
             fontSize: 32,
             // The browser's own line around it would lie over the paper.
+            outlineStyle: "solid",
             outlineWidth: 0,
           },
           style,
@@ -64,6 +67,7 @@ export function PlainField({ style, multiline = false, ...props }: TextInputProp
       {...props}
       style={[
         {
+          position: "relative",
           minHeight: 48,
           paddingHorizontal: 17,
           paddingVertical: multiline ? 14 : 10,

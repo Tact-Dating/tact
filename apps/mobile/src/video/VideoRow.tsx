@@ -39,7 +39,7 @@ export function VideoRow({ video, onPress }: { video: Video | null; onPress: () 
       >
         {video === null ? <Camera /> : <Still key={video.id} video={video} />}
         <View style={{ flex: 1 }}>
-          <Text look="heading">{video === null ? texts.video.film : texts.video.yours}</Text>
+          <Text look="heading">{video === null ? texts.video.add : texts.video.yours}</Text>
           <Text
             color={video?.state === "refused" ? "danger" : "text"}
             style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}

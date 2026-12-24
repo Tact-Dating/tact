@@ -41,7 +41,6 @@ export const en = {
     video: "Saving your video",
     moment: "One moment",
     /** Under someone's own words, in a chat where nobody has written yet. */
-    profileOf: (name: string) => `From ${name}'s profile`,
   },
   /** Other languages end these with a dot, so never put one at the end of a sentence there. */
   time: {
@@ -72,7 +71,7 @@ export const en = {
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {
-    title: "Less ghosting. More getting to know.",
+    title: "Less ghosting. More getting to\u00a0know.",
     text: "Say what you want, meet, and decide together what comes next.",
     start: "Get started",
     known: "I already have an account",
@@ -138,7 +137,7 @@ export const en = {
     sentAgain: "Sent again",
   },
   name: {
-    title: "What should we call\u00a0you?",
+    title: "What should we\u00a0call\u00a0you?",
     placeholder: "Your name",
     surprise: "Surprise me",
     text: "Your real name or any other. People see it only in a chat with you.",
@@ -147,7 +146,7 @@ export const en = {
     staff: "This name sounds like someone who works at Tact. Pick another one.",
   },
   who: {
-    title: "You, and who you like",
+    title: "You, and who\u00a0you\u00a0like",
     text: "So you only meet people who would like to meet you.",
     me: "I am",
     meOptions: { woman: "Woman", man: "Man", "non-binary": "Non-binary" },
@@ -186,7 +185,8 @@ export const en = {
   /** The video on a profile. */
   video: {
     film: "Say hi on video",
-    offer: "Up to 30 seconds",
+    add: "Add a video",
+    offer: "Optional, up to 30 seconds",
     yours: "Your video",
     change: "Change",
     seconds: (n: number) => `${n} ${n === 1 ? "second" : "seconds"}`,
@@ -274,7 +274,7 @@ export const en = {
     },
   },
   hereFor: {
-    title: "What are you hoping for?",
+    title: "What are you hoping\u00a0for?",
     text: "People see your answer before they like you.",
     options: {
       date: "A date",
@@ -311,7 +311,7 @@ export const en = {
     },
     showSign: "Show it",
     signShown: "Shown",
-    done: "Done",
+    done: "Start browsing",
   },
   /** The own profile, the way it looks from inside. */
   you: {
@@ -498,7 +498,7 @@ export const en = {
     /** For screen readers, like the next one. */
     open: "Safety options",
     more: "Block or report",
-    title: "You can leave at any time",
+    title: "You can leave at\u00a0any\u00a0time",
     text: (name: string) => `${name} gets one line from you, then the chat is gone.`,
     wrong: "Something felt wrong?",
     block: "Block",
@@ -523,7 +523,7 @@ export const en = {
     } satisfies Record<ReportReason, string>,
     note: "Anything to add?",
     send: "Report and block",
-    doneTitle: "Thanks for telling us",
+    doneTitle: "Thanks for telling\u00a0us",
     doneText: "A person will read your report. The two of you won't see each other again.",
     done: "Done",
   },
@@ -748,6 +748,7 @@ export const en = {
     } satisfies Record<Exclude<DateOutcome, "liked" | "notForMe">, string>,
     bothLiked: "You both want to meet again",
     bothLikedText: "This chat has no end time now. Take it at your own pace.",
+    nextTime: "Next time",
     planNext: "Plan the next one",
     /** After some messages. */
     want: (name: string) => `Want to meet ${name}?`,

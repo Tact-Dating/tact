@@ -4,6 +4,9 @@ import Svg, { Path } from "react-native-svg"
 import { useSurface } from "./surface.tsx"
 import { colors } from "./theme.ts"
 
+/** Browsers put a drawing without a place of its own under the paper that it stands on. */
+const abovePaper = { position: "relative", flexShrink: 0 } as const
+
 const GOOGLE = [
   [
     "#EA4335",
@@ -33,7 +36,7 @@ export function LoginIcon({ kind, color }: { kind: LoginKind; color?: string }) 
   const { text } = useSurface()
   if (kind === "google") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 48 48">
+      <Svg width={22} height={22} viewBox="0 0 48 48" style={abovePaper}>
         {GOOGLE.map(([color, path]) => (
           <Path key={color} d={path} fill={color} />
         ))}
@@ -41,7 +44,7 @@ export function LoginIcon({ kind, color }: { kind: LoginKind; color?: string }) 
     )
   }
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24">
+    <Svg width={22} height={22} viewBox="0 0 24 24" style={abovePaper}>
       {kind === "apple" ? (
         <Path d={APPLE} fill={color ?? text} />
       ) : (
@@ -73,7 +76,7 @@ const Line = ({
 }) => {
   const { text } = useSurface()
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={abovePaper}>
       <Path
         d={d}
         fill="none"
@@ -172,7 +175,7 @@ const HEART =
   "M12 20 C5 15 3 11.5 3 8.5 C3 5.5 5.2 4 7.5 4 C9.5 4 11 5 12 6.8 C13 5 14.5 4 16.5 4 C18.8 4 21 5.5 21 8.5 C21 11.5 19 15 12 20 Z"
 
 export const Heart = ({ color }: { color: string }) => (
-  <Svg width={28} height={28} viewBox="0 0 24 24">
+  <Svg width={28} height={28} viewBox="0 0 24 24" style={abovePaper}>
     <Path d={HEART} fill={color} />
   </Svg>
 )
@@ -245,7 +248,7 @@ export const Bulb = ({ color = colors.white }: { color?: string }) => (
 )
 export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.ink} width={2.6} />
 export const Play = () => (
-  <Svg width={24} height={24} viewBox="0 0 24 24">
+  <Svg width={24} height={24} viewBox="0 0 24 24" style={abovePaper}>
     <Path d="M8 5 L19 12 L8 19 Z" fill={colors.ink} />
   </Svg>
 )

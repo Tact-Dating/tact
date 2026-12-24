@@ -44,7 +44,6 @@ export const es: Texts = {
     cutting: "Cortando tu vídeo",
     video: "Guardando tu vídeo",
     moment: "Un momento",
-    profileOf: (name) => `Del perfil de ${name}`,
   },
   time: {
     minutes: (n) => `${n} min`,
@@ -181,7 +180,8 @@ export const es: Texts = {
   },
   video: {
     film: "Saluda en vídeo",
-    offer: "Hasta 30 segundos",
+    add: "Añade un vídeo",
+    offer: "Si quieres, hasta 30 segundos",
     yours: "Tu vídeo",
     change: "Cambiar",
     seconds: (n) => `${n} segundos`,
@@ -295,7 +295,7 @@ export const es: Texts = {
     },
     showSign: "Mostrar",
     signShown: "Visible",
-    done: "Listo",
+    done: "Empezar a mirar",
   },
   you: {
     title: "Tú",
@@ -699,6 +699,7 @@ export const es: Texts = {
     },
     bothLiked: "Queréis volver a veros",
     bothLikedText: "Este chat ya no tiene límite de tiempo. Id a vuestro ritmo.",
+    nextTime: "La próxima vez",
     planNext: "Planear la próxima",
     want: (name) => `¿Quedar con ${name}?`,
     notYet: "Todavía no",
