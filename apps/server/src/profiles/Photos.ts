@@ -46,11 +46,19 @@ export const ProfileFile = Schema.Struct({
   state: PhotoState,
   /** Of a video, in bytes. */
   length: Schema.NullOr(Schema.Int),
+  /** What others read while they watch a video. Reports from before there were any lack it. */
+  captions: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 })
 export type ProfileFile = typeof ProfileFile.Type
-const decodeFiles = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ ...ProfileFile.fields, isVideo: Schema.BooleanFromBit })),
-)
+/** A ProfileFile as the database gives it, with FILE_COLUMNS. */
+export const ProfileFileRow = Schema.Struct({
+  ...ProfileFile.fields,
+  isVideo: Schema.BooleanFromBit,
+  captions: Schema.fromJsonString(Schema.Array(Schema.String)),
+})
+export const FILE_COLUMNS = `id, kind = 'video' AS isVideo, state, length,
+  (SELECT json_group_array(value ->> 'text') FROM json_each(photos.captions)) AS captions`
+const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(ProfileFileRow))
 
 /** The answer when a photo can't be added. */
 export class PhotoNotAdded extends Data.TaggedError("PhotoNotAdded")<{
@@ -395,7 +403,7 @@ export class Photos extends Context.Service<
 
       const filesOf = Effect.fn("Photos.filesOf")(function* (owner: UserId) {
         return yield* sql`
-          SELECT id, kind = 'video' AS isVideo, state, length FROM photos
+          SELECT ${sql.literal(FILE_COLUMNS)} FROM photos
           WHERE user_id = ${owner} ORDER BY isVideo, place`.pipe(
           Effect.flatMap(decodeFiles),
           Effect.orDie,

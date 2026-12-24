@@ -7,6 +7,7 @@ import {
   squareOf,
   UserId,
 } from "@tact/api"
+import type { demoPhotos, demoVoices } from "./demoChatFiles.ts"
 import type { demoPictures } from "./demoPictures.ts"
 
 export interface DemoPerson extends Omit<ProfileDetails, "wantsToMeet"> {
@@ -111,6 +112,15 @@ const iga = demoPerson(5, {
   line: "My plants have names. I will introduce you.",
   place: [52.19, 21.03],
 })
+const hania = demoPerson(12, {
+  name: "Demo Hania",
+  born: "1994-02-19",
+  sex: "woman",
+  picture: "hania",
+  look: "smoke",
+  line: "I read the last page first. Judge me.",
+  place: [52.21, 20.99],
+})
 
 /** They like the demo account, so a heart for them is a match at once. */
 export const LIKING = [
@@ -190,15 +200,21 @@ const OTHERS = [
   }),
 ]
 
+/** A text, a photo or a voice message. */
+type Said =
+  string | { readonly photo: keyof typeof demoPhotos } | { readonly voice: keyof typeof demoVoices }
+
 /** One chat for each state that a chat can be in. */
 export interface DemoChat {
   readonly with: DemoPerson & { readonly id: UserId }
   /** From the first to the last. */
-  readonly says: ReadonlyArray<readonly ["them" | "me", text: string]>
+  readonly says: ReadonlyArray<readonly ["them" | "me", Said]>
   /** Whether the demo account has seen all of it. */
   readonly read: boolean
   readonly keptBy: ReadonlyArray<"them" | "me">
   readonly goodbye?: GoodbyeLine
+  /** The other person spent a diamond on this, and waits for an answer. */
+  readonly note?: string
   /** The other person asks for this date. */
   readonly asksOut?: Omit<DatePlan, "startsAt"> & { readonly inDays: number }
   /** In hours, when it is not the usual day. */
@@ -220,6 +236,7 @@ export const DEMO_CHATS: ReadonlyArray<DemoChat> = [
     says: [
       ["them", "I finished the book you told me about. we need to talk about that ending"],
       ["me", "told you! coffee first, spoilers second"],
+      ["them", { photo: "coffee" }],
       ["them", "deal. same place as last time?"],
       ["me", "same place. when are you free?"],
     ],
@@ -233,6 +250,7 @@ export const DEMO_CHATS: ReadonlyArray<DemoChat> = [
     says: [
       ["me", "okay, worst film you secretly love?"],
       ["them", "anything with a talking dog. no regrets"],
+      ["them", { voice: "talkingDog" }],
       ["me", "that is a brave thing to admit"],
     ],
     read: true,
@@ -260,8 +278,16 @@ export const DEMO_CHATS: ReadonlyArray<DemoChat> = [
     read: false,
     keptBy: [],
   },
+  {
+    // Opened with a diamond. The other person can't write more before an answer.
+    with: hania,
+    note: "you say you are the demo account. I spent a diamond to ask what that is like",
+    says: [],
+    read: false,
+    keptBy: [],
+  },
 ]
 
-export const DEMO_PEOPLE = [kinga, tomek, lena, adam, iga, ...LIKING, ...OTHERS]
+export const DEMO_PEOPLE = [kinga, tomek, lena, adam, iga, hania, ...LIKING, ...OTHERS]
 
 export const squareFor = ({ place }: DemoPerson) => (place === null ? null : squareOf(...place))

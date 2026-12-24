@@ -67,6 +67,8 @@ export const ShownFile = Schema.Struct({
   id: PhotoId,
   isVideo: Schema.Boolean,
   state: PhotoState,
+  /** What others read while they watch a video, one after the other. */
+  captions: Schema.Array(Schema.String),
   path: Schema.String,
 })
 export type ShownFile = typeof ShownFile.Type
