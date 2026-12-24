@@ -9,6 +9,7 @@ import {
   loginsAtom,
   profileAtom,
   seenByAtom,
+  startedChatsAtom,
   TactApi,
 } from "./api.ts"
 import { SERVER_URL } from "./server.ts"
@@ -41,6 +42,7 @@ function Always() {
 
 function WithConsent() {
   useAtomMount(chatsAtom)
+  useAtomMount(startedChatsAtom)
   useAtomMount(seenByAtom)
   useAtomMount(blockedAtom)
   useMissingBlurs()

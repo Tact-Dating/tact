@@ -6,7 +6,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
 import { KeyboardAvoidingView, Platform, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, profileAtom } from "../../api.ts"
+import { chatsAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
@@ -70,7 +70,9 @@ function Chat({ id }: { id: ChatId }) {
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
   // The list of chats knows who this is before the chat is open.
-  const listed = useLoaded(chatsAtom).value?.find((chat) => chat.id === id)
+  const started = useAtomValue(startedChatsAtom)
+  const { value: chats = [] } = useLoaded(chatsAtom)
+  const listed = [...chats, ...started].find((chat) => chat.id === id)
   const news = useAtomValue(inboxAtom).news.get(id)
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo

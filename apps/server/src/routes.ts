@@ -23,7 +23,7 @@ import { AuthDatabase } from "./accounts/Auth.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
-import { ChatDirectory } from "./chat/ChatDirectory.ts"
+import { ChatDirectory, type ListedChat } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { chatFileRoute } from "./chat/chatFileRoutes.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
@@ -83,6 +83,22 @@ export const TactHandlers = TactRpcs.toLayer(
       (change: (owner: UserId, id: PhotoId) => Effect.Effect<void>) =>
       ({ id }: { readonly id: PhotoId }) =>
         Effect.flatMap(CurrentUser, (me) => Effect.andThen(change(me.id, id), profiles.mine(me.id)))
+
+    /** Chats as the app lists them, with what each person lets the other one see. */
+    const summariesFor = Effect.fnUntraced(function* (chats: ReadonlyArray<ListedChat>) {
+      // Those who hide their photos in the feed show them after a match, but not to
+      // someone who only sent them a note.
+      const unanswered = chats.filter((chat) => chat.unanswered)
+      const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
+      const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
+      const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
+      const about = yield* profiles.aboutAll(chats.map(({ peer }) => peer.id))
+      return chats.map(({ unanswered: _, ...chat }) => ({
+        ...chat,
+        photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
+        about: about.get(chat.peer.id) ?? null,
+      }))
+    })
 
     return {
       SendCode: ({ phone, language }, { headers }) =>
@@ -177,19 +193,7 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.gen(function* () {
           const me = yield* CurrentUser
           yield* feeds.wasHere(me.id)
-          const chats = yield* directory.listFor(me.id)
-          // Those who hide their photos in the feed show them after a match, but not to
-          // someone who only sent them a note.
-          const unanswered = chats.filter((chat) => chat.unanswered)
-          const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
-          const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
-          const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
-          const about = yield* profiles.aboutAll(chats.map(({ peer }) => peer.id))
-          return chats.map(({ unanswered: _, ...chat }) => ({
-            ...chat,
-            photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
-            about: about.get(chat.peer.id) ?? null,
-          }))
+          return yield* summariesFor(yield* directory.listFor(me.id))
         }),
 
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
@@ -210,7 +214,11 @@ export const TactHandlers = TactRpcs.toLayer(
         }),
       SendNote: ({ id, to, text }) =>
         Effect.gen(function* () {
-          return { chatId: yield* likes.sendNote(yield* CurrentUser, to, { id, text }) }
+          const me = yield* CurrentUser
+          const chatId = yield* likes.sendNote(me, to, { id, text })
+          const chats = yield* directory.listFor(me.id)
+          const [chat = null] = yield* summariesFor(chats.filter((chat) => chat.id === chatId))
+          return { chatId, chat }
         }),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
