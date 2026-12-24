@@ -90,26 +90,3 @@ jobs:
         with:
           name: android-screens
           path: screens
-
-  offer:
-    name: Put it where a phone can download it
-    needs: open
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: tact-android
-      # One prerelease that always holds the newest file, so its address stays the same.
-      - run: |
-          gh release view android-test > /dev/null 2>&1 || gh release create android-test --prerelease \
-            --target "$GITHUB_SHA" --title "Tact for Android, test build" \
-            --notes "The newest build from main. It uses the test server, so don't put anything real in it."
-          gh release upload android-test tact.apk --clobber
-          echo "https://github.com/$GH_REPO/releases/download/android-test/tact.apk" >> "$GITHUB_STEP_SUMMARY"

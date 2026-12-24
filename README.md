@@ -293,11 +293,8 @@ people can pick another language in the settings. English is used when we don't 
 ## On Android
 
 After every merge to `main` that changes the app, GitHub builds it for Android and opens it once on an emulator
-(`.github/workflows/android.yml`). The newest file is always at
-https://github.com/Tact-Dating/tact/releases/download/android-test/tact.apk. Open that on an Android phone and allow
-the browser to install apps. It uses the test server and runs on 64-bit phones.
-
-Pull requests that change native parts are built and opened too. Their file is in the run, as `tact-android`.
+(`.github/workflows/android.yml`). Pull requests that change native parts are built and opened too. The file is under
+Actions, in the run, as `tact-android`. It uses the test server and runs on 64-bit phones.
 
 It is signed with the key every new Expo project has, which anyone can use. A store needs a key of our own.
 
