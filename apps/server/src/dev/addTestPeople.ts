@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import {
+  type Badge,
   CHAT_SUBPROTOCOL,
   ChatCommandJson,
   ChatEventJson,
@@ -34,6 +35,13 @@ import { testProof } from "./testProof.ts"
 const url = (process.argv[2] ?? "http://localhost:1337").replace(/\/$/, "")
 const isLocal = new URL(url).hostname === "localhost"
 
+/** Nobody speaks in the test video. */
+const CAPTIONS = [
+  { text: "Hi, I'm a test video.", from: 0.5, to: 2.5 },
+  { text: "Nobody says anything here, but you can read along.", from: 2.5, to: 5 },
+  { text: "Like this.", from: 5.5, to: 7 },
+]
+
 interface TestPerson {
   readonly name: string
   readonly born: string
@@ -45,6 +53,8 @@ interface TestPerson {
   readonly photos: ReadonlyArray<"sunset" | "night" | "forest">
   readonly video?: VideoTopic
   readonly seenBy?: SeenBy
+  /** Only on the local server. The online one takes them from real dates alone. */
+  readonly badges?: ReadonlyArray<Badge>
   /** In or near Warsaw. */
   readonly place: readonly [latitude: number, longitude: number]
 }
@@ -61,6 +71,7 @@ const people: ReadonlyArray<TestPerson> = [
     photos: ["sunset", "forest"],
     video: "lookingFor",
     place: [52.225, 21.01],
+    badges: ["funny", "listener", "likePhotos"],
   },
   {
     name: "Test Marek",
@@ -72,6 +83,7 @@ const people: ReadonlyArray<TestPerson> = [
     hereFor: "date",
     photos: ["forest"],
     place: [52.27, 20.98],
+    badges: ["kind"],
   },
   {
     name: "Test Zosia",
@@ -163,6 +175,10 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   if (person.video && video === null) {
     yield* send(videoUploadPath(crypto.randomUUID(), person.video), "hello.mp4")
   }
+  const { video: shown } = yield* client.GetMyProfile()
+  if (shown?.captions.length === 0) {
+    yield* client.CaptionVideo({ id: shown.id, captions: CAPTIONS })
+  }
   const { look, line, tastes, hereFor } = person
   yield* client.SaveProfile({
     change: {
@@ -176,6 +192,7 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
     },
   })
   yield* client.FinishProfile()
+  if (isLocal && person.badges) yield* client.EarnBadges({ badges: person.badges })
   yield* client.SetSquare({ square: squareOf(...person.place) })
   yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
   return [{ name: person.name, client, token }]

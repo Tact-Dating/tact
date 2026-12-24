@@ -1,4 +1,6 @@
 import {
+  type Caption,
+  Captions,
   MAX_PHOTO_BYTES,
   MAX_PHOTOS,
   MAX_VIDEO_BYTES,
@@ -7,6 +9,7 @@ import {
   PhotoId,
   type PhotoRefusal,
   PhotoState,
+  ReportId,
   UserId,
   Video,
   type VideoTopic,
@@ -25,8 +28,29 @@ export const SHORTEST_SIDE = 320
 
 const DAY = Duration.toMillis(Duration.days(1))
 
-/** Owners also see what is not shown to others yet, or refused. */
-export type Viewer = "owner" | "others"
+/**
+ * Owners also see what is not shown to others yet, or refused, and so do moderators. With
+ * the id of a report, a path leads to its copy and not to the photo itself.
+ */
+export type Viewer = "owner" | "others" | "moderator" | ReportId
+const isReportId = Schema.is(ReportId)
+
+/** Whether nothing that was loaded for this viewer may stay on the computer. */
+export const leavesNoCopy = (query: URLSearchParams) =>
+  query.get("for") !== "owner" && query.get("for") !== "others"
+
+/** One photo or video, for moderators. */
+export const ProfileFile = Schema.Struct({
+  id: PhotoId,
+  isVideo: Schema.Boolean,
+  state: PhotoState,
+  /** Of a video, in bytes. */
+  length: Schema.NullOr(Schema.Int),
+})
+export type ProfileFile = typeof ProfileFile.Type
+const decodeFiles = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ ...ProfileFile.fields, isVideo: Schema.BooleanFromBit })),
+)
 
 /** The answer when a photo can't be added. */
 export class PhotoNotAdded extends Data.TaggedError("PhotoNotAdded")<{
@@ -40,12 +64,18 @@ const decodeOwned = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState, user_id: UserId })),
 )
 const VideoRow = Schema.Struct({
-  ...Struct.omit(Video.fields, ["path"]),
+  ...Struct.omit(Video.fields, ["path", "captions"]),
+  captions: Schema.NullOr(Schema.fromJsonString(Captions)),
   user_id: UserId,
   length: Schema.Int,
 })
 const decodeVideos = Schema.decodeUnknownEffect(Schema.Array(VideoRow))
-const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
+const decodeOwners = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ owner: Schema.Union([UserId, ReportId]) })),
+)
+const decodeLengths = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ length: Schema.Int })),
+)
 const decodeToDelete = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ photo_id: PhotoId, user_id: UserId })),
 )
@@ -56,6 +86,22 @@ export interface OpenVideo {
   /** Both ends are part of it. */
   readonly read: (first: number, last: number) => Stream.Stream<Uint8Array>
 }
+
+/** Reads from a file that is stored in parts of the same size. */
+export const readParts = (
+  size: number,
+  first: number,
+  last: number,
+  get: (part: number) => Effect.Effect<Uint8Array | null>,
+) =>
+  Stream.range(Math.floor(first / size), Math.floor(last / size)).pipe(
+    Stream.mapEffect((part) =>
+      Effect.map(get(part), (bytes) => {
+        const start = part * size
+        return (bytes ?? new Uint8Array()).subarray(Math.max(0, first - start), last - start + 1)
+      }),
+    ),
+  )
 
 /** Photos and videos on profiles: which ones there are, and who may load them. */
 export class Photos extends Context.Service<
@@ -73,6 +119,11 @@ export class Photos extends Context.Service<
       topic: VideoTopic,
       mp4: Uint8Array,
     ) => Effect.Effect<Video, PhotoNotAdded>
+    readonly caption: (
+      owner: UserId,
+      id: PhotoId,
+      captions: ReadonlyArray<Caption>,
+    ) => Effect.Effect<void>
     readonly remove: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     readonly makeMain: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** Those that are not in the list come after it, in the order they had. */
@@ -81,6 +132,19 @@ export class Photos extends Context.Service<
     readonly askPerson: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** For the check and for moderators. */
     readonly decide: (id: PhotoId, state: PhotoState) => Effect.Effect<void>
+    /** Everything on a profile, also what others don't see. The video comes last. */
+    readonly filesOf: (owner: UserId) => Effect.Effect<ReadonlyArray<ProfileFile>>
+    /** Where a viewer loads a file from. */
+    readonly pathFor: (
+      file: Pick<ProfileFile, "id" | "isVideo">,
+      viewer: Viewer,
+    ) => Effect.Effect<string>
+    /** Copies files to a report, so that they outlive the profile. */
+    readonly copyTo: (
+      report: ReportId,
+      owner: UserId,
+      all: ReadonlyArray<ProfileFile>,
+    ) => Effect.Effect<void>
     readonly listFor: (owner: UserId, viewer: Viewer) => Effect.Effect<ReadonlyArray<Photo>>
     /** What others may see of several people, with one question to the database. */
     readonly listForAll: (
@@ -124,9 +188,13 @@ export class Photos extends Context.Service<
       const withPath = (photo: Pick<Photo, "id" | "state">, viewer: Viewer) =>
         Effect.map(pathTo("photos", photo.id, viewer), (path): Photo => ({ ...photo, path }))
       const videoOf = (
-        { user_id: _, length: __, ...video }: typeof VideoRow.Type,
+        { user_id: _, length: __, captions, ...video }: typeof VideoRow.Type,
         viewer: Viewer,
-      ) => Effect.map(pathTo("videos", video.id, viewer), (path): Video => ({ ...video, path }))
+      ) =>
+        Effect.map(
+          pathTo("videos", video.id, viewer),
+          (path): Video => ({ ...video, captions: captions ?? [], path }),
+        )
 
       const listFor = Effect.fn("Photos.listFor")(function* (owner: UserId, viewer: Viewer) {
         const rows = yield* sql`
@@ -314,6 +382,35 @@ export class Photos extends Context.Service<
         return yield* videoOf({ ...added, state }, "owner")
       })
 
+      const filesOf = Effect.fn("Photos.filesOf")(function* (owner: UserId) {
+        return yield* sql`
+          SELECT id, kind = 'video' AS isVideo, state, length FROM photos
+          WHERE user_id = ${owner} ORDER BY isVideo, place`.pipe(
+          Effect.flatMap(decodeFiles),
+          Effect.orDie,
+        )
+      })
+
+      const copyTo = Effect.fn("Photos.copyTo")(function* (
+        report: ReportId,
+        owner: UserId,
+        all: ReadonlyArray<ProfileFile>,
+      ) {
+        for (const { id, isVideo, length } of all) {
+          if (!isVideo) {
+            const jpeg = yield* files.get(owner, id)
+            if (jpeg !== null) yield* files.put(report, id, jpeg)
+            continue
+          }
+          const video = new Uint8Array(length ?? 0)
+          for (let start = 0; start < video.length; start += VIDEO_PART) {
+            const part = yield* files.getVideoPart(owner, id, start / VIDEO_PART)
+            if (part !== null) video.set(part, start)
+          }
+          yield* files.putVideo(report, id, video)
+        }
+      })
+
       /** Who owns what a `path` leads to, or undefined when it is not to be loaded. */
       const ownerFor = Effect.fnUntraced(function* (id: PhotoId, query: URLSearchParams) {
         const [viewer, until, key] = ["for", "until", "key"].map((name) => query.get(name) ?? "")
@@ -321,17 +418,45 @@ export class Photos extends Context.Service<
         if (viewer === undefined || until === undefined || !(Number(until) > now)) return undefined
         if ((yield* keyOf(id, viewer, until)) !== key) return undefined
         // A path can be older than a refusal or a withdrawn consent.
-        const [owner] = yield* sql`
-          SELECT user_id FROM photos WHERE id = ${id}
-            ${
-              viewer === "owner"
-                ? sql``
-                : sql`AND state IN ('shown', 'blurred') AND EXISTS (SELECT 1 FROM consents
-                    WHERE consents.user_id = photos.user_id AND about = 'matching'
-                      AND withdrawn_at IS NULL)`
-            }`.pipe(Effect.flatMap(decodeOwners), Effect.orDie)
-        return owner?.user_id
+        const [found] = yield* sql`${rowFor(id, viewer)}`.pipe(
+          Effect.flatMap(decodeOwners),
+          Effect.orDie,
+        )
+        return found?.owner
       })
+
+      const rowFor = (id: PhotoId, viewer: string) => {
+        if (isReportId(viewer)) {
+          return sql`SELECT id AS owner FROM reports
+            WHERE id = ${viewer} AND locked_at IS NULL AND copies_deleted_at IS NULL`
+        }
+        const photo = sql`SELECT user_id AS owner FROM photos WHERE id = ${id}`
+        if (viewer === "owner") return photo
+        if (viewer === "moderator") {
+          return sql`${photo} AND NOT EXISTS (SELECT 1 FROM reports
+            WHERE about_id = photos.user_id AND locked_at IS NOT NULL)`
+        }
+        return sql`${photo} AND state IN ('shown', 'blurred')
+          AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = photos.user_id
+            AND about = 'matching' AND withdrawn_at IS NULL)
+          AND EXISTS (SELECT 1 FROM profiles WHERE profiles.user_id = photos.user_id
+            AND closed_by IS NULL)`
+      }
+
+      /** How long a video is. The ids of reports and people look the same, so the viewer counts. */
+      const lengthOf = (id: PhotoId, viewer: string) =>
+        (isReportId(viewer)
+          ? sql`SELECT value ->> 'length' AS length FROM reports, json_each(files)
+              WHERE reports.id = ${viewer} AND value ->> 'id' = ${id} AND value ->> 'isVideo'
+              UNION ALL SELECT value -> 'clip' ->> 'length' FROM reports, json_each(messages)
+              WHERE reports.id = ${viewer} AND value ->> 'id' = ${id}
+                AND value -> 'clip' ->> 'length' IS NOT NULL`
+          : sql`SELECT length FROM photos WHERE id = ${id} AND kind = 'video'`
+        ).pipe(
+          Effect.flatMap(decodeLengths),
+          Effect.map(([video]) => video?.length),
+          Effect.orDie,
+        )
 
       return Photos.of({
         add,
@@ -341,6 +466,9 @@ export class Photos extends Context.Service<
         remove,
         listFor,
         listForAll,
+        filesOf,
+        copyTo,
+        pathFor: ({ id, isVideo }, viewer) => pathTo(isVideo ? "videos" : "photos", id, viewer),
         deleteFiles,
         makeMain: Effect.fn("Photos.makeMain")(function* (owner, id) {
           yield* sql`
@@ -360,6 +488,11 @@ export class Photos extends Context.Service<
             Effect.orDie,
           )
         }),
+        caption: Effect.fn("Photos.caption")(function* (owner, id, captions) {
+          yield* sql`
+            UPDATE photos SET captions = ${JSON.stringify(captions)}
+            WHERE ${isMine(owner, id)} AND kind = 'video'`.pipe(Effect.orDie)
+        }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`
             UPDATE photos SET state = 'asked'
@@ -374,26 +507,13 @@ export class Photos extends Context.Service<
         }),
         openVideo: Effect.fn("Photos.openVideo")(function* (id, query) {
           const owner = yield* ownerFor(id, query)
-          const [video] = yield* sql`
-            SELECT * FROM photos WHERE id = ${id} AND kind = 'video'`.pipe(
-            Effect.flatMap(decodeVideos),
-            Effect.orDie,
-          )
-          if (owner === undefined || video === undefined) return null
+          if (owner === undefined) return null
+          const length = yield* lengthOf(id, query.get("for") ?? "")
+          if (length === undefined) return null
           return {
-            length: video.length,
+            length,
             read: (first, last) =>
-              Stream.range(Math.floor(first / VIDEO_PART), Math.floor(last / VIDEO_PART)).pipe(
-                Stream.mapEffect((part) =>
-                  Effect.map(files.getVideoPart(owner, id, part), (bytes) => {
-                    const start = part * VIDEO_PART
-                    return (bytes ?? new Uint8Array()).subarray(
-                      Math.max(0, first - start),
-                      last - start + 1,
-                    )
-                  }),
-                ),
-              ),
+              readParts(VIDEO_PART, first, last, (part) => files.getVideoPart(owner, id, part)),
           }
         }),
       })

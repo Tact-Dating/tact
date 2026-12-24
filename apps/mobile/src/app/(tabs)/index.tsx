@@ -6,24 +6,42 @@ import {
   type FeedPerson,
   type Filters,
   LikeRefused,
+  MessageId,
+  NoteRefused,
   type UserId,
 } from "@tact/api"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
+import * as Crypto from "expo-crypto"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { notSavedAtom } from "../../ahead.ts"
-import { CHATS_KEY, FEED_KEY, feedAtom, PROFILE_KEY, profileAtom, TactApi } from "../../api.ts"
+import {
+  blockedAtom,
+  CHATS_KEY,
+  DIAMONDS_KEY,
+  diamondsAtom,
+  FEED_KEY,
+  feedAtom,
+  PROFILE_KEY,
+  profileAtom,
+  TactApi,
+} from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
 import { mergeFeed } from "../../feed/mergeFeed.ts"
+import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
-import { sessionAtom } from "../../session.ts"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
+import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
+import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
@@ -48,23 +66,38 @@ function People({ checked }: { checked: boolean }) {
   const refresh = useAtomRefresh(feedAtom)
   const profile = useAtomValue(profileAtom)
   const like = useAtomSet(TactApi.mutation("Like"), { mode: "promiseExit" })
+  const sendNote = useAtomSet(TactApi.mutation("SendNote"), { mode: "promiseExit" })
+  const diamonds = useAtomValue(diamondsAtom)
+  const refreshDiamonds = useAtomRefresh(diamondsAtom)
   const saveFilters = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
   const tell = useAtomSet(notSavedAtom)
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   useOnReturn(refresh)
+  useNoticeClosed(result)
+  const askWhoIAm = useAtomSet(askWhoIAmAtom)
 
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [filtering, setFiltering] = useState(false)
   const [match, setMatch] = useState<ChatSummary | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [writingTo, setWritingTo] = useState<FeedPerson | null>(null)
+  const [notes, setNotes] = useState<ReadonlyMap<UserId, Note>>(new Map())
   const [liked, setLiked] = useState<ReadonlySet<UserId>>(new Set())
-  const [people, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
+  const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
   if (answer !== null && answer !== newest) {
     setNewest(answer)
-    setPeople(mergeFeed(people ?? [], answer.people, liked))
+    setPeople(mergeFeed(everyone ?? [], answer.people, liked))
   }
+  // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
+  const blocked = useAtomValue(blockedAtom)
+  const people = useMemo(() => {
+    const gone = AsyncResult.isSuccess(blocked) ? blocked.value.map(({ id }) => id) : []
+    return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
+  }, [everyone, blocked])
+  const [leaving, setLeaving] = useState<FeedPerson | null>(null)
+  const { block, ...asking } = useLeaving()
 
   const location = useLocation(newest?.hasLocation ?? null)
   const row = useRef<PeopleHandle>(null)
@@ -77,14 +110,17 @@ function People({ checked }: { checked: boolean }) {
     setFront(id)
   }, [])
   const focused = useIsFocused()
-  const covered = !focused || filtering || match !== null
+  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
+  const covered = !focused || isAsking
 
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
     setProblem(null)
     setLiked((now) => new Set(now).add(person.id))
+    const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
     const exit = await like({ payload: { id: person.id }, reactivityKeys: [CHATS_KEY] })
     if (exit._tag === "Success") {
+      await seen
       if (exit.value.match) return setMatch(exit.value.match)
       // Only if they are still looking at the same person.
       if (inFront.current === person.id) row.current?.goOn()
@@ -92,13 +128,55 @@ function People({ checked }: { checked: boolean }) {
     }
     setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
     const error = Cause.squash(exit.cause)
-    if (error instanceof FaceCheckNeeded) return router.push("/face-check")
-    if (error instanceof LikeRefused) {
-      return error.reason === "hidden"
-        ? router.push("/who-sees-you")
-        : router.push({ pathname: "/edit/[part]", params: { part: "photos" } })
+    if (error instanceof FaceCheckNeeded) {
+      // A moderator may have asked for a new one.
+      askWhoIAm((times) => times + 1)
+      return router.push("/face-check")
     }
+    if (error instanceof LikeRefused) return showMissing(error.reason)
     setProblem(texts.problems.unreachable)
+  }
+
+  /** Opens what someone has to change before others can hear from them. */
+  const showMissing = (reason: LikeRefused["reason"]) =>
+    reason === "hidden"
+      ? router.push("/who-sees-you")
+      : router.push({ pathname: "/edit/[part]", params: { part: "photos" } })
+
+  const onDiamond = (person: FeedPerson) => {
+    if (!checked) return router.push("/face-check")
+    setProblem(null)
+    // The id stays with the note, so that sending it again can't cost a second diamond.
+    if (!notes.has(person.id)) {
+      const id = MessageId.make(Crypto.randomUUID())
+      setNotes(new Map(notes).set(person.id, { id, text: "" }))
+    }
+    setWritingTo(person)
+  }
+
+  const onSendNote = async (person: FeedPerson, note: Note) => {
+    const exit = await sendNote({
+      payload: { id: note.id, to: person.id, text: note.text.trim() },
+      reactivityKeys: [CHATS_KEY, DIAMONDS_KEY],
+    })
+    if (exit._tag === "Success") {
+      setWritingTo(null)
+      setPeople((now) => now?.filter(({ id }) => id !== person.id) ?? null)
+      router.push({ pathname: "/chat/[id]", params: { id: exit.value.chatId } })
+      return null
+    }
+    const error = Cause.squash(exit.cause)
+    if (error instanceof FaceCheckNeeded) {
+      askWhoIAm((times) => times + 1)
+      router.push("/face-check")
+      return null
+    }
+    if (!(error instanceof NoteRefused)) return texts.diamonds.notSent
+    if (error.reason === "notPossible") return texts.diamonds.notPossible
+    // The button turns into the one that buys diamonds.
+    if (error.reason === "noDiamonds") refreshDiamonds()
+    else showMissing(error.reason)
+    return null
   }
 
   const show = async (filters: Filters) => {
@@ -111,7 +189,7 @@ function People({ checked }: { checked: boolean }) {
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
     if (exit._tag === "Success") return setLiked(new Set())
-    setPeople(people)
+    setPeople(everyone)
     tell(texts.problems.notSaved)
   }
 
@@ -125,6 +203,10 @@ function People({ checked }: { checked: boolean }) {
   const onLikeNow = useRef(onLike)
   onLikeNow.current = onLike
   const pressLike = useCallback((person: FeedPerson) => void onLikeNow.current(person), [])
+  const onDiamondNow = useRef(onDiamond)
+  onDiamondNow.current = onDiamond
+  const pressDiamond = useCallback((person: FeedPerson) => onDiamondNow.current(person), [])
+  const note = writingTo === null ? undefined : notes.get(writingTo.id)
   const openFilters = useCallback(() => setFiltering(true), [])
 
   const isEmpty = people?.length === 0
@@ -157,7 +239,9 @@ function People({ checked }: { checked: boolean }) {
               active={!covered && person.id === front}
               {...moves}
               onLike={pressLike}
+              onDiamond={pressDiamond}
               onFilters={openFilters}
+              onSafety={setLeaving}
               note={
                 person === people[0] &&
                 location.invites && (
@@ -211,9 +295,33 @@ function People({ checked }: { checked: boolean }) {
         <FilterSheet
           filters={newest.filters}
           hasLocation={newest.hasLocation}
-          onLocation={() => void location.ask()}
+          onLocation={location.ask}
           onClose={() => setFiltering(false)}
           onShow={(filters) => void show(filters)}
+        />
+      )}
+      {/* It goes away behind the shop, and is back with the same words after that. */}
+      {focused && writingTo !== null && note !== undefined && (
+        <NoteSheet
+          text={note.text}
+          isOut={AsyncResult.isSuccess(diamonds) && diamonds.value.balance === 0}
+          onText={(text) => setNotes(new Map(notes).set(writingTo.id, { ...note, text }))}
+          onSend={() => onSendNote(writingTo, note)}
+          onBuy={() => router.push("/diamonds")}
+          onClose={() => setWritingTo(null)}
+        />
+      )}
+      {leaving !== null && (
+        <SafetySheet
+          {...asking}
+          onBlock={async () => {
+            if (await block(leaving.id)) setLeaving(null)
+          }}
+          onReport={() => {
+            setLeaving(null)
+            router.push({ pathname: "/report/[id]", params: { id: leaving.id } })
+          }}
+          onClose={() => setLeaving(null)}
         />
       )}
       {match !== null && (
@@ -231,6 +339,12 @@ function People({ checked }: { checked: boolean }) {
 }
 
 const NOTHING = [] as const
+
+/** What someone writes to go with a diamond. */
+interface Note {
+  readonly id: MessageId
+  readonly text: string
+}
 
 /** Comes after the last person. There is always a way on from here. */
 function End({

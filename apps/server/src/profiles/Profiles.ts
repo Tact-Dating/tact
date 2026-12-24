@@ -10,6 +10,7 @@ import {
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
+import { Badges } from "./Badges.ts"
 import { Photos } from "./Photos.ts"
 
 const fields = ProfileDetails.fields
@@ -27,6 +28,7 @@ export const DetailsRow = Schema.Struct({
   drinking: fields.drinking,
   height: fields.height,
   shows_sign: Schema.BooleanFromBit,
+  hidden_badges: Schema.fromJsonString(fields.hiddenBadges),
 })
 /** The details in the shape that the app gets. */
 export const detailsOf = (row: typeof DetailsRow.Type): ProfileDetails => ({
@@ -40,6 +42,7 @@ export const detailsOf = (row: typeof DetailsRow.Type): ProfileDetails => ({
   drinking: row.drinking,
   height: row.height,
   showsSign: row.shows_sign,
+  hiddenBadges: row.hidden_badges,
 })
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(DetailsRow))
 
@@ -59,10 +62,12 @@ export class Profiles extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
+      const badges = yield* Badges
 
       const mine = Effect.fn("Profiles.mine")(function* (id: UserId) {
         const [row] = yield* sql`
-          SELECT birth_date, sex, wants_to_meet, look, line, tastes, here_for, languages, drinking, height, shows_sign
+          SELECT birth_date, sex, wants_to_meet, look, line, tastes, here_for, languages, drinking, height,
+            shows_sign, hidden_badges
           FROM profiles WHERE user_id = ${id}`.pipe(Effect.flatMap(decodeRows), Effect.orDie)
         if (row === undefined) return yield* Effect.die("A person without a profile")
         return {
@@ -71,13 +76,15 @@ export class Profiles extends Context.Service<
           video: yield* photos.videoFor(id, "owner"),
           age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
           sign: signOf(row.birth_date),
+          badges: (yield* badges.earnedBy([id])).get(id) ?? [],
         } satisfies MyProfile
       })
 
       return Profiles.of({
         mine,
         save: Effect.fn("Profiles.save")(function* (id, change) {
-          const { wantsToMeet, hereFor, showsSign, tastes, languages, ...rest } = change
+          const { wantsToMeet, hereFor, showsSign, hiddenBadges, tastes, languages, ...rest } =
+            change
           const columns = {
             ...rest,
             ...(wantsToMeet !== undefined && { wants_to_meet: JSON.stringify(wantsToMeet) }),
@@ -85,6 +92,7 @@ export class Profiles extends Context.Service<
             ...(languages !== undefined && { languages: JSON.stringify(languages) }),
             ...(hereFor !== undefined && { here_for: hereFor }),
             ...(showsSign !== undefined && { shows_sign: showsSign ? 1 : 0 }),
+            ...(hiddenBadges !== undefined && { hidden_badges: JSON.stringify(hiddenBadges) }),
           }
           if (Object.keys(columns).length > 0) {
             yield* sql`UPDATE profiles SET ${sql.update(columns)} WHERE user_id = ${id}`.pipe(

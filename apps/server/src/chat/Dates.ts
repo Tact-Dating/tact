@@ -1,0 +1,313 @@
+import {
+  type ChatCommand,
+  ChatDate,
+  type ChatNews,
+  DATE_DAYS,
+  DATES_A_DAY,
+  DateId,
+  DateOutcome,
+  type DateRefusal,
+  dateQuestion,
+  isAhead,
+  OPEN_AFTER_DATE,
+  UserId,
+} from "@tact/api"
+import { CopiedDate } from "@tact/api/moderation"
+import { Duration, Effect, Schema } from "effect"
+import type { SqlClient } from "effect/sql"
+
+/** When both are asked about a date. */
+export interface DateTimes {
+  readonly stillOnFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
+  readonly howFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
+}
+
+/** Long enough before to change plans, and soon enough to know. */
+export const DATE_TIMES: DateTimes = {
+  stillOnFrom: ({ startsAt }) => startsAt - Duration.toMillis("6 hours"),
+  howFrom: ({ startsAt }) => startsAt + Duration.toMillis("3 hours"),
+}
+
+const DateRow = Schema.Struct({
+  id: DateId,
+  asked_by: UserId,
+  state: Schema.Literals([...ChatDate.fields.state.literals, "takenBack"]),
+  ended_by: Schema.NullOr(UserId),
+  starts_at: Schema.Int,
+  idea: ChatDate.fields.idea,
+  place: Schema.String,
+  after_seq: Schema.Int,
+  still_on_from: Schema.NullOr(Schema.Int),
+  how_from: Schema.NullOr(Schema.Int),
+  both_liked: Schema.BooleanFromBit,
+  changed_at: Schema.Int,
+  version: Schema.Int,
+})
+const PersonRow = Schema.Struct({
+  person: UserId,
+  coming: Schema.BooleanFromBit,
+  outcome: Schema.NullOr(DateOutcome),
+  seen: Schema.Int,
+})
+const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
+const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
+const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
+
+type Command<Tag extends ChatCommand["_tag"]> = Extract<ChatCommand, { _tag: Tag }>
+
+/** More than the two can need, and few enough to read. */
+const DATES_IN_COPY = 50
+
+/** The last date of a chat, and what only one of the two may know about it. */
+export interface StoredDate {
+  readonly date: ChatDate
+  readonly changedAt: number
+  readonly outcomeOf: (userId: UserId) => DateOutcome | null
+  /** The other person did something about it that this one has not seen. */
+  readonly isNewFor: (userId: UserId) => boolean
+}
+
+/**
+ * The dates of one chat, in the tables of its Durable Object. Whoever calls this
+ * has checked that the person is in the chat, and that it is open.
+ */
+export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
+  const createTables = Effect.gen(function* () {
+    yield* sql`CREATE TABLE IF NOT EXISTS dates (
+      nth INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+      asked_by TEXT NOT NULL, asked_at INTEGER NOT NULL, state TEXT NOT NULL, ended_by TEXT,
+      starts_at INTEGER NOT NULL, idea TEXT, place TEXT NOT NULL, after_seq INTEGER NOT NULL,
+      still_on_from INTEGER, how_from INTEGER, both_liked INTEGER NOT NULL DEFAULT 0,
+      changed_at INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1)`
+    // "seen" is the last version of the date that was on this person's screen.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_people (
+      date TEXT NOT NULL, person TEXT NOT NULL, coming INTEGER NOT NULL DEFAULT 0,
+      outcome TEXT, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (date, person))`
+    // Who has picked badges. Which ones is not kept in the chat.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_badges (
+      date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
+  })
+
+  const last = Effect.gen(function* () {
+    const [row] = yield* sql`SELECT * FROM dates ORDER BY nth DESC LIMIT 1`.pipe(
+      Effect.flatMap(decodeDates),
+    )
+    return row
+  })
+
+  const current = Effect.gen(function* () {
+    const row = yield* last
+    if (row === undefined || row.state === "takenBack") return null
+    const people = yield* sql`
+      SELECT person, coming, outcome, seen FROM date_people
+      WHERE date = ${row.id} ORDER BY person`.pipe(Effect.flatMap(decodePeople))
+    const rowOf = (userId: UserId) => people.find(({ person }) => person === userId)
+    return {
+      date: {
+        id: row.id,
+        askedBy: row.asked_by,
+        state: row.state,
+        endedBy: row.ended_by,
+        startsAt: row.starts_at,
+        idea: row.idea,
+        place: row.place,
+        after: row.after_seq,
+        stillOnFrom: row.still_on_from,
+        howFrom: row.how_from,
+        coming: people.filter(({ coming }) => coming).map(({ person }) => person),
+        bothLiked: row.both_liked,
+      },
+      changedAt: row.changed_at,
+      outcomeOf: (userId) => rowOf(userId)?.outcome ?? null,
+      isNewFor: (userId) => row.version > (rowOf(userId)?.seen ?? 0),
+    } satisfies StoredDate
+  })
+
+  /** The newest dates for a report, the oldest of them first. Not how they went, which stays secret. */
+  const asked = sql`
+    SELECT asked_by AS askedBy, asked_at AS askedAt, state, ended_by AS endedBy,
+      starts_at AS startsAt, idea, place
+    FROM (SELECT * FROM dates ORDER BY nth DESC LIMIT ${DATES_IN_COPY}) ORDER BY nth`.pipe(
+    Effect.flatMap(decodeAsked),
+  )
+
+  /** Everything up to now was on the screen of this person. */
+  const markSeen = Effect.fnUntraced(function* (userId: UserId) {
+    yield* sql`INSERT INTO date_people (date, person, seen)
+      SELECT id, ${userId}, version FROM dates WHERE nth = (SELECT MAX(nth) FROM dates)
+      ON CONFLICT (date, person) DO UPDATE SET seen = excluded.seen`
+  })
+
+  const lastSeq = sql.literal("(SELECT COALESCE(MAX(seq), 0) FROM messages)")
+
+  const ask = Effect.fnUntraced(function* (
+    userId: UserId,
+    { id, startsAt, idea, place }: Command<"AskForDate">,
+    now: number,
+  ) {
+    const refuse = (reason: DateRefusal) => Effect.succeed(reason)
+    // The phone asks again when it did not hear back.
+    const known = yield* sql`SELECT 1 FROM dates WHERE id = ${id}`
+    if (known.length > 0) return null
+    if (startsAt <= now || startsAt > now + Duration.toMillis(Duration.days(DATE_DAYS))) {
+      return yield* refuse("time")
+    }
+    const before = (yield* current)?.date ?? null
+    const theirs = before?.state === "asked" && before.askedBy !== userId && before.startsAt > now
+    const isOn = before?.state === "agreed" && now < (before.howFrom ?? before.startsAt)
+    if (theirs || isOn) return yield* refuse("taken")
+    const [asked] = yield* sql`
+      SELECT COUNT(*) AS count FROM dates
+      WHERE asked_by = ${userId} AND asked_at > ${now - Duration.toMillis("1 day")}`.pipe(
+      Effect.flatMap(decodeCounts),
+    )
+    if ((asked?.count ?? 0) >= DATES_A_DAY) return yield* refuse("tooMany")
+    yield* sql`
+      INSERT INTO dates (id, asked_by, asked_at, state, starts_at, idea, place, after_seq, changed_at)
+      VALUES (${id}, ${userId}, ${now}, 'asked', ${startsAt}, ${idea}, ${place}, ${lastSeq}, ${now})`
+    yield* markSeen(userId)
+    return null
+  })
+
+  const change = Effect.fnUntraced(function* (
+    userId: UserId,
+    id: DateId,
+    columns: Record<string, string | number | null>,
+    now: number,
+  ) {
+    yield* sql`
+      UPDATE dates SET ${sql.update({ ...columns, changed_at: now })},
+        after_seq = ${lastSeq}, version = version + 1
+      WHERE id = ${id}`
+    yield* markSeen(userId)
+  })
+
+  /** The end that a chat gets because of a date, or undefined when nothing changed. */
+  type NewEnd = number | undefined
+
+  const answer = Effect.fnUntraced(function* (
+    userId: UserId,
+    { id, yes }: Command<"AnswerDate">,
+    now: number,
+  ) {
+    const date = (yield* current)?.date
+    if (date?.id !== id || dateQuestion(date, userId, null, now) !== "answer") {
+      return undefined as NewEnd
+    }
+    if (!yes) {
+      yield* change(userId, id, { state: "declined", ended_by: userId }, now)
+      return undefined
+    }
+    const { startsAt } = date
+    const stillOnFrom = times.stillOnFrom({ startsAt, agreedAt: now })
+    yield* change(
+      userId,
+      id,
+      {
+        state: "agreed",
+        // They have only just said yes, so there is nothing to ask.
+        still_on_from: stillOnFrom > now ? stillOnFrom : null,
+        how_from: times.howFrom({ startsAt, agreedAt: now }),
+      },
+      now,
+    )
+    return startsAt + Duration.toMillis(OPEN_AFTER_DATE)
+  })
+
+  /** Says whether a date is cancelled that both had agreed on. */
+  const cancel = Effect.fnUntraced(function* (userId: UserId, id: DateId, now: number) {
+    const date = (yield* current)?.date
+    if (date?.id !== id) return false
+    if (date.state === "asked" && date.askedBy === userId) {
+      yield* change(userId, id, { state: "takenBack" }, now)
+    }
+    if (!isAhead(date, now)) return false
+    yield* change(userId, id, { state: "cancelled", ended_by: userId }, now)
+    return true
+  })
+
+  const confirm = Effect.fnUntraced(function* (userId: UserId, id: DateId, now: number) {
+    const date = (yield* current)?.date
+    if (date?.id !== id || dateQuestion(date, userId, null, now) !== "stillOn") return
+    yield* markSeen(userId)
+    yield* sql`UPDATE date_people SET coming = 1 WHERE date = ${id} AND person = ${userId}`
+  })
+
+  /** Says whether both have liked it now. What someone said once stays. */
+  const sayHowItWent = Effect.fnUntraced(function* (
+    userId: UserId,
+    { id, outcome }: Command<"SayHowItWent">,
+    now: number,
+  ) {
+    const stored = yield* current
+    if (stored?.date.id !== id) return false
+    if (dateQuestion(stored.date, userId, stored.outcomeOf(userId), now) !== "howItWent") {
+      return false
+    }
+    yield* markSeen(userId)
+    yield* sql`
+      UPDATE date_people SET outcome = ${outcome} WHERE date = ${id} AND person = ${userId}`
+    const [liked] = yield* sql`
+      SELECT COUNT(*) AS count FROM date_people WHERE date = ${id} AND outcome = 'liked'`.pipe(
+      Effect.flatMap(decodeCounts),
+    )
+    if (liked?.count !== 2) return false
+    yield* change(userId, id, { both_liked: 1 }, now)
+    return true
+  })
+
+  /** Says whether someone may pick badges now. They can once, after a date that they liked. */
+  const mayPick = Effect.fnUntraced(function* (userId: UserId, id: DateId) {
+    const stored = yield* current
+    if (stored?.date.id !== id || stored.outcomeOf(userId) !== "liked") return false
+    const picked = yield* sql`SELECT 1 FROM date_badges WHERE date = ${id} AND person = ${userId}`
+    return picked.length === 0
+  })
+
+  const hasPicked = (userId: UserId, id: DateId) =>
+    sql`INSERT INTO date_badges (date, person) VALUES (${id}, ${userId}) ON CONFLICT DO NOTHING`
+
+  /** What the list of chats says about it to one person. */
+  const newsFor = (
+    { date, outcomeOf }: StoredDate,
+    userId: UserId,
+    now: number,
+  ): ChatNews["date"] => {
+    const asks = dateQuestion(date, userId, outcomeOf(userId), now)
+    return asks === null && !isAhead(date, now) ? null : { startsAt: date.startsAt, asks }
+  }
+
+  /** The next time at which a date has something else to say, by itself. */
+  const nextMoment = ({ date }: StoredDate, now: number) => {
+    const { state, startsAt, stillOnFrom, howFrom } = date
+    if (state !== "asked" && state !== "agreed") return null
+    const over = startsAt + Duration.toMillis(OPEN_AFTER_DATE)
+    const moments = [startsAt, ...(state === "agreed" ? [stillOnFrom, howFrom, over] : [])]
+    const ahead = moments.filter((at) => at !== null && at > now) as ReadonlyArray<number>
+    return ahead.length === 0 ? null : Math.min(...ahead)
+  }
+
+  return {
+    createTables,
+    current,
+    asked,
+    /** Whether there ever was one in this chat, so that its end can have moved. */
+    any: Effect.map(sql`SELECT 1 FROM dates LIMIT 1`, (rows) => rows.length > 0),
+    markSeen,
+    ask,
+    answer,
+    cancel,
+    confirm,
+    sayHowItWent,
+    mayPick,
+    hasPicked,
+    newsFor,
+    nextMoment,
+    forget: Effect.all([
+      sql`DELETE FROM dates`,
+      sql`DELETE FROM date_people`,
+      sql`DELETE FROM date_badges`,
+    ]),
+  }
+}

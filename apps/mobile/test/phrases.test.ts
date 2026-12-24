@@ -1,5 +1,5 @@
 import { assert, describe, it } from "vitest"
-import { type Piece, phrasesOf, textOf } from "../src/speech/phrases.ts"
+import { type Piece, phrasesOf, phrasesOfText, textOf } from "../src/speech/phrases.ts"
 
 /** Words of half a second each, one right after the other. */
 const spoken = (text: string, start = 0): Piece[] =>
@@ -44,5 +44,17 @@ describe("phrases", () => {
   it("are none when nobody speaks", () => {
     assert.deepStrictEqual(phrasesOf([]), [])
     assert.deepStrictEqual(phrasesOf([{ text: " ", from: 0, to: 1 }]), [])
+  })
+
+  it("take up the whole video when someone types them", () => {
+    const phrases = phrasesOfText("Hi, I'm Ola.\nlong walks and\n\nbad jokes ", 10)
+    assert.deepStrictEqual(
+      phrases.map(({ text }) => text),
+      ["Hi, I'm Ola.", "long walks and", "bad jokes"],
+    )
+    assert.strictEqual(phrases[0]?.from, 0)
+    assert.strictEqual(phrases[1]?.from, phrases[0]?.to)
+    assert.closeTo(phrases[2]?.to ?? 0, 10, 0.001)
+    assert.deepStrictEqual(phrasesOfText("  ", 10), [])
   })
 })

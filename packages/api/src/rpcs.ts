@@ -14,15 +14,25 @@ import {
 } from "./account.ts"
 import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
-import { ChatSummary } from "./chat.ts"
+import { ChatSummary, MessageId, MessageText } from "./chat.ts"
+import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
-import { UserId } from "./ids.ts"
+import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
+import {
+  AppealNote,
+  AppealReason,
+  BlockedPerson,
+  ReportNote,
+  ReportReason,
+  SafetyNews,
+} from "./safety.ts"
 import { Square } from "./square.ts"
+import { Captions } from "./video.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -49,6 +59,7 @@ class AccountRpcs extends RpcGroup.make(
   /** Works at any time after signing in, and again when a moderator asks for it. */
   Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
   Rpc.make("SignOut"),
+  Rpc.make("GetDiamonds", { success: Diamonds }),
 
   /** Hides the profile and stops the feed and chats, until they agree again. */
   Rpc.make("WithdrawConsent", { success: Me }),
@@ -71,6 +82,17 @@ class AccountRpcs extends RpcGroup.make(
   /** Adds a login. A new phone number replaces the old one. */
   Rpc.make("ConnectLogin", { payload: { proof: LoginProof }, error: AccountError }),
   Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
+
+  /** Asks for another look at a decision. Only the first time counts. */
+  Rpc.make("Appeal", {
+    payload: { id: DecisionId, reason: AppealReason, note: AppealNote },
+    success: Me,
+  }),
+  /** Decisions about the caller, and about whom they reported, until they are read. */
+  Rpc.make("GetSafetyNews", { success: SafetyNews }),
+  Rpc.make("ReadSafetyNews", {
+    payload: { decisions: Schema.Array(DecisionId), answers: Schema.Array(ReportId) },
+  }),
 ).middleware(AccountAuthentication) {}
 
 /**
@@ -85,6 +107,11 @@ class ProfileRpcs extends RpcGroup.make(
   /** The first one is the main one. Photos that are not in the list come after it. */
   Rpc.make("OrderPhotos", {
     payload: { ids: Schema.Array(PhotoId).check(Schema.isMaxLength(MAX_PHOTOS)) },
+    success: MyProfile,
+  }),
+  /** What people read while they watch the video. An empty list takes the captions away. */
+  Rpc.make("CaptionVideo", {
+    payload: { id: PhotoId, captions: Captions },
     success: MyProfile,
   }),
   /** Asks for a person to look at a photo that was refused. */
@@ -109,11 +136,40 @@ class FeedRpcs extends RpcGroup.make(
 
 class LikeRpcs extends RpcGroup.make(
   Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+  /**
+   * Spends a diamond and opens a chat that starts with the note. Sent again with the
+   * same id, it costs nothing more.
+   */
+  Rpc.make("SendNote", {
+    payload: { id: MessageId, to: UserId, text: MessageText },
+    success: Schema.Struct({ chatId: ChatId }),
+    error: NoteRefused,
+  }),
 ).middleware(CheckedAuthentication) {}
+
+class DiamondRpcs extends RpcGroup.make(
+  Rpc.make("BuyDiamonds", {
+    payload: { purchase: Purchase },
+    success: Diamonds,
+    error: PurchaseRefused,
+  }),
+).middleware(Authentication) {}
+
+/** Leaving someone for good. These also work without a face check. */
+class SafetyRpcs extends RpcGroup.make(
+  Rpc.make("ListBlocked", { success: Schema.Array(BlockedPerson) }),
+  /** Ends the chat with this person, without a goodbye. */
+  Rpc.make("Block", { payload: { id: UserId } }),
+  Rpc.make("Unblock", { payload: { id: UserId } }),
+  /** Sends us a copy of the profile and the chat, and blocks the person. */
+  Rpc.make("Report", { payload: { id: UserId, reason: ReportReason, note: ReportNote } }),
+).middleware(Authentication) {}
 
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
   .merge(ChatRpcs)
   .merge(FeedRpcs)
-  .merge(LikeRpcs) {}
+  .merge(LikeRpcs)
+  .merge(DiamondRpcs)
+  .merge(SafetyRpcs) {}

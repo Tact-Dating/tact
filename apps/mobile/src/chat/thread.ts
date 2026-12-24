@@ -2,6 +2,10 @@ import type {
   ChatEvent,
   ChatPhotoRefusal,
   ChatStatus,
+  ClipKind,
+  DateId,
+  DateOutcome,
+  DateRefusal,
   GoodbyeLine,
   Message,
   MessageId,
@@ -11,23 +15,32 @@ import type {
 
 /** A photo that is still on the phone. */
 export interface LocalPhoto {
+  readonly kind: "photo"
   readonly uri: string
   readonly width: number
   readonly height: number
 }
 
-export type PhotoTrouble = ChatPhotoRefusal | "unreachable"
-
-export interface PendingPhoto extends LocalPhoto {
-  /** Why it is not there yet, or null while it is on its way. */
-  readonly trouble: PhotoTrouble | null
+/** A voice message or a round video that is still on the phone. */
+export interface LocalClip {
+  readonly kind: ClipKind
+  readonly uri: string
+  readonly seconds: number
+  /** Like in the message that it becomes. */
+  readonly bars: string
 }
+
+export type LocalFile = LocalPhoto | LocalClip
+
+export type FileTrouble = ChatPhotoRefusal | "unreachable"
 
 export interface PendingMessage {
   readonly id: MessageId
   readonly text: string
-  /** Photos go to the server another way, and only a tap sends them again. */
-  readonly photo: PendingPhoto | null
+  /** Files go to the server another way, and only a tap sends them again. */
+  readonly file: LocalFile | null
+  /** Why the file is not there yet, or null while it is on its way. */
+  readonly trouble: FileTrouble | null
 }
 
 /** What one phone knows about a chat. */
@@ -46,6 +59,10 @@ export interface Thread {
   readonly goodbye: GoodbyeLine | null
   /** The own last line, sent again until the chat is over. */
   readonly leaving: GoodbyeLine | null
+  /** How the last date went for this person. The other one is never told. */
+  readonly outcome: DateOutcome | null
+  /** Why the server didn't take the last date that was asked for here. */
+  readonly refused: { readonly id: DateId; readonly reason: DateRefusal } | null
 }
 
 export const emptyThread: Thread = {
@@ -58,6 +75,8 @@ export const emptyThread: Thread = {
   limitedUntil: null,
   goodbye: null,
   leaving: null,
+  outcome: null,
+  refused: null,
 }
 
 const merge = (known: ReadonlyArray<Message>, arrived: ReadonlyArray<Message>) => {
@@ -84,6 +103,7 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
           me: event.me,
           peer: event.peer,
           status: event.status,
+          outcome: event.outcome,
           limitedUntil: null,
         },
         event.messages,
@@ -94,7 +114,15 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
     case "SendRefused":
       return { ...thread, limitedUntil: thread.limitedUntil ?? now + event.retryAfter }
     case "StatusChanged":
-      return { ...thread, status: event.status }
+      return {
+        ...thread,
+        status: event.status,
+        outcome: event.status.date?.id === thread.status?.date?.id ? thread.outcome : null,
+      }
+    case "DateRefused":
+      return { ...thread, refused: { id: event.id, reason: event.reason } }
+    case "OutcomeSaved":
+      return event.id === thread.status?.date?.id ? { ...thread, outcome: event.outcome } : thread
     case "SaidGoodbye":
       return { ...emptyThread, phase: "goodbye", peer: event.peer, goodbye: event.line }
     // The chat is deleted for both people, so the phone forgets it too. Only a
@@ -110,14 +138,10 @@ const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
 
-/** Notes how sending a photo is going. */
-export const photoTrouble = (thread: Thread, id: MessageId, trouble: PhotoTrouble | null) => ({
+/** Notes how sending a file is going. */
+export const fileTrouble = (thread: Thread, id: MessageId, trouble: FileTrouble | null) => ({
   ...thread,
-  pending: thread.pending.map((message) =>
-    message.id === id && message.photo !== null
-      ? { ...message, photo: { ...message.photo, trouble } }
-      : message,
-  ),
+  pending: thread.pending.map((message) => (message.id === id ? { ...message, trouble } : message)),
 })
 
 /** Gives up on a message that never reached the server. */
@@ -127,7 +151,7 @@ export const drop = (thread: Thread, id: MessageId): Thread => ({
 })
 
 /** What goes out over the connection to the chat. */
-export const pendingTexts = ({ pending }: Thread) => pending.filter(({ photo }) => photo === null)
+export const pendingTexts = ({ pending }: Thread) => pending.filter(({ file }) => file === null)
 
 export const limitOver = (thread: Thread): Thread => ({ ...thread, limitedUntil: null })
 
@@ -136,6 +160,10 @@ export const disconnected = (thread: Thread): Thread =>
 
 export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
   isOver(thread) ? thread : { ...thread, leaving: line }
+
+/** Own voice messages that the other person can't read yet. */
+export const withoutWords = ({ me, messages }: Thread) =>
+  messages.filter(({ from, clip }) => from === me && clip?.kind === "voice" && clip.words === null)
 
 /** The number of the newest message, or 0. */
 export const lastSeq = ({ messages }: Thread) => messages.at(-1)?.seq ?? 0
@@ -150,6 +178,13 @@ export const isLastCall = (thread: Thread, now: number) => {
   const last = messages.at(-1)
   const theirs = last !== undefined && last.from !== me && pending.length === 0
   return theirs && leaving === null && status.endsAt - now <= LAST_CALL
+}
+
+/** Why nobody or only the other person can write now. Null when this person can. */
+export const silence = ({ status, me }: Pick<Thread, "status" | "me">) => {
+  if (status === null) return null
+  if (status.paused) return "paused"
+  return status.waitsFor !== null && status.waitsFor !== me ? "waiting" : null
 }
 
 export type Keeping = "nobody" | "me" | "them" | "both"

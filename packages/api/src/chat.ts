@@ -1,4 +1,6 @@
 import { Duration, Effect, Schema } from "effect"
+import { Badge, MAX_BADGES } from "./badges.ts"
+import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
 import { Photo, PhotoRefusal } from "./photo.ts"
 
@@ -64,14 +66,53 @@ export type ChatPhotoRefusal = typeof ChatPhotoRefusal.Type
 /** The answer to an upload that didn't become a message. */
 export const ChatPhotoRefused = Schema.Struct({ reason: ChatPhotoRefusal })
 
+/** A voice message or a round video. It is deleted together with the chat. */
+export const ClipKind = Schema.Literals(["voice", "circle"])
+export type ClipKind = typeof ClipKind.Type
+
+/** In seconds. Shorter ones are slips of a finger. */
+export const CLIP_SECONDS = { voice: { min: 1, max: 300 }, circle: { min: 1, max: 60 } } as const
+
+/** Phones make them smaller than this. */
+export const MAX_CLIP_BYTES = { voice: 6_000_000, circle: 14_000_000 } as const
+
+/** How many of them one person can send in one chat within a day. */
+export const CLIPS_A_DAY = { voice: 100, circle: 20 } as const
+
+/** Five minutes of someone who talks fast. */
+export const MAX_CLIP_WORDS = 8000
+
+/** How loud a voice message is from its start to its end, each from 0 to 9. */
+export const LoudnessBars = Schema.String.check(Schema.isPattern(/^\d{0,40}$/))
+
+export const ChatClip = Schema.Struct({
+  kind: ClipKind,
+  state: ChatPhoto.fields.state,
+  seconds: Schema.Int,
+  /** Empty for a round video. */
+  bars: LoudnessBars,
+  /** What was said in a voice message, written down by the phone that sent it. Null when it
+   * can't do that, and for a round video. */
+  words: Schema.NullOr(Schema.String),
+  /** Like the one of a photo. */
+  path: Schema.String,
+})
+export type ChatClip = typeof ChatClip.Type
+
+/** The message that it becomes gets the same id. Refusals are the same as for photos. */
+export const chatClipPath = (chat: ChatId, id: string) => `/chats/${chat}/clips/${id}`
+export const chatClipUploadPath = (chat: ChatId, id: string, kind: ClipKind, bars: string) =>
+  `${chatClipPath(chat, id)}?kind=${kind}&bars=${bars}`
+
 export const Message = Schema.Struct({
   id: MessageId,
   /** Position in the chat. The phone sorts by it and drops repeats. */
   seq: Schema.Int,
   from: UserId,
-  /** Empty for a photo. */
+  /** Empty for a photo or a clip. */
   text: Schema.String,
   photo: Schema.NullOr(ChatPhoto).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  clip: Schema.NullOr(ChatClip).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   sentAt: Schema.Int,
 })
 export type Message = typeof Message.Type
@@ -82,6 +123,9 @@ export const ChatStatus = Schema.Struct({
   keptBy: Schema.Array(UserId),
   /** One of the two can't chat right now. Nobody can write, and time goes on. */
   paused: Schema.Boolean,
+  /** After a note with a diamond only this person can write, until they have answered. */
+  waitsFor: Schema.NullOr(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type ChatStatus = typeof ChatStatus.Type
 
@@ -104,6 +148,11 @@ export type GoodbyeLine = typeof GoodbyeLine.Type
 /** What the phone sends over a chat's WebSocket. */
 export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Send", { id: MessageId, text: MessageText }),
+  /** What was said in the own voice message, once the phone has written it down. */
+  Schema.TaggedStruct("Words", {
+    id: MessageId,
+    words: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(MAX_CLIP_WORDS)),
+  }),
   Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
   /** Everything up to this message was on the screen. 0 for a chat without messages. */
   Schema.TaggedStruct("Read", { seq: Schema.Int }),
@@ -111,6 +160,24 @@ export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Goodbye", { line: GoodbyeLine }),
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
+  /** Asks the other person out, or changes what this person asked before. */
+  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields }),
+  Schema.TaggedStruct("AnswerDate", { id: DateId, yes: Schema.Boolean }),
+  /** Takes back a question, or cancels what both agreed on. */
+  Schema.TaggedStruct("CancelDate", { id: DateId }),
+  /** "I'll be there", on the day. */
+  Schema.TaggedStruct("ConfirmDate", { id: DateId }),
+  Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
+  /** Once, after a date that they liked. The other person is never told. */
+  Schema.TaggedStruct("PickBadges", {
+    id: DateId,
+    badges: Schema.Array(Badge).check(
+      Schema.isMaxLength(MAX_BADGES),
+      Schema.makeFilter(
+        (all: ReadonlyArray<Badge>) => new Set(all).size === all.length || "Repeated",
+      ),
+    ),
+  }),
 ])
 export type ChatCommand = typeof ChatCommand.Type
 
@@ -121,6 +188,8 @@ export const ChatEvent = Schema.Union([
     peer: Person,
     status: ChatStatus,
     messages: Schema.Array(Message),
+    /** How the last date went for this person. */
+    outcome: Schema.NullOr(DateOutcome).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   }),
   Schema.TaggedStruct("MessageAdded", { message: Message }),
   /**
@@ -129,6 +198,10 @@ export const ChatEvent = Schema.Union([
    */
   Schema.TaggedStruct("SendRefused", { id: MessageId, retryAfter: Schema.Int }),
   Schema.TaggedStruct("StatusChanged", { status: ChatStatus }),
+  /** Only whoever asked hears this. */
+  Schema.TaggedStruct("DateRefused", { id: DateId, reason: DateRefusal }),
+  /** Only whoever said it hears this. */
+  Schema.TaggedStruct("OutcomeSaved", { id: DateId, outcome: DateOutcome }),
   /** Instead of "Opened", or while the chat is open. There are no messages any more. */
   Schema.TaggedStruct("SaidGoodbye", { peer: Person, line: GoodbyeLine }),
   Schema.TaggedStruct("Ended", {}),

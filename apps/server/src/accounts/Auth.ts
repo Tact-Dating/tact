@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite"
 import { type OAuthProvider, verifyProviderIdToken } from "@better-auth/core/oauth2"
 import type { D1Database } from "@cloudflare/workers-types"
-import { type Provider, type ProviderProof, UserId } from "@tact/api"
+import { type PhoneNumber, type Provider, type ProviderProof, UserId } from "@tact/api"
 import { betterAuth } from "better-auth"
 import { Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
 import { newUserId } from "../region.ts"
@@ -14,6 +14,11 @@ export class AuthDatabase extends Context.Service<AuthDatabase, D1Database | Dat
   "@tact/server/AuthDatabase",
 ) {}
 
+export interface ReviewerLogin {
+  readonly phone: PhoneNumber
+  readonly code: Redacted.Redacted<string>
+}
+
 export class SignInSettings extends Context.Service<
   SignInSettings,
   {
@@ -22,6 +27,8 @@ export class SignInSettings extends Context.Service<
     readonly clientIds: { readonly [provider in Provider]: ReadonlyArray<string> }
     /** Lets the numbers in testNumbers.ts in without a text. */
     readonly testNumbers?: boolean
+    /** The one login of the store reviewers. It gets no text, and its code never changes. */
+    readonly reviewer?: ReviewerLogin | undefined
     /** Development only: checks the stand-in's tokens instead of the real ones. */
     readonly isTestToken?: (provider: Provider, token: string, nonce: string) => boolean
   }

@@ -1,17 +1,5 @@
-import {
-  type ChatId,
-  type ChatPhotoRefusal,
-  ChatPhotoRefused,
-  chatPhotoPath,
-  MAX_PHOTO_BYTES,
-  type MessageId,
-  PHOTO_SIZE,
-} from "@tact/api"
-import { Schema } from "effect"
-import { File } from "expo-file-system"
+import { PHOTO_SIZE } from "@tact/api"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
-import { Platform } from "react-native"
-import { SERVER_URL } from "../server.ts"
 import { forgetFile } from "../video/sendVideo.ts"
 import type { LocalPhoto } from "./thread.ts"
 
@@ -27,31 +15,5 @@ export const prepare = async (original: string): Promise<LocalPhoto> => {
   const small = await context.renderAsync()
   const saved = await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 })
   forgetFile(original)
-  return { uri: saved.uri, width: saved.width, height: saved.height }
-}
-
-const decodeRefused = Schema.decodeUnknownSync(ChatPhotoRefused)
-
-/** Says why it was not sent, or null when it was. Throws when the server can't be reached. */
-export const uploadChatPhoto = async (
-  chat: ChatId,
-  id: MessageId,
-  { uri }: LocalPhoto,
-  token: string,
-): Promise<ChatPhotoRefusal | null> => {
-  const jpeg = await readFile(uri)
-  if (jpeg.length > MAX_PHOTO_BYTES) return "unreadable"
-  const response = await fetch(`${SERVER_URL}${chatPhotoPath(chat, id)}`, {
-    method: "PUT",
-    headers: { authorization: `Bearer ${token}`, "content-type": "image/jpeg" },
-    body: jpeg.buffer,
-  })
-  if (response.status === 422) return decodeRefused(await response.json()).reason
-  if (!response.ok) throw new Error(`The server answered ${response.status}`)
-  return null
-}
-
-const readFile = async (uri: string) => {
-  if (Platform.OS !== "web") return new File(uri).bytes()
-  return new Uint8Array(await (await fetch(uri)).arrayBuffer())
+  return { kind: "photo", uri: saved.uri, width: saved.width, height: saved.height }
 }

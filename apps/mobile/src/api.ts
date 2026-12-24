@@ -45,6 +45,20 @@ export const profileAhead = makeAhead(
 )
 export const profileAtom = profileAhead.shown
 
+export const DIAMONDS_KEY = "diamonds"
+
+/** How many diamonds someone has, and whether they can buy more. */
+export const diamondsAtom = TactApi.query("GetDiamonds", undefined, {
+  reactivityKeys: [DIAMONDS_KEY],
+})
+
+export const BLOCKED_KEY = "blocked"
+
+export const blockedAhead = makeAhead(
+  TactApi.query("ListBlocked", undefined, { reactivityKeys: [BLOCKED_KEY] }),
+)
+export const blockedAtom = blockedAhead.shown
+
 export const LOGINS_KEY = "logins"
 
 export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })

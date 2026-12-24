@@ -14,10 +14,11 @@ import {
   Animated,
   Easing,
   Keyboard,
+  KeyboardAvoidingView,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
-  View,
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useBack } from "../useBack.ts"
@@ -122,7 +123,8 @@ function SlidingSheet({
     outputRange: [fades ? 0 : (height ?? window.height), 0],
   })
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       pointerEvents={leaving ? "none" : "auto"}
       accessibilityViewIsModal={!leaving}
       style={[StyleSheet.absoluteFill, { justifyContent: "flex-end" }]}
@@ -139,11 +141,9 @@ function SlidingSheet({
         style={{
           width: "100%",
           maxWidth: 480,
+          maxHeight: window.height - insets.top - 12,
+          flexShrink: 1,
           alignSelf: "center",
-          gap: 8,
-          paddingTop: 30,
-          paddingHorizontal: 24,
-          paddingBottom: insets.bottom + 16,
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
           backgroundColor: colors.sheet,
@@ -151,9 +151,20 @@ function SlidingSheet({
           transform: [{ translateY }],
         }}
       >
-        {children}
+        <ScrollView
+          alwaysBounceVertical={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            gap: 8,
+            paddingTop: 30,
+            paddingHorizontal: 24,
+            paddingBottom: insets.bottom + 16,
+          }}
+        >
+          {children}
+        </ScrollView>
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 

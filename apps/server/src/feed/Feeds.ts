@@ -8,6 +8,7 @@ import {
   type Filters,
   kilometersBetween,
   LIKES_STAY,
+  MAX_BADGES,
   ONLINE_FOR,
   SeenBy,
   type Square,
@@ -19,6 +20,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
+import { Badges } from "../profiles/Badges.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { bornBetween } from "./bornBetween.ts"
@@ -46,6 +48,7 @@ const Viewer = Schema.Struct({
   min_age: Schema.Int,
   max_age: Schema.Int,
   seen_by: SeenBy,
+  demo: Schema.Int,
 })
 const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
 
@@ -57,6 +60,7 @@ const PersonRow = Schema.Struct({
   last_active_at: Schema.Int,
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeCount = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ taken: Schema.Int })))
 
 /** Who sees whom. */
@@ -70,6 +74,8 @@ export class Feeds extends Context.Service<
     readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
     readonly seenBy: (id: UserId) => Effect.Effect<SeenBy>
     readonly setSeenBy: (id: UserId, seenBy: SeenBy) => Effect.Effect<void>
+    /** Those among them who show their photos only after a match. */
+    readonly hidingPhotos: (ids: ReadonlyArray<UserId>) => Effect.Effect<ReadonlySet<UserId>>
     /** Notes that they are using the app. */
     readonly wasHere: (id: UserId) => Effect.Effect<void>
     readonly cleanUp: Effect.Effect<void>
@@ -80,6 +86,7 @@ export class Feeds extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
+      const badges = yield* Badges
 
       const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
         const now = yield* Clock.currentTimeMillis
@@ -93,7 +100,7 @@ export class Feeds extends Context.Service<
 
       const viewerOf = (id: UserId) =>
         sql`
-          SELECT sex, wants_to_meet, min_age, max_age, seen_by,
+          SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
@@ -124,8 +131,9 @@ export class Feeds extends Context.Service<
         }
         return sql`
           profiles.user_id <> ${id}
-          AND set_up_at IS NOT NULL AND sex IS NOT NULL
-          AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
+          AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
+          AND demo = ${viewer.demo}
+          AND (last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)} OR demo = 1)
           AND sex IN ${sql.in(viewer.wants_to_meet)}
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
           AND birth_date <= ${born.latest}
@@ -135,6 +143,9 @@ export class Feeds extends Context.Service<
           AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
             AND passed_at IS NOT NULL AND asked_again_at IS NULL)
           AND seen_by <> 'nobody'
+          AND NOT EXISTS (SELECT 1 FROM blocks
+            WHERE (blocks.user_id = ${id} AND blocked_id = profiles.user_id)
+              OR (blocks.user_id = profiles.user_id AND blocked_id = ${id}))
           ${near()}
           AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id AND kind = 'photo'
             AND state IN ('shown', 'blurred'))
@@ -151,11 +162,13 @@ export class Feeds extends Context.Service<
         const shown = mayBeShown(id, viewer, now)
         const today = now - DAY
 
-        // Someone they liked keeps the place, so that liking everyone doesn't bring more.
+        // Someone they liked or blocked keeps the place, so that this doesn't bring more people.
         const [row] = yield* sql`
           SELECT COUNT(*) AS taken FROM feed JOIN profiles ON profiles.user_id = shown_id
           WHERE feed.user_id = ${id} AND added_at > ${today} AND ((${shown})
-            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id))`.pipe(
+            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id)
+            OR EXISTS (SELECT 1 FROM blocks
+              WHERE blocks.user_id = ${id} AND blocked_id = shown_id))`.pipe(
           Effect.flatMap(decodeCount),
           Effect.orDie,
         )
@@ -194,9 +207,10 @@ export class Feeds extends Context.Service<
         const theirIds = visible.map((each) => each.user_id)
         const theirPhotos = yield* photos.listForAll(theirIds)
         const theirVideos = yield* photos.videosForAll(theirIds)
+        const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
         const here = squareIn(viewer)
         const people = rows.map((each): FeedPerson => {
-          const { wantsToMeet: _, showsSign, ...details } = detailsOf(each)
+          const { wantsToMeet: _, showsSign, hiddenBadges, ...details } = detailsOf(each)
           const there = squareIn(each)
           return {
             id: each.user_id,
@@ -205,6 +219,9 @@ export class Feeds extends Context.Service<
             distance: here && there ? kilometersBetween(here, there) : null,
             details,
             sign: showsSign ? signOf(each.birth_date) : null,
+            badges: (theirBadges.get(each.user_id) ?? [])
+              .filter((badge) => !hiddenBadges.includes(badge))
+              .slice(0, MAX_BADGES),
             photos: theirPhotos.get(each.user_id) ?? [],
             video: theirVideos.get(each.user_id) ?? null,
             hidesPhotos: each.seen_by === "withoutPhotos",
@@ -232,6 +249,16 @@ export class Feeds extends Context.Service<
             WHERE user_id = ${id}`.pipe(Effect.orDie)
         }),
         seenBy: (id) => Effect.map(viewerOf(id), (viewer) => viewer.seen_by),
+        hidingPhotos: Effect.fn("Feeds.hidingPhotos")(function* (ids) {
+          if (ids.length === 0) return new Set()
+          const rows = yield* sql`
+            SELECT user_id FROM profiles
+            WHERE seen_by = 'withoutPhotos' AND ${sql.in("user_id", ids)}`.pipe(
+            Effect.flatMap(decodeIds),
+            Effect.orDie,
+          )
+          return new Set(rows.map((row) => row.user_id))
+        }),
         setSeenBy: Effect.fn("Feeds.setSeenBy")(function* (id, seenBy) {
           yield* sql`UPDATE profiles SET seen_by = ${seenBy} WHERE user_id = ${id}`.pipe(
             Effect.orDie,

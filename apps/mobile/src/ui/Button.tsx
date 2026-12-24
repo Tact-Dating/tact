@@ -16,13 +16,18 @@ function LargeButton({
   icon,
   style,
   main,
+  danger = false,
   ...props
-}: ButtonProps & { icon?: ReactNode; main: boolean }) {
+}: ButtonProps & { icon?: ReactNode; main: boolean; danger?: boolean }) {
   const [background, border, text] = props.disabled
     ? [colors.off, colors.off, colors.onOff]
     : main
       ? [colors.white, colors.white, colors.onWhite]
-      : [colors.outlined, colors.fieldLine, colors.text]
+      : [
+          colors.outlined,
+          danger ? colors.rose : colors.fieldLine,
+          danger ? colors.rose : colors.text,
+        ]
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,15 +64,21 @@ export const MainButton = (props: ButtonProps & { icon?: ReactNode }) => (
 )
 
 /** Another way forward, next to the main one or instead of it. */
-export const SecondButton = (props: ButtonProps & { icon?: ReactNode }) => (
+export const SecondButton = (props: ButtonProps & { icon?: ReactNode; danger?: boolean }) => (
   <LargeButton {...props} main={false} />
 )
 
 /** An action that belongs to one line of a list. */
-export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
+export function SmallButton({
+  label,
+  waiting = false,
+  ...props
+}: Omit<ButtonProps, "style"> & { waiting?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy: waiting, disabled: waiting }}
+      disabled={waiting}
       {...props}
       style={({ pressed }) => ({
         minHeight: 44,
@@ -75,11 +86,11 @@ export function SmallButton({ label, ...props }: Omit<ButtonProps, "style">) {
         paddingHorizontal: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: colors.white,
+        backgroundColor: waiting ? colors.off : colors.white,
         opacity: pressedOpacity(pressed),
       })}
     >
-      <Text look="strong" color={colors.onWhite} style={{ fontSize: 15 }}>
+      <Text look="strong" color={waiting ? colors.onOff : colors.onWhite} style={{ fontSize: 15 }}>
         {label}
       </Text>
     </Pressable>

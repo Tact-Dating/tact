@@ -9,7 +9,7 @@
     "android": "expo run:android --device",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|DecideMyPhoto|leave the circle|F6E7CB' dist"
+    "check:release": "expo export --platform ios --platform android --no-bytecode --output-dir dist && grep -rq ListChats dist && ! grep -rqE 'StartTestChat|ReadTestText|test-provider|AskMeForFaceCheck|DecideMyPhoto|EarnBadges|leave the circle|F6E7CB' dist"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.2",
@@ -19,6 +19,8 @@
     "effect": "catalog:",
     "expo": "58.1.5",
     "expo-apple-authentication": "58.0.3",
+    "expo-asset": "58.0.21",
+    "expo-audio": "58.0.12",
     "expo-brightness": "58.0.3",
     "expo-build-properties": "58.0.12",
     "expo-constants": "58.0.16",

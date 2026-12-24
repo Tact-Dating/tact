@@ -235,7 +235,13 @@ function Steps({
     }
     if (at === "face") {
       return (
-        <FaceCheck standing={me.faceCheck} onLater={() => setPostponed(true)} onDone={update} />
+        <FaceCheck
+          standing={me.faceCheck}
+          decision={me.decision}
+          onAppealed={update}
+          onLater={() => setPostponed(true)}
+          onDone={update}
+        />
       )
     }
     if (at === "name") {

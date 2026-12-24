@@ -9,6 +9,7 @@ import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { SeenByRow } from "../feed/SeenByRow.tsx"
+import { BlockedRow } from "../safety/BlockedRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { languageNames } from "../texts/languages.ts"
 import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
@@ -34,6 +35,7 @@ export default function Settings() {
       />
       <FaceCheckRow />
       {!withdrawn && <SeenByRow />}
+      {!withdrawn && <BlockedRow />}
       <Row
         title={texts.consent.title}
         value={withdrawn ? texts.consent.isWithdrawn : texts.consent.isGiven}

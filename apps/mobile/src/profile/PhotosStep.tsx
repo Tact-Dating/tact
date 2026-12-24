@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
+import { type Caption, MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ComponentType, type ReactNode, useState } from "react"
 import { ActivityIndicator, Image, Pressable, View } from "react-native"
@@ -14,6 +14,7 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { ChangeCaptions } from "../video/ChangeCaptions.tsx"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
@@ -36,7 +37,7 @@ const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
 export function PhotosStep({
-  profile: { photos, video },
+  profile: { details, photos, video },
   progress,
   onBack,
   onDone,
@@ -49,6 +50,7 @@ export function PhotosStep({
   const [opened, setOpened] = useState<PhotoId | null>(null)
   const [filming, setFilming] = useState(false)
   const [askingVideo, setAskingVideo] = useState(false)
+  const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
   const going = useAsk()
   const change = usePhotoChanges()
@@ -150,10 +152,21 @@ export function PhotosStep({
             setAskingVideo(false)
             setFilming(true)
           }}
+          onCaptions={() => {
+            setAskingVideo(false)
+            setCaptioning(true)
+          }}
           onClose={() => setAskingVideo(false)}
         />
       )}
-      {filming && <MakeVideo onClose={() => setFilming(false)} />}
+      {video && captioning && (
+        <ChangeCaptions
+          video={video}
+          onSave={(captions) => change.caption(video.id, captions)}
+          onClose={() => setCaptioning(false)}
+        />
+      )}
+      {filming && <MakeVideo spoken={details.languages} onClose={() => setFilming(false)} />}
       {shown && <PhotoSheet photo={shown} photos={photos} onClose={() => setOpened(null)} />}
     </StepScreen>
   )
@@ -165,6 +178,7 @@ const usePhotoChanges = () => {
   const makeMain = useAtomSet(TactApi.mutation("MakeMainPhoto"), CHANGES)
   const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
   const order = useAtomSet(TactApi.mutation("OrderPhotos"), CHANGES)
+  const caption = useAtomSet(TactApi.mutation("CaptionVideo"), CHANGES)
   const what = (id: PhotoId) => ({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
   return {
     remove: (id: PhotoId) =>
@@ -197,6 +211,14 @@ const usePhotoChanges = () => {
           ],
         }),
         () => order({ payload: { ids }, reactivityKeys: [PROFILE_KEY] }),
+      ),
+    caption: (id: PhotoId, captions: ReadonlyArray<Caption>) =>
+      change(
+        ({ video, ...rest }) => ({
+          ...rest,
+          video: video?.id === id ? { ...video, captions } : video,
+        }),
+        () => caption({ payload: { id, captions }, reactivityKeys: [PROFILE_KEY] }),
       ),
     askPerson: (id: PhotoId) => {
       const asked = <P extends Photo | Video>(each: P): P =>
@@ -252,17 +274,20 @@ function PhotoSheet({
 function VideoSheet({
   id,
   onAgain,
+  onCaptions,
   onClose,
 }: {
   id: PhotoId
   onAgain: () => void
+  onCaptions: () => void
   onClose: () => void
 }) {
   const texts = useTexts()
   const { remove } = usePhotoChanges()
   return (
     <BottomSheet close={texts.video.keep} onClose={onClose}>
-      <MainButton label={texts.video.again} onPress={onAgain} />
+      <MainButton label={texts.video.captions.edit} onPress={onCaptions} />
+      <SecondButton label={texts.video.again} onPress={onAgain} />
       <SecondButton
         label={texts.photos.remove}
         onPress={() => {

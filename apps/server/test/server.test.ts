@@ -9,6 +9,8 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  type ClipKind,
+  chatClipUploadPath,
   chatPhotoPath,
   chatSocketPath,
   INBOX_PATH,
@@ -26,18 +28,19 @@ import {
   Video,
   videoUploadPath,
 } from "@tact/api"
-import { DevRpcs, TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { localState } from "alchemy"
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { testProof } from "../src/dev/testProof.ts"
-import { newChatId } from "../src/region.ts"
+import { newChatId, newDecisionId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
 import { phoneOf } from "./startAccounts.ts"
 import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
-import { longVideo } from "./testVideo.ts"
+import { longVideo, testVideo, testVoice } from "./testVideo.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
 // there, so these chats end after a few seconds instead of 24 hours.
@@ -61,15 +64,15 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack), { timeout: 240_000 })
 afterAll(destroy(Stack))
 
+const protocolFor = (url: string, token: string) =>
+  RpcClient.layerProtocolHttp({
+    url,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+  }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
 const clientFor = (url: string, token: string) =>
-  RpcClient.make(DevRpcs).pipe(
-    Effect.provide(
-      RpcClient.layerProtocolHttp({
-        url: `${url}/rpc`,
-        transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
-      }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
-    ),
-  )
+  RpcClient.make(DevRpcs).pipe(Effect.provide(protocolFor(`${url}/rpc`, token)))
+const moderatorFor = (url: string, key: string) =>
+  RpcClient.make(ModerationRpcs).pipe(Effect.provide(protocolFor(url + MODERATION_PATH, key)))
 
 const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
   const client = yield* clientFor(url, "")
@@ -95,6 +98,26 @@ const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck
   expect(me).toMatchObject({ name, next: null })
   if (faceCheck) yield* client.PassFaceCheck({ result: { _tag: "OnPhone" } })
   return { id: me.id, token, client }
+})
+
+/** The same, with a photo and in the feed of others. */
+const join = Effect.fnUntraced(function* (url: string, name: string) {
+  const person = yield* signUp(url, name)
+  const everyone = ["woman", "man", "non-binary"] as const
+  yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
+  const id = PhotoId.make(randomUUID())
+  const sent = yield* Effect.promise(() =>
+    fetch(`${url}${photoUploadPath(id)}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
+      body: testJpeg(),
+    }),
+  )
+  expect(sent.status).toBe(200)
+  yield* person.client.FinishProfile()
+  // From now on the server knows that they are here.
+  yield* person.client.GetFeed()
+  return person
 })
 
 const connect = async (url: string, chatId: string, token: string) => {
@@ -133,25 +156,7 @@ test(
   "two people who like each other get one chat, and see each other's photo there",
   Effect.gen(function* () {
     const { url = "" } = yield* stack
-    const join = Effect.fnUntraced(function* (name: string) {
-      const person = yield* signUp(url, name)
-      const everyone = ["woman", "man", "non-binary"] as const
-      yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
-      const id = PhotoId.make(randomUUID())
-      const sent = yield* Effect.promise(() =>
-        fetch(`${url}${photoUploadPath(id)}`, {
-          method: "PUT",
-          headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
-          body: testJpeg(),
-        }),
-      )
-      expect(sent.status).toBe(200)
-      yield* person.client.FinishProfile()
-      // From now on the server knows that they are here.
-      yield* person.client.GetFeed()
-      return person
-    })
-    const [ola, marek] = [yield* join("Ola"), yield* join("Marek")]
+    const [ola, marek] = [yield* join(url, "Ola"), yield* join(url, "Marek")]
     const idsOf = (client: typeof ola.client) =>
       Effect.map(client.GetFeed(), ({ people }) => people.map(({ id }) => id))
     expect(yield* idsOf(ola.client)).toEqual([marek.id])
@@ -174,6 +179,43 @@ test(
     expect((yield* ola.client.GetFeed()).filters.maxAge).toBe(20)
     expect(yield* ola.client.SetSeenBy({ seenBy: "nobody" })).toBe("nobody")
     expect(yield* ola.client.GetSeenBy()).toBe("nobody")
+  }),
+  { timeout: 30_000 },
+)
+
+test(
+  "a diamond opens a chat with a note, and shows no hidden photos before an answer",
+  Effect.gen(function* () {
+    const { url = "" } = yield* stack
+    const [ola, marek] = [yield* join(url, "Ola"), yield* join(url, "Marek")]
+    yield* ola.client.SetSeenBy({ seenBy: "withoutPhotos" })
+    yield* marek.client.GetFeed()
+    const note = { id: MessageId.make(randomUUID()), to: ola.id, text: "which class is it?" }
+    const refused = yield* Effect.flip(marek.client.SendNote(note))
+    expect(refused).toMatchObject({ _tag: "NoteRefused", reason: "noDiamonds" })
+    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds5" } as const
+    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(5)
+    const { chatId } = yield* marek.client.SendNote(note)
+    expect((yield* marek.client.GetDiamonds()).balance).toBe(4)
+
+    const listed = Effect.map(marek.client.ListChats(), (chats) =>
+      chats.find(({ id }) => id === chatId),
+    )
+    expect(yield* listed).toMatchObject({ peer: { name: "Ola" }, photo: null })
+    expect((yield* ola.client.ListChats())[0]).toMatchObject({ photo: { state: "shown" } })
+
+    const live = yield* Effect.promise(() => connect(url, chatId, ola.token))
+    yield* Effect.promise(() => live.next("Opened"))
+    expect(live.events[0]).toMatchObject({
+      messages: [{ id: note.id, from: marek.id, text: note.text }],
+      status: { waitsFor: ola.id },
+    })
+    live.send(say("salsa"))
+    yield* Effect.promise(() => live.next("MessageAdded"))
+    yield* Effect.promise(() => live.next("StatusChanged"))
+    live.socket.close()
+    const photoOf = Effect.map(listed, (chat) => chat?.photo?.state)
+    yield* Effect.promise(() => expect.poll(() => Effect.runPromise(photoOf)).toBe("shown"))
   }),
   { timeout: 30_000 },
 )
@@ -250,6 +292,50 @@ test(
       expect(late.events).toEqual([{ _tag: "Ended" }])
     })
     expect((yield* ania.client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "blocking and reporting end the chat for both, and the report keeps a copy",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const ola = yield* signUp(url, "Ola")
+    const talkTo = Effect.fnUntraced(function* (other: typeof marek) {
+      const chat = yield* ania.client.StartTestChat({ with: other.id })
+      const live = yield* Effect.promise(() => connect(url, chat.id, other.token))
+      yield* Effect.promise(async () => {
+        // A slow computer needs longer than these chats last.
+        live.send({ _tag: "Keep", keep: true })
+        live.send(say("I know where you live"))
+        const mine = await connect(url, chat.id, ania.token)
+        mine.send({ _tag: "Keep", keep: true })
+        await live.next("MessageAdded")
+      })
+      return { chat, live }
+    })
+
+    const { chat, live } = yield* talkTo(marek)
+    yield* ania.client.Report({ id: marek.id, reason: "threats", note: "Please help" })
+    yield* Effect.promise(() => live.next("Ended"))
+    // Nothing says who ended it, or how.
+    expect(live.events.map((event) => event._tag)).not.toContain("SaidGoodbye")
+    for (const { client } of [ania, marek]) {
+      expect((yield* client.ListChats()).map((each) => each.id)).not.toContain(chat.id)
+    }
+
+    const other = yield* talkTo(ola)
+    yield* ania.client.Block({ id: ola.id })
+    yield* Effect.promise(() => other.live.next("Ended"))
+    expect(yield* ania.client.ListBlocked()).toMatchObject([
+      { id: ola.id, name: "Ola", photo: null },
+      { id: marek.id, name: "Marek", photo: null },
+    ])
+    expect(yield* ola.client.ListBlocked()).toEqual([])
+    yield* ania.client.Unblock({ id: ola.id })
+    expect((yield* ania.client.ListBlocked()).map((each) => each.id)).toEqual([marek.id])
   }).pipe(Effect.scoped),
   60_000,
 )
@@ -668,6 +754,132 @@ test(
       expect((await load()).status).toBe(404)
       for (const { socket } of [a, b]) socket.close()
     })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a voice message and a round video can be played by the other person",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ status: { endsAt: null } })
+
+      const send = async (kind: ClipKind, body: Uint8Array<ArrayBuffer>, bars = "") => {
+        const id = MessageId.make(randomUUID())
+        const answer = await fetch(`${url}${chatClipUploadPath(chat.id, id, kind, bars)}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${ania.token}` },
+          body,
+        })
+        return { id, status: answer.status }
+      }
+      const last = () => {
+        const event = b.events.at(-1)
+        return event?._tag === "MessageAdded" ? event.message : null
+      }
+      const load = async (range: string) => {
+        const loaded = await fetch(`${url}${last()?.clip?.path}`, { headers: { range } })
+        const { status, headers } = loaded
+        const body = Buffer.from(await loaded.arrayBuffer())
+        return { status, type: headers.get("content-type"), body }
+      }
+
+      const voice = await send("voice", testVoice(), "0123456789")
+      expect(voice.status).toBe(204)
+      await expect.poll(last).toMatchObject({
+        id: voice.id,
+        clip: { kind: "voice", state: "shown", seconds: 7, bars: "0123456789", words: null },
+      })
+      expect(await load("bytes=0-1")).toMatchObject({ status: 206, type: "audio/mp4" })
+      expect((await load("bytes=0-")).body.includes("52.2297N")).toBe(false)
+      a.send({ _tag: "Words", id: voice.id, words: "Coffee tomorrow?" })
+      await expect.poll(last).toMatchObject({ clip: { words: "Coffee tomorrow?" } })
+
+      const circle = await send("circle", longVideo())
+      expect(circle.status).toBe(204)
+      await expect.poll(last).toMatchObject({ id: circle.id, clip: { kind: "circle", seconds: 8 } })
+      const middle = await load("bytes=1999998-2000003")
+      expect(middle).toMatchObject({ status: 206, type: "video/mp4" })
+      expect(middle.body.length).toBe(6)
+
+      expect((await send("voice", testVideo())).status).toBe(422)
+      expect((await send("circle", testVoice())).status).toBe(422)
+      expect((await send("voice", testVoice(), "loud")).status).toBe(404)
+      a.send({ _tag: "Goodbye", line: "noMatch" })
+      await b.next("SaidGoodbye")
+      for (const { socket } of [a, b]) socket.close()
+    })
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "a moderator sees the reported chat with its photo, and closes the account",
+  Effect.gen(function* () {
+    const url = (yield* stack).url as string
+    const ania = yield* signUp(url, "Ania")
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    const live = yield* Effect.promise(async () => {
+      const a = await connect(url, chat.id, ania.token)
+      const b = await connect(url, chat.id, marek.token)
+      for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
+      const sent = await fetch(`${url}${chatPhotoPath(chat.id, randomUUID())}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${marek.token}` },
+        body: testJpeg(),
+      })
+      expect(sent.status).toBe(204)
+      const circle = MessageId.make(randomUUID())
+      const filmed = await fetch(`${url}${chatClipUploadPath(chat.id, circle, "circle", "")}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${marek.token}` },
+        body: longVideo(),
+      })
+      expect(filmed.status).toBe(204)
+      return b
+    })
+    yield* ania.client.Report({ id: marek.id, reason: "sexual", note: "" })
+
+    for (const key of ["", "made-up", marek.token]) {
+      const refused = yield* Effect.flip((yield* moderatorFor(url, key)).GetQueue())
+      expect(refused._tag).toBe("Unauthorized")
+    }
+    const moderator = yield* moderatorFor(url, TEST_MODERATOR_KEY)
+    const { queue } = yield* moderator.GetQueue()
+    expect(queue.cases.map((each) => each.about)).toContain(marek.id)
+    const { reports } = yield* moderator.OpenCase({ about: marek.id })
+    const path = reports[0]?.copy?.messages[0]?.photo?.path ?? ""
+    const picture = yield* Effect.promise(() => fetch(`${url}${path}`))
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get("cache-control")).toBe("private, no-store")
+    const clip = reports[0]?.copy?.messages[1]?.clip?.path ?? ""
+    const headers = { range: "bytes=1999998-2000003" }
+    const middle = yield* Effect.promise(() => fetch(`${url}${clip}`, { headers }))
+    expect(middle.status).toBe(206)
+    expect((yield* Effect.promise(() => middle.arrayBuffer())).byteLength).toBe(6)
+
+    yield* moderator.DecideCase({
+      id: newDecisionId(),
+      about: marek.id,
+      reports: reports.map((report) => report.id),
+      measure: "closed",
+      rule: "sexual",
+      note: "",
+    })
+    const closed = yield* marek.client.GetMe()
+    expect(closed.decision).toMatchObject({ measure: "closed", appeal: "possible" })
+    expect((yield* Effect.flip(marek.client.ListChats()))._tag).toBe("AccountClosed")
+    const { answers } = yield* ania.client.GetSafetyNews()
+    expect(answers).toMatchObject([{ name: "Marek", acted: true }])
+    live.socket.close()
   }).pipe(Effect.scoped),
   60_000,
 )

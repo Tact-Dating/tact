@@ -1,6 +1,7 @@
 import type { FeedPerson, Taste } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import { badgeDrawings } from "../badges/drawings.ts"
 import {
   drinkingDrawings,
   hereForDrawings,
@@ -29,7 +30,7 @@ export function Details({
   height: number
 }) {
   const texts = useTexts()
-  const { details, sign } = person
+  const { badges, details, sign } = person
   const { drinking, hereFor, tastes, languages } = details
   const answers: ReadonlyArray<readonly [Lines, string]> = [
     ...(drinking === null
@@ -40,11 +41,11 @@ export function Details({
       : [[hereForDrawings[hereFor], texts.hereFor.options[hereFor]] as const]),
     ...(sign === null ? [] : [[signDrawings[sign], texts.basics.signs[sign]] as const]),
   ]
-  const rows = Math.ceil(answers.length / 3) + Math.ceil(tastes.length / 3)
+  const rows = [answers, badges, tastes].reduce((sum, each) => sum + Math.ceil(each.length / 3), 0)
   // All of it has to fit, because a finger that moves up goes on to the next person.
-  // The heart stands where the last row would end.
-  const heart = tastes.length % 3 === 0 ? 72 : 20
-  const room = (height - top - 96 - 60 - heart) / Math.max(1, rows)
+  // The diamond and the heart stand where the last row would end.
+  const buttons = tastes.length % 3 === 1 ? 20 : 72
+  const room = (height - top - 96 - 60 - buttons) / Math.max(1, rows)
   const wordLines = rows > 4 ? 1 : 2
   const box = Math.max(26, Math.min(80, room - 14 - 17 * wordLines))
   return (
@@ -85,6 +86,23 @@ export function Details({
           </Item>
         ))}
       </Three>
+      {badges.length > 0 && (
+        <Three>
+          {badges.map((badge, at) => (
+            <Item
+              key={badge}
+              words={texts.badges.names[badge]}
+              at={at}
+              box={box}
+              wordLines={wordLines}
+            >
+              <Ring size={box}>
+                <Drawing lines={badgeDrawings[badge]} size={box * 0.52} />
+              </Ring>
+            </Item>
+          ))}
+        </Three>
+      )}
       {tastes.length > 0 && (
         <>
           <Text
@@ -168,6 +186,24 @@ function Item({
     </View>
   )
 }
+
+/** Around what others said about them. */
+const Ring = ({ size, children }: { size: number; children: ReactNode }) => (
+  <View
+    style={{
+      width: size * 0.95,
+      height: size * 0.95,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+      borderColor: colors.gold,
+      borderRadius: size / 2,
+    }}
+  >
+    {children}
+  </View>
+)
 
 /** Behind what both like. Every one is a little different. */
 function Blob({ at, size, children }: { at: number; size: number; children: ReactNode }) {

@@ -1,19 +1,23 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as D1 from "@alchemy.run/cloudflare/D1/SQL"
 import {
+  AccountError,
   CHAT_SUBPROTOCOL,
   ChatId,
   CurrentAccount,
   CurrentUser,
   hasWithdrawn,
   INBOX_PATH,
+  isClosed,
   type PhotoId,
   PROVIDER_RETURN_PATH,
   TactRpcs,
   type UserId,
 } from "@tact/api"
+import { MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { Effect, Layer, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { RpcServer } from "effect/rpc"
 import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
 import { Logins } from "./accounts/Logins.ts"
@@ -21,11 +25,13 @@ import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
-import { chatPhotoRoute } from "./chat/chatPhotoRoutes.ts"
+import { chatFileRoute } from "./chat/chatFileRoutes.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { DemoAccount } from "./demo/DemoAccount.ts"
+import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
@@ -35,6 +41,12 @@ import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TactPhotos } from "./profiles/TactPhotos.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
+import { Blocks } from "./safety/Blocks.ts"
+import { Decisions } from "./safety/Decisions.ts"
+import { Moderation } from "./safety/Moderation.ts"
+import { ModerationHandlers } from "./safety/moderationHandlers.ts"
+import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
+import { Reports } from "./safety/Reports.ts"
 
 const isChatId = Schema.is(ChatId)
 
@@ -55,6 +67,16 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const demo = yield* DemoAccount
+    const purse = yield* Purse
+    const blocks = yield* Blocks
+    const reports = yield* Reports
+    const decisions = yield* Decisions
+
+    /** Someone with a closed account must not free the logins that are banned with it. */
+    const openCaller = Effect.flatMap(CurrentAccount, ({ me }) =>
+      isClosed(me) ? Effect.fail(new AccountError({ reason: "banned", retryAfter: null })) : caller,
+    )
 
     /** Changes one of the caller's photos and answers with the whole profile. */
     const withPhoto =
@@ -65,7 +87,15 @@ export const TactHandlers = TactRpcs.toLayer(
     return {
       SendCode: ({ phone, language }, { headers }) =>
         codes.send(phone, language, addressOf(headers)),
-      SignIn: ({ proof }) => accounts.signIn(proof),
+      SignIn: ({ proof }) =>
+        Effect.flatMap(accounts.signIn(proof), (signedIn) =>
+          demo.isReviewer(proof)
+            ? Effect.andThen(
+                demo.prepare(signedIn.me.id),
+                Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
+              )
+            : Effect.succeed(signedIn),
+        ),
 
       GetMe: () => Effect.map(CurrentAccount, ({ me }) => me),
       SetBirthDate: ({ birthDate }) =>
@@ -78,7 +108,11 @@ export const TactHandlers = TactRpcs.toLayer(
           ),
         ),
       PassFaceCheck: ({ result }) =>
-        Effect.flatMap(CurrentAccount, ({ me }) => accounts.passFaceCheck(me, result)),
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.tap(accounts.passFaceCheck(me, result), () =>
+            me.faceCheck.state === "neededAgain" ? chatsOf.lookAgain(me.id) : Effect.void,
+          ),
+        ),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
 
       WithdrawConsent: () =>
@@ -102,8 +136,19 @@ export const TactHandlers = TactRpcs.toLayer(
           logins.sendOwnCode(userId, language, addressOf(headers)),
         ),
       ConfirmItsMe: ({ proof }) => Effect.flatMap(caller, (me) => logins.confirm(me, proof)),
-      ConnectLogin: ({ proof }) => Effect.flatMap(caller, (me) => logins.connect(me, proof)),
-      DisconnectLogin: ({ kind }) => Effect.flatMap(caller, (me) => logins.disconnect(me, kind)),
+      ConnectLogin: ({ proof }) => Effect.flatMap(openCaller, (me) => logins.connect(me, proof)),
+      DisconnectLogin: ({ kind }) =>
+        Effect.flatMap(openCaller, (me) => logins.disconnect(me, kind)),
+
+      Appeal: ({ id, reason, note }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.andThen(decisions.appeal(me.id, id, reason, note), accounts.look(me.id)),
+        ),
+      GetSafetyNews: () => Effect.flatMap(CurrentAccount, ({ me }) => decisions.newsFor(me.id)),
+      ReadSafetyNews: (read) =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          decisions.markRead(me.id, read.decisions, read.answers),
+        ),
 
       GetMyProfile: () => Effect.flatMap(CurrentUser, (me) => profiles.mine(me.id)),
       SaveProfile: ({ change }) =>
@@ -113,6 +158,10 @@ export const TactHandlers = TactRpcs.toLayer(
       OrderPhotos: ({ ids }) =>
         Effect.flatMap(CurrentUser, (me) =>
           Effect.andThen(photos.order(me.id, ids), profiles.mine(me.id)),
+        ),
+      CaptionVideo: ({ id, captions }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photos.caption(me.id, id, captions), profiles.mine(me.id)),
         ),
       AskAboutPhoto: withPhoto(photos.askPerson),
       FinishProfile: () =>
@@ -125,9 +174,13 @@ export const TactHandlers = TactRpcs.toLayer(
           const me = yield* CurrentUser
           yield* feeds.wasHere(me.id)
           const chats = yield* directory.listFor(me.id)
-          // They have met, so also those who hide their photos in the feed show them here.
-          const theirPhotos = yield* photos.listForAll(chats.map(({ peer }) => peer.id))
-          return chats.map((chat) => ({
+          // Those who hide their photos in the feed show them after a match, but not to
+          // someone who only sent them a note.
+          const unanswered = chats.filter((chat) => chat.unanswered)
+          const hiding = yield* feeds.hidingPhotos(unanswered.map(({ peer }) => peer.id))
+          const seen = chats.filter((chat) => !(chat.unanswered && hiding.has(chat.peer.id)))
+          const theirPhotos = yield* photos.listForAll(seen.map(({ peer }) => peer.id))
+          return chats.map(({ unanswered: _, ...chat }) => ({
             ...chat,
             photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
           }))
@@ -148,6 +201,20 @@ export const TactHandlers = TactRpcs.toLayer(
           const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
           return { match: { ...match, photo } }
         }),
+      SendNote: ({ id, to, text }) =>
+        Effect.gen(function* () {
+          return { chatId: yield* likes.sendNote(yield* CurrentUser, to, { id, text }) }
+        }),
+
+      GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
+      BuyDiamonds: ({ purchase }) =>
+        Effect.flatMap(CurrentUser, (me) => purse.buy(me.id, purchase)),
+
+      ListBlocked: () => Effect.flatMap(CurrentUser, (me) => blocks.list(me.id)),
+      Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
+      Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
+      Report: ({ id, reason, note }) =>
+        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
     }
   }),
 )
@@ -194,6 +261,13 @@ const liveChat = Effect.fn("liveChat")(function* (
     .fetch(request.modify({ headers: headers as never }))
 })
 
+/** The calls of the moderators' page. */
+const moderation = Effect.flatten(RpcServer.toHttpEffect(ModerationRpcs))
+
+/** What they need, and who may make them. */
+export const moderationLayer = (moderators: ReadonlyArray<Moderator>) =>
+  Layer.merge(ModerationHandlers, moderatorsLayer(moderators))
+
 /** Everything both servers share. They differ in settings, calls and chat length. */
 export const makeFetch = (options: {
   /** Where a login from Google or Apple may be sent. */
@@ -215,22 +289,24 @@ export const makeFetch = (options: {
         const pathname = url.pathname.replace(/\/$/, "")
         if (pathname === "/health") return HttpServerResponse.text("ok")
         if (pathname === "/rpc" && request.method === "POST") return yield* rpc
+        if (pathname === MODERATION_PATH && request.method === "POST") return yield* moderation
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
-        const chatPhoto = chatPhotoRoute(request.method, url, (id) =>
+        const chatFile = chatFileRoute(request.method, url, (id) =>
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
-        if (chatPhoto !== undefined) return yield* chatPhoto
+        if (chatFile !== undefined) return yield* chatFile
         if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
         return HttpServerResponse.empty({ status: 404 })
       }).pipe(
-        Effect.catchTag(["Unauthorized", "SignUpUnfinished", "ConsentWithdrawn"], () =>
-          Effect.succeed(HttpServerResponse.empty({ status: 401 })),
+        Effect.catchTag(
+          ["Unauthorized", "SignUpUnfinished", "ConsentWithdrawn", "AccountClosed"],
+          () => Effect.succeed(HttpServerResponse.empty({ status: 401 })),
         ),
         Effect.catchTag("FaceCheckNeeded", () =>
           Effect.succeed(HttpServerResponse.empty({ status: 403 })),
@@ -240,7 +316,12 @@ export const makeFetch = (options: {
     const here = chats.jurisdiction(REGION)
     const chatsOf = ChatsOf.layer({
       open: (chat) => here.getByName(chat.id).open(chat),
+      play: (id, steps) => here.getByName(id).play(steps),
+      end: (id) => here.getByName(id).end(),
       lookAgain: (id) => here.getByName(id).lookAgain(),
+      copyFor: (id, reader) => here.getByName(id).copyFor(reader),
+      openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),
+      clipPart: (id, clip, key, part) => here.getByName(id).clipPart(clip, key, part),
       forget: (id) =>
         Effect.andThen(
           people.jurisdiction(REGION).getByName(id).forget(),
@@ -256,13 +337,15 @@ export const CLEAN_UP_AT = "17 * * * *"
 
 /** Deletes on time what the privacy policy says we delete later. */
 export const cleanUpEveryHour = <E, R>(
-  services: Layer.Layer<Accounts | ChatsOf | Photos | Feeds, E, R>,
+  services: Layer.Layer<Accounts | ChatsOf | Photos | Purse | Feeds | Moderation, E, R>,
 ) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
     Effect.gen(function* () {
       yield* (yield* Accounts).cleanUp
+      yield* (yield* Moderation).cleanUp
       yield* (yield* ChatsOf).endLeftBehind
       yield* (yield* Photos).deleteFiles("everyone")
+      yield* (yield* Purse).cleanUp
       yield* (yield* Feeds).cleanUp
     }).pipe(
       Effect.provide(services),

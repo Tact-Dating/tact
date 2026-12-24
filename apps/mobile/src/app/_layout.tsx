@@ -3,7 +3,7 @@ import { Onest_400Regular } from "@expo-google-fonts/onest/400Regular"
 import { Onest_500Medium } from "@expo-google-fonts/onest/500Medium"
 import { Onest_600SemiBold } from "@expo-google-fonts/onest/600SemiBold"
 import { Spectral_400Regular } from "@expo-google-fonts/spectral/400Regular"
-import { hasWithdrawn, Unauthorized } from "@tact/api"
+import { hasWithdrawn, isClosed, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
 import { useFonts } from "expo-font"
 import { DarkTheme, Stack, ThemeProvider } from "expo-router"
@@ -14,7 +14,9 @@ import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
-import { sessionAtom } from "../session.ts"
+import { ClosedAccount } from "../safety/ClosedAccount.tsx"
+import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
+import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
 import { NotSaved } from "../ui/NotSaved.tsx"
 import { SheetPlace } from "../ui/Sheet.tsx"
@@ -31,7 +33,7 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.ground, card: colors.ground },
 }
 
-const ORDER = ["signUp", "app"] as const
+const ORDER = ["signUp", "closed", "app"] as const
 
 function Screens() {
   const session = useAtomValue(sessionAtom)
@@ -40,17 +42,23 @@ function Screens() {
   const signedUp =
     session !== null &&
     ((session.me.next === null && session.me.hasProfile) || hasWithdrawn(session.me))
+  const closedBy = session !== null && isClosed(session.me) ? session.me.decision : null
   return (
-    <Slides order={ORDER} at={signedUp ? "app" : "signUp"}>
-      {signedUp ? (
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.ground },
-            // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
-            animation: Platform.OS === "android" ? "ios_from_right" : "default",
-          }}
-        />
+    <Slides order={ORDER} at={closedBy ? "closed" : signedUp ? "app" : "signUp"}>
+      {closedBy ? (
+        <ClosedAccount decision={closedBy} />
+      ) : signedUp ? (
+        <>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.ground },
+              // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
+              animation: Platform.OS === "android" ? "ios_from_right" : "default",
+            }}
+          />
+          <ShowSafetyNews />
+        </>
       ) : (
         <SignUp />
       )}
@@ -82,6 +90,14 @@ function KeepSession() {
     void check()
   }, [check])
   useOnReturn(check)
+
+  const asked = useAtomValue(askWhoIAmAtom)
+  const answered = useRef(asked)
+  useEffect(() => {
+    if (answered.current === asked) return
+    answered.current = asked
+    void check()
+  }, [asked, check])
   return null
 }
 
