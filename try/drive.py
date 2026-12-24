@@ -1,0 +1,177 @@
+import base64, io, re, subprocess, time, traceback
+import xml.etree.ElementTree as ET
+from PIL import Image, ImageDraw
+
+APP = "dating.tact.development"
+shots = []
+
+def adb(*args, timeout=60):
+    return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
+
+def shell(line, **kw):
+    return adb("shell", line, **kw).decode(errors="replace")
+
+def shot(name):
+    try:
+        picture = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
+        picture = picture.resize((324, round(picture.height * 324 / picture.width)))
+        ImageDraw.Draw(picture).text((6, 4), f"{len(shots)} {name}", fill="yellow")
+        shots.append(picture)
+    except Exception as error:
+        print("no screenshot", name, error)
+
+def nodes():
+    said = shell("uiautomator dump /sdcard/s.xml")
+    if "dumped" not in said:
+        return []
+    try:
+        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/s.xml"))
+    except ET.ParseError:
+        return []
+    found = []
+    for node in root.iter("node"):
+        words = node.get("text") or node.get("content-desc")
+        box = [int(n) for n in re.findall(r"\d+", node.get("bounds"))]
+        found.append((words, node.get("class"), box, node))
+    return found
+
+def find(pattern, within=25):
+    end = time.time() + within
+    while True:
+        for words, kind, box, _ in nodes():
+            if words and re.search(pattern, words):
+                return box
+        if time.time() > end:
+            raise AssertionError(f"not there: {pattern}")
+        time.sleep(1)
+
+def tap(pattern, within=25):
+    a, b, c, d = find(pattern, within)
+    shell(f"input tap {(a + c) // 2} {(b + d) // 2}")
+    time.sleep(1.5)
+
+def field(value):
+    for _, kind, (a, b, c, d), _ in nodes():
+        if kind and kind.endswith("EditText"):
+            shell(f"input tap {(a + c) // 2} {(b + d) // 2}")
+            time.sleep(1)
+            shell(f"input text '{value}'")
+            time.sleep(1)
+            return
+    raise AssertionError("no field")
+
+def maybe(pattern, within=6):
+    try:
+        tap(pattern, within)
+    except AssertionError:
+        pass
+
+def step(name, do):
+    print(f"== {name}", flush=True)
+    try:
+        do()
+        print("   fine", flush=True)
+        good = True
+    except Exception as error:
+        print("   FAILED:", error, flush=True)
+        print("   there:", [w for w, *_ in nodes() if w], flush=True)
+        good = False
+    shot(name + ("" if good else " FAILED"))
+    if not shell(f"pidof {APP}").strip():
+        print("   THE APP IS GONE", flush=True)
+    return good
+
+def wheels():
+    for name, swipes in (("Day", 1), ("Month", 1), ("Year", 3)):
+        a, b, c, d = find(f"^{name}$", 10)
+        x, y = (a + c) // 2, (b + d) // 2
+        for _ in range(swipes):
+            shell(f"input swipe {x} {y + 180} {x} {y - 180} 150")
+            time.sleep(1.5)
+
+def main():
+    shell("settings put global hide_error_dialogs 1")
+    adb("reverse", "tcp:1337", "tcp:1337")
+    picture = Image.new("RGB", (1200, 1600), "#7a3344")
+    ImageDraw.Draw(picture).ellipse((200, 300, 1000, 1300), fill="#d9b38c")
+    picture.save("photo.jpg")
+    adb("push", "photo.jpg", "/sdcard/Pictures/photo.jpg")
+    shell("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/photo.jpg")
+    print(adb("install", "try.apk", timeout=240).decode())
+    adb("logcat", "-c")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    step("welcome", lambda: find("Get started", 60))
+    step("sign in", lambda: tap("already have an account"))
+    step("phone", lambda: tap("Use my phone number"))
+    step("number", lambda: field("512345678"))
+    step("send", lambda: tap("Send code"))
+    step("code", lambda: tap("Test: fill in the code"))
+    step("born", lambda: find("When were you born"))
+    step("wheels", wheels)
+    step("born sheet", lambda: tap("^Continue$"))
+    step("age", lambda: tap("that's right"))
+    step("face intro", lambda: tap("Start face check"))
+    maybe("While using the app")
+    time.sleep(4)
+    step("camera", lambda: find("ready"))
+    step("check runs", lambda: tap("ready"))
+    time.sleep(6)
+    shot("check later")
+    def leave():
+        shell("input keyevent BACK")
+        time.sleep(2)
+        tap("Later, let me")
+    step("back button", leave)
+    step("name", lambda: tap("Surprise me"))
+    step("to who", lambda: tap("^Continue$"))
+    def who():
+        tap("^Woman$"); tap("^Men$")
+        shell("input swipe 500 1800 500 600 300"); time.sleep(1)
+        tap("agree|consent|Tact may")
+    step("who", who)
+    step("to profile", lambda: tap("^Continue$"))
+    time.sleep(2)
+    step("photos", lambda: find("Show who you are"))
+    step("picker", lambda: tap("Add a photo"))
+    time.sleep(4)
+    shot("picker later")
+    print("picker:", [(w, b) for w, _, b, _ in nodes() if w])
+    step("pick", lambda: tap("Photo taken|photo.jpg"))
+    maybe("^(Add|Done|Select).*")
+    time.sleep(5)
+    shot("photo added")
+    step("video", lambda: tap("Say hi on video"))
+    maybe("While using the app"); maybe("While using the app")
+    time.sleep(3)
+    step("film", lambda: tap("Start filming"))
+    time.sleep(8)
+    step("stop", lambda: shell("input tap 540 2060") if not nodes() else tap("^Stop$"))
+    time.sleep(6)
+    shot("cut")
+    # A video that plays keeps the phone from telling what is on the screen.
+    step("pause", lambda: tap("Pause", 15))
+    step("use", lambda: tap("Use this video"))
+    time.sleep(12)
+    step("saved", lambda: find("Your video|Say hi"))
+    print("end:", [w for w, *_ in nodes() if w])
+
+try:
+    main()
+except Exception:
+    traceback.print_exc()
+finally:
+    log = adb("logcat", "-d").decode(errors="replace")
+    for line in log.splitlines():
+        if re.search(r"ReactNativeJS|E AndroidRuntime|Fatal signal|VideoCut|ExoPlayer|Transformer|libc  ", line):
+            print(line[:300])
+    if shots:
+        across = 7
+        tall = max(s.height for s in shots)
+        rows = -(-len(shots) // across)
+        sheet = Image.new("RGB", (330 * across, (tall + 6) * rows))
+        for at, picture in enumerate(shots):
+            sheet.paste(picture, (330 * (at % across), (tall + 6) * (at // across)))
+        out = io.BytesIO(); sheet.save(out, "JPEG", quality=60)
+        code = base64.b64encode(out.getvalue()).decode()
+        for at in range(0, len(code), 4000):
+            print("SHEET " + code[at:at + 4000])
