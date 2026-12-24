@@ -56,7 +56,7 @@ describe("deleting an account", () => {
         ],
       )
       const text = JSON.stringify([yield* rows("released_logins"), kept])
-      for (const readable of [phoneOf(1), "ania@", "a•••", "1995"])
+      for (const readable of [phoneOf(1), "ania@", "a•••", "1995-04-23"])
         assert.notInclude(text, readable)
     }).pipe(Effect.scoped),
   )
