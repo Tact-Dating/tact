@@ -1,7 +1,7 @@
 import type { ChatId, UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { type Cause, Context, Effect, Layer } from "effect"
-import { ChatDirectory } from "./ChatDirectory.ts"
+import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 
 /** Cloudflare allows six connections at the same time. */
 const AT_ONCE = { concurrency: 5, discard: true } as const
@@ -10,6 +10,8 @@ const AT_ONCE = { concurrency: 5, discard: true } as const
 export class ChatsOf extends Context.Service<
   ChatsOf,
   {
+    /** Opens a chat, or finds it when it is already open. */
+    readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     /** After withdrawing the consent or giving it again. */
     readonly lookAgain: (userId: UserId) => Effect.Effect<void>
     /** After deleting the account: ends every chat, for both people. */
@@ -18,7 +20,10 @@ export class ChatsOf extends Context.Service<
     readonly endLeftBehind: Effect.Effect<void>
   }
 >()("@tact/server/ChatsOf") {
-  static readonly layer = <E1, E2>(objects: {
+  static readonly layer = <E1, E2, E3>(objects: {
+    readonly open: (
+      chat: NewChat,
+    ) => Effect.Effect<{ readonly endsAt: number | null }, E3, RuntimeContext>
     readonly lookAgain: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
     readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
   }) =>
@@ -51,6 +56,10 @@ export class ChatsOf extends Context.Service<
 
         return ChatsOf.of({
           lookAgain,
+          open: (chat) =>
+            objects
+              .open(chat)
+              .pipe(Effect.timeout("10 seconds"), Effect.orDie, Effect.provideContext(runtime)),
           leave: Effect.fn("ChatsOf.leave")(function* (userId) {
             yield* lookAgain(userId)
             yield* tell(objects.forget(userId))

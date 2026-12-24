@@ -9,6 +9,7 @@
   "scripts": {
     "server": "pnpm --filter @tact/server dev",
     "deploy:test": "pnpm --filter @tact/server deploy:test",
+    "test-people": "node apps/server/src/dev/addTestPeople.ts",
     "app": "pnpm --filter @tact/mobile start",
     "iphone": "pnpm --filter @tact/mobile iphone",
     "iphone:standalone": "pnpm --filter @tact/mobile iphone:standalone",

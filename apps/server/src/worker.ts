@@ -9,6 +9,8 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { Feeds } from "./feed/Feeds.ts"
+import { Likes } from "./feed/Likes.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { tactPhotos } from "./profiles/TactPhotos.ts"
@@ -44,6 +46,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
+      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
       Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([

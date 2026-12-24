@@ -1,9 +1,27 @@
 import type { LoginKind } from "@tact/api"
 import type { Texts } from "./en.ts"
+import { ofEach } from "./ofEach.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const Login = (kind: LoginKind) => (kind === "phone" ? "Deine Nummer" : providerNames[kind])
+
+const tastes = {
+  conversation: "Gute Gespräche",
+  humor: "Humor",
+  curiosity: "Neugier",
+  music: "Guter Musikgeschmack",
+  voice: "Eine schöne Stimme",
+  dancing: "Tanzen",
+  singing: "Gern singen",
+  hands: "Geschickte Hände",
+  neighbors: "Die Nachbarn wecken",
+  breakfast: "Zum Frühstück bleiben",
+  kisses: "Langsame Küsse",
+  teasing: "Geneckt werden",
+  leading: "Die Führung übernehmen",
+  following: "Sich führen lassen",
+}
 
 export const de: Texts = {
   common: {
@@ -162,22 +180,7 @@ export const de: Texts = {
     title: "Was zieht dich an?",
     showHot: "Die heißen zeigen",
     showCalm: "Zurück zu den ersten",
-    tastes: {
-      conversation: "Gute Gespräche",
-      humor: "Humor",
-      curiosity: "Neugier",
-      music: "Guter Musikgeschmack",
-      voice: "Eine schöne Stimme",
-      dancing: "Tanzen",
-      singing: "Gern singen",
-      hands: "Geschickte Hände",
-      neighbors: "Die Nachbarn wecken",
-      breakfast: "Zum Frühstück bleiben",
-      kisses: "Langsame Küsse",
-      teasing: "Geneckt werden",
-      leading: "Die Führung übernehmen",
-      following: "Sich führen lassen",
-    },
+    tastes,
   },
   hereFor: {
     title: "Wonach suchst du hier?",
@@ -241,6 +244,62 @@ export const de: Texts = {
     basics: "Eckdaten",
     name: "Dein Name",
     nothing: "Noch nichts",
+  },
+  feed: {
+    title: "Leute",
+    online: "online",
+    photosLater: "Fotos nach einem Match",
+    both: ofEach(tastes, (taste) => `Ihr mögt beide: ${taste}`),
+    hereFor: {
+      date: "Sucht ein Date",
+      longTerm: "Sucht etwas Festes",
+      casual: "Sucht etwas Lockeres",
+      friends: "Sucht neue Freunde",
+      talking: "Möchte einfach reden",
+      letsSee: "Schaut, was passiert",
+    },
+    drinking: { never: "Trinkt nicht", sometimes: "Trinkt manchmal", often: "Trinkt oft" },
+    attracts: "Was mich anzieht",
+    tapToSee: "Zum Ansehen tippen",
+    like: "Gefällt mir",
+    liked: "Like gesendet",
+    more: "Mehr über diese Person",
+    page: (at, all) => `Seite ${at} von ${all}`,
+    end: "Das sind vorerst alle",
+    endText: "Neue Leute erscheinen hier, sobald sie dazukommen.",
+    goBack: "Wische nach unten, um zurückzugehen.",
+    toFirst: "Zurück zur ersten Person",
+    changeFilters: "Filter ändern",
+  },
+  match: {
+    title: "Du gefällst auch",
+    text: (name) => `Das ist ${name}. Ihr habt 24 Stunden zum Reden, dann verschwindet der Chat.`,
+    talk: "Losreden",
+    browse: "Weiter ansehen",
+  },
+  filters: {
+    title: "Wen du siehst",
+    open: "Filter",
+    close: "Filter schließen",
+    age: "Alter",
+    ages: (from, to) => `${from} bis ${to}`,
+    youngest: "Jüngstes Alter",
+    oldest: "Höchstes Alter",
+    show: "Leute zeigen",
+  },
+  seenBy: {
+    title: "Wer dich sieht",
+    options: {
+      everyone: { title: "Alle", text: "Andere sehen dein Profil mit deinen Fotos." },
+      withoutPhotos: {
+        title: "Alle, ohne Fotos",
+        text: "Deine Fotos erscheinen erst nach einem Match.",
+      },
+      nobody: {
+        title: "Niemand Neues",
+        text: "Deine Chats bleiben und du kannst dich umsehen. Um jemanden zu liken, wähle eine der beiden anderen Optionen.",
+      },
+    },
   },
   chats: {
     title: "Chats",

@@ -1,0 +1,70 @@
+import { Duration, Schema, Struct } from "effect"
+import { WantsToMeet } from "./account.ts"
+import { ChatSummary } from "./chat.ts"
+import { UserId } from "./ids.ts"
+import { Photo } from "./photo.ts"
+import { ProfileDetails } from "./profile.ts"
+import { Sign } from "./sign.ts"
+
+/** So many people a day. They stay for that day, unless they leave or stop fitting. */
+export const FEED_SIZE = 10
+
+/** Someone who has not been here for longer is not shown to others. */
+export const ACTIVE_FOR = Duration.days(3)
+
+/** Someone counts as online for so long after doing something. */
+export const ONLINE_FOR = Duration.minutes(10)
+
+/** A like is forgotten after this, and two people who met here can see each other again. */
+export const LIKES_STAY = Duration.days(30)
+
+/** Someone in the feed. Their name is not here: only a chat shows it. */
+export const FeedPerson = Schema.Struct({
+  id: UserId,
+  age: Schema.Int,
+  /** Nothing says how long someone has been away. */
+  online: Schema.Boolean,
+  details: ProfileDetails.mapFields(Struct.omit(["wantsToMeet", "showsSign"])),
+  /** Null unless they chose to show it. */
+  sign: Schema.NullOr(Sign),
+  photos: Schema.Array(Photo),
+  /** They have photos, but show them only after a match. */
+  hidesPhotos: Schema.Boolean,
+})
+export type FeedPerson = typeof FeedPerson.Type
+
+/** The highest one means "and older". */
+export const FILTER_AGE = { min: 18, max: 60 } as const
+
+const FilterAge = Schema.Int.check(
+  Schema.isBetween({ minimum: FILTER_AGE.min, maximum: FILTER_AGE.max }),
+)
+
+/** Who someone wants in their feed. */
+export const Filters = Schema.Struct({
+  minAge: FilterAge,
+  maxAge: FilterAge,
+  wantsToMeet: WantsToMeet,
+}).check(Schema.makeFilter(({ minAge, maxAge }) => minAge <= maxAge || "Wrong order"))
+export type Filters = typeof Filters.Type
+
+export const Feed = Schema.Struct({ people: Schema.Array(FeedPerson), filters: Filters })
+export type Feed = typeof Feed.Type
+
+export const SeenBy = Schema.Literals([
+  "everyone",
+  /** Others see the profile, and the photos only after a match. */
+  "withoutPhotos",
+  /** No new people. Chats stay, and they can look around but not like. */
+  "nobody",
+])
+export type SeenBy = typeof SeenBy.Type
+
+/** Someone who is hidden can't like others: those would not know who it is. */
+export class LikeRefused extends Schema.TaggedError<LikeRefused>()("LikeRefused", {
+  reason: Schema.Literals(["hidden", "noPhoto"]),
+}) {}
+
+/** The new chat when the other person had liked them too. Otherwise nothing is said. */
+export const Liked = Schema.Struct({ match: Schema.NullOr(ChatSummary) })
+export type Liked = typeof Liked.Type

@@ -12,6 +12,8 @@ import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { Feeds } from "../feed/Feeds.ts"
+import { Likes } from "../feed/Likes.ts"
 import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
@@ -84,7 +86,7 @@ export default Cloudflare.Worker(
               if (peer === undefined) return yield* Effect.die("Nobody here has this id")
               const id = newChatId()
               const { endsAt } = yield* chats.getByName(id).open({ id, people: [me, peer] })
-              return { id, peer, endsAt }
+              return { id, peer, photo: null, endsAt }
             }),
           AskMeForFaceCheck: () =>
             Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),
@@ -102,6 +104,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
+      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
       Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([ChatDirectory.layer, photoFiles, PhotoCheck.standIn, testSettings, testTexts]),

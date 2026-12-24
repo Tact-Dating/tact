@@ -1,0 +1,200 @@
+import {
+  ACTIVE_FOR,
+  ageOn,
+  FEED_SIZE,
+  type Feed,
+  type FeedPerson,
+  type Filters,
+  LIKES_STAY,
+  ONLINE_FOR,
+  SeenBy,
+  signOf,
+  UserId,
+  WantsToMeet,
+} from "@tact/api"
+import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
+import { SqlClient } from "effect/sql"
+import { dayInCountry } from "../country.ts"
+import { Photos } from "../profiles/Photos.ts"
+import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
+import { bornBetween } from "./bornBetween.ts"
+
+const DAY = Duration.toMillis(Duration.days(1))
+
+const Viewer = Schema.Struct({
+  sex: Schema.String,
+  wants_to_meet: Schema.fromJsonString(WantsToMeet),
+  min_age: Schema.Int,
+  max_age: Schema.Int,
+  seen_by: SeenBy,
+})
+const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
+
+const PersonRow = Schema.Struct({
+  ...DetailsRow.fields,
+  user_id: UserId,
+  seen_by: SeenBy,
+  last_active_at: Schema.Int,
+})
+const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeCount = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ taken: Schema.Int })))
+
+/** Who sees whom. */
+export class Feeds extends Context.Service<
+  Feeds,
+  {
+    /** The people of today. Fills the places of those who left with others. */
+    readonly open: (id: UserId) => Effect.Effect<Feed>
+    readonly setFilters: (id: UserId, filters: Filters) => Effect.Effect<void>
+    readonly seenBy: (id: UserId) => Effect.Effect<SeenBy>
+    readonly setSeenBy: (id: UserId, seenBy: SeenBy) => Effect.Effect<void>
+    /** Notes that they are using the app. */
+    readonly wasHere: (id: UserId) => Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<void>
+  }
+>()("@tact/server/Feeds") {
+  static readonly layer = Layer.effect(
+    Feeds,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const photos = yield* Photos
+
+      const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
+        const now = yield* Clock.currentTimeMillis
+        // Once a minute is exact enough, and saves most of the writing.
+        yield* sql`
+          UPDATE profiles SET last_active_at = ${now}
+          WHERE user_id = ${id} AND COALESCE(last_active_at, 0) < ${now - 60_000}`.pipe(
+          Effect.orDie,
+        )
+      })
+
+      const viewerOf = (id: UserId) =>
+        sql`
+          SELECT sex, wants_to_meet, min_age, max_age, seen_by
+          FROM profiles WHERE user_id = ${id}`.pipe(
+          Effect.flatMap(decodeViewers),
+          Effect.flatMap(([viewer]) =>
+            viewer === undefined
+              ? Effect.die("A person without a profile")
+              : Effect.succeed(viewer),
+          ),
+          Effect.orDie,
+        )
+
+      /**
+       * Everyone who may be shown to someone now, as a condition on `profiles`. It is
+       * asked again each time, so nobody stays in a feed after hiding or leaving.
+       */
+      const mayBeShown = (id: UserId, viewer: typeof Viewer.Type, now: number) => {
+        const born = bornBetween(dayInCountry(now), viewer.min_age, viewer.max_age)
+        return sql`
+          profiles.user_id <> ${id}
+          AND set_up_at IS NOT NULL AND sex IS NOT NULL
+          AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
+          AND sex IN ${sql.in(viewer.wants_to_meet)}
+          AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
+          AND birth_date <= ${born.latest}
+          ${born.earliest === null ? sql`` : sql`AND birth_date > ${born.earliest}`}
+          AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
+            AND about = 'matching' AND withdrawn_at IS NULL)
+          AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
+            AND passed_at IS NOT NULL AND asked_again_at IS NULL)
+          AND seen_by <> 'nobody'
+          AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id
+            AND state IN ('shown', 'blurred'))
+          AND NOT EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = profiles.user_id)
+          AND NOT EXISTS (SELECT 1 FROM matches
+            WHERE (person_a = ${id} AND person_b = profiles.user_id)
+              OR (person_b = ${id} AND person_a = profiles.user_id))`
+      }
+
+      const open = Effect.fn("Feeds.open")(function* (id: UserId) {
+        yield* wasHere(id)
+        const now = yield* Clock.currentTimeMillis
+        const viewer = yield* viewerOf(id)
+        const shown = mayBeShown(id, viewer, now)
+        const today = now - DAY
+
+        // Someone they liked keeps the place, so that liking everyone doesn't bring more.
+        const [row] = yield* sql`
+          SELECT COUNT(*) AS taken FROM feed JOIN profiles ON profiles.user_id = shown_id
+          WHERE feed.user_id = ${id} AND added_at > ${today} AND ((${shown})
+            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id))`.pipe(
+          Effect.flatMap(decodeCount),
+          Effect.orDie,
+        )
+        const free = FEED_SIZE - (row?.taken ?? 0)
+        if (free > 0) {
+          // First whoever liked them, which the app never says. Then those they have not
+          // seen, new ones before others, and then those they saw longest ago.
+          yield* sql`
+            INSERT INTO feed (user_id, shown_id, added_at, place)
+            SELECT ${id}, person, ${now}, ROW_NUMBER() OVER (
+              ORDER BY likes_them DESC, seen_at, is_new DESC, last_active_at DESC, person)
+            FROM (
+              SELECT profiles.user_id AS person, last_active_at,
+                EXISTS (SELECT 1 FROM likes
+                  WHERE from_id = profiles.user_id AND to_id = ${id}) AS likes_them,
+                COALESCE((SELECT added_at FROM feed
+                  WHERE feed.user_id = ${id} AND shown_id = profiles.user_id), 0) AS seen_at,
+                set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)} AS is_new
+              FROM profiles WHERE (${shown})
+            )
+            WHERE seen_at <= ${today}
+            ORDER BY likes_them DESC, seen_at, is_new DESC, last_active_at DESC, person
+            LIMIT ${free}
+            ON CONFLICT (user_id, shown_id)
+              DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
+        }
+
+        const rows = yield* sql`
+          SELECT profiles.*, shown_id FROM feed JOIN profiles ON profiles.user_id = shown_id
+          WHERE feed.user_id = ${id} AND added_at > ${today} AND (${shown})
+          ORDER BY added_at, place LIMIT ${FEED_SIZE}`.pipe(
+          Effect.flatMap(decodePeople),
+          Effect.orDie,
+        )
+        const visible = rows.filter((each) => each.seen_by === "everyone")
+        const theirPhotos = yield* photos.listForAll(visible.map((each) => each.user_id))
+        const people = rows.map((each): FeedPerson => {
+          const { wantsToMeet: _, showsSign, ...details } = detailsOf(each)
+          return {
+            id: each.user_id,
+            age: ageOn(dayInCountry(now), each.birth_date),
+            online: each.last_active_at > now - Duration.toMillis(ONLINE_FOR),
+            details,
+            sign: showsSign ? signOf(each.birth_date) : null,
+            photos: theirPhotos.get(each.user_id) ?? [],
+            hidesPhotos: each.seen_by === "withoutPhotos",
+          }
+        })
+        const { min_age: minAge, max_age: maxAge, wants_to_meet: wantsToMeet } = viewer
+        return { people, filters: { minAge, maxAge, wantsToMeet } }
+      })
+
+      return Feeds.of({
+        open,
+        wasHere,
+        setFilters: Effect.fn("Feeds.setFilters")(function* (id, { minAge, maxAge, wantsToMeet }) {
+          yield* sql`
+            UPDATE profiles SET min_age = ${minAge}, max_age = ${maxAge},
+              wants_to_meet = ${JSON.stringify(wantsToMeet)}
+            WHERE user_id = ${id}`.pipe(Effect.orDie)
+        }),
+        seenBy: (id) => Effect.map(viewerOf(id), (viewer) => viewer.seen_by),
+        setSeenBy: Effect.fn("Feeds.setSeenBy")(function* (id, seenBy) {
+          yield* sql`UPDATE profiles SET seen_by = ${seenBy} WHERE user_id = ${id}`.pipe(
+            Effect.orDie,
+          )
+        }),
+        cleanUp: Effect.gen(function* () {
+          const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(LIKES_STAY)
+          yield* sql`DELETE FROM likes WHERE liked_at <= ${old}`
+          yield* sql`DELETE FROM matches WHERE matched_at <= ${old}`
+          yield* sql`DELETE FROM feed WHERE added_at <= ${old}`
+        }).pipe(Effect.orDie, Effect.withSpan("Feeds.cleanUp")),
+      })
+    }),
+  )
+}

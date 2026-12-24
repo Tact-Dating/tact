@@ -5,12 +5,11 @@ import { DatabaseSync } from "node:sqlite"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import {
   type AccountError,
+  type ChatId,
   type LoginProof,
   PhoneNumber,
   type PhotoId,
-  type Provider,
 } from "@tact/api"
-import type { TestIdToken } from "@tact/api/dev"
 import { Clock, Context, Effect, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
@@ -20,7 +19,11 @@ import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
+import type { NewChat } from "../src/chat/ChatDirectory.ts"
+import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { Feeds } from "../src/feed/Feeds.ts"
+import { Likes } from "../src/feed/Likes.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles } from "../src/profiles/PhotoFiles.ts"
@@ -34,28 +37,6 @@ const migrations = readdirSync(folder)
 
 /** A number that differs for each `n`. */
 export const phoneOf = (n: number) => PhoneNumber.make(`+48${500_000_000 + n}`)
-
-export const sha256 = (text: string) =>
-  crypto.subtle
-    .digest("SHA-256", new TextEncoder().encode(text))
-    .then((bytes) => Buffer.from(bytes).toString("hex"))
-
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
-
-/** The login that the stand-in for Google or Apple gives out. */
-export const providerProof = (provider: Provider, email: string, over: { nonce?: string } = {}) =>
-  Effect.promise(async (): Promise<LoginProof> => {
-    const nonce = crypto.randomUUID()
-    const claims: typeof TestIdToken.Type = {
-      iss: "tact-test-provider",
-      provider,
-      sub: Buffer.from(email).toString("hex"),
-      email,
-      email_verified: true,
-      nonce: over.nonce ?? (await sha256(nonce)),
-    }
-    return { _tag: "Provider", provider, nonce, idToken: `${encode({})}.${encode(claims)}.x` }
-  })
 
 /** The accounts and profiles of the server, with a real database and texts that go nowhere. */
 export const startAccounts = (
@@ -87,9 +68,21 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const opened = new Map<ChatId, NewChat>()
     const services = yield* Layer.build(
-      profilesLayer.pipe(
+      Layer.merge(Feeds.layer, Likes.layer).pipe(
+        Layer.provideMerge(profilesLayer),
         Layer.provide([
+          Layer.succeed(ChatsOf, {
+            open: (chat) =>
+              Effect.gen(function* () {
+                opened.set(chat.id, chat)
+                return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
+              }),
+            lookAgain: () => Effect.void,
+            leave: () => Effect.void,
+            endLeftBehind: Effect.void,
+          }),
           Layer.succeed(PhotoCheck, { look: () => Ref.get(verdict) }),
           Layer.succeed(PhotoFiles, {
             put: (_, id, jpeg) => unlessDown(() => void pictures.set(id, jpeg)),
@@ -143,8 +136,11 @@ export const startAccounts = (
       accounts,
       codes,
       count,
+      feeds: Context.get(services, Feeds),
       lastCode,
+      likes: Context.get(services, Likes),
       logins,
+      opened,
       phoneProof,
       photos: Context.get(services, Photos),
       profiles: Context.get(services, Profiles),

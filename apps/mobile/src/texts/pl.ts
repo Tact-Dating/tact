@@ -1,6 +1,24 @@
 import type { Texts } from "./en.ts"
+import { inside, ofEach } from "./ofEach.ts"
 import { polishForm } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
+
+const tastes = {
+  conversation: "Dobra rozmowa",
+  humor: "Poczucie humoru",
+  curiosity: "Ciekawość świata",
+  music: "Dobry gust muzyczny",
+  voice: "Miły głos",
+  dancing: "Taniec",
+  singing: "Śpiewanie",
+  hands: "Sprawne ręce",
+  neighbors: "Budzenie sąsiadów",
+  breakfast: "Zostawanie na śniadanie",
+  kisses: "Powolne pocałunki",
+  teasing: "Droczenie się",
+  leading: "Przejmowanie inicjatywy",
+  following: "Oddawanie inicjatywy",
+}
 
 export const pl: Texts = {
   common: {
@@ -160,22 +178,7 @@ export const pl: Texts = {
     title: "Co cię pociąga?",
     showHot: "Pokaż te gorące",
     showCalm: "Wróć do pierwszych",
-    tastes: {
-      conversation: "Dobra rozmowa",
-      humor: "Poczucie humoru",
-      curiosity: "Ciekawość świata",
-      music: "Dobry gust muzyczny",
-      voice: "Miły głos",
-      dancing: "Taniec",
-      singing: "Śpiewanie",
-      hands: "Sprawne ręce",
-      neighbors: "Budzenie sąsiadów",
-      breakfast: "Zostawanie na śniadanie",
-      kisses: "Powolne pocałunki",
-      teasing: "Droczenie się",
-      leading: "Przejmowanie inicjatywy",
-      following: "Oddawanie inicjatywy",
-    },
+    tastes,
   },
   hereFor: {
     title: "Czego tu szukasz?",
@@ -239,6 +242,62 @@ export const pl: Texts = {
     basics: "Podstawy",
     name: "Twoje imię",
     nothing: "Jeszcze nic",
+  },
+  feed: {
+    title: "Ludzie",
+    online: "online",
+    photosLater: "Zdjęcia po dopasowaniu",
+    both: ofEach(tastes, (taste) => `Łączy was: ${inside(taste)}`),
+    hereFor: {
+      date: "Szuka randki",
+      longTerm: "Szuka czegoś na dłużej",
+      casual: "Szuka czegoś luźnego",
+      friends: "Szuka nowych znajomych",
+      talking: "Szuka rozmowy",
+      letsSee: "Zobaczy, co z tego będzie",
+    },
+    drinking: { never: "Nie pije", sometimes: "Pije czasami", often: "Pije często" },
+    attracts: "Co mnie pociąga",
+    tapToSee: "Dotknij, żeby zobaczyć",
+    like: "Polub",
+    liked: "Polubienie wysłane",
+    more: "Więcej o tej osobie",
+    page: (at, all) => `Strona ${at} z ${all}`,
+    end: "To na razie wszyscy",
+    endText: "Nowe osoby pojawią się tu, gdy dołączą.",
+    goBack: "Przesuń w dół, żeby wrócić.",
+    toFirst: "Wróć do pierwszej osoby",
+    changeFilters: "Zmień filtry",
+  },
+  match: {
+    title: "To działa w obie strony",
+    text: (name) => `To ${name}. Macie 24 godziny na rozmowę, potem czat zniknie.`,
+    talk: "Zacznij rozmowę",
+    browse: "Przeglądaj dalej",
+  },
+  filters: {
+    title: "Kogo pokazać",
+    open: "Filtry",
+    close: "Zamknij filtry",
+    age: "Wiek",
+    ages: (from, to) => `${from} do ${to}`,
+    youngest: "Najniższy wiek",
+    oldest: "Najwyższy wiek",
+    show: "Pokaż ludzi",
+  },
+  seenBy: {
+    title: "Kto cię widzi",
+    options: {
+      everyone: { title: "Wszyscy", text: "Inni widzą twój profil razem ze zdjęciami." },
+      withoutPhotos: {
+        title: "Wszyscy, bez zdjęć",
+        text: "Zdjęcia pojawią się dopiero po dopasowaniu.",
+      },
+      nobody: {
+        title: "Nikt nowy",
+        text: "Czaty zostają i możesz się rozglądać. Żeby kogoś polubić, wybierz jedną z dwóch pozostałych opcji.",
+      },
+    },
   },
   chats: {
     title: "Czaty",

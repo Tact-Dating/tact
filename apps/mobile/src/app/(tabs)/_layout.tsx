@@ -23,6 +23,14 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: texts.feed.title,
+          tabBarAccessibilityLabel: texts.feed.title,
+          tabBarIcon: ({ focused }) => <TabIcon tab="people" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="chats"
+        options={{
           title: texts.chats.title,
           tabBarAccessibilityLabel: texts.chats.title,
           tabBarIcon: ({ focused }) => <TabIcon tab="chats" focused={focused} />,

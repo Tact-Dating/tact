@@ -32,6 +32,9 @@ export class PhotoNotAdded extends Data.TaggedError("PhotoNotAdded")<{
 const decodePhotos = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState })),
 )
+const decodeOwned = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: PhotoId, state: PhotoState, user_id: UserId })),
+)
 const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeToDelete = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ photo_id: PhotoId, user_id: UserId })),
@@ -53,6 +56,10 @@ export class Photos extends Context.Service<
     /** For the check and for moderators. */
     readonly decide: (id: PhotoId, state: PhotoState) => Effect.Effect<void>
     readonly listFor: (owner: UserId, viewer: Viewer) => Effect.Effect<ReadonlyArray<Photo>>
+    /** What others may see of several people, with one question to the database. */
+    readonly listForAll: (
+      owners: ReadonlyArray<UserId>,
+    ) => Effect.Effect<ReadonlyMap<UserId, ReadonlyArray<Photo>>>
     /** What a `path` from here leads to, or null when it is too old or made up. */
     readonly open: (id: PhotoId, query: URLSearchParams) => Effect.Effect<Uint8Array | null>
     /** Deletes the pictures whose photos are gone. Of one person, or of everyone. */
@@ -88,6 +95,24 @@ export class Photos extends Context.Service<
             ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
           ORDER BY place`.pipe(Effect.flatMap(decodePhotos), Effect.orDie)
         return yield* Effect.forEach(rows, (photo) => withPath(photo, viewer))
+      })
+
+      const listForAll = Effect.fn("Photos.listForAll")(function* (owners: ReadonlyArray<UserId>) {
+        // As one value, because a question can hold only a hundred.
+        const rows = yield* sql`
+          SELECT id, state, user_id FROM photos
+          WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
+            AND state IN ('shown', 'blurred')
+          ORDER BY place`.pipe(Effect.flatMap(decodeOwned), Effect.orDie)
+        const signed = yield* Effect.forEach(rows, ({ id, state, user_id }) =>
+          Effect.map(withPath({ id, state }, "others"), (photo) => ({ photo, user_id })),
+        )
+        return new Map(
+          [...Map.groupBy(signed, (row) => row.user_id)].map(([owner, all]) => [
+            owner,
+            all.map(({ photo }) => photo),
+          ]),
+        )
       })
 
       const deleteFiles = Effect.fn("Photos.deleteFiles")(function* (owner: UserId | "everyone") {
@@ -183,6 +208,7 @@ export class Photos extends Context.Service<
         add,
         remove,
         listFor,
+        listForAll,
         deleteFiles,
         makeMain: Effect.fn("Photos.makeMain")(function* (owner, id) {
           yield* sql`

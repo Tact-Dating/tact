@@ -15,7 +15,7 @@ import { Photos } from "./Photos.ts"
 const fields = ProfileDetails.fields
 
 /** How the details are stored. The columns have the names from here. */
-const DetailsRow = Schema.Struct({
+export const DetailsRow = Schema.Struct({
   birth_date: Schema.String,
   sex: fields.sex,
   wants_to_meet: Schema.fromJsonString(fields.wantsToMeet),
@@ -27,6 +27,19 @@ const DetailsRow = Schema.Struct({
   drinking: fields.drinking,
   height: fields.height,
   shows_sign: Schema.BooleanFromBit,
+})
+/** The details in the shape that the app gets. */
+export const detailsOf = (row: typeof DetailsRow.Type): ProfileDetails => ({
+  sex: row.sex,
+  wantsToMeet: row.wants_to_meet,
+  look: row.look,
+  line: row.line,
+  tastes: row.tastes,
+  hereFor: row.here_for,
+  languages: row.languages,
+  drinking: row.drinking,
+  height: row.height,
+  showsSign: row.shows_sign,
 })
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(DetailsRow))
 
@@ -52,17 +65,11 @@ export class Profiles extends Context.Service<
           SELECT birth_date, sex, wants_to_meet, look, line, tastes, here_for, languages, drinking, height, shows_sign
           FROM profiles WHERE user_id = ${id}`.pipe(Effect.flatMap(decodeRows), Effect.orDie)
         if (row === undefined) return yield* Effect.die("A person without a profile")
-        const { birth_date, wants_to_meet, here_for, shows_sign, ...rest } = row
         return {
-          details: {
-            ...rest,
-            wantsToMeet: wants_to_meet,
-            hereFor: here_for,
-            showsSign: shows_sign,
-          },
+          details: detailsOf(row),
           photos: yield* photos.listFor(id, "owner"),
-          age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), birth_date),
-          sign: signOf(birth_date),
+          age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
+          sign: signOf(row.birth_date),
         } satisfies MyProfile
       })
 

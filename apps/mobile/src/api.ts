@@ -24,6 +24,15 @@ export const CHATS_KEY = "chats"
 
 export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys: [CHATS_KEY] })
 
+export const FEED_KEY = "feed"
+
+/** The people of today. Asking for them also tells the server that someone is here. */
+export const feedAtom = TactApi.query("GetFeed", undefined, { reactivityKeys: [FEED_KEY] })
+
+export const SEEN_BY_KEY = "seenBy"
+
+export const seenByAtom = TactApi.query("GetSeenBy", undefined, { reactivityKeys: [SEEN_BY_KEY] })
+
 export const PROFILE_KEY = "profile"
 
 /** The own profile. The server lets nobody see it who has withdrawn their consent. */

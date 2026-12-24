@@ -12,10 +12,12 @@ import {
   ProfileName,
   SignedIn,
 } from "./account.ts"
-import { AccountAuthentication, Authentication } from "./auth.ts"
+import { AccountAuthentication, Authentication, CheckedAuthentication } from "./auth.ts"
 import { BirthDate } from "./birthDate.ts"
 import { ChatSummary } from "./chat.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
+import { Feed, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
+import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { PhotoId } from "./photo.ts"
@@ -86,5 +88,21 @@ class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
 ).middleware(Authentication) {}
 
+/** Calls about others, and about who sees whom. */
+class FeedRpcs extends RpcGroup.make(
+  Rpc.make("GetFeed", { success: Feed }),
+  Rpc.make("SetFilters", { payload: { filters: Filters } }),
+  Rpc.make("GetSeenBy", { success: SeenBy }),
+  Rpc.make("SetSeenBy", { payload: { seenBy: SeenBy }, success: SeenBy }),
+).middleware(Authentication) {}
+
+class LikeRpcs extends RpcGroup.make(
+  Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+).middleware(CheckedAuthentication) {}
+
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
-export class TactRpcs extends SignInRpcs.merge(AccountRpcs).merge(ProfileRpcs).merge(ChatRpcs) {}
+export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
+  .merge(ProfileRpcs)
+  .merge(ChatRpcs)
+  .merge(FeedRpcs)
+  .merge(LikeRpcs) {}

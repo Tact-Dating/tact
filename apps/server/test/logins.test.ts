@@ -2,7 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { RELEASED_LOGIN_RESTS } from "../src/accounts/Logins.ts"
-import { phoneOf, providerProof, reasonOf, startAccounts } from "./startAccounts.ts"
+import { testProof } from "../src/dev/testProof.ts"
+import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 
 const EMAIL = "ania@example.com"
 
@@ -10,8 +11,8 @@ const EMAIL = "ania@example.com"
 const startAnia = Effect.gen(function* () {
   const all = yield* startAccounts()
   const { signInWith, logins, phoneProof, codes, lastCode } = all
-  const ania = yield* signInWith(yield* providerProof("google", EMAIL))
-  const google = providerProof("google", EMAIL)
+  const ania = yield* signInWith(yield* testProof("google", EMAIL))
+  const google = testProof("google", EMAIL)
   const confirmWithGoogle = Effect.flatMap(google, (proof) =>
     proof._tag === "Provider" ? logins.confirm(ania, proof) : Effect.void,
   )
@@ -48,7 +49,7 @@ describe("how you sign in", () => {
   it.effect("every change needs its own fresh confirmation", () =>
     Effect.gen(function* () {
       const { logins, ania, confirmWithGoogle, kinds } = yield* startAnia
-      const apple = yield* providerProof("apple", EMAIL)
+      const apple = yield* testProof("apple", EMAIL)
       assert.strictEqual(yield* reasonOf(logins.connect(ania, apple)), "confirmFirst")
       yield* confirmWithGoogle
       yield* TestClock.adjust("15 minutes")
@@ -63,7 +64,7 @@ describe("how you sign in", () => {
   it.effect("only an own login confirms a change", () =>
     Effect.gen(function* () {
       const { logins, ania } = yield* startAnia
-      const other = yield* providerProof("google", "marek@example.com")
+      const other = yield* testProof("google", "marek@example.com")
       if (other._tag !== "Provider") return
       assert.strictEqual(yield* reasonOf(logins.confirm(ania, other)), "notVerified")
     }).pipe(Effect.scoped),
@@ -141,8 +142,8 @@ describe("a disconnected login", () => {
       yield* confirmWithGoogle
       yield* logins.disconnect(ania, "phone")
 
-      const marek = yield* signInWith(yield* providerProof("google", "marek@example.com"))
-      const proof = yield* providerProof("google", "marek@example.com")
+      const marek = yield* signInWith(yield* testProof("google", "marek@example.com"))
+      const proof = yield* testProof("google", "marek@example.com")
       if (proof._tag === "Provider") yield* logins.confirm(marek, proof)
       yield* TestClock.adjust("1 minute")
       const number = yield* phoneProof(phoneOf(1))

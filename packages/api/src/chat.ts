@@ -1,5 +1,6 @@
-import { Duration, Schema } from "effect"
+import { Duration, Effect, Schema } from "effect"
 import { ChatId, UserId } from "./ids.ts"
+import { Photo } from "./photo.ts"
 
 /** Made by the phone, so a message sent twice after a lost connection is stored once. */
 export const MessageId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("MessageId"))
@@ -55,6 +56,8 @@ export type ChatStatus = typeof ChatStatus.Type
 export const ChatSummary = Schema.Struct({
   id: ChatId,
   peer: Person,
+  /** The other person's main photo, once there is a match. */
+  photo: Schema.NullOr(Photo).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   endsAt: Schema.NullOr(Schema.Int),
 })
 export type ChatSummary = typeof ChatSummary.Type

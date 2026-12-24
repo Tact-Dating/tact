@@ -7,7 +7,8 @@ import { codeText } from "../src/accounts/codeText.ts"
 import { networkOf } from "../src/accounts/network.ts"
 import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { dayInCountry } from "../src/country.ts"
-import { phoneOf, providerProof, reasonOf, startAccounts } from "./startAccounts.ts"
+import { testProof } from "../src/dev/testProof.ts"
+import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 
 const ADULT = "1995-04-23"
 
@@ -97,7 +98,7 @@ describe("signing in", () => {
   it.effect("two taps at once still open one account", () =>
     Effect.gen(function* () {
       const { accounts, count } = yield* startAccounts()
-      const proof = yield* providerProof("google", "ania@example.com")
+      const proof = yield* testProof("google", "ania@example.com")
       const both = yield* Effect.all([accounts.signIn(proof), accounts.signIn(proof)], {
         concurrency: 2,
       })
@@ -111,7 +112,7 @@ describe("signing in", () => {
   it.effect("keeps no email, name, number or code that can be read", () =>
     Effect.gen(function* () {
       const { signInWith, phoneProof, lastCode, sql } = yield* startAccounts()
-      const { token } = yield* signInWith(yield* providerProof("google", "ania.nowak@example.com"))
+      const { token } = yield* signInWith(yield* testProof("google", "ania.nowak@example.com"))
       yield* signInWith(yield* phoneProof(phoneOf(7)))
       const stored: Record<string, unknown> = {}
       for (const table of ["user", "session", "account", "phone_codes", "consents", "profiles"]) {
@@ -131,8 +132,8 @@ describe("signing in", () => {
   it.effect("notices the same person coming back in another way", () =>
     Effect.gen(function* () {
       const { accounts, signInWith } = yield* startAccounts()
-      yield* signInWith(yield* providerProof("google", "ania@example.com"))
-      const apple = yield* providerProof("apple", "ania@example.com")
+      yield* signInWith(yield* testProof("google", "ania@example.com"))
+      const apple = yield* testProof("apple", "ania@example.com")
       assert.strictEqual(yield* reasonOf(accounts.signIn(apple)), "otherWay")
     }).pipe(Effect.scoped),
   )
@@ -140,7 +141,7 @@ describe("signing in", () => {
   it.effect("refuses a token that was made for another try", () =>
     Effect.gen(function* () {
       const { accounts } = yield* startAccounts()
-      const stolen = yield* providerProof("google", "ania@example.com", { nonce: "other" })
+      const stolen = yield* testProof("google", "ania@example.com", { nonce: "other" })
       assert.strictEqual(yield* reasonOf(accounts.signIn(stolen)), "notVerified")
     }).pipe(Effect.scoped),
   )
@@ -327,7 +328,7 @@ describe("the face check", () => {
   it.effect("can wait, but nobody can act without it", () =>
     Effect.gen(function* () {
       const { accounts, signInWith, sql, now } = yield* startAccounts()
-      const { token, me } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      const { token, me } = yield* signInWith(yield* testProof("google", "ania@example.com"))
       yield* accounts.setBirthDate(me, ADULT)
       yield* accounts.setName(me, "Ania")
       yield* accounts.setMatching(me, {
@@ -363,7 +364,7 @@ describe("the face check", () => {
   it.effect("does not replace the steps of sign-up", () =>
     Effect.gen(function* () {
       const { accounts, signInWith } = yield* startAccounts()
-      const { token, me } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      const { token, me } = yield* signInWith(yield* testProof("google", "ania@example.com"))
       yield* accounts.passFaceCheck(me, { _tag: "OnPhone" })
       const refused = yield* Effect.flip(Effect.flatMap(accounts.verify(token), checkedPersonOf))
       assert.strictEqual(refused._tag, "SignUpUnfinished")

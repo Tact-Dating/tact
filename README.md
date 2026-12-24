@@ -1,8 +1,9 @@
 # Tact
 
 A dating app for iOS and Android. So far people can sign up, fill in their
-profile with photos, pass the face check, choose how they sign in, and chat live.
-A chat deletes itself after 24 hours unless both people keep it.
+profile with photos, pass the face check, choose how they sign in, look through a
+feed, like each other and chat live. A chat deletes itself after 24 hours unless
+both people keep it.
 
 ## Run it
 
@@ -15,8 +16,12 @@ pnpm app      # the app, in a second terminal
 ```
 
 Press `w` for the browser, or scan the code with a phone on the same Wi-Fi. Sign up in one window and
-as someone else in another (a private window works), then start a chat. Both have to pass the face check
-first. A browser and Expo Go have no camera for it, so "Test" buttons make the moves there.
+as someone else in another (a private window works). They find each other in the feed once both have
+passed the face check, and two hearts open a chat. A browser and Expo Go have no camera for the check,
+so "Test" buttons make the moves there.
+
+To try the feed alone, run `pnpm test-people`. It adds five made-up people who like everyone they see, so
+a heart for them is a match. After three days they are gone from the feed until it runs again.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
@@ -104,6 +109,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   (`Photos.listFor(id, "others")`), and revealing ones are blurred by the app. Before a row in
   `photos` is deleted, its picture is noted in `photo_files_to_delete`. It is deleted at once, or by the
   hourly clean-up if that fails.
+- **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
+  `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
+  liked someone comes first in that person's feed. The app never says so, never says how many people fit
+  the filters, and never says how long someone has been away.
+- **Names** are not in the feed. The first time someone sees one is a match.
+- **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
+  `matches` keeps two hearts at the same moment from opening two chats.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
@@ -170,6 +182,8 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 | Others   | The code is wrong                                 |
 
 Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
+
+`pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every one through.
 

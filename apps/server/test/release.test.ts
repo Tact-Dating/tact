@@ -7,9 +7,10 @@ import * as Alchemy from "alchemy"
 import { Effect } from "effect"
 import { rolldown } from "rolldown"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
+import { testProof } from "../src/dev/testProof.ts"
 import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
-import { phoneOf, providerProof } from "./startAccounts.ts"
+import { phoneOf } from "./startAccounts.ts"
 
 // Google, Apple and texts are left out, so those are all off.
 vitestBeforeAll(() => {
@@ -63,7 +64,7 @@ test(
   "the released server takes no test logins",
   Effect.gen(function* () {
     const { url } = yield* stack
-    const proof = yield* providerProof("google", "ania@example.com")
+    const proof = yield* testProof("google", "ania@example.com")
     yield* Effect.promise(async () => {
       const call = (tag: string, payload: unknown) =>
         fetch(`${url}/rpc`, {

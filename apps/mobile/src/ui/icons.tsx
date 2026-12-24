@@ -104,7 +104,28 @@ export const BackButton = (props: IconButtonProps) => (
 )
 export const CogButton = (props: IconButtonProps) => <IconButton {...props} path={COG} />
 
+export const FilterButton = (props: IconButtonProps) => (
+  <IconButton {...props} path="M4 8 H20 M4 16 H20 M9 5.5 V10.5 M15 13.5 V18.5" />
+)
+
+const HEART =
+  "M12 20 C5 15 3 11.5 3 8.5 C3 5.5 5.2 4 7.5 4 C9.5 4 11 5 12 6.8 C13 5 14.5 4 16.5 4 C18.8 4 21 5.5 21 8.5 C21 11.5 19 15 12 20 Z"
+
+export const Heart = ({ color }: { color: string }) => (
+  <Svg width={28} height={28} viewBox="0 0 24 24">
+    <Path d={HEART} fill={color} />
+  </Svg>
+)
+export const Eye = () => (
+  <Line
+    d="M2 12 C6 5 18 5 22 12 C18 19 6 19 2 12 Z M12 9 a3 3 0 1 0 0.01 0 Z"
+    size={22}
+    width={1.6}
+  />
+)
+
 const TABS = {
+  people: "M7 3 H19 V17 H7 Z M7 7 H4 V21 H16 V17",
   chats: "M4 5 H20 V16 H11 L7 20 V16 H4 Z",
   you: "M12 4 a4 4 0 1 0 0.01 0 Z M4 21 C5 15 19 15 20 21",
 } as const
