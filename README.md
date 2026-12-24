@@ -125,6 +125,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
+- **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
+  their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
+  iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
 - **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
   bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
@@ -147,10 +150,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
-  once the chat shows it. What was said can follow later as `Words`, only from the phone that sent it. How long,
-  how large and how many a day is in `packages/api/src/chat.ts`. What a finger on the button does is in
-  `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser, two small files in
-  `apps/mobile/src/dev` stand in for the microphone and the camera.
+  once the chat shows it. The sender's phone writes down what was said (`writeDown`) and sends the words after it,
+  in the language of the app. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a
+  finger on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a
+  browser, two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.

@@ -1,4 +1,4 @@
-import type { ChatId } from "@tact/api"
+import { type ChatId, MAX_CLIP_WORDS } from "@tact/api"
 import { Effect, type SubscriptionRef } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
@@ -6,6 +6,9 @@ import * as Crypto from "expo-crypto"
 import { AppState } from "react-native"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
+import { textOf } from "../speech/phrases.ts"
+import { writeDown } from "../speech/writeDown.ts"
+import { languageNow } from "../texts/useTexts.ts"
 import { forgetFile } from "../video/sendVideo.ts"
 import { connectChat } from "./liveChat.ts"
 import { sendChatFile } from "./sendChatFile.ts"
@@ -22,8 +25,10 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       newId: Crypto.randomUUID,
       isVisible: () => AppState.currentState === "active",
       uploadFile: (id, file) => sendChatFile(chatId, id, file, token),
-      // Phones don't write down speech yet.
-      wordsIn: async () => null,
+      wordsIn: async ({ uri }) => {
+        const said = textOf((await writeDown(uri, languageNow())) ?? []).slice(0, MAX_CLIP_WORDS)
+        return said === "" ? null : said
+      },
       forgetFile: ({ uri }) => forgetFile(uri),
     }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal))
   }),
