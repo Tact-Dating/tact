@@ -137,7 +137,7 @@ export const en = {
     goneText: "It was deleted for both of you.",
     keep: "Keep this chat",
     undoKeep: "Asked to keep it. Undo",
-    theyKeep: (name: string) => `${name} wants to keep this chat. Keep it`,
+    theyKeep: (name: string) => `${name} wants to keep this chat. Keep\u00a0it`,
     tooMany: (wait: string) => `Too many messages. You can send more in ${wait}.`,
     message: "Message",
     send: "Send",
