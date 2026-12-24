@@ -12,7 +12,7 @@ import { tasteDrawings } from "../profile/drawings.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
-import { Eye, FilterButton, Heart } from "../ui/icons.tsx"
+import { Diamond, Eye, FilterButton, Heart } from "../ui/icons.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -21,8 +21,8 @@ import { Details } from "./Details.tsx"
 import { PersonVideo } from "./PersonVideo.tsx"
 import { type Sideways, type Swipes, useSideways, useSwipes } from "./swiping.ts"
 
-/** What stays free on the right, for the heart. */
-const HEART_ROOM = 58 + 14
+/** What stays free on the right, for the diamond and the heart. */
+const BUTTONS_ROOM = 58 + 10 + 58 + 14
 
 interface PersonPagesProps {
   readonly person: FeedPerson
@@ -40,6 +40,7 @@ interface PersonPagesProps {
   readonly slot: number
   readonly sideways: SharedValue<Sideways>
   readonly onLike: (person: FeedPerson) => void
+  readonly onDiamond: (person: FeedPerson) => void
   readonly onFilters: () => void
   /** Lies on the first page only, so that it hides nothing about the person. */
   readonly note?: ReactNode
@@ -62,6 +63,7 @@ export const PersonPages = memo(function PersonPages({
   slot,
   sideways,
   onLike,
+  onDiamond,
   onFilters,
   note,
 }: PersonPagesProps) {
@@ -133,7 +135,7 @@ export const PersonPages = memo(function PersonPages({
           {details.line}
         </Text>
       )}
-      <View style={{ minHeight: 58, justifyContent: "center", paddingRight: HEART_ROOM }}>
+      <View style={{ minHeight: 58, justifyContent: "center", paddingRight: BUTTONS_ROOM }}>
         <Text look="label" style={{ fontSize: 15 }}>
           {about}
         </Text>
@@ -147,7 +149,7 @@ export const PersonPages = memo(function PersonPages({
   )
 
   const inShort = (
-    <View style={{ minHeight: 58, justifyContent: "center", paddingRight: HEART_ROOM }}>
+    <View style={{ minHeight: 58, justifyContent: "center", paddingRight: BUTTONS_ROOM }}>
       <Text look="label" style={{ fontSize: 15 }}>
         {about}
       </Text>
@@ -288,30 +290,70 @@ export const PersonPages = memo(function PersonPages({
         <FilterButton label={texts.filters.open} onPress={onFilters} />
       </View>
       {page === 0 && note}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={liked ? texts.feed.liked : texts.feed.like}
-        accessibilityState={{ disabled: liked }}
-        disabled={liked}
-        onPress={() => onLike(person)}
-        style={({ pressed }) => ({
+      <View
+        style={{
           position: "absolute",
           right: 22,
           bottom: 14,
-          width: 58,
-          height: 58,
-          borderRadius: 29,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: liked ? colors.burgundy : colors.white,
-          transform: [{ scale: pressed ? 0.92 : 1 }],
-        })}
+          flexDirection: "row",
+          gap: 10,
+          pointerEvents: "box-none",
+        }}
       >
-        <Heart color={liked ? colors.text : colors.burgundy} />
-      </Pressable>
+        <RoundButton
+          label={texts.diamonds.open}
+          color={colors.label}
+          onPress={() => onDiamond(person)}
+        >
+          <Diamond />
+        </RoundButton>
+        <RoundButton
+          label={liked ? texts.feed.liked : texts.feed.like}
+          color={liked ? colors.burgundy : colors.white}
+          disabled={liked}
+          onPress={() => onLike(person)}
+        >
+          <Heart color={liked ? colors.text : colors.burgundy} />
+        </RoundButton>
+      </View>
     </View>
   )
 })
+
+function RoundButton({
+  label,
+  color,
+  disabled = false,
+  onPress,
+  children,
+}: {
+  label: string
+  color: string
+  disabled?: boolean
+  onPress: () => void
+  children: ReactNode
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: color,
+        transform: [{ scale: pressed ? 0.92 : 1 }],
+      })}
+    >
+      {children}
+    </Pressable>
+  )
+}
 
 /** Only the page in front is there for screen readers. */
 function Page({

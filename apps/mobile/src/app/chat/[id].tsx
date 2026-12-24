@@ -12,7 +12,7 @@ import { Bubble } from "../../chat/Bubble.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { GoodbyeSheet, SaidGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
-import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
@@ -70,6 +70,7 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 14 }}>
@@ -112,13 +113,13 @@ function Chat({ id }: { id: ChatId }) {
             }}
           />
         )}
-        {thread.status?.paused ? (
+        {quiet !== null ? (
           <Text
             color={colors.soft}
             accessibilityLiveRegion="polite"
             style={{ textAlign: "center", paddingVertical: 14 }}
           >
-            {texts.chat.paused}
+            {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
           </Text>
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
@@ -126,7 +127,7 @@ function Chat({ id }: { id: ChatId }) {
         {thread.limitedUntil !== null && <LimitNote until={thread.limitedUntil} />}
         <Composer
           field={field}
-          blocked={thread.limitedUntil !== null || thread.status?.paused === true}
+          blocked={thread.limitedUntil !== null || quiet !== null}
           onSend={(text) => live && Effect.runFork(live.send(text))}
         />
       </View>

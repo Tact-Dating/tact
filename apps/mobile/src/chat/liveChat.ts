@@ -19,6 +19,7 @@ import {
   leave,
   limitOver,
   receive,
+  silence,
   type Thread,
   write,
 } from "./thread.ts"
@@ -61,8 +62,9 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const writer = yield* socket.writer
 
     const sendPending = Effect.gen(function* () {
-      const { leaving, pending, status } = yield* SubscriptionRef.get(thread)
-      if (!status?.paused) {
+      const now = yield* SubscriptionRef.get(thread)
+      const { leaving, pending } = now
+      if (silence(now) === null) {
         yield* Queue.offerAll(
           outgoing,
           pending.map((message) => ({ _tag: "Send" as const, ...message })),
@@ -94,7 +96,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
           }
           if (event._tag === "SaidGoodbye") yield* connected
           if (options.isVisible()) yield* confirmSeen(event)
-          if (event._tag === "StatusChanged" && before.status?.paused) yield* sendPending
+          if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
           if (event._tag === "SendRefused" && before.limitedUntil === null) {
             yield* Effect.sleep(event.retryAfter).pipe(
@@ -113,9 +115,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     }).pipe(Effect.forever)
 
     const unanswered = SubscriptionRef.get(thread).pipe(
-      Effect.map(({ leaving, limitedUntil, pending, status }) => {
+      Effect.map((now) => {
+        const { leaving, limitedUntil, pending } = now
         if (leaving !== null) return leaving
-        return limitedUntil === null && !status?.paused ? pending[0]?.id : undefined
+        return limitedUntil === null && silence(now) === null ? pending[0]?.id : undefined
       }),
     )
     const noticeSilence = Effect.gen(function* () {
@@ -144,8 +147,9 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     thread,
     send: Effect.fnUntraced(function* (text) {
       const message = { id: MessageId.make(options.newId()), text }
-      yield* SubscriptionRef.update(thread, (now) => write(now, message))
-      yield* whenOpen({ _tag: "Send", ...message })
+      const now = yield* SubscriptionRef.updateAndGet(thread, (now) => write(now, message))
+      // It goes out when this person can write again.
+      if (silence(now) === null) yield* whenOpen({ _tag: "Send", ...message })
     }),
     setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
     leave: Effect.fnUntraced(function* (line) {

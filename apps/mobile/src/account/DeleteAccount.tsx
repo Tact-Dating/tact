@@ -1,6 +1,7 @@
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Login } from "@tact/api"
-import { TactApi } from "../api.ts"
+import { AsyncResult } from "effect/reactivity"
+import { diamondsAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Sheet } from "../ui/Sheet.tsx"
 import { useAsk } from "../useAsk.ts"
@@ -22,13 +23,19 @@ export function DeleteAccount({
   const deleteAccount = useAtomSet(TactApi.mutation("DeleteAccount"), { mode: "promiseExit" })
   const leave = useLeave()
   const { waiting, problem, ask } = useAsk()
+  const diamonds = useAtomValue(diamondsAtom)
+  const hasDiamonds = AsyncResult.isSuccess(diamonds) && diamonds.value.balance > 0
   // Apple wants people to know this when we can't do it for them.
   const hasApple = logins.some((login) => login.kind === "apple")
   return (
     <Sheet
       danger
       title={deleting.question}
-      text={hasApple ? `${deleting.text} ${deleting.apple}` : deleting.text}
+      text={[
+        deleting.text,
+        ...(hasDiamonds ? [deleting.diamonds] : []),
+        ...(hasApple ? [deleting.apple] : []),
+      ].join(" ")}
       action={deleting.action}
       keep={deleting.keep}
       waiting={waiting}

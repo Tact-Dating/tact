@@ -2,8 +2,8 @@
 
 A dating app for iOS and Android. So far people can sign up, fill in their
 profile with photos, pass the face check, choose how they sign in, look through a
-feed, like each other and chat live. A chat deletes itself after 24 hours unless
-both people keep it.
+feed, like each other, write without a match for a diamond, and chat live. A chat
+deletes itself after 24 hours unless both people keep it.
 
 ## Run it
 
@@ -25,7 +25,8 @@ a heart for them is a match. After three days they are gone from the feed until 
 again also makes them write first in every chat where nobody has said anything.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
-marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
+marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
+the shop cost nothing.
 
 ### With the real face check, on your own iPhone
 
@@ -140,6 +141,15 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Names** are not in the feed. The first time someone sees one is a match.
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
+- **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
+  every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
+  made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
+  are left while someone writes a note, only on their own profile.
+- **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
+  Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
+  the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
+  something, the sender can't send anything else in that chat (`waitsFor`), and this has to hold for every new
+  kind of message. Photos that someone hides stay hidden from the sender until then too.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
@@ -217,6 +227,7 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through.
+`TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
@@ -241,6 +252,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 
@@ -252,5 +264,9 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
 - Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
   Until then all of them stay hidden from others, and "Ask a person" waits for the moderators' page.
+- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
+  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
+  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
+  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.

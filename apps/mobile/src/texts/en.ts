@@ -339,6 +339,27 @@ export const en = {
     toFirst: "Back to the first person",
     changeFilters: "Change filters",
   },
+  /** Notes that open a chat, and the shop. */
+  diamonds: {
+    title: "Diamonds",
+    left: (n: number) => `${n}, buy more`,
+    /** For screen readers, like "note" and "pack". */
+    open: "Send a diamond",
+    noteTitle: "Go straight to their\u00a0chat",
+    noteText: "No match needed. They get your note now. You can write again once they reply.",
+    note: "Your note",
+    send: "Send",
+    buyMore: "Buy diamonds",
+    notNow: "Not now",
+    notPossible: "You can't write to them right now. You still have your diamond.",
+    notSent: "It may not have gone out. Try again, it won't cost another diamond.",
+    shopTitle: "Skip the wait",
+    shopText: "One diamond puts your note straight in someone's chat.",
+    pack: (n: number) => `${n} ${oneOrMore(n, "diamond", "diamonds")}`,
+    buy: "Buy",
+    testPrices: "Test prices. Nothing is charged.",
+    closed: "You can't buy diamonds yet.",
+  },
   match: {
     title: "They like you\u00a0too",
     text: (name: string) => `That's ${name}. You have 24 hours to talk, then the chat disappears.`,
@@ -392,7 +413,7 @@ export const en = {
     first: "Welcome. Here is how chats work.",
     welcome: (name: string) => `Welcome to Tact, ${name}.`,
     howChats:
-      "A chat opens when you both like each other. It lasts 24 hours, unless you both keep it.",
+      "A chat opens when you both like each other, or when you send a diamond. It lasts 24 hours, unless you both keep it.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
     faceCheck:
       "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
@@ -433,6 +454,7 @@ export const en = {
     message: "Message",
     send: "Send",
     paused: "This chat is paused. You can't write right now.",
+    waits: (name: string) => `You can write again once ${name} replies.`,
   },
   settings: {
     title: "Settings",
@@ -524,6 +546,7 @@ export const en = {
     short: "Your profile and chats go for good.",
     question: "Delete your account?",
     text: "Your profile and chats are deleted for good, also for the people you chat with. You can't open a new account with the same login for 30 days.",
+    diamonds: "Diamonds you have left are gone too.",
     apple:
       "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
     keep: "Keep my account",

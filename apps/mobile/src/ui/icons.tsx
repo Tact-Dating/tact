@@ -116,6 +116,36 @@ export const Heart = ({ color }: { color: string }) => (
     <Path d={HEART} fill={color} />
   </Svg>
 )
+const DIAMOND = "M7 4 H17 L21 9 L12 20 L3 9 Z M3 9 H21 M9 9 L12 20 L15 9"
+
+export const Diamond = ({ color = colors.gold, size = 27 }: { color?: string; size?: number }) => (
+  <Line d={DIAMOND} color={color} size={size} width={1.7} />
+)
+
+/** Diamonds that lie over each other, so each one hides a part of the one before. */
+export const DiamondPile = ({ count }: { count: number }) => (
+  <View style={{ flexDirection: "row", width: 92 }}>
+    {Array.from({ length: count }, (_, at) => (
+      <Svg
+        // biome-ignore lint/suspicious/noArrayIndexKey: they only differ in their place
+        key={at}
+        width={36}
+        height={36}
+        viewBox="0 0 24 24"
+        style={{ marginLeft: at === 0 ? 0 : -13 }}
+      >
+        <Path
+          d={DIAMOND}
+          fill={colors.bubble}
+          stroke={colors.gold}
+          strokeWidth={1.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    ))}
+  </View>
+)
 export const Camera = () => (
   <Line d="M3 7 H15 V17 H3 Z M15 11 L21 8 V16 L15 13" color={colors.gold} width={1.6} />
 )
