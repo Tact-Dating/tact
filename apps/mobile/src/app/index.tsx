@@ -27,7 +27,9 @@ const cardColors = [colors.coral, colors.lilac, colors.sky, colors.sun]
 
 export default function Home() {
   const session = useAtomValue(sessionAtom)
-  return session !== null && hasWithdrawn(session.me) ? <Hidden /> : <Chats />
+  // Signed out: the welcome screen is moving in, and nothing can be loaded any more.
+  if (session === null) return null
+  return hasWithdrawn(session.me) ? <Hidden /> : <Chats />
 }
 
 function Chats() {
