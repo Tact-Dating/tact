@@ -1,14 +1,14 @@
-import { FILTER_AGE, FILTER_DISTANCE, type Filters } from "@tact/api"
+import { FILTER_AGE, type Filters } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
-import { MainButton, SmallButton } from "../ui/Button.tsx"
+import { MainButton } from "../ui/Button.tsx"
 import { RangeSlider } from "../ui/RangeSlider.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
-import { Slider } from "../ui/Slider.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { DistanceFilter } from "./DistanceFilter.tsx"
 
 /** Never says how many people fit, because a small number would make Tact look empty. */
 export function FilterSheet({
@@ -20,7 +20,7 @@ export function FilterSheet({
 }: {
   filters: Filters
   hasLocation: boolean
-  onLocation: () => void
+  onLocation: () => Promise<boolean>
   onShow: (filters: Filters) => void
   onClose: () => void
 }) {
@@ -29,50 +29,18 @@ export function FilterSheet({
   const { minAge, maxAge, maxDistance, wantsToMeet } = picked
   const ageWords = (age: number) => (age === FILTER_AGE.max ? `${age}+` : String(age))
 
-  const distanceWords =
-    maxDistance === FILTER_DISTANCE.max
-      ? texts.filters.anyDistance
-      : texts.filters.upTo(maxDistance)
-
   return (
     <BottomSheet close={texts.filters.close} onClose={onClose}>
       <Text look="title" accessibilityRole="header">
         {texts.filters.title}
       </Text>
       <View style={{ marginTop: 16 }}>
-        <View
-          style={{
-            minHeight: 24,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text look="label">{texts.filters.distance}</Text>
-            {!hasLocation && (
-              <Text look="small" color={colors.quiet}>
-                {texts.location.title}
-              </Text>
-            )}
-          </View>
-          {hasLocation ? (
-            <Text color={colors.soft}>{distanceWords}</Text>
-          ) : (
-            <SmallButton label={texts.common.continue} onPress={onLocation} />
-          )}
-        </View>
-        {hasLocation && (
-          <Slider
-            label={texts.filters.distance}
-            value={maxDistance}
-            min={FILTER_DISTANCE.min}
-            max={FILTER_DISTANCE.max}
-            words={distanceWords}
-            onChange={(maxDistance) => setPicked({ ...picked, maxDistance })}
-          />
-        )}
+        <DistanceFilter
+          value={maxDistance}
+          hasLocation={hasLocation}
+          onLocation={onLocation}
+          onChange={(maxDistance) => setPicked({ ...picked, maxDistance })}
+        />
       </View>
       <View style={{ marginTop: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
