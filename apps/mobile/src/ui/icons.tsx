@@ -221,7 +221,9 @@ export const TabIcon = ({
   </View>
 )
 
-export const Plus = () => <Line d="M12 5V19M5 12H19" color={colors.quiet} width={1.6} />
+export const Plus = ({ color = colors.quiet }: { color?: string }) => (
+  <Line d="M12 5V19M5 12H19" color={color} width={1.6} />
+)
 
 /** Leads to another screen. */
 export const Forward = () => <Line d="M9 5l7 7-7 7" color={colors.faint} size={20} />
@@ -229,12 +231,6 @@ const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 
 export const Shield = () => <Line d={SHIELD} color={colors.gold} size={20} />
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
-export const PhotoCamera = () => (
-  <Line
-    d="M3 7.500H7.500L9 5H15L16.500 7.500H21V19H3ZM12 9.300a3.700 3.700 0 1 0 0.010 0Z"
-    width={1.7}
-  />
-)
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )

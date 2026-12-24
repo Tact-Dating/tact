@@ -57,6 +57,14 @@ To see a chat end without waiting a day:
 TACT_DEV_CHAT_LIFETIME="2 minutes" pnpm server
 ```
 
+### The questions about a date
+
+To be asked "Still on?" a minute after agreeing on a date, and "How did it go?" a minute later:
+
+```sh
+TACT_DEV_DATE_QUESTIONS="1 minute" pnpm server
+```
+
 ## Check it
 
 ```sh
@@ -148,6 +156,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
+- **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open
+  until 24 hours after the date, and cancelling gives it 24 hours from then on. A goodbye still wins. The
+  server works out when both are asked "Still on?" (6 hours before) and how it went (3 hours after the
+  start). How it went for one person is never sent to the other, in no form: only when both liked it do both
+  learn that, and the chat stays. Nothing about a date outlives the chat.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a

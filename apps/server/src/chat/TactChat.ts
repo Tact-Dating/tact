@@ -18,6 +18,7 @@ import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { AllChats, ChatHost, ChatRoom, Inboxes, type NewChatPhoto } from "./ChatRoom.ts"
+import type { DateTimes } from "./Dates.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
 import { TactPerson, tactPerson } from "./TactPerson.ts"
@@ -43,7 +44,7 @@ export class TactChat extends Cloudflare.DurableObject<
   }
 >()("TactChat") {}
 
-export const tactChat = (lifetime: Duration.Duration) =>
+export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
   TactChat.make(
     Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
@@ -110,7 +111,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
         const isTooFast = makeRequestLimit()
 
         const services = yield* Layer.build(
-          ChatRoom.layer({ lifetime }).pipe(
+          ChatRoom.layer({ lifetime, ...(dateTimes && { dateTimes }) }).pipe(
             Layer.provide([
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),

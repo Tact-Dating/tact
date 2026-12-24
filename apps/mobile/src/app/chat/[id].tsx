@@ -1,5 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ChatId, type ChatSummary, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
+import {
+  type ChatDate,
+  ChatId,
+  type ChatSummary,
+  hasWithdrawn,
+  MAX_MESSAGE_LENGTH,
+  type Message,
+} from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
@@ -7,6 +14,7 @@ import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useS
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
+import { AddMenu } from "../../chat/AddMenu.tsx"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { Bubble } from "../../chat/Bubble.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
@@ -15,12 +23,15 @@ import { LastCall } from "../../chat/LastCall.tsx"
 import type { LiveChat } from "../../chat/liveChat.ts"
 import { PendingPhotoBubble, PhotoBubble } from "../../chat/PhotoBubble.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, type PendingMessage, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { type DateActions, DateCard } from "../../dates/DateCard.tsx"
+import { isShown, placeOf } from "../../dates/place.ts"
+import { useChatDates } from "../../dates/useChatDates.tsx"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
-import { PhotoCamera, SendArrow, ShieldButton } from "../../ui/icons.tsx"
+import { Plus, SendArrow, ShieldButton } from "../../ui/icons.tsx"
 import { Portrait } from "../../ui/Portrait.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, fonts } from "../../ui/theme.ts"
@@ -41,8 +52,8 @@ function Chat({ id }: { id: ChatId }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const now = useNow()
   const thread = useAtomValue(threadAtom(id))
+  const now = useNow(thread.status?.endsAt)
   const connected = useAtomValue(liveChatAtom(id))
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
@@ -51,9 +62,13 @@ function Chat({ id }: { id: ChatId }) {
   const [answering, setAnswering] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [taking, setTaking] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
   const photo = chats.find((chat) => chat.id === id)?.photo
+
+  const sayGoodbye = useCallback(() => setLeaving(true), [])
+  const dates = useChatDates({ id, thread, live, photo, onGoodbye: sayGoodbye })
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
 
@@ -95,7 +110,9 @@ function Chat({ id }: { id: ChatId }) {
         line={
           thread.phase === "connecting"
             ? texts.chat.connecting
-            : timeLeft(thread.status?.endsAt ?? null, now, texts)
+            : dates.ahead && thread.status?.endsAt !== null
+              ? texts.dates.openUntil
+              : timeLeft(thread.status?.endsAt ?? null, now, texts)
         }
         end={
           thread.peer !== null && (
@@ -104,9 +121,10 @@ function Chat({ id }: { id: ChatId }) {
         }
         onBack={goBack}
       />
-      <Messages thread={thread} live={live} />
+      <Messages thread={thread} live={live} dates={dates.actions} />
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-        {isLastCall(thread, now) && !answering && (
+        {dates.notice}
+        {dates.notice === null && isLastCall(thread, now) && !answering && (
           <LastCall
             left={(thread.status?.endsAt ?? now) - now}
             onGoodbye={() => setLeaving(true)}
@@ -124,6 +142,8 @@ function Chat({ id }: { id: ChatId }) {
           >
             {texts.chat.paused}
           </Text>
+        ) : dates.ahead ? (
+          <View style={{ minHeight: 12 }} />
         ) : (
           <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
         )}
@@ -132,9 +152,24 @@ function Chat({ id }: { id: ChatId }) {
           field={field}
           blocked={thread.limitedUntil !== null || thread.status?.paused === true}
           onSend={(text) => live && Effect.runFork(live.send(text))}
-          onPhoto={() => setTaking(true)}
+          onAdd={() => setAdding(true)}
         />
       </View>
+      {dates.over}
+      {adding && (
+        <AddMenu
+          hasDate={dates.ahead}
+          onPhoto={() => {
+            setAdding(false)
+            setTaking(true)
+          }}
+          onDate={() => {
+            setAdding(false)
+            dates.openDate()
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
       {taking && (
         <TakePhoto
           onSend={(photo) => live && Effect.runFork(live.sendPhoto(photo))}
@@ -176,11 +211,32 @@ function Closed() {
   )
 }
 
-function Messages({ thread, live }: { thread: Thread; live: LiveChat | null }) {
-  const newestFirst = [
+type Listed =
+  | (PendingMessage & { readonly isPending: true })
+  | (Message & { readonly isPending: false })
+  | { readonly id: string; readonly date: ChatDate }
+
+function Messages({
+  thread,
+  live,
+  dates,
+}: {
+  thread: Thread
+  live: LiveChat | null
+  dates: DateActions
+}) {
+  const now = useNow()
+  const date = thread.status?.date ?? null
+  const newestFirst: Array<Listed> = [
     ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
+  if (isShown(date, now)) {
+    // The list goes from the newest to the oldest, and starts with what is still on its way.
+    const above = placeOf(date, thread.messages)
+    const at = date.state === "asked" ? 0 : newestFirst.length - above
+    newestFirst.splice(at, 0, { id: date.id, date })
+  }
   return (
     <FlatList
       inverted
@@ -188,6 +244,17 @@ function Messages({ thread, live }: { thread: Thread; live: LiveChat | null }) {
       keyExtractor={(message) => message.id}
       contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
       renderItem={({ item }) => {
+        if ("date" in item) {
+          return (
+            <DateCard
+              date={item.date}
+              me={thread.me}
+              name={thread.peer?.name ?? ""}
+              connected={thread.phase === "open"}
+              {...dates}
+            />
+          )
+        }
         const mine = item.isPending || item.from === thread.me
         if (item.photo === null) {
           return (
@@ -249,12 +316,12 @@ function Composer({
   field,
   blocked,
   onSend,
-  onPhoto,
+  onAdd,
 }: {
   field: RefObject<ComponentRef<typeof TextInput> | null>
   blocked: boolean
   onSend: (text: string) => void
-  onPhoto: () => void
+  onAdd: () => void
 }) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
@@ -269,9 +336,9 @@ function Composer({
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={texts.chatPhoto.take}
+        accessibilityLabel={texts.addMenu.open}
         disabled={blocked}
-        onPress={onPhoto}
+        onPress={onAdd}
         style={({ pressed }) => ({
           width: 40,
           height: 48,
@@ -280,7 +347,7 @@ function Composer({
           opacity: pressed || blocked ? 0.5 : 1,
         })}
       >
-        <PhotoCamera />
+        <Plus color={colors.text} />
       </Pressable>
       <TextInput
         ref={field}

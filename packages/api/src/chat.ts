@@ -1,4 +1,5 @@
 import { Duration, Effect, Schema } from "effect"
+import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
 import { Photo, PhotoRefusal } from "./photo.ts"
 
@@ -82,6 +83,7 @@ export const ChatStatus = Schema.Struct({
   keptBy: Schema.Array(UserId),
   /** One of the two can't chat right now. Nobody can write, and time goes on. */
   paused: Schema.Boolean,
+  date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type ChatStatus = typeof ChatStatus.Type
 
@@ -111,6 +113,14 @@ export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Goodbye", { line: GoodbyeLine }),
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
+  /** Asks the other person out, or changes what this person asked before. */
+  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields }),
+  Schema.TaggedStruct("AnswerDate", { id: DateId, yes: Schema.Boolean }),
+  /** Takes back a question, or cancels what both agreed on. */
+  Schema.TaggedStruct("CancelDate", { id: DateId }),
+  /** "I'll be there", on the day. */
+  Schema.TaggedStruct("ConfirmDate", { id: DateId }),
+  Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
 ])
 export type ChatCommand = typeof ChatCommand.Type
 
@@ -121,6 +131,8 @@ export const ChatEvent = Schema.Union([
     peer: Person,
     status: ChatStatus,
     messages: Schema.Array(Message),
+    /** How the last date went for this person. */
+    outcome: Schema.NullOr(DateOutcome).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   }),
   Schema.TaggedStruct("MessageAdded", { message: Message }),
   /**
@@ -129,6 +141,10 @@ export const ChatEvent = Schema.Union([
    */
   Schema.TaggedStruct("SendRefused", { id: MessageId, retryAfter: Schema.Int }),
   Schema.TaggedStruct("StatusChanged", { status: ChatStatus }),
+  /** Only whoever asked hears this. */
+  Schema.TaggedStruct("DateRefused", { id: DateId, reason: DateRefusal }),
+  /** Only whoever said it hears this. */
+  Schema.TaggedStruct("OutcomeSaved", { id: DateId, outcome: DateOutcome }),
   /** Instead of "Opened", or while the chat is open. There are no messages any more. */
   Schema.TaggedStruct("SaidGoodbye", { peer: Person, line: GoodbyeLine }),
   Schema.TaggedStruct("Ended", {}),

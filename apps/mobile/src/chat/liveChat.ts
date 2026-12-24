@@ -2,6 +2,7 @@ import {
   CHAT_SUBPROTOCOL,
   type ChatCommand,
   ChatCommandJson,
+  type ChatDate,
   type ChatEvent,
   ChatEventJson,
   type ChatId,
@@ -29,6 +30,11 @@ import {
   write,
 } from "./thread.ts"
 
+export type DateCommand = Extract<
+  ChatCommand,
+  { _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" }
+>
+
 export interface LiveChat {
   readonly thread: SubscriptionRef.SubscriptionRef<Thread>
   readonly send: (text: string) => Effect.Effect<void>
@@ -37,6 +43,8 @@ export interface LiveChat {
   readonly retryPhoto: (id: MessageId) => Effect.Effect<void>
   readonly dropPhoto: (id: MessageId) => Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
+  /** Only goes out while connected. What came of it is in the thread. */
+  readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
   readonly leave: (line: GoodbyeLine) => Effect.Effect<void>
   /** Drops the connection and makes a new one, for when the phone wakes up. */
@@ -50,6 +58,9 @@ const ANSWER_WITHIN = Duration.seconds(10)
 const PHOTO_SHOWN_WITHIN = Duration.minutes(5)
 
 const sendOf = ({ id, text }: PendingMessage) => ({ _tag: "Send", id, text }) as const
+
+const isOtherDate = (before: ChatDate | null | undefined, now: ChatDate | null) =>
+  before?.id !== now?.id || before?.state !== now?.state || before?.bothLiked !== now?.bothLiked
 
 const encodeCommand = Schema.encodeEffect(ChatCommandJson)
 const decodeEvent = Schema.decodeUnknownEffect(ChatEventJson)
@@ -86,11 +97,13 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
     })
 
-    const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent) {
+    const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent, before: Thread) {
       if (event._tag === "SaidGoodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
       const now = yield* SubscriptionRef.get(thread)
       const isNews =
-        event._tag === "Opened" || (event._tag === "MessageAdded" && event.message.from !== now.me)
+        event._tag === "Opened" ||
+        (event._tag === "MessageAdded" && event.message.from !== now.me) ||
+        (event._tag === "StatusChanged" && isOtherDate(before.status?.date, event.status.date))
       if (isNews) yield* Queue.offer(outgoing, { _tag: "Read", seq: lastSeq(now) })
     })
 
@@ -108,7 +121,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
             yield* sendPending
           }
           if (event._tag === "SaidGoodbye") yield* connected
-          if (options.isVisible()) yield* confirmSeen(event)
+          if (options.isVisible()) yield* confirmSeen(event, before)
           if (event._tag === "StatusChanged" && before.status?.paused) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
           if (event._tag === "SendRefused" && before.limitedUntil === null) {
@@ -203,6 +216,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (photo !== null) options.forgetPhoto(photo)
     }),
     setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
+    aboutDate: whenOpen,
     leave: Effect.fnUntraced(function* (line) {
       yield* SubscriptionRef.update(thread, (now) => leave(now, line))
       yield* whenOpen({ _tag: "Goodbye", line })

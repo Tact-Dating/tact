@@ -1,0 +1,66 @@
+import { DATE_DAYS } from "@tact/api"
+import type { Texts } from "../texts/languages.ts"
+
+export type DayPart = keyof Texts["dates"]["parts"]
+
+/** Four times for each part of the day, so that nobody has to turn a wheel. */
+export const TIMES = {
+  morning: ["8:00", "9:00", "10:00", "11:00"],
+  noon: ["12:00", "13:00", "14:00", "15:00"],
+  evening: ["17:00", "18:00", "19:00", "20:00"],
+  night: ["21:00", "21:30", "22:00", "23:00"],
+} as const satisfies Record<DayPart, ReadonlyArray<string>>
+
+export const DAY_PARTS = Object.keys(TIMES) as ReadonlyArray<DayPart>
+
+/** The days that can be picked, each at midnight on this phone. The first is today. */
+export const nextDays = (now: number): ReadonlyArray<Date> => {
+  const today = new Date(now)
+  return Array.from(
+    { length: DATE_DAYS },
+    (_, more) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + more),
+  )
+}
+
+export const startOf = (day: Date, time: string): number => {
+  const [hours, minutes] = time.split(":").map(Number)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).getTime()
+}
+
+export const timeText = (at: number) => {
+  const date = new Date(at)
+  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
+}
+
+export const partOf = (at: number): DayPart => {
+  const hour = new Date(at).getHours()
+  if (hour < 12) return "morning"
+  if (hour < 17) return "noon"
+  return hour < 21 ? "evening" : "night"
+}
+
+const weekday = (names: ReadonlyArray<string>, at: number) => names[new Date(at).getDay()] ?? ""
+
+export const shortDay = (at: number, { dates }: Texts) =>
+  dates.day(weekday(dates.shortWeekdays, at), new Date(at).getDate())
+
+/** Like "Sat 26, 11:00". */
+export const shortWhen = (at: number, texts: Texts) =>
+  texts.dates.at(shortDay(at, texts), timeText(at))
+
+const WEEK = 6 * 24 * 3_600_000
+
+/** Like "Saturday, 11:00". With the day of the month when the weekday alone could be another one. */
+export const longWhen = (at: number, now: number, texts: Texts) => {
+  const { dates } = texts
+  const name = weekday(dates.weekdays, at)
+  const day = Math.abs(at - now) < WEEK ? name : dates.day(name, new Date(at).getDate())
+  return dates.at(day, timeText(at))
+}
+
+/** The question at the top of the sheet, like "Saturday at 11:00, coffee?". */
+export const askTitle = (at: number, idea: string | null, { dates }: Texts) => {
+  const on = weekday(dates.onWeekdays, at)
+  const time = timeText(at)
+  return idea === null ? dates.askTitle(on, time) : dates.askTitleFor(on, time, idea)
+}
