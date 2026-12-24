@@ -64,6 +64,12 @@ export class Reports extends Context.Service<
         }
       })
 
+      const isMadeUp = (about: UserId) =>
+        sql`SELECT 1 FROM profiles WHERE user_id = ${about} AND demo = 1`.pipe(
+          Effect.map((rows) => rows.length > 0),
+          Effect.orDie,
+        )
+
       /** The pictures are only an addition. Without one of them, the report still counts. */
       const orWithout = (copying: Effect.Effect<void>) =>
         Effect.catchCause(copying, (cause) =>
@@ -118,7 +124,8 @@ export class Reports extends Context.Service<
         add: Effect.fn("Reports.add")(function* (me, report) {
           const { about } = report
           if (!(yield* blocks.haveMet(me, about))) return
-          const profile = yield* look(about)
+          // Store reviewers try this button. Moderators have nothing to decide about those.
+          const profile = (yield* isMadeUp(about)) ? undefined : yield* look(about)
           if (profile !== undefined) {
             // Before blocking, which deletes the chat. If it can't be read, the whole
             // report fails, and the app asks to send it again.

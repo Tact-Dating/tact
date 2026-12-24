@@ -100,6 +100,26 @@ const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck
   return { id: me.id, token, client }
 })
 
+/** The same, with a photo and in the feed of others. */
+const join = Effect.fnUntraced(function* (url: string, name: string) {
+  const person = yield* signUp(url, name)
+  const everyone = ["woman", "man", "non-binary"] as const
+  yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
+  const id = PhotoId.make(randomUUID())
+  const sent = yield* Effect.promise(() =>
+    fetch(`${url}${photoUploadPath(id)}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
+      body: testJpeg(),
+    }),
+  )
+  expect(sent.status).toBe(200)
+  yield* person.client.FinishProfile()
+  // From now on the server knows that they are here.
+  yield* person.client.GetFeed()
+  return person
+})
+
 const connect = async (url: string, chatId: string, token: string) => {
   const events: Array<ChatEvent> = []
   let closedWith = 0
@@ -136,25 +156,7 @@ test(
   "two people who like each other get one chat, and see each other's photo there",
   Effect.gen(function* () {
     const { url = "" } = yield* stack
-    const join = Effect.fnUntraced(function* (name: string) {
-      const person = yield* signUp(url, name)
-      const everyone = ["woman", "man", "non-binary"] as const
-      yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
-      const id = PhotoId.make(randomUUID())
-      const sent = yield* Effect.promise(() =>
-        fetch(`${url}${photoUploadPath(id)}`, {
-          method: "PUT",
-          headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
-          body: testJpeg(),
-        }),
-      )
-      expect(sent.status).toBe(200)
-      yield* person.client.FinishProfile()
-      // From now on the server knows that they are here.
-      yield* person.client.GetFeed()
-      return person
-    })
-    const [ola, marek] = [yield* join("Ola"), yield* join("Marek")]
+    const [ola, marek] = [yield* join(url, "Ola"), yield* join(url, "Marek")]
     const idsOf = (client: typeof ola.client) =>
       Effect.map(client.GetFeed(), ({ people }) => people.map(({ id }) => id))
     expect(yield* idsOf(ola.client)).toEqual([marek.id])
@@ -177,6 +179,43 @@ test(
     expect((yield* ola.client.GetFeed()).filters.maxAge).toBe(20)
     expect(yield* ola.client.SetSeenBy({ seenBy: "nobody" })).toBe("nobody")
     expect(yield* ola.client.GetSeenBy()).toBe("nobody")
+  }),
+  { timeout: 30_000 },
+)
+
+test(
+  "a diamond opens a chat with a note, and shows no hidden photos before an answer",
+  Effect.gen(function* () {
+    const { url = "" } = yield* stack
+    const [ola, marek] = [yield* join(url, "Ola"), yield* join(url, "Marek")]
+    yield* ola.client.SetSeenBy({ seenBy: "withoutPhotos" })
+    yield* marek.client.GetFeed()
+    const note = { id: MessageId.make(randomUUID()), to: ola.id, text: "which class is it?" }
+    const refused = yield* Effect.flip(marek.client.SendNote(note))
+    expect(refused).toMatchObject({ _tag: "NoteRefused", reason: "noDiamonds" })
+    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds5" } as const
+    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(5)
+    const { chatId } = yield* marek.client.SendNote(note)
+    expect((yield* marek.client.GetDiamonds()).balance).toBe(4)
+
+    const listed = Effect.map(marek.client.ListChats(), (chats) =>
+      chats.find(({ id }) => id === chatId),
+    )
+    expect(yield* listed).toMatchObject({ peer: { name: "Ola" }, photo: null })
+    expect((yield* ola.client.ListChats())[0]).toMatchObject({ photo: { state: "shown" } })
+
+    const live = yield* Effect.promise(() => connect(url, chatId, ola.token))
+    yield* Effect.promise(() => live.next("Opened"))
+    expect(live.events[0]).toMatchObject({
+      messages: [{ id: note.id, from: marek.id, text: note.text }],
+      status: { waitsFor: ola.id },
+    })
+    live.send(say("salsa"))
+    yield* Effect.promise(() => live.next("MessageAdded"))
+    yield* Effect.promise(() => live.next("StatusChanged"))
+    live.socket.close()
+    const photoOf = Effect.map(listed, (chat) => chat?.photo?.state)
+    yield* Effect.promise(() => expect.poll(() => Effect.runPromise(photoOf)).toBe("shown"))
   }),
   { timeout: 30_000 },
 )

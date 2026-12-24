@@ -195,6 +195,12 @@ describe("a closed account", () => {
       const other = yield* join("man", ["woman"])
       assert.include(yield* seenIn(other.id), ania.id)
       const id = yield* decide("closed")
+      // With a diamond, because the feed of the phone may still show her.
+      yield* all.purse.buy(other.id, { _tag: "StandIn", id: "one", pack: "diamonds5" })
+      const note = { id: MessageId.make(crypto.randomUUID()), text: "Hi" }
+      const refused = yield* Effect.flip(all.likes.sendNote(other, ania.id, note))
+      assert.strictEqual(refused.reason, "notPossible")
+      assert.strictEqual((yield* all.purse.look(other.id)).balance, 5)
       assert.notInclude(yield* seenIn(other.id), ania.id)
       assert.strictEqual(yield* directory.standingOf([ania, other]), "gone")
       const phone = phoneOf(2)

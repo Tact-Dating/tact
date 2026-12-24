@@ -121,6 +121,8 @@ export const ChatStatus = Schema.Struct({
   keptBy: Schema.Array(UserId),
   /** One of the two can't chat right now. Nobody can write, and time goes on. */
   paused: Schema.Boolean,
+  /** After a note with a diamond only this person can write, until they have answered. */
+  waitsFor: Schema.NullOr(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type ChatStatus = typeof ChatStatus.Type
 

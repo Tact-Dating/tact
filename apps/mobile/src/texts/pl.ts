@@ -314,6 +314,27 @@ export const pl: Texts = {
     toFirst: "Wróć do pierwszej osoby",
     changeFilters: "Zmień filtry",
   },
+  diamonds: {
+    title: "Diamenty",
+    left: (n) => `${n}, dokup`,
+    open: "Wyślij diament",
+    noteTitle: "Prosto do\u00a0czatu",
+    noteText:
+      "Nie trzeba czekać na wzajemne polubienie. Wiadomość dojdzie od razu. Kolejną wyślesz, gdy przyjdzie odpowiedź.",
+    note: "Twoja wiadomość",
+    send: "Wyślij",
+    buyMore: "Kup diamenty",
+    notNow: "Nie teraz",
+    notPossible: "Teraz nie można napisać do tej osoby. Twój diament został u Ciebie.",
+    notSent:
+      "Nie wiemy, czy wiadomość doszła. Spróbuj ponownie, to nie będzie kosztować kolejnego diamentu.",
+    shopTitle: "Bez czekania",
+    shopText: "Jeden diament i Twoja wiadomość od razu trafia do czatu.",
+    pack: (n) => `${n} ${polishForm(n, "diament", "diamenty", "diamentów")}`,
+    buy: "Kup",
+    testPrices: "Ceny testowe. Nic nie zapłacisz.",
+    closed: "Diamentów nie można jeszcze kupić.",
+  },
   match: {
     title: "To działa w obie strony",
     text: (name) => `To ${name}. Macie 24 godziny na rozmowę, potem czat zniknie.`,
@@ -366,7 +387,7 @@ export const pl: Texts = {
     first: "Witaj. Zobacz, jak działają czaty.",
     welcome: (name) => `${name}, witaj w Tact.`,
     howChats:
-      "Czat otwiera się, gdy polubicie się nawzajem. Trwa 24 godziny, chyba że obie strony go zachowają.",
+      "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Trwa 24 godziny, chyba że obie strony go zachowają.",
     howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
     faceCheck:
       "Brakuje jednej rzeczy: testu twarzy. Do tego czasu nikt Cię nie widzi i nie możesz nikogo polubić ani pisać.",
@@ -519,6 +540,7 @@ export const pl: Texts = {
     message: "Wiadomość",
     send: "Wyślij",
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
+    waits: (name) => `Znowu możesz pisać, gdy ${name} odpisze.`,
   },
   chatPhoto: {
     take: "Zrób zdjęcie",
@@ -675,6 +697,7 @@ export const pl: Texts = {
     short: "Profil i czaty znikną na zawsze.",
     question: "Usunąć konto?",
     text: "Twój profil i czaty znikną na zawsze, także u osób, z którymi piszesz. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
+    diamonds: "Znikną też Twoje niewykorzystane diamenty.",
     apple:
       "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
     keep: "Zostaw moje konto",

@@ -20,10 +20,13 @@ import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
-import type { NewChat } from "../src/chat/ChatDirectory.ts"
+import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { CopiedMessage } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
+import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { Purse } from "../src/diamonds/Purse.ts"
+import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
@@ -81,19 +84,26 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
+    const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
     const said = yield* Ref.make<ReadonlyArray<CopiedMessage>>([])
     const services = yield* Layer.build(
-      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer).pipe(
-        Layer.provideMerge(profilesLayer),
+      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
+        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
+                if (yield* Ref.get(chatsDown))
+                  return yield* Effect.die("The chats are out of reach")
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
+            play: (id, steps) => Effect.sync(() => void played.set(id, steps)),
+            endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
             copyBetween: () => Ref.get(said),
             loadPhoto: () => Effect.succeed(new Uint8Array([1])),
@@ -164,9 +174,11 @@ export const startAccounts = (
       )
     return {
       accounts,
+      chatsDown,
       blocks: Context.get(services, Blocks),
       codes,
       count,
+      demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
@@ -175,7 +187,9 @@ export const startAccounts = (
       phoneProof,
       decisions: Context.get(services, Decisions),
       moderation: Context.get(services, Moderation),
+      played,
       photos: Context.get(services, Photos),
+      purse: Context.get(services, Purse),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,

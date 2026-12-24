@@ -9,6 +9,9 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { DemoAccount } from "./demo/DemoAccount.ts"
+import { Purse } from "./diamonds/Purse.ts"
+import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { profilesLayer } from "./profiles/layer.ts"
@@ -25,9 +28,18 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const config = yield* releaseConfig
-    const { secret, google, apple, testNumbers, photoCheckStandIn } = config
-    const { moderatorKeys, smsapiToken, smsapiSender } = config
+    const {
+      secret,
+      google,
+      apple,
+      testNumbers,
+      reviewer,
+      photoCheckStandIn,
+      purchaseStandIn,
+      moderatorKeys,
+      smsapiToken,
+      smsapiSender,
+    } = yield* releaseConfig
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
@@ -37,6 +49,7 @@ export default Cloudflare.Worker(
       secret,
       clientIds: { google, apple },
       testNumbers,
+      reviewer,
     })
     const texts = Option.match(smsapiToken, {
       onNone: () => TextMessages.none,
@@ -51,10 +64,16 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
-      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, settings, texts]),
+      Layer.provide([
+        ChatDirectory.layer,
+        photoFiles,
+        purchaseStandIn ? Store.standIn : Store.none,
+        settings,
+        texts,
+      ]),
       Layer.provideMerge(photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none),
       Layer.provide(database),
     )

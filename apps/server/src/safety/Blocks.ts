@@ -51,12 +51,14 @@ export class Blocks extends Context.Service<
         add: Effect.fn("Blocks.add")(function* (me, other) {
           if (!(yield* haveMet(me, other))) return
           const now = yield* Clock.currentTimeMillis
+          // Who only sent a note keeps no name, and so sees no hidden photo in the list either.
           yield* sql`
             INSERT INTO blocks (user_id, blocked_id, name, blocked_at)
             SELECT ${me}, "id", (
               SELECT CASE person_a WHEN ${me} THEN name_b ELSE name_a END FROM chats
-              WHERE (person_a = ${me} AND person_b = ${other})
-                OR (person_a = ${other} AND person_b = ${me}) LIMIT 1), ${now}
+              WHERE ((person_a = ${me} AND person_b = ${other})
+                OR (person_a = ${other} AND person_b = ${me}))
+                AND note_from IS NOT ${me} LIMIT 1), ${now}
             FROM "user" WHERE "id" = ${other}
             ON CONFLICT (user_id, blocked_id) DO NOTHING`.pipe(Effect.orDie)
           // An old like must not open a chat at once after unblocking.

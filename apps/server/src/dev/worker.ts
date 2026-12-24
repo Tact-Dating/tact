@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { CurrentAccount, CurrentUser, Person, type PhoneNumber } from "@tact/api"
+import { CurrentAccount, CurrentUser, Person, PhoneNumber } from "@tact/api"
 import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
 import { Config, Effect, Layer, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -13,6 +13,9 @@ import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { DemoAccount } from "../demo/DemoAccount.ts"
+import { Purse } from "../diamonds/Purse.ts"
+import { Store } from "../diamonds/Store.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Likes } from "../feed/Likes.ts"
 import { profilesLayer } from "../profiles/layer.ts"
@@ -29,6 +32,7 @@ import { isTestToken, testProviderPage } from "./testProvider.ts"
 const testSettings = Layer.succeed(SignInSettings, {
   secret: Redacted.make("only-for-development-and-not-secret-at-all"),
   clientIds: { google: ["test"], apple: ["test"] },
+  reviewer: { phone: PhoneNumber.make("+48101234567"), code: Redacted.make("123456") },
   isTestToken,
 })
 
@@ -110,10 +114,10 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
-      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, testSettings, testTexts]),
+      Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn),
       Layer.provide(database),
     )

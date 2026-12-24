@@ -46,6 +46,7 @@ const Viewer = Schema.Struct({
   min_age: Schema.Int,
   max_age: Schema.Int,
   seen_by: SeenBy,
+  demo: Schema.Int,
 })
 const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
 
@@ -57,6 +58,7 @@ const PersonRow = Schema.Struct({
   last_active_at: Schema.Int,
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeCount = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ taken: Schema.Int })))
 
 /** Who sees whom. */
@@ -70,6 +72,8 @@ export class Feeds extends Context.Service<
     readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
     readonly seenBy: (id: UserId) => Effect.Effect<SeenBy>
     readonly setSeenBy: (id: UserId, seenBy: SeenBy) => Effect.Effect<void>
+    /** Those among them who show their photos only after a match. */
+    readonly hidingPhotos: (ids: ReadonlyArray<UserId>) => Effect.Effect<ReadonlySet<UserId>>
     /** Notes that they are using the app. */
     readonly wasHere: (id: UserId) => Effect.Effect<void>
     readonly cleanUp: Effect.Effect<void>
@@ -93,7 +97,7 @@ export class Feeds extends Context.Service<
 
       const viewerOf = (id: UserId) =>
         sql`
-          SELECT sex, wants_to_meet, min_age, max_age, seen_by,
+          SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
@@ -125,7 +129,8 @@ export class Feeds extends Context.Service<
         return sql`
           profiles.user_id <> ${id}
           AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
-          AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
+          AND demo = ${viewer.demo}
+          AND (last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)} OR demo = 1)
           AND sex IN ${sql.in(viewer.wants_to_meet)}
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
           AND birth_date <= ${born.latest}
@@ -237,6 +242,16 @@ export class Feeds extends Context.Service<
             WHERE user_id = ${id}`.pipe(Effect.orDie)
         }),
         seenBy: (id) => Effect.map(viewerOf(id), (viewer) => viewer.seen_by),
+        hidingPhotos: Effect.fn("Feeds.hidingPhotos")(function* (ids) {
+          if (ids.length === 0) return new Set()
+          const rows = yield* sql`
+            SELECT user_id FROM profiles
+            WHERE seen_by = 'withoutPhotos' AND ${sql.in("user_id", ids)}`.pipe(
+            Effect.flatMap(decodeIds),
+            Effect.orDie,
+          )
+          return new Set(rows.map((row) => row.user_id))
+        }),
         setSeenBy: Effect.fn("Feeds.setSeenBy")(function* (id, seenBy) {
           yield* sql`UPDATE profiles SET seen_by = ${seenBy} WHERE user_id = ${id}`.pipe(
             Effect.orDie,

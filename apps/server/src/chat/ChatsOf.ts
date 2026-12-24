@@ -1,7 +1,7 @@
 import { ChatId, MessageId, type UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { type Cause, Context, Effect, Layer, Schema } from "effect"
-import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
+import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { CLIP_PART, type CopiedMessage } from "./ChatRoom.ts"
 
 /** Cloudflare allows six connections at the same time. */
@@ -24,6 +24,10 @@ export class ChatsOf extends Context.Service<
   {
     /** Opens a chat, or finds it when it is already open. */
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
+    /** Does one step after the other in a chat. For the demo account. */
+    readonly play: (id: ChatId, steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
+    /** Ends every chat of someone at once, for both people. The account stays. */
+    readonly endAll: (userId: UserId) => Effect.Effect<void>
     /**
      * After withdrawing the consent or giving it again. After blocking someone, only
      * the chat with that person has to know.
@@ -47,6 +51,11 @@ export class ChatsOf extends Context.Service<
     readonly open: (
       chat: NewChat,
     ) => Effect.Effect<{ readonly endsAt: number | null }, E3, RuntimeContext>
+    readonly play: (
+      id: ChatId,
+      steps: ReadonlyArray<ChatStep>,
+    ) => Effect.Effect<void, E3, RuntimeContext>
+    readonly end: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
     readonly lookAgain: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
     readonly copyFor: (
       id: ChatId,
@@ -98,6 +107,14 @@ export class ChatsOf extends Context.Service<
             objects
               .open(chat)
               .pipe(Effect.timeout("10 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+          play: (id, steps) =>
+            objects
+              .play(id, steps)
+              .pipe(Effect.timeout("10 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+          endAll: Effect.fn("ChatsOf.endAll")(function* (userId) {
+            const ids = yield* directory.idsFor(userId)
+            yield* Effect.forEach(ids, (id) => tell(objects.end(id)), AT_ONCE)
+          }),
           copyBetween: Effect.fn("ChatsOf.copyBetween")(function* (me, other) {
             const ids = yield* directory.idsFor(me, other)
             const copies = yield* Effect.forEach(ids, (id) =>

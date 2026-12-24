@@ -17,7 +17,7 @@ import { Context, type Duration, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
 import { REGION } from "../region.ts"
-import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
+import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import {
   AllChats,
   ChatHost,
@@ -43,6 +43,8 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
+    readonly play: (steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
+    readonly end: () => Effect.Effect<void>
     readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<CopiedMessage>>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
@@ -145,6 +147,11 @@ export const tactChat = (lifetime: Duration.Duration) =>
         return {
           open: room.open,
           lookAgain: () => room.lookAgain,
+          play: (steps: ReadonlyArray<ChatStep>) =>
+            Effect.forEach(steps, ([userId, command]) => room.handle(userId, command), {
+              discard: true,
+            }).pipe(Effect.orDie),
+          end: () => room.end,
           copyFor: room.copyFor,
           openPhoto: room.openPhoto,
           addPhoto: (userId: UserId, photo: NewChatPhoto) => whyNot(room.addPhoto(userId, photo)),

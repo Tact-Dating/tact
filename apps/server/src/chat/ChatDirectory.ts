@@ -1,11 +1,30 @@
-import { ChatId, type ChatSummary, type Person, UserId } from "@tact/api"
+import {
+  type ChatCommand,
+  ChatId,
+  type ChatSummary,
+  type MessageId,
+  type Person,
+  UserId,
+} from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 export interface NewChat {
   readonly id: ChatId
   readonly people: readonly [Person, Person]
+  /** In milliseconds. Only the chats of the demo account are shorter than others. */
+  readonly lifetime?: number
+  /** The first message, when someone opened the chat with a diamond. */
+  readonly note?: { readonly id: MessageId; readonly from: UserId; readonly text: string }
 }
+
+export interface ListedChat extends ChatSummary {
+  /** This person opened it with a note, and the other one has not answered yet. */
+  readonly unanswered: boolean
+}
+
+/** What one of the two does, as if their phone had asked for it. */
+export type ChatStep = readonly [person: UserId, command: ChatCommand]
 
 const ChatRow = Schema.Struct({
   id: ChatId,
@@ -14,6 +33,7 @@ const ChatRow = Schema.Struct({
   person_b: UserId,
   name_b: Schema.String,
   ends_at: Schema.NullOr(Schema.Int),
+  note_from: Schema.NullOr(UserId),
 })
 
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ChatId })))
@@ -46,8 +66,10 @@ export class ChatDirectory extends Context.Service<
     readonly moveEnd: (id: ChatId, endsAt: number) => Effect.Effect<void>
     /** One of the two said goodbye. The other one still sees the chat until `endsAt`. */
     readonly leave: (id: ChatId, by: UserId, endsAt: number) => Effect.Effect<void>
+    /** The note that opened the chat has its answer. */
+    readonly answer: (id: ChatId) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
-    readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ChatSummary>>
+    readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ListedChat>>
     /** All of their chats, or only those with one person. */
     readonly idsFor: (userId: UserId, only?: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
     readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
@@ -68,9 +90,10 @@ export class ChatDirectory extends Context.Service<
           WHERE user_id IN (person_a, person_b) AND closed_by IS NOT NULL))`
 
       return ChatDirectory.of({
-        add: ({ id, people: [a, b] }, createdAt, endsAt) =>
-          sql`INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at, ends_at)
-              VALUES (${id}, ${a.id}, ${a.name}, ${b.id}, ${b.name}, ${createdAt}, ${endsAt})
+        add: ({ id, people: [a, b], note }, createdAt, endsAt) =>
+          sql`INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at, ends_at, note_from)
+              VALUES (${id}, ${a.id}, ${a.name}, ${b.id}, ${b.name}, ${createdAt}, ${endsAt},
+                ${note?.from ?? null})
               ON CONFLICT (id) DO NOTHING`.pipe(Effect.asVoid, Effect.orDie),
 
         keep: (id) =>
@@ -88,12 +111,15 @@ export class ChatDirectory extends Context.Service<
             Effect.orDie,
           ),
 
+        answer: (id) =>
+          sql`UPDATE chats SET note_from = NULL WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
+
         remove: (id) => sql`DELETE FROM chats WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
 
         listFor: Effect.fn("ChatDirectory.listFor")(function* (userId) {
           const now = yield* Clock.currentTimeMillis
           const rows = yield* sql`
-            SELECT id, person_a, name_a, person_b, name_b, ends_at FROM chats
+            SELECT id, person_a, name_a, person_b, name_b, ends_at, note_from FROM chats
             WHERE (person_a = ${userId} OR person_b = ${userId})
               AND (left_by IS NULL OR left_by <> ${userId})
               AND (ends_at IS NULL OR ends_at > ${now}) AND NOT ${isOver}
@@ -106,6 +132,7 @@ export class ChatDirectory extends Context.Service<
                 : { id: row.person_a, name: row.name_a },
             photo: null,
             endsAt: row.ends_at,
+            unanswered: row.note_from === userId,
           }))
         }),
 

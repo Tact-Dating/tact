@@ -2,8 +2,8 @@
 
 A dating app for iOS and Android. So far people can sign up, fill in their
 profile with photos, pass the face check, choose how they sign in, look through a
-feed, like each other and chat live. A chat deletes itself after 24 hours unless
-both people keep it.
+feed, like each other, write without a match for a diamond, and chat live. A chat
+deletes itself after 24 hours unless both people keep it.
 
 ## Run it
 
@@ -26,7 +26,8 @@ a heart for them is a match. After three days they are gone from the feed until 
 again also makes them write first in every chat where nobody has said anything.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
-marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email.
+marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
+the shop cost nothing.
 
 ### With the real face check, on your own iPhone
 
@@ -172,6 +173,15 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Names** are not in the feed. The first time someone sees one is a match.
 - **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
   `matches` keeps two hearts at the same moment from opening two chats.
+- **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
+  every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
+  made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
+  are left while someone writes a note, only on their own profile.
+- **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
+  Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
+  the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
+  something, the sender can't send anything else in that chat (`canAdd`), and this has to hold for every new
+  kind of message. Photos that someone hides stay hidden from the sender until then too.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
@@ -191,6 +201,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
+- **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
+  already online. So whoever merges later takes the next free number. That is safe as long as its contents
+  stay the same, also for databases that have it already.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
@@ -273,6 +286,7 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through.
+`TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
@@ -282,11 +296,33 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                 |
 | `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                |
+| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                           |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
 
 The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
 resources, so never delete it.
+
+## The account for store reviewers
+
+Apple and Google try the app before it is in their stores. They sign in with a phone number like everyone
+else, but it is one that no phone can have, and its code never changes. Both are in the secret
+`TACT_REVIEWER_LOGIN`: `+4810`, seven digits, a colon and six digits. Make them up yourself, and never write
+them in this repository, because it is public. Without the secret this way in is off.
+
+Every sign-in with it puts the account back to how a reviewer should find it (`apps/server/src/demo`): a
+finished profile with a passed face check, people to like, four of whom answer with a match, and one chat in
+each state. Blocks are taken back. Whoever tests the app at the same moment sees their chats start over too. Deleting the account is
+fine, the next sign-in makes a new one.
+
+- **Kept apart:** `profiles.demo` is 1 for this account and everyone it meets. The feed shows them only to
+  each other. Whatever else shows people to others has to look at it too. Reporting one of the demo people
+  only blocks them, so moderators never see such a case.
+- **Demo people** have "Demo" in their name, never answer, and nobody can sign in as one. Their pictures are
+  drawings of ours. Never use photos of real people there.
+- **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
+  that phones send.
+- **In development** the number is +48 101 234 567 and the code 123456.
 
 ## Before a release
 
@@ -301,6 +337,8 @@ a way to sign in is off, and only the secret is required.
 | `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 
@@ -318,6 +356,10 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
 - Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
   Until then all of them stay hidden from others.
+- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
+  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
+  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
+  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
 - Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
   it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
