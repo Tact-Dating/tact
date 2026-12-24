@@ -307,7 +307,9 @@ its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
   phones are the app's own where it has them, so change both.
 - **Nothing from others:** no cookies, no visitor counting, and the fonts come with the page. The headers in
   `apps/site/src/build.ts` make browsers refuse anything else.
-- **Pictures:** only our own drawings. No photos whose owner we don't know, and no made-up people.
+- **Pictures:** only our own paper-cut drawings, in `apps/site/assets`. No photos. The name is always the one in
+  pieces of paper, and no picture has other words in it, because it can't be translated.
+- **Headings:** Newsreader has no Cyrillic letters, so Ukrainian and Russian use Source Serif 4.
 - **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
 - **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
   languages, and shared links get a picture.
