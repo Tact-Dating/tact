@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, extname, join } from "node:path"
-import { folderOf, page } from "./page.ts"
+import { DRAWINGS, type Drawing, folderOf, page } from "./page.ts"
 import { languages } from "./texts/all.ts"
 
 const ROOT = join(import.meta.dirname, "..")
@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url)
 
 /** What Cloudflare sends with every file. The page loads nothing from anyone else. */
 const HEADERS = `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 /files/*
@@ -51,14 +51,18 @@ export const build = async (out: string, address?: string) => {
   }
 
   const styles = [
-    await fontStyles("@fontsource/spectral/400.css"),
-    await fontStyles("@fontsource-variable/onest/wght.css"),
+    await fontStyles("@fontsource-variable/newsreader/opsz.css"),
+    // Newsreader has no Cyrillic letters, so Ukrainian and Russian headings use this one.
+    await fontStyles("@fontsource-variable/source-serif-4/opsz.css"),
+    await fontStyles("@fontsource-variable/inter/wght.css"),
+    await readFile(join(ROOT, "src/torn.css"), "utf8"),
     await readFile(join(ROOT, "src/site.css"), "utf8"),
   ].join("\n")
+  const drawings = {} as Record<Drawing, string>
+  for (const name of DRAWINGS) drawings[name] = await addFrom(`${name}.svg`, "assets")
   const made = {
     styles: await add("site.css", styles),
-    script: await addFrom("face.js", "src"),
-    hands: await addFrom("hands.svg", "assets"),
+    drawings,
     icon: await addFrom("icon.png", "assets"),
     picture: await addFrom("picture.png", "assets"),
     address: address?.replace(/\/+$/, ""),
