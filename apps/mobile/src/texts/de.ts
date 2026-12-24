@@ -466,7 +466,7 @@ export const de: Texts = {
     failures: {
       notSeen: {
         title: "Wir sehen dich nicht gut",
-        hint: "Vielleicht ist es zu dunkel. Dreh dich zu einem Fenster oder einer Lampe und halt das ganze Gesicht im Kreis.",
+        hint: "Vielleicht ist es zu dunkel. Schalte „Licht“ ein oder dreh dich zum Fenster und halt das ganze Gesicht im Kreis.",
       },
       notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
       noMove: {

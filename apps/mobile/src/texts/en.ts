@@ -487,7 +487,7 @@ export const en = {
     failures: {
       notSeen: {
         title: "We couldn't see you well",
-        hint: "It may be too dark. Face a window or a lamp, and keep your whole face in the circle.",
+        hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {

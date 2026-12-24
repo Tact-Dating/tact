@@ -78,9 +78,10 @@ const Line = ({
 interface IconButtonProps {
   readonly label: string
   readonly onPress: () => void
+  readonly color?: string
 }
 
-function IconButton({ path, label, onPress }: IconButtonProps & { path: string }) {
+function IconButton({ path, label, onPress, color }: IconButtonProps & { path: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,7 +95,7 @@ function IconButton({ path, label, onPress }: IconButtonProps & { path: string }
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Line d={path} />
+      <Line d={path} {...(color && { color })} />
     </Pressable>
   )
 }

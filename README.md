@@ -130,8 +130,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
-- **Filming in the dark:** `useBrightScreen` and `LightButton` (`apps/mobile/src/ui/light.tsx`) make the screen
-  bright and put it back afterwards. The screen around the camera has to be `litColors.ground` meanwhile.
+- **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
+  (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
+  camera has to be `litColors.ground` meanwhile.
 - **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
   behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
   there the app must not say something is done before it is.
