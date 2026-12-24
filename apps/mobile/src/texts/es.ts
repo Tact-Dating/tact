@@ -33,6 +33,7 @@ export const es: Texts = {
     otherWay: "Ya tienes una cuenta con este correo. Entra como la otra vez.",
     confirmFirst: "Ha pasado demasiado tiempo. Empieza de nuevo.",
     lastWay: "Es tu única forma de entrar, así que se queda.",
+    banned: "Esta cuenta está bloqueada por incumplir nuestras normas.",
     tooYoung: "Tact es para mayores de 18.",
   },
   welcome: {

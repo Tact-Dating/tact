@@ -11,10 +11,11 @@ import {
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { Auth } from "./Auth.ts"
+import { Auth, SignInSettings } from "./Auth.ts"
 import { emailLabel, phoneLabel } from "./labels.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
 import { Scrambler } from "./Scrambler.ts"
+import { isTestNumber } from "./testNumbers.ts"
 
 /** Agreed with Bohdan. Without it, disconnecting would be a way to a second profile. */
 export const RELEASED_LOGIN_RESTS = Duration.days(30)
@@ -82,6 +83,7 @@ export class Logins extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const auth = yield* Auth
       const codes = yield* PhoneCodes
+      const { testNumbers } = yield* SignInSettings
       const { scramble } = yield* Scrambler
 
       const prove = Effect.fn("Logins.prove")(function* (proof: LoginProof) {
@@ -127,6 +129,9 @@ export class Logins extends Context.Service<
 
       /** A disconnected login rests for everyone but the person it came from. */
       const checkRested = Effect.fnUntraced(function* (login: ProvenLogin, userId: UserId | null) {
+        // There are only ten, so testers can use one again after deleting its account.
+        if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
+          return
         const now = yield* Clock.currentTimeMillis
         const [rest] = yield* sql`
           SELECT until FROM released_logins

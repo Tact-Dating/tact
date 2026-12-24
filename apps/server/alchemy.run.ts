@@ -1,13 +1,23 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { Database } from "./src/Database.ts"
-import { STACK_NAME } from "./src/region.ts"
+import { STACK_NAME, STATE_WORKER_NAME } from "./src/region.ts"
+
+/**
+ * What Alchemy remembers about each resource. Every deploy has to find the same
+ * memory, so it is kept in Cloudflare. Development keeps its own on this computer.
+ */
+const state = Layer.unwrap(
+  Effect.map(AlchemyContext, ({ dev }) =>
+    dev ? Alchemy.localState() : Cloudflare.state({ workerName: STATE_WORKER_NAME }),
+  ),
+)
 
 export default Alchemy.Stack(
   STACK_NAME,
-  { providers: Cloudflare.providers(), state: Alchemy.localState() },
+  { providers: Cloudflare.providers(), state },
   Effect.gen(function* () {
     const { dev } = yield* AlchemyContext
     const worker = yield* Effect.promise(() =>

@@ -1,10 +1,12 @@
 import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import { SignInSettings } from "./Auth.ts"
 import { codeText } from "./codeText.ts"
 import { networkOf } from "./network.ts"
 import { Scrambler } from "./Scrambler.ts"
 import { TextMessages } from "./TextMessages.ts"
+import { checkTestCode, isTestNumber } from "./testNumbers.ts"
 
 /** Ours to change. A text costs 0.17 zł, so a full day costs about 43 zł before tax. */
 export const CODE_LIMITS = [
@@ -61,6 +63,8 @@ export class PhoneCodes extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const texts = yield* TextMessages
       const { scramble } = yield* Scrambler
+      const { testNumbers } = yield* SignInSettings
+      const isTest = (phone: PhoneNumber) => testNumbers === true && isTestNumber(phone)
 
       /** How long until `request` is within all limits. 0 means it is now. */
       const waitFor = Effect.fnUntraced(function* (request: {
@@ -153,7 +157,13 @@ export class PhoneCodes extends Context.Service<
         yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${before}`
       }).pipe(Effect.orDie)
 
-      return PhoneCodes.of({ send, check, cleanUp })
+      return PhoneCodes.of({
+        // Test numbers get no text, so nothing about them is stored or limited.
+        send: (phone, language, address) =>
+          isTest(phone) ? Effect.void : send(phone, language, address),
+        check: (phone, code) => (isTest(phone) ? checkTestCode(phone, code) : check(phone, code)),
+        cleanUp,
+      })
     }),
   )
 }

@@ -39,6 +39,7 @@ export const en = {
     otherWay: "You already have an account with this email. Sign in the way you did before.",
     confirmFirst: "That took too long. Please start again.",
     lastWay: "This is your only way in, so it stays.",
+    banned: "This account is banned for breaking our rules.",
     tooYoung: "You need to be 18 to join.",
   },
   welcome: {

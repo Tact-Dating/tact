@@ -20,6 +20,8 @@ export class SignInSettings extends Context.Service<
     readonly secret: Redacted.Redacted<string>
     /** Which apps a token may be made for. Without any, that provider is off. */
     readonly clientIds: { readonly [provider in Provider]: ReadonlyArray<string> }
+    /** Lets the numbers in testNumbers.ts in without a text. */
+    readonly testNumbers?: boolean
     /** Development only: checks the stand-in's tokens instead of the real ones. */
     readonly isTestToken?: (provider: Provider, token: string, nonce: string) => boolean
   }
