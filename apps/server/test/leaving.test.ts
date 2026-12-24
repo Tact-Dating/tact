@@ -5,8 +5,9 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { CONSENT_PROOF_STAYS, personOf } from "../src/accounts/Accounts.ts"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { testProof } from "../src/dev/testProof.ts"
 import { newChatId } from "../src/region.ts"
-import { phoneOf, providerProof, reasonOf, startAccounts } from "./startAccounts.ts"
+import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 
 const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
 const matching = { sex: "woman", wantsToMeet: ["man"], consent } as const
@@ -34,7 +35,7 @@ describe("deleting an account", () => {
       yield* TestClock.adjust("1 minute")
       const { code } = yield* phoneProof(phoneOf(1))
       yield* logins.confirm(ania, { _tag: "OwnPhone", code })
-      yield* logins.connect(ania, yield* providerProof("google", "ania@example.com"))
+      yield* logins.connect(ania, yield* testProof("google", "ania@example.com"))
       const other = yield* signInWith(yield* phoneProof(phoneOf(2)))
       yield* accounts.passFaceCheck(ania.me, { _tag: "OnPhone" })
       yield* accounts.passFaceCheck(other.me, { _tag: "OnPhone" })
@@ -80,13 +81,13 @@ describe("deleting an account", () => {
   it.effect("can't be dodged with the same email at another provider", () =>
     Effect.gen(function* () {
       const { accounts, signInWith } = yield* start
-      const { userId } = yield* signInWith(yield* providerProof("google", "ania@example.com"))
+      const { userId } = yield* signInWith(yield* testProof("google", "ania@example.com"))
       yield* accounts.deleteAccount(userId)
-      const apple = yield* providerProof("apple", "ania@example.com")
+      const apple = yield* testProof("apple", "ania@example.com")
       assert.strictEqual(yield* reasonOf(accounts.signIn(apple)), "resting")
-      yield* accounts.signIn(yield* providerProof("apple", "marek@example.com"))
+      yield* accounts.signIn(yield* testProof("apple", "marek@example.com"))
       yield* TestClock.adjust("30 days")
-      yield* accounts.signIn(yield* providerProof("apple", "ania@example.com"))
+      yield* accounts.signIn(yield* testProof("apple", "ania@example.com"))
     }).pipe(Effect.scoped),
   )
 })

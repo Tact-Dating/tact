@@ -1,5 +1,7 @@
-import { View } from "react-native"
+import type { Photo } from "@tact/api"
+import { Image, View } from "react-native"
 import Svg, { Path } from "react-native-svg"
+import { SERVER_URL } from "../server.ts"
 import { colors } from "./theme.ts"
 
 const HEAD =
@@ -7,9 +9,21 @@ const HEAD =
 const DETAILS =
   "M113 90 C134 100 166 92 196 50 M116 102 C146 116 186 100 212 58 M124 112 C150 126 200 118 224 76 M190 118 C208 116 226 108 236 92 M198 150 C212 146 228 138 236 122 M202 172 C212 168 222 162 228 154 M176 134 C188 126 200 136 196 150 C194 162 184 170 178 164 M182 140 C188 138 190 146 186 152 M114 136 C120 132 126 132 130 135 M112 146 C118 143 124 145 126 149 M132 70 C146 58 166 54 184 58 M214 28 C226 26 238 34 240 46 M212 40 C222 38 230 44 230 54 M176 176 C178 180 178 184 176 188 M88 316 C96 306 108 300 120 298 M206 236 C196 250 180 258 160 262"
 
-/** Someone whose photo we don't have, or who doesn't show it. */
-export function Portrait({ size }: { size: number }) {
+/** The line drawing alone, for a place that has its own background. */
+export function PortraitLines({ width }: { width: number }) {
   const line = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const
+  // About the same thickness on the screen, whatever the size.
+  const thick = width > 200 ? 2.4 : 5
+  return (
+    <Svg width={width} height={width * 1.28} viewBox="40 10 250 320">
+      <Path d={DETAILS} stroke={colors.gold} strokeWidth={thick * 0.7} {...line} />
+      <Path d={HEAD} stroke={colors.text} strokeWidth={thick} {...line} />
+    </Svg>
+  )
+}
+
+/** Someone's photo in a circle, or a drawing when we don't have one or they don't show it. */
+export function Portrait({ size, photo }: { size: number; photo?: Photo | null | undefined }) {
   return (
     <View
       style={{
@@ -21,10 +35,17 @@ export function Portrait({ size }: { size: number }) {
         backgroundColor: colors.deepBurgundy,
       }}
     >
-      <Svg width={size * 0.86} height={size * 1.1} viewBox="40 10 250 320">
-        <Path d={DETAILS} stroke={colors.gold} strokeWidth={3.5} {...line} />
-        <Path d={HEAD} stroke={colors.text} strokeWidth={5} {...line} />
-      </Svg>
+      {photo ? (
+        <Image
+          accessible={false}
+          source={{ uri: `${SERVER_URL}${photo.path}` }}
+          resizeMode="cover"
+          blurRadius={photo.state === "blurred" ? 12 : 0}
+          style={{ width: size, height: size }}
+        />
+      ) : (
+        <PortraitLines width={size * 0.86} />
+      )}
     </View>
   )
 }

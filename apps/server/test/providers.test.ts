@@ -2,7 +2,8 @@ import { assert, it } from "@effect/vitest"
 import type { LoginProof, Provider } from "@tact/api"
 import { Effect } from "effect"
 import { afterAll, beforeAll, vi } from "vitest"
-import { reasonOf, sha256, startAccounts } from "./startAccounts.ts"
+import { sha256 } from "../src/dev/testProof.ts"
+import { reasonOf, startAccounts } from "./startAccounts.ts"
 
 // The real check of Google's and Apple's tokens. Only their published keys are
 // ours here, so that these tests can sign tokens.

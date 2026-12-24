@@ -13,7 +13,7 @@ import { TestApi } from "./TestApi.ts"
 
 const peopleAtom = TestApi.query("ListTestPeople", undefined)
 
-/** Stands in for the feed and for liking each other. */
+/** Opens a chat without liking each other first. */
 export function StartTestChat() {
   const people = AsyncResult.getOrElse(useAtomValue(peopleAtom), (): ReadonlyArray<Person> => [])
   const refresh = useAtomRefresh(peopleAtom)

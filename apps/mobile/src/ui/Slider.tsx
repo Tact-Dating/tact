@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from "react"
 import { PanResponder, View } from "react-native"
 import { colors } from "./theme.ts"
 
-const THUMB = 28
+export const SLIDER_THUMB = 28
+const THUMB = SLIDER_THUMB
 
 /** Picks a whole number by moving a finger over a line. */
 export function Slider({

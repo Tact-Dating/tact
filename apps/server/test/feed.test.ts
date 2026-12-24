@@ -1,0 +1,217 @@
+import { assert, describe, it } from "@effect/vitest"
+import {
+  FEED_SIZE,
+  type Filters,
+  LIKES_STAY,
+  MATCHING_CONSENT,
+  PhotoId,
+  type SeenBy,
+  type Sex,
+  type UserId,
+} from "@tact/api"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
+import { bornBetween } from "../src/feed/bornBetween.ts"
+import { phoneOf, startAccounts } from "./startAccounts.ts"
+import { testJpeg } from "./testJpeg.ts"
+
+const start = Effect.gen(function* () {
+  const all = yield* startAccounts()
+  const { accounts, phoneProof, photos, profiles, feeds, signInWith } = all
+  let last = 0
+  /** Someone who is ready to be seen, unless a step is left out. */
+  const join = Effect.fnUntraced(function* (
+    sex: Sex,
+    wantsToMeet: Filters["wantsToMeet"],
+    over: { born?: string; face?: boolean; photo?: boolean } = {},
+  ) {
+    const { me } = yield* signInWith(yield* phoneProof(phoneOf(++last)))
+    const id = me.id
+    const name = sex === "man" ? "Marek" : "Ania"
+    yield* accounts.setBirthDate(me, over.born ?? "1995-04-23")
+    yield* accounts.setName(me, name)
+    const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
+    const signedUp = yield* accounts.setMatching(me, { sex, wantsToMeet, consent })
+    if (over.face !== false) yield* accounts.passFaceCheck(signedUp, { _tag: "OnPhone" })
+    const photo = PhotoId.make(crypto.randomUUID())
+    yield* photos.add(id, photo, testJpeg())
+    yield* profiles.save(id, { hereFor: "longTerm" })
+    yield* profiles.finish(id)
+    if (over.photo === false) yield* photos.remove(id, photo)
+    yield* feeds.wasHere(id)
+    return { id, name, me: signedUp }
+  })
+  const seenIn = (id: UserId) =>
+    Effect.map(feeds.open(id), ({ people }) => people.map((person) => person.id))
+  const women = (count: number) =>
+    Effect.forEach(Array.from({ length: count }), () => join("woman", ["man"]))
+  return { ...all, join, seenIn, women, marek: yield* join("man", ["woman"]) }
+})
+
+describe("the feed", () => {
+  it("counts ages from birthdays", () => {
+    assert.deepStrictEqual(bornBetween("2026-12-24", 25, 30), {
+      latest: "2001-12-24",
+      earliest: "1995-12-24",
+    })
+    assert.isNull(bornBetween("2026-12-24", 25, 60).earliest)
+  })
+
+  it.effect("shows only people who are ready, active and want to meet each other", () =>
+    Effect.gen(function* () {
+      const { accounts, join, seenIn, feeds, marek } = yield* start
+      const ania = yield* join("woman", ["man", "woman"])
+      yield* join("woman", ["woman"])
+      yield* join("man", ["man"])
+      yield* join("woman", ["man"], { face: false })
+      yield* join("woman", ["man"], { photo: false })
+      const withdrawn = yield* join("woman", ["man"])
+      yield* accounts.withdrawConsent(yield* accounts.look(withdrawn.id))
+      const hidden = yield* join("woman", ["man"])
+      yield* feeds.setSeenBy(hidden.id, "nobody")
+
+      assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
+      const [person] = (yield* feeds.open(marek.id)).people
+      assert.isTrue(person?.online)
+      assert.lengthOf(person?.photos ?? [], 1)
+      for (const secret of ["Ania", "1995", "wantsToMeet"]) {
+        assert.notInclude(JSON.stringify(person), secret)
+      }
+
+      yield* TestClock.adjust("11 minutes")
+      assert.isFalse((yield* feeds.open(marek.id)).people[0]?.online)
+      yield* TestClock.adjust("3 days")
+      assert.deepStrictEqual(yield* seenIn(marek.id), [])
+    }),
+  )
+
+  it.effect("stays the same for a day, and then brings people not seen yet", () =>
+    Effect.gen(function* () {
+      const { feeds, seenIn, women, marek } = yield* start
+      const all = yield* women(FEED_SIZE + 3)
+      const first = yield* seenIn(marek.id)
+      assert.lengthOf(new Set(first), FEED_SIZE)
+      assert.deepStrictEqual(yield* seenIn(marek.id), first)
+
+      yield* TestClock.adjust("1 minute")
+      yield* feeds.setSeenBy(first[0] as UserId, "nobody")
+      const filled = yield* seenIn(marek.id)
+      assert.deepStrictEqual(filled.slice(0, -1), first.slice(1))
+      assert.notInclude(first, filled.at(-1))
+
+      yield* TestClock.adjust("1 day")
+      for (const { id } of all) yield* feeds.wasHere(id)
+      const next = yield* seenIn(marek.id)
+      const unseen = all.map(({ id }) => id).filter((id) => ![...first, ...filled].includes(id))
+      assert.lengthOf(unseen, 2)
+      assert.sameMembers(next.slice(0, 2), unseen)
+      assert.lengthOf(new Set(next), FEED_SIZE)
+    }),
+  )
+
+  it.effect("follows the filters, and hides photos until a match", () =>
+    Effect.gen(function* () {
+      const { feeds, join, seenIn, marek } = yield* start
+      const young = yield* join("woman", ["man"], { born: "2005-01-01" })
+      const older = yield* join("woman", ["man"], { born: "1950-01-01" })
+      const person = yield* join("non-binary", ["man"])
+      assert.sameMembers(yield* seenIn(marek.id), [young.id, older.id])
+      const filter = (filters: Filters) =>
+        Effect.andThen(feeds.setFilters(marek.id, filters), seenIn(marek.id))
+      const everyone = ["woman", "non-binary"] as const
+      const { id } = older
+      assert.deepStrictEqual(yield* filter({ minAge: 40, maxAge: 60, wantsToMeet: everyone }), [id])
+      assert.deepStrictEqual(yield* filter({ minAge: 25, maxAge: 59, wantsToMeet: everyone }), [
+        person.id,
+      ])
+
+      yield* feeds.setSeenBy(person.id, "withoutPhotos")
+      const [shown] = (yield* feeds.open(marek.id)).people
+      assert.deepInclude(shown, { photos: [], hidesPhotos: true })
+    }),
+  )
+})
+
+describe("likes", () => {
+  it.effect("a like stays secret, and two of them open one chat", () =>
+    Effect.gen(function* () {
+      const { likes, opened, seenIn, women, marek, count } = yield* start
+      const all = yield* women(FEED_SIZE + 2)
+      // The last one in the usual order, so that only the like can bring them forward.
+      const usual = yield* seenIn(marek.id)
+      const ania = all.find(({ id }) => !usual.includes(id)) ?? assert.fail("Everyone fits")
+      assert.include(yield* seenIn(ania.id), marek.id)
+      assert.isNull(yield* likes.like(ania, marek.id))
+      assert.notInclude(yield* seenIn(ania.id), marek.id)
+
+      // Not in the feed, so nothing happens, also after they liked first.
+      assert.isNull(yield* likes.like(marek, ania.id))
+      yield* TestClock.adjust("1 day")
+      yield* seenIn(ania.id)
+      const [first] = yield* seenIn(marek.id)
+      assert.strictEqual(first, ania.id)
+
+      const both = yield* Effect.all([likes.like(marek, ania.id), likes.like(ania, marek.id)], {
+        concurrency: "unbounded",
+      })
+      assert.lengthOf([...opened], 1)
+      assert.strictEqual(both[0]?.id, [...opened.keys()][0])
+      assert.deepStrictEqual(both[0]?.peer, { id: ania.id, name: "Ania" })
+      assert.notInclude(yield* seenIn(marek.id), ania.id)
+      assert.notInclude(yield* seenIn(ania.id), marek.id)
+      assert.strictEqual(yield* count("matches"), 1)
+    }),
+  )
+
+  it.effect("liking everyone brings no more people on the same day", () =>
+    Effect.gen(function* () {
+      const { likes, seenIn, women, marek } = yield* start
+      yield* women(FEED_SIZE + 2)
+      for (const id of yield* seenIn(marek.id)) yield* likes.like(marek, id)
+      assert.deepStrictEqual(yield* seenIn(marek.id), [])
+      yield* TestClock.adjust("1 day")
+      assert.lengthOf(yield* seenIn(marek.id), 2)
+    }),
+  )
+
+  it.effect("nobody likes others while hidden or without a photo", () =>
+    Effect.gen(function* () {
+      const { accounts, feeds, join, likes, seenIn, marek, count } = yield* start
+      const ania = yield* join("woman", ["man"])
+      yield* seenIn(ania.id)
+      yield* seenIn(marek.id)
+      const refusal = Effect.map(Effect.flip(likes.like(marek, ania.id)), ({ reason }) => reason)
+      const setSeenBy = (seenBy: SeenBy) => feeds.setSeenBy(marek.id, seenBy)
+      yield* setSeenBy("nobody")
+      assert.strictEqual(yield* refusal, "hidden")
+      const bare = yield* join("woman", ["man"], { photo: false })
+      const flipped = yield* Effect.flip(likes.like(bare, marek.id))
+      assert.strictEqual(flipped.reason, "noPhoto")
+
+      // Someone who hid after liking is not matched.
+      yield* setSeenBy("everyone")
+      yield* likes.like(marek, ania.id)
+      yield* setSeenBy("nobody")
+      assert.isNull(yield* likes.like(ania, marek.id))
+      yield* setSeenBy("everyone")
+      assert.isNotNull(yield* likes.like(ania, marek.id))
+
+      yield* accounts.deleteAccount(marek.id)
+      for (const table of ["likes", "matches", "feed"]) assert.strictEqual(yield* count(table), 0)
+    }),
+  )
+
+  it.effect("forgets likes and matches after a while", () =>
+    Effect.gen(function* () {
+      const { feeds, join, likes, seenIn, marek, count } = yield* start
+      const ania = yield* join("woman", ["man"])
+      yield* seenIn(marek.id)
+      yield* seenIn(ania.id)
+      yield* likes.like(marek, ania.id)
+      yield* likes.like(ania, marek.id)
+      yield* TestClock.adjust(LIKES_STAY)
+      yield* feeds.cleanUp
+      for (const table of ["likes", "matches", "feed"]) assert.strictEqual(yield* count(table), 0)
+    }),
+  )
+})

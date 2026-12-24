@@ -1,6 +1,24 @@
 import type { Texts } from "./en.ts"
+import { inside, ofEach } from "./ofEach.ts"
 import { slavicForm } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
+
+const tastes = {
+  conversation: "Гарна розмова",
+  humor: "Почуття гумору",
+  curiosity: "Допитливість",
+  music: "Гарний музичний смак",
+  voice: "Приємний голос",
+  dancing: "Танці",
+  singing: "Любов до співу",
+  hands: "Вправні руки",
+  neighbors: "Будити сусідів",
+  breakfast: "Залишатися на сніданок",
+  kisses: "Повільні поцілунки",
+  teasing: "Коли дражнять",
+  leading: "Брати ініціативу",
+  following: "Віддавати ініціативу",
+}
 
 export const uk: Texts = {
   common: {
@@ -158,22 +176,7 @@ export const uk: Texts = {
     title: "Що тебе приваблює?",
     showHot: "Показати гарячі",
     showCalm: "Назад до перших",
-    tastes: {
-      conversation: "Гарна розмова",
-      humor: "Почуття гумору",
-      curiosity: "Допитливість",
-      music: "Гарний музичний смак",
-      voice: "Приємний голос",
-      dancing: "Танці",
-      singing: "Любов до співу",
-      hands: "Вправні руки",
-      neighbors: "Будити сусідів",
-      breakfast: "Залишатися на сніданок",
-      kisses: "Повільні поцілунки",
-      teasing: "Коли дражнять",
-      leading: "Брати ініціативу",
-      following: "Віддавати ініціативу",
-    },
+    tastes,
   },
   hereFor: {
     title: "Що ти тут шукаєш?",
@@ -237,6 +240,62 @@ export const uk: Texts = {
     basics: "Основне",
     name: "Твоє ім'я",
     nothing: "Ще нічого",
+  },
+  feed: {
+    title: "Люди",
+    online: "онлайн",
+    photosLater: "Фото після взаємної симпатії",
+    both: ofEach(tastes, (taste) => `Вас єднає: ${inside(taste)}`),
+    hereFor: {
+      date: "Шукає побачення",
+      longTerm: "Шукає щось надовго",
+      casual: "Шукає щось легке",
+      friends: "Шукає нових друзів",
+      talking: "Хоче просто поговорити",
+      letsSee: "Подивиться, що з цього вийде",
+    },
+    drinking: { never: "Не п’є", sometimes: "П’є іноді", often: "П’є часто" },
+    attracts: "Що мене приваблює",
+    tapToSee: "Торкнися, щоб побачити",
+    like: "Подобається",
+    liked: "Симпатію надіслано",
+    more: "Більше про цю людину",
+    page: (at, all) => `Сторінка ${at} з ${all}`,
+    end: "Поки що це всі",
+    endText: "Нові люди з’являться тут, коли приєднаються.",
+    goBack: "Проведи вниз, щоб повернутися.",
+    toFirst: "До першої людини",
+    changeFilters: "Змінити фільтри",
+  },
+  match: {
+    title: "Це взаємно",
+    text: (name) => `Це ${name}. У вас є 24 години на розмову, потім чат зникне.`,
+    talk: "Почати розмову",
+    browse: "Дивитися далі",
+  },
+  filters: {
+    title: "Кого показувати",
+    open: "Фільтри",
+    close: "Закрити фільтри",
+    age: "Вік",
+    ages: (from, to) => `від ${from} до ${to}`,
+    youngest: "Найменший вік",
+    oldest: "Найбільший вік",
+    show: "Показати людей",
+  },
+  seenBy: {
+    title: "Хто тебе бачить",
+    options: {
+      everyone: { title: "Усі", text: "Люди бачать твій профіль із фото." },
+      withoutPhotos: {
+        title: "Усі, але без фото",
+        text: "Твої фото з’являться лише після взаємної симпатії.",
+      },
+      nobody: {
+        title: "Ніхто новий",
+        text: "Чати залишаються, і ти можеш роздивлятися інших. Щоб поставити комусь серце, вибери один із двох інших варіантів.",
+      },
+    },
   },
   chats: {
     title: "Чати",

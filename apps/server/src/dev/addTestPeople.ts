@@ -1,0 +1,176 @@
+import { readFileSync } from "node:fs"
+import {
+  type HereFor,
+  LikeRefused,
+  type Look,
+  type Matching,
+  PhoneNumber,
+  PhotoId,
+  photoUploadPath,
+  type SeenBy,
+  type Taste,
+} from "@tact/api"
+import { DevRpcs } from "@tact/api/dev"
+import { Console, Effect, Layer } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { RpcClient, RpcSerialization } from "effect/rpc"
+import { testProof } from "./testProof.ts"
+
+/**
+ * Fills a server without real people, so that the feed can be tried alone. They
+ * like everyone they see, so whoever likes them back gets a match.
+ *
+ * Run it again when they are gone: after three days without the app, nobody is
+ * shown. `pnpm test-people <address of the server>`, or none for the local one.
+ */
+const url = (process.argv[2] ?? "http://localhost:1337").replace(/\/$/, "")
+const isLocal = new URL(url).hostname === "localhost"
+
+interface TestPerson {
+  readonly name: string
+  readonly born: string
+  readonly sex: Matching["sex"]
+  readonly look: Look
+  readonly line: string
+  readonly tastes: ReadonlyArray<Taste>
+  readonly hereFor: HereFor
+  readonly photos: ReadonlyArray<"sunset" | "night" | "forest">
+  readonly seenBy?: SeenBy
+}
+
+const people: ReadonlyArray<TestPerson> = [
+  {
+    name: "Test Ola",
+    born: "1995-04-02",
+    sex: "woman",
+    look: "burgundy",
+    line: "Better in person, promise. I come with a very old dog.",
+    tastes: ["conversation", "humor", "dancing", "breakfast"],
+    hereFor: "longTerm",
+    photos: ["sunset", "forest"],
+  },
+  {
+    name: "Test Marek",
+    born: "1990-10-11",
+    sex: "man",
+    look: "forest",
+    line: "I will beat you at Scrabble and be annoying about it.",
+    tastes: ["humor", "hands"],
+    hereFor: "date",
+    photos: ["forest"],
+  },
+  {
+    name: "Test Zosia",
+    born: "1997-07-19",
+    sex: "woman",
+    look: "plum",
+    line: "Learning salsa at 29. It is going badly, come along?",
+    tastes: ["dancing", "music", "kisses"],
+    hereFor: "date",
+    photos: ["night"],
+    seenBy: "withoutPhotos",
+  },
+  {
+    name: "Test Kuba",
+    born: "1988-01-30",
+    sex: "man",
+    look: "amber",
+    line: "Moved here in March and still can't find decent bread.",
+    tastes: ["conversation", "curiosity", "voice", "breakfast", "music", "singing"],
+    hereFor: "letsSee",
+    photos: ["sunset", "night", "forest"],
+  },
+  {
+    name: "Test Alex",
+    born: "2000-12-05",
+    sex: "non-binary",
+    look: "night",
+    line: "",
+    tastes: ["curiosity"],
+    hereFor: "friends",
+    photos: ["night", "sunset"],
+  },
+]
+
+const clientFor = (token: string) =>
+  RpcClient.make(DevRpcs).pipe(
+    Effect.provide(
+      RpcClient.layerProtocolHttp({
+        url: `${url}/rpc`,
+        transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+      }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
+    ),
+  )
+
+/**
+ * The local server believes any email. The online test server has no Google yet,
+ * but lets the last five of its test numbers in with a known code.
+ */
+const signIn = Effect.fnUntraced(function* (at: number) {
+  const guest = yield* clientFor("")
+  const digit = 5 + at
+  const phone = PhoneNumber.make(`+4810000000${digit}`)
+  const proof = isLocal
+    ? yield* testProof("google", `test-person-${at}@gmail.com`)
+    : ({ _tag: "Phone", phone, code: `${digit}00001` } as const)
+  return yield* guest.SignIn({ proof })
+})
+
+const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
+  const { token, me } = yield* signIn(at)
+  if (me.name !== null && !me.name.startsWith("Test ")) {
+    yield* Console.log(`Someone else uses the number of ${person.name}, so it stays as it is`)
+    return []
+  }
+  const client = yield* clientFor(token)
+  if (me.next === "birthDate") yield* client.SetBirthDate({ birthDate: person.born })
+  yield* client.SetName({ name: person.name })
+  if (me.next !== null) {
+    const consent = { version: 1, language: "en" } as const
+    const wantsToMeet = ["woman", "man", "non-binary"] as const
+    yield* client.SetMatching({ matching: { sex: person.sex, wantsToMeet, consent } })
+  }
+  yield* client.PassFaceCheck({ result: { _tag: "OnPhone" } })
+
+  const { photos } = yield* client.GetMyProfile()
+  for (const name of person.photos.slice(photos.length)) {
+    const jpeg = readFileSync(new URL(`./test-photos/${name}.jpg`, import.meta.url))
+    const id = PhotoId.make(crypto.randomUUID())
+    const answer = yield* Effect.promise(() =>
+      fetch(`${url}${photoUploadPath(id)}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}`, "content-type": "image/jpeg" },
+        body: jpeg,
+      }),
+    )
+    if (!answer.ok) return yield* Effect.die(`A photo was refused: ${answer.status}`)
+  }
+  const { look, line, tastes, hereFor } = person
+  yield* client.SaveProfile({
+    change: {
+      look,
+      line,
+      tastes,
+      hereFor,
+      languages: ["en", "pl"],
+      drinking: "never",
+      height: 174,
+    },
+  })
+  yield* client.FinishProfile()
+  yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
+  return [{ name: person.name, client }]
+})
+
+const main = Effect.gen(function* () {
+  const all = yield* Effect.forEach(people, add)
+  for (const { name, client } of all.flat()) {
+    const feed = yield* client.GetFeed()
+    for (const { id } of feed.people) {
+      yield* client.Like({ id }).pipe(Effect.catchIf((e) => e instanceof LikeRefused, Effect.die))
+    }
+    yield* Console.log(`${name} is there and likes ${feed.people.length} people`)
+  }
+}).pipe(Effect.scoped)
+
+await Effect.runPromise(main)

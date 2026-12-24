@@ -1,4 +1,4 @@
-import type { HereFor, Sign, Taste } from "@tact/api"
+import type { Drinking, HereFor, Sign, Taste } from "@tact/api"
 import type { Lines } from "../ui/Drawing.tsx"
 
 const TALK: Lines = [
@@ -84,6 +84,19 @@ export const hereForDrawings: Record<HereFor, Lines> = {
   letsSee: [
     "M7 24 a17 17 0 1 0 34 0 a17 17 0 1 0 -34 0 M31 17 L27 27 L17 31 L21 21 Z",
     "M24 9 V11 M24 37 V39 M9 24 H11 M37 24 H39 M21 21 L27 27",
+  ],
+}
+
+const GLASS = "M13 8 H35 L32 42 H16 Z"
+export const drinkingDrawings: Record<Drinking, Lines> = {
+  never: [GLASS, "M14 19 C19 22 28 16 34 19 M29 8 L34 2"],
+  sometimes: [
+    "M14 6 H34 C35 18 31 25 24 25 C17 25 13 18 14 6 Z M24 25 V41 M16 41 H32",
+    "M15 14 C20 16 28 12 33 14",
+  ],
+  often: [
+    "M10 10 H31 V41 H10 Z M31 17 H36 C40 17 40 33 36 33 H31",
+    "M10 17 C14 13 17 20 21 16 C25 13 28 19 31 16 M17 24 V34 M24 24 V34",
   ],
 }
 

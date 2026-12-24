@@ -23,6 +23,8 @@ import { ChatsOf } from "./chat/ChatsOf.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { Feeds } from "./feed/Feeds.ts"
+import { Likes } from "./feed/Likes.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { Profiles } from "./profiles/Profiles.ts"
@@ -48,6 +50,8 @@ export const TactHandlers = TactRpcs.toLayer(
     const chatsOf = yield* ChatsOf
     const profiles = yield* Profiles
     const photos = yield* Photos
+    const feeds = yield* Feeds
+    const likes = yield* Likes
 
     /** Changes one of the caller's photos and answers with the whole profile. */
     const withPhoto =
@@ -109,7 +113,32 @@ export const TactHandlers = TactRpcs.toLayer(
           Effect.andThen(profiles.finish(me.id), accounts.look(me.id)),
         ),
 
-      ListChats: () => Effect.flatMap(CurrentUser, (me) => directory.listFor(me.id)),
+      ListChats: () =>
+        Effect.gen(function* () {
+          const me = yield* CurrentUser
+          yield* feeds.wasHere(me.id)
+          const chats = yield* directory.listFor(me.id)
+          // They have met, so also those who hide their photos in the feed show them here.
+          const theirPhotos = yield* photos.listForAll(chats.map(({ peer }) => peer.id))
+          return chats.map((chat) => ({
+            ...chat,
+            photo: theirPhotos.get(chat.peer.id)?.[0] ?? null,
+          }))
+        }),
+
+      GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
+      SetFilters: ({ filters }) =>
+        Effect.flatMap(CurrentUser, (me) => feeds.setFilters(me.id, filters)),
+      GetSeenBy: () => Effect.flatMap(CurrentUser, (me) => feeds.seenBy(me.id)),
+      SetSeenBy: ({ seenBy }) =>
+        Effect.flatMap(CurrentUser, (me) => Effect.as(feeds.setSeenBy(me.id, seenBy), seenBy)),
+      Like: ({ id }) =>
+        Effect.gen(function* () {
+          const match = yield* likes.like(yield* CurrentUser, id)
+          if (match === null) return { match }
+          const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
+          return { match: { ...match, photo } }
+        }),
     }
   }),
 )
@@ -176,6 +205,7 @@ export const makeFetch = (options: {
 
     const here = chats.jurisdiction(REGION)
     const chatsOf = ChatsOf.layer({
+      open: (chat) => here.getByName(chat.id).open(chat),
       lookAgain: (id) => here.getByName(id).lookAgain(),
       forget: (id) => people.jurisdiction(REGION).getByName(id).forget(),
     })
@@ -187,12 +217,15 @@ export const makeFetch = (options: {
 export const CLEAN_UP_AT = "17 * * * *"
 
 /** Deletes on time what the privacy policy says we delete later. */
-export const cleanUpEveryHour = <E, R>(services: Layer.Layer<Accounts | ChatsOf | Photos, E, R>) =>
+export const cleanUpEveryHour = <E, R>(
+  services: Layer.Layer<Accounts | ChatsOf | Photos | Feeds, E, R>,
+) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
     Effect.gen(function* () {
       yield* (yield* Accounts).cleanUp
       yield* (yield* ChatsOf).endLeftBehind
       yield* (yield* Photos).deleteFiles("everyone")
+      yield* (yield* Feeds).cleanUp
     }).pipe(
       Effect.provide(services),
       // Alchemy drops failures without a word. The next hour tries again.

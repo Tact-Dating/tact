@@ -1,6 +1,24 @@
 import type { Texts } from "./en.ts"
+import { inside, ofEach } from "./ofEach.ts"
 import { slavicForm } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
+
+const tastes = {
+  conversation: "Хороший разговор",
+  humor: "Чувство юмора",
+  curiosity: "Любознательность",
+  music: "Хороший вкус в музыке",
+  voice: "Приятный голос",
+  dancing: "Танцы",
+  singing: "Любовь к пению",
+  hands: "Умелые руки",
+  neighbors: "Будить соседей",
+  breakfast: "Оставаться на завтрак",
+  kisses: "Медленные поцелуи",
+  teasing: "Когда дразнят",
+  leading: "Брать инициативу",
+  following: "Отдавать инициативу",
+}
 
 export const ru: Texts = {
   common: {
@@ -160,22 +178,7 @@ export const ru: Texts = {
     title: "Что тебя привлекает?",
     showHot: "Показать горячие",
     showCalm: "Назад к первым",
-    tastes: {
-      conversation: "Хороший разговор",
-      humor: "Чувство юмора",
-      curiosity: "Любознательность",
-      music: "Хороший вкус в музыке",
-      voice: "Приятный голос",
-      dancing: "Танцы",
-      singing: "Любовь к пению",
-      hands: "Умелые руки",
-      neighbors: "Будить соседей",
-      breakfast: "Оставаться на завтрак",
-      kisses: "Медленные поцелуи",
-      teasing: "Когда дразнят",
-      leading: "Брать инициативу",
-      following: "Отдавать инициативу",
-    },
+    tastes,
   },
   hereFor: {
     title: "Что ты здесь ищешь?",
@@ -239,6 +242,62 @@ export const ru: Texts = {
     basics: "Основное",
     name: "Твоё имя",
     nothing: "Пока ничего",
+  },
+  feed: {
+    title: "Люди",
+    online: "онлайн",
+    photosLater: "Фото после взаимной симпатии",
+    both: ofEach(tastes, (taste) => `Вас объединяет: ${inside(taste)}`),
+    hereFor: {
+      date: "Ищет свидание",
+      longTerm: "Ищет что-то надолго",
+      casual: "Ищет что-то лёгкое",
+      friends: "Ищет новых друзей",
+      talking: "Хочет просто общаться",
+      letsSee: "Посмотрит, что получится",
+    },
+    drinking: { never: "Не пьёт", sometimes: "Пьёт иногда", often: "Пьёт часто" },
+    attracts: "Что меня привлекает",
+    tapToSee: "Коснись, чтобы увидеть",
+    like: "Нравится",
+    liked: "Симпатия отправлена",
+    more: "Больше об этом человеке",
+    page: (at, all) => `Страница ${at} из ${all}`,
+    end: "Пока это все",
+    endText: "Новые люди появятся здесь, когда присоединятся.",
+    goBack: "Проведи вниз, чтобы вернуться.",
+    toFirst: "К первому человеку",
+    changeFilters: "Изменить фильтры",
+  },
+  match: {
+    title: "Это взаимно",
+    text: (name) => `Это ${name}. У вас есть 24 часа на разговор, потом чат исчезнет.`,
+    talk: "Начать разговор",
+    browse: "Смотреть дальше",
+  },
+  filters: {
+    title: "Кого показывать",
+    open: "Фильтры",
+    close: "Закрыть фильтры",
+    age: "Возраст",
+    ages: (from, to) => `от ${from} до ${to}`,
+    youngest: "Наименьший возраст",
+    oldest: "Наибольший возраст",
+    show: "Показать людей",
+  },
+  seenBy: {
+    title: "Кто тебя видит",
+    options: {
+      everyone: { title: "Все", text: "Люди видят твой профиль с фото." },
+      withoutPhotos: {
+        title: "Все, но без фото",
+        text: "Твои фото появятся только после взаимной симпатии.",
+      },
+      nobody: {
+        title: "Никто новый",
+        text: "Чаты остаются, и ты можешь смотреть других. Чтобы поставить кому-то сердце, выбери один из двух других вариантов.",
+      },
+    },
   },
   chats: {
     title: "Чаты",

@@ -8,6 +8,7 @@ import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
+import { SeenByRow } from "../feed/SeenByRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { languageNames } from "../texts/languages.ts"
 import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
@@ -32,6 +33,7 @@ export default function Settings() {
         onPress={() => router.push("/logins")}
       />
       <FaceCheckRow />
+      {!withdrawn && <SeenByRow />}
       <Row
         title={texts.consent.title}
         value={withdrawn ? texts.consent.isWithdrawn : texts.consent.isGiven}

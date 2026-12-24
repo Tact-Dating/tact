@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
-import { ChatId, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
+import { ChatId, type ChatSummary, hasWithdrawn, MAX_MESSAGE_LENGTH } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { useCallback, useState } from "react"
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { chatsAtom } from "../../api.ts"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { keeping, type Thread } from "../../chat/thread.ts"
 import { limitNote, timeLeft } from "../../chat/timeLeft.ts"
@@ -39,7 +40,10 @@ function Chat({ id }: { id: ChatId }) {
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"))
+  const chats = AsyncResult.getOrElse(useAtomValue(chatsAtom), (): ReadonlyArray<ChatSummary> => [])
+  const photo = chats.find((chat) => chat.id === id)?.photo
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
 
   if (thread.phase === "ended") {
     return (
@@ -66,7 +70,7 @@ function Chat({ id }: { id: ChatId }) {
         }}
       >
         <BackButton label={texts.chat.back} onPress={goBack} />
-        <Portrait size={44} />
+        <Portrait size={44} photo={photo} />
         <View style={{ flex: 1 }}>
           <Text look="strong" accessibilityRole="header">
             {thread.peer?.name ?? " "}
@@ -117,7 +121,7 @@ function Closed() {
       />
       <LinkButton
         label={texts.chat.back}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
         style={{ alignSelf: "center" }}
       />
     </View>

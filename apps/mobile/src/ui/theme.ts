@@ -35,6 +35,10 @@ export const colors = {
   notice: "#33191F",
   /** Around the own photo. */
   ring: "#F3D9D2",
+  /** Behind an answer that both people gave, and the lines on it. */
+  shared: "#FFF8EE",
+  onShared: "#5E1826",
+  onSharedGold: "#A5452F",
   /** The part of a slider that is used. */
   slider: "#C24A66",
 

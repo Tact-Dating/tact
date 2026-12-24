@@ -25,9 +25,10 @@ import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
+import { testProof } from "../src/dev/testProof.ts"
 import { newChatId } from "../src/region.ts"
 import { CLEAN_UP_AT } from "../src/routes.ts"
-import { phoneOf, providerProof } from "./startAccounts.ts"
+import { phoneOf } from "./startAccounts.ts"
 import { SECRET_PLACE, testJpeg } from "./testJpeg.ts"
 
 // Runs the real server in workerd, Cloudflare's own runtime. Time can't be moved
@@ -74,7 +75,9 @@ let people = 0
 
 /** Goes through the whole sign-up, the way the app does. */
 const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck = true) {
-  const { token } = yield* signIn(url, phoneOf(++people))
+  // Not by phone: one address gets only a few codes an hour, and all tests share one.
+  const proof = yield* testProof("google", `person${++people}@gmail.com`)
+  const { token } = yield* (yield* clientFor(url, "")).SignIn({ proof })
   const client = yield* clientFor(url, token)
   yield* client.SetBirthDate({ birthDate: "1995-04-23" })
   yield* client.SetName({ name })
@@ -117,6 +120,55 @@ const say = (text: string): ChatCommand => ({
   id: MessageId.make(randomUUID()),
   text,
 })
+
+test(
+  "two people who like each other get one chat, and see each other's photo there",
+  Effect.gen(function* () {
+    const { url = "" } = yield* stack
+    const join = Effect.fnUntraced(function* (name: string) {
+      const person = yield* signUp(url, name)
+      const everyone = ["woman", "man", "non-binary"] as const
+      yield* person.client.SaveProfile({ change: { hereFor: "date", wantsToMeet: everyone } })
+      const id = PhotoId.make(randomUUID())
+      const sent = yield* Effect.promise(() =>
+        fetch(`${url}${photoUploadPath(id)}`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${person.token}`, "content-type": "image/jpeg" },
+          body: testJpeg(),
+        }),
+      )
+      expect(sent.status).toBe(200)
+      yield* person.client.FinishProfile()
+      // From now on the server knows that they are here.
+      yield* person.client.GetFeed()
+      return person
+    })
+    const [ola, marek] = [yield* join("Ola"), yield* join("Marek")]
+    const idsOf = (client: typeof ola.client) =>
+      Effect.map(client.GetFeed(), ({ people }) => people.map(({ id }) => id))
+    expect(yield* idsOf(ola.client)).toEqual([marek.id])
+    expect(yield* idsOf(marek.client)).toEqual([ola.id])
+
+    expect(yield* ola.client.Like({ id: marek.id })).toEqual({ match: null })
+    const { match } = yield* marek.client.Like({ id: ola.id })
+    expect(match).toMatchObject({ peer: { id: ola.id, name: "Ola" }, photo: { state: "shown" } })
+    expect(yield* idsOf(ola.client)).toEqual([])
+    const [chat] = yield* ola.client.ListChats()
+    expect(chat).toMatchObject({ id: match?.id, peer: { name: "Marek" } })
+
+    const live = yield* Effect.promise(() => connect(url, match?.id ?? "", ola.token))
+    yield* Effect.promise(() => live.next("Opened"))
+    live.socket.close()
+
+    yield* ola.client.SetFilters({
+      filters: { minAge: 18, maxAge: 20, wantsToMeet: ["man"] },
+    })
+    expect((yield* ola.client.GetFeed()).filters.maxAge).toBe(20)
+    expect(yield* ola.client.SetSeenBy({ seenBy: "nobody" })).toBe("nobody")
+    expect(yield* ola.client.GetSeenBy()).toBe("nobody")
+  }),
+  { timeout: 30_000 },
+)
 
 test(
   "every Cloudflare resource is named tact-eu-",
@@ -298,7 +350,7 @@ test(
   "sign-up can't be skipped, and an account survives signing out",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
-    const proof = yield* providerProof("google", "server-test@example.com")
+    const proof = yield* testProof("google", "server-test@example.com")
     const stranger = yield* clientFor(url, "")
     const { token, me } = yield* stranger.SignIn({ proof })
     const client = yield* clientFor(url, token)
@@ -306,7 +358,7 @@ test(
     yield* Effect.promise(() => expect(connect(url, newChatId(), token)).rejects.toThrow())
     yield* client.SignOut()
     expect((yield* Effect.flip(client.GetMe()))._tag).toBe("Unauthorized")
-    const again = yield* providerProof("google", "server-test@example.com")
+    const again = yield* testProof("google", "server-test@example.com")
     expect((yield* stranger.SignIn({ proof: again })).me.id).toBe(me.id)
   }).pipe(Effect.scoped),
 )
@@ -378,7 +430,7 @@ test(
   "deleting the account ends its chats for both, and the login rests",
   Effect.gen(function* () {
     const url = (yield* stack).url as string
-    const proof = () => providerProof("google", "leaving@example.com")
+    const proof = () => testProof("google", "leaving@example.com")
     const stranger = yield* clientFor(url, "")
     const { token } = yield* stranger.SignIn({ proof: yield* proof() })
     const ania = yield* clientFor(url, token)
