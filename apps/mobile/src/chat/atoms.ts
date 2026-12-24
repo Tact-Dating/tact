@@ -4,7 +4,7 @@ import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { SOCKET_URL } from "../server.ts"
-import { sessionAtom } from "../session.ts"
+import { tokenAtom } from "../session.ts"
 import { connectChat } from "./liveChat.ts"
 import { emptyThread } from "./thread.ts"
 
@@ -14,7 +14,7 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
     connectChat({
       serverUrl: SOCKET_URL,
       chatId,
-      token: get(sessionAtom)?.token ?? "",
+      token: get(tokenAtom),
       newId: Crypto.randomUUID,
     }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)),
   ),

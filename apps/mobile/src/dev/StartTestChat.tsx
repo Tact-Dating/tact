@@ -1,25 +1,40 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import { TEST_USERS, TestRpcs } from "@tact/api/dev"
-import { AsyncResult, AtomRpc } from "effect/reactivity"
-import { CHATS_KEY, rpcProtocol } from "../api.ts"
-import { sessionAtom } from "../session.ts"
-import { MainButton } from "../ui/Button.tsx"
+import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import type { Person } from "@tact/api"
+import { AsyncResult } from "effect/reactivity"
+import { useFocusEffect } from "expo-router"
+import { useCallback } from "react"
+import { View } from "react-native"
+import { CHATS_KEY } from "../api.ts"
+import { TestButton } from "../ui/Button.tsx"
+import { Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
+import { TestApi } from "./TestApi.ts"
 
-class TestApi extends AtomRpc.Service<TestApi>()("@tact/mobile/TestApi", {
-  group: TestRpcs,
-  protocol: rpcProtocol,
-}) {}
+const peopleAtom = TestApi.query("ListTestPeople", undefined)
 
+/** Stands in for the feed and for liking each other. */
 export function StartTestChat() {
-  const me = useAtomValue(sessionAtom)?.me
+  const people = AsyncResult.getOrElse(useAtomValue(peopleAtom), (): ReadonlyArray<Person> => [])
+  const refresh = useAtomRefresh(peopleAtom)
+  useFocusEffect(useCallback(() => refresh(), [refresh]))
   const [result, start] = useAtom(TestApi.mutation("StartTestChat"))
-  const peer = TEST_USERS.find((user) => user.id !== me?.id)
-  if (!peer) return null
+  if (people.length === 0) {
+    return (
+      <Text look="small" color={colors.soft}>
+        Test: sign up as a second person in another window to start a chat.
+      </Text>
+    )
+  }
   return (
-    <MainButton
-      label={`Test: start a chat with ${peer.name}`}
-      disabled={AsyncResult.isWaiting(result)}
-      onPress={() => start({ payload: { with: peer.id }, reactivityKeys: [CHATS_KEY] })}
-    />
+    <View style={{ gap: 8 }}>
+      {people.slice(0, 3).map((person) => (
+        <TestButton
+          key={person.id}
+          label={`Test: start a chat with ${person.name}`}
+          disabled={AsyncResult.isWaiting(result)}
+          onPress={() => start({ payload: { with: person.id }, reactivityKeys: [CHATS_KEY] })}
+        />
+      ))}
+    </View>
   )
 }

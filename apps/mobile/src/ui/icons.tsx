@@ -1,0 +1,109 @@
+import type { LoginKind } from "@tact/api"
+import { Pressable } from "react-native"
+import Svg, { Path } from "react-native-svg"
+import { colors, type Look, looks } from "./theme.ts"
+
+const GOOGLE = [
+  [
+    "#EA4335",
+    "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z",
+  ],
+  [
+    "#4285F4",
+    "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z",
+  ],
+  [
+    "#FBBC05",
+    "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z",
+  ],
+  [
+    "#34A853",
+    "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z",
+  ],
+] as const
+
+const APPLE =
+  "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.040.027-3.910 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.090 1.013 1.454 2.208 3.090 3.792 3.039 1.520-.065 2.090-.987 3.935-.987 1.831 0 2.350.987 3.960.948 1.637-.026 2.676-1.480 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.220-4.857-.026-3.040 2.480-4.494 2.597-4.559-1.429-2.090-3.623-2.324-4.390-2.376-2-.156-3.675 1.090-4.610 1.090zM15.530 3.830c.843-1.012 1.400-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.780.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+
+const PHONE =
+  "M7.500 2.500h9a1.500 1.500 0 0 1 1.500 1.500v16a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 6 20V4a1.500 1.500 0 0 1 1.500-1.500z M10.500 18.500h3"
+
+export function LoginIcon({ kind }: { kind: LoginKind }) {
+  if (kind === "google") {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 48 48">
+        {GOOGLE.map(([color, path]) => (
+          <Path key={color} d={path} fill={color} />
+        ))}
+      </Svg>
+    )
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      {kind === "apple" ? (
+        <Path d={APPLE} fill={colors.ink} />
+      ) : (
+        <Path d={PHONE} fill="none" stroke={colors.ink} strokeWidth={1.8} strokeLinejoin="round" />
+      )}
+    </Svg>
+  )
+}
+
+const COG =
+  "M19.1 10.0 L21.9 10.3 L21.9 13.7 L19.1 14.0 L18.4 15.6 L20.2 17.8 L17.8 20.2 L15.6 18.4 L14.0 19.1 L13.7 21.9 L10.3 21.9 L10.0 19.1 L8.4 18.4 L6.2 20.2 L3.8 17.8 L5.6 15.6 L4.9 14.0 L2.1 13.7 L2.1 10.3 L4.9 10.0 L5.6 8.4 L3.8 6.2 L6.2 3.8 L8.4 5.6 L10.0 4.9 L10.3 2.1 L13.7 2.1 L14.0 4.9 L15.6 5.6 L17.8 3.8 L20.2 6.2 L18.4 8.4 Z M12 8.8 a3.200 3.200 0 1 0 0 6.400 a3.200 3.200 0 1 0 0 -6.400 Z"
+
+const Line = ({ d, color }: { d: string; color: string }) => (
+  <Svg width={24} height={24} viewBox="0 0 24 24">
+    <Path
+      d={d}
+      fill="none"
+      stroke={color}
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+interface IconButtonProps {
+  readonly label: string
+  readonly onPress: () => void
+  readonly on?: Look
+}
+
+function IconButton({ path, label, onPress, on = "light" }: IconButtonProps & { path: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        padding: 10,
+        marginLeft: -10,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Line d={path} color={looks[on].text} />
+    </Pressable>
+  )
+}
+
+export const BackButton = (props: IconButtonProps) => (
+  <IconButton {...props} path="M15 5l-7 7 7 7" />
+)
+export const CogButton = (props: IconButtonProps) => <IconButton {...props} path={COG} />
+
+export const Tick = ({ size = 18 }: { size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path
+      d="M5 12.5l4.5 4.5L19 7.5"
+      fill="none"
+      stroke={colors.ink}
+      strokeWidth={3.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)

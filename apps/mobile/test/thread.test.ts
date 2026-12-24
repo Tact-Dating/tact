@@ -10,8 +10,8 @@ import {
 } from "../src/chat/thread.ts"
 import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
 
-const me = UserId.make("ania")
-const them = UserId.make("marek")
+const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
+const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
 const receive = (thread: Thread, event: ChatEvent) => receiveAt(thread, event, 0)
 const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-00000000000${n}`)
 const message = (seq: number, from = them) => ({

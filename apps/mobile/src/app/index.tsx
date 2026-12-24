@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../api.ts"
 import { timeLeft } from "../chat/timeLeft.ts"
 import { LinkButton } from "../ui/Button.tsx"
+import { CogButton } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
@@ -22,6 +23,7 @@ const cardColors = [colors.coral, colors.lilac, colors.sky, colors.sun]
 
 export default function Chats() {
   const insets = useSafeAreaInsets()
+  const router = useRouter()
   const result = useAtomValue(chatsAtom)
   const refresh = useAtomRefresh(chatsAtom)
   const now = useNow()
@@ -33,9 +35,13 @@ export default function Chats() {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top + 24, paddingHorizontal: 20 }}>
-      <Text look="title" accessibilityRole="header">
-        Chats
-      </Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text look="title" accessibilityRole="header">
+          Chats
+        </Text>
+        {/* Moves to the own profile once there is one. */}
+        <CogButton label="Settings" onPress={() => router.push("/settings")} />
+      </View>
       <FlatList
         data={open}
         keyExtractor={(chat) => chat.id}

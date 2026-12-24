@@ -36,8 +36,8 @@ class FakeSocket extends EventTarget {
 
 const opened: ChatEvent = {
   _tag: "Opened",
-  me: UserId.make("ania"),
-  peer: { id: UserId.make("marek"), name: "Marek" },
+  me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+  peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
   status: { endsAt: 1000, keptBy: [] },
   messages: [],
 }
@@ -53,7 +53,7 @@ const start = Effect.gen(function* () {
   })
   const live = yield* connectChat({
     serverUrl: "ws://server",
-    chatId: ChatId.make("0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+    chatId: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
     newId: () => crypto.randomUUID(),
   }).pipe(Effect.provide(webSockets))
