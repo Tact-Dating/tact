@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
@@ -11,6 +12,34 @@ export const MAX_VIDEO_BYTES = 16_000_000
 export const VideoTopic = Schema.Literals(["lookingFor", "aboutMe", "evening"])
 export type VideoTopic = typeof VideoTopic.Type
 
+/** Of one caption. Two lines on a small phone, three when someone writes more. */
+export const MAX_CAPTION_LENGTH = 90
+
+/** More than anyone says in 30 seconds. */
+export const MAX_CAPTIONS = 40
+
+const Seconds = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: VIDEO_SECONDS.max }))
+
+/** What someone says in their video, and when. */
+export const Caption = Schema.Struct({
+  text: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(MAX_CAPTION_LENGTH)),
+  from: Seconds,
+  to: Seconds,
+})
+export type Caption = typeof Caption.Type
+
+/** Together, because a number can go on in the next caption. */
+export const captionsHideContact = (captions: ReadonlyArray<{ readonly text: string }>) =>
+  hidesContact(captions.map(({ text }) => text).join(" "))
+
+/** In the order they are said. */
+export const Captions = Schema.Array(Caption).check(
+  Schema.isMaxLength(MAX_CAPTIONS),
+  Schema.makeFilter(
+    (captions: ReadonlyArray<Caption>) => !captionsHideContact(captions) || "Captions not allowed",
+  ),
+)
+
 /** The one video on a profile. It is checked, removed and asked about like a photo. */
 export const Video = Schema.Struct({
   id: PhotoId,
@@ -19,6 +48,8 @@ export const Video = Schema.Struct({
   path: Schema.String,
   topic: VideoTopic,
   seconds: Schema.Int,
+  /** Empty when there are none. */
+  captions: Captions,
 })
 export type Video = typeof Video.Type
 

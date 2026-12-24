@@ -166,6 +166,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
+  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
@@ -218,7 +220,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
   already online. So whoever merges later takes the next free number. That is safe as long as its contents
-  stay the same, also for databases that have it already.
+  stay the same, also for databases that have it already. CI compares with main
+  (`scripts/check-migrations.sh`), but only when it runs, so look again right before merging.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was

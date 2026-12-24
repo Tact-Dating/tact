@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { MATCHING_CONSENT, PhotoId } from "@tact/api"
-import { Effect, Ref, Stream } from "effect"
+import { Captions, MATCHING_CONSENT, PhotoId, UserId } from "@tact/api"
+import { Effect, Ref, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { cleanMp4 } from "../src/profiles/mp4.ts"
 import { VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
@@ -89,6 +89,29 @@ describe("the video on a profile", () => {
       yield* photos.remove(me.id, second)
       assert.isNull((yield* profiles.mine(me.id)).video)
       assert.deepStrictEqual([...pictures.keys()], [photo])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("captions belong to one video, and lead nobody out of Tact", () =>
+    Effect.gen(function* () {
+      const { photos, me } = yield* start
+      const [first, second] = [newId(), newId()]
+      yield* photos.addVideo(me.id, first, "aboutMe", testVideo())
+      assert.deepStrictEqual((yield* photos.videoFor(me.id, "owner"))?.captions, [])
+      const captions = [{ text: "Hi, I'm Ola.", from: 0.4, to: 2 }]
+      yield* photos.caption(UserId.make(`eu_${crypto.randomUUID()}`), first, captions)
+      assert.deepStrictEqual((yield* photos.videoFor(me.id, "owner"))?.captions, [])
+      yield* photos.caption(me.id, first, captions)
+      assert.deepStrictEqual((yield* photos.videoFor(me.id, "others"))?.captions, captions)
+      yield* TestClock.adjust("1 minute")
+      yield* photos.addVideo(me.id, second, "aboutMe", testVideo())
+      assert.deepStrictEqual((yield* photos.videoFor(me.id, "others"))?.captions, [])
+
+      const allowed = Schema.is(Captions)
+      assert.isTrue(allowed(captions))
+      const number = ["call me at 512 34", "56 789"]
+      assert.isFalse(allowed(number.map((text) => ({ text, from: 0, to: 1 }))))
+      assert.isFalse(allowed([{ text: "too late", from: 31, to: 32 }]))
     }).pipe(Effect.scoped),
   )
 
