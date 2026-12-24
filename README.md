@@ -145,6 +145,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
+  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
@@ -195,6 +197,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
+- **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
+  already online. So whoever merges later takes the next free number. That is safe as long as its contents
+  stay the same, also for databases that have it already. CI compares with main
+  (`scripts/check-migrations.sh`), but only when it runs, so look again right before merging.
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
@@ -286,9 +292,30 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                      |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                 |
+| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                           |
 
 The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
 resources, so never delete it.
+
+## The account for store reviewers
+
+Apple and Google try the app before it is in their stores. They sign in with a phone number like everyone
+else, but it is one that no phone can have, and its code never changes. Both are in the secret
+`TACT_REVIEWER_LOGIN`: `+4810`, seven digits, a colon and six digits. Make them up yourself, and never write
+them in this repository, because it is public. Without the secret this way in is off.
+
+Every sign-in with it puts the account back to how a reviewer should find it (`apps/server/src/demo`): a
+finished profile with a passed face check, people to like, four of whom answer with a match, and one chat in
+each state. Blocks are taken back. Whoever tests the app at the same moment sees their chats start over too. Deleting the account is
+fine, the next sign-in makes a new one.
+
+- **Kept apart:** `profiles.demo` is 1 for this account and everyone it meets. The feed shows them only to
+  each other. Whatever else shows people to others has to look at it too.
+- **Demo people** have "Demo" in their name, never answer, and nobody can sign in as one. Their pictures are
+  drawings of ours. Never use photos of real people there.
+- **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
+  that phones send.
+- **In development** the number is +48 101 234 567 and the code 123456.
 
 ## Before a release
 
@@ -302,6 +329,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
