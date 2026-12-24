@@ -1,38 +1,32 @@
-import { useAtomSet } from "@effect/atom-react"
 import { FILTER_AGE, FILTER_DISTANCE, type Filters } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
-import { problemOf } from "../account/problems.ts"
-import { FEED_KEY, PROFILE_KEY, TactApi } from "../api.ts"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton, SmallButton } from "../ui/Button.tsx"
 import { RangeSlider } from "../ui/RangeSlider.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Slider } from "../ui/Slider.tsx"
-import { Problem, Text } from "../ui/Text.tsx"
+import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 
 /** Never says how many people fit, because a small number would make Tact look empty. */
 export function FilterSheet({
   filters,
   hasLocation,
   onLocation,
-  onSaved,
+  onShow,
   onClose,
 }: {
   filters: Filters
   hasLocation: boolean
   onLocation: () => void
-  onSaved: () => void
+  onShow: (filters: Filters) => void
   onClose: () => void
 }) {
   const texts = useTexts()
   const [picked, setPicked] = useState(filters)
   const { minAge, maxAge, maxDistance, wantsToMeet } = picked
-  const save = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
-  const { waiting, problem, ask } = useAsk()
   const ageWords = (age: number) => (age === FILTER_AGE.max ? `${age}+` : String(age))
 
   const distanceWords =
@@ -40,14 +34,6 @@ export function FilterSheet({
       ? texts.filters.anyDistance
       : texts.filters.upTo(maxDistance)
 
-  const show = async () => {
-    const exit = await save({
-      payload: { filters: picked },
-      reactivityKeys: [FEED_KEY, PROFILE_KEY],
-    })
-    if (exit._tag === "Success") onSaved()
-    return problemOf(exit, texts)
-  }
   return (
     <BottomSheet close={texts.filters.close} onClose={onClose}>
       <Text look="title" accessibilityRole="header">
@@ -117,11 +103,10 @@ export function FilterSheet({
           }
         />
       </View>
-      <Problem text={problem} />
       <MainButton
         label={texts.filters.show}
-        disabled={waiting || wantsToMeet.length === 0}
-        onPress={() => ask(show)}
+        disabled={wantsToMeet.length === 0}
+        onPress={() => onShow(picked)}
       />
     </BottomSheet>
   )

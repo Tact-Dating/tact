@@ -37,6 +37,7 @@ export const de: Texts = {
   },
   problems: {
     unreachable: "Tact ist gerade nicht erreichbar. Versuch es gleich noch mal.",
+    notSaved: "Das wurde nicht gespeichert, es ist wieder wie vorher. Versuch es gleich noch mal.",
     unknown: "Da ist etwas schiefgelaufen. Versuch es noch mal.",
     wrongCode: "Das ist nicht der richtige Code. Schau noch mal nach.",
     codeExpired: "Dieser Code gilt nicht mehr. Lass dir einen neuen schicken.",

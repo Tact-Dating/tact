@@ -38,6 +38,7 @@ export const es: Texts = {
   },
   problems: {
     unreachable: "Ahora no podemos conectar con Tact. Prueba en un momento.",
+    notSaved: "No se ha guardado, así que está como antes. Prueba en un momento.",
     unknown: "Algo ha salido mal. Inténtalo otra vez.",
     wrongCode: "Ese no es el código que enviamos. Revísalo y prueba otra vez.",
     codeExpired: "Este código ya no sirve. Pide uno nuevo.",

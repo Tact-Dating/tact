@@ -4,6 +4,7 @@ import {
   FaceCheckNeeded,
   type Feed,
   type FeedPerson,
+  type Filters,
   LikeRefused,
   type UserId,
 } from "@tact/api"
@@ -11,9 +12,10 @@ import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
 import { useCallback, useRef, useState } from "react"
-import { View } from "react-native"
+import { ActivityIndicator, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { CHATS_KEY, feedAtom, profileAtom, TactApi } from "../../api.ts"
+import { notSavedAtom } from "../../ahead.ts"
+import { CHATS_KEY, FEED_KEY, feedAtom, PROFILE_KEY, profileAtom, TactApi } from "../../api.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
@@ -46,6 +48,8 @@ function People({ checked }: { checked: boolean }) {
   const refresh = useAtomRefresh(feedAtom)
   const profile = useAtomValue(profileAtom)
   const like = useAtomSet(TactApi.mutation("Like"), { mode: "promiseExit" })
+  const saveFilters = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
+  const tell = useAtomSet(notSavedAtom)
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   useOnReturn(refresh)
 
@@ -95,6 +99,20 @@ function People({ checked }: { checked: boolean }) {
         : router.push({ pathname: "/edit/[part]", params: { part: "photos" } })
     }
     setProblem(texts.problems.unreachable)
+  }
+
+  const show = async (filters: Filters) => {
+    setFiltering(false)
+    tell(null)
+    // Whoever was there may not fit any more.
+    setPeople(null)
+    const exit = await saveFilters({
+      payload: { filters },
+      reactivityKeys: [FEED_KEY, PROFILE_KEY],
+    })
+    if (exit._tag === "Success") return setLiked(new Set())
+    setPeople(people)
+    tell(texts.problems.notSaved)
   }
 
   const closeMatch = () => {
@@ -161,6 +179,11 @@ function People({ checked }: { checked: boolean }) {
           }
         />
       )}
+      {people === null && !AsyncResult.isFailure(result) && (
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <ActivityIndicator color={colors.quiet} />
+        </View>
+      )}
       {people === null && AsyncResult.isFailure(result) && (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
           <Text color={colors.quiet} style={{ textAlign: "center" }}>
@@ -190,12 +213,7 @@ function People({ checked }: { checked: boolean }) {
           hasLocation={newest.hasLocation}
           onLocation={() => void location.ask()}
           onClose={() => setFiltering(false)}
-          onSaved={() => {
-            setFiltering(false)
-            setLiked(new Set())
-            setPeople(null)
-            onFront(null)
-          }}
+          onShow={(filters) => void show(filters)}
         />
       )}
       {match !== null && (

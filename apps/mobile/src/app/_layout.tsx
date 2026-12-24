@@ -16,6 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
+import { NotSaved } from "../ui/NotSaved.tsx"
 import { SheetPlace } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
@@ -102,6 +103,7 @@ export default function Layout() {
             <SheetPlace>
               <Screens />
             </SheetPlace>
+            <NotSaved />
           </ThemeProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>
