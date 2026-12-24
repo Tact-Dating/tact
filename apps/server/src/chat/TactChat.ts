@@ -9,6 +9,7 @@ import {
   ChatEventJson,
   type ChatPhotoRefusal,
   type ClipKind,
+  type Message,
   type MessageId,
   UserId,
 } from "@tact/api"
@@ -42,6 +43,7 @@ export class TactChat extends Cloudflare.DurableObject<
   {
     readonly open: (chat: NewChat) => Effect.Effect<{ readonly endsAt: number | null }>
     readonly lookAgain: () => Effect.Effect<void>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
       userId: UserId,
@@ -143,6 +145,7 @@ export const tactChat = (lifetime: Duration.Duration) =>
         return {
           open: room.open,
           lookAgain: () => room.lookAgain,
+          copyFor: room.copyFor,
           openPhoto: room.openPhoto,
           addPhoto: (userId: UserId, photo: NewChatPhoto) => whyNot(room.addPhoto(userId, photo)),
           addClip: (userId: UserId, clip: NewChatClip) => whyNot(room.addClip(userId, clip)),

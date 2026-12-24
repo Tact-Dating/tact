@@ -15,3 +15,8 @@ export const ChatId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
   Schema.brand("ChatId"),
 )
 export type ChatId = typeof ChatId.Type
+
+export const ReportId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
+  Schema.brand("ReportId"),
+)
+export type ReportId = typeof ReportId.Type

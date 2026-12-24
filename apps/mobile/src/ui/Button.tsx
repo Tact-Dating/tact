@@ -16,13 +16,18 @@ function LargeButton({
   icon,
   style,
   main,
+  danger = false,
   ...props
-}: ButtonProps & { icon?: ReactNode; main: boolean }) {
+}: ButtonProps & { icon?: ReactNode; main: boolean; danger?: boolean }) {
   const [background, border, text] = props.disabled
     ? [colors.off, colors.off, colors.onOff]
     : main
       ? [colors.white, colors.white, colors.onWhite]
-      : [colors.outlined, colors.fieldLine, colors.text]
+      : [
+          colors.outlined,
+          danger ? colors.rose : colors.fieldLine,
+          danger ? colors.rose : colors.text,
+        ]
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,7 +64,7 @@ export const MainButton = (props: ButtonProps & { icon?: ReactNode }) => (
 )
 
 /** Another way forward, next to the main one or instead of it. */
-export const SecondButton = (props: ButtonProps & { icon?: ReactNode }) => (
+export const SecondButton = (props: ButtonProps & { icon?: ReactNode; danger?: boolean }) => (
   <LargeButton {...props} main={false} />
 )
 

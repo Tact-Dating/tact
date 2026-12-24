@@ -62,14 +62,17 @@ export class Likes extends Context.Service<
       })
 
       /** The other person, if a chat with them may open now. */
-      const reachable = Effect.fnUntraced(function* (to: UserId) {
+      const reachable = Effect.fnUntraced(function* (me: Person, to: UserId) {
         const [other] = yield* sql`
           SELECT user_id AS id, name FROM profiles
           WHERE user_id = ${to} AND name IS NOT NULL AND seen_by <> 'nobody'
             AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
               AND about = 'matching' AND withdrawn_at IS NULL)
             AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
-              AND passed_at IS NOT NULL AND asked_again_at IS NULL)`.pipe(
+              AND passed_at IS NOT NULL AND asked_again_at IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM blocks
+              WHERE (blocks.user_id = ${me.id} AND blocked_id = ${to})
+                OR (blocks.user_id = ${to} AND blocked_id = ${me.id}))`.pipe(
           Effect.flatMap(decodeOther),
           Effect.orDie,
         )
@@ -123,13 +126,16 @@ export class Likes extends Context.Service<
           INSERT INTO likes (from_id, to_id, liked_at)
           SELECT user_id, shown_id, ${now} FROM feed
           WHERE user_id = ${me.id} AND shown_id = ${to} AND added_at > ${now - SHOWN_FOR}
+            AND NOT EXISTS (SELECT 1 FROM blocks
+              WHERE (blocks.user_id = ${me.id} AND blocked_id = ${to})
+                OR (blocks.user_id = ${to} AND blocked_id = ${me.id}))
           ON CONFLICT (from_id, to_id) DO NOTHING`.pipe(Effect.orDie)
         const both = yield* sql`
           SELECT 1 FROM likes AS mine JOIN likes AS theirs
             ON theirs.from_id = mine.to_id AND theirs.to_id = mine.from_id
           WHERE mine.from_id = ${me.id} AND mine.to_id = ${to}`.pipe(Effect.orDie)
         if (both.length === 0) return null
-        const peer = yield* reachable(to)
+        const peer = yield* reachable(me, to)
         if (peer === undefined) return null
 
         const match = yield* makeMatch(me, to, null)
@@ -153,7 +159,7 @@ export class Likes extends Context.Service<
         const shown = yield* sql`
           SELECT 1 FROM feed WHERE user_id = ${me.id} AND shown_id = ${to}
             AND added_at > ${now - SHOWN_FOR}`.pipe(Effect.orDie)
-        const peer = shown.length === 0 ? undefined : yield* reachable(to)
+        const peer = shown.length === 0 ? undefined : yield* reachable(me, to)
         if (peer === undefined) return yield* refuse("notPossible")
 
         // The phone makes up the id, so it must not work for a second person.

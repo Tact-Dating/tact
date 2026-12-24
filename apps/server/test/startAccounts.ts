@@ -7,8 +7,10 @@ import {
   type AccountError,
   type ChatId,
   type LoginProof,
+  type Message,
   PhoneNumber,
   type PhotoId,
+  type UserId,
 } from "@tact/api"
 import { Clock, Context, Effect, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
@@ -31,6 +33,9 @@ import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
+import { Blocks } from "../src/safety/Blocks.ts"
+import { safetyLayer } from "../src/safety/layer.ts"
+import { Reports } from "../src/safety/Reports.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -72,8 +77,10 @@ export const startAccounts = (
       )
     const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
+    const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
+    const said = yield* Ref.make<ReadonlyArray<Message>>([])
     const services = yield* Layer.build(
-      Layer.merge(Feeds.layer, Likes.layer).pipe(
+      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer).pipe(
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
           Store.standIn,
@@ -85,7 +92,8 @@ export const startAccounts = (
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
-            lookAgain: () => Effect.void,
+            lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
+            copyBetween: () => Ref.get(said),
             leave: () => Effect.void,
             endLeftBehind: Effect.void,
           }),
@@ -149,6 +157,7 @@ export const startAccounts = (
     return {
       accounts,
       chatsDown,
+      blocks: Context.get(services, Blocks),
       codes,
       count,
       feeds: Context.get(services, Feeds),
@@ -160,6 +169,9 @@ export const startAccounts = (
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),
       profiles: Context.get(services, Profiles),
+      reports: Context.get(services, Reports),
+      said,
+      toldAbout,
       pictures,
       picturesDown,
       verdict,

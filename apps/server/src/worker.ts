@@ -19,6 +19,7 @@ import { tactPhotos } from "./profiles/TactPhotos.ts"
 import { releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
+import { safetyLayer } from "./safety/layer.ts"
 
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
 export default Cloudflare.Worker(
@@ -56,7 +57,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
       Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([

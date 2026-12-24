@@ -12,7 +12,7 @@ import { tasteDrawings } from "../profile/drawings.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Drawing } from "../ui/Drawing.tsx"
-import { Diamond, Eye, FilterButton, Heart } from "../ui/icons.tsx"
+import { Diamond, DotsButton, Eye, FilterButton, Heart } from "../ui/icons.tsx"
 import { PortraitLines } from "../ui/Portrait.tsx"
 import { Shade } from "../ui/Shade.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -42,6 +42,8 @@ interface PersonPagesProps {
   readonly onLike: (person: FeedPerson) => void
   readonly onDiamond: (person: FeedPerson) => void
   readonly onFilters: () => void
+  /** To block or report them. */
+  readonly onSafety: (person: FeedPerson) => void
   /** Lies on the first page only, so that it hides nothing about the person. */
   readonly note?: ReactNode
 }
@@ -65,6 +67,7 @@ export const PersonPages = memo(function PersonPages({
   onLike,
   onDiamond,
   onFilters,
+  onSafety,
   note,
 }: PersonPagesProps) {
   const texts = useTexts()
@@ -246,7 +249,8 @@ export const PersonPages = memo(function PersonPages({
           left: 24,
           right: 24,
           height: 44,
-          alignItems: "flex-start",
+          flexDirection: "row",
+          justifyContent: "space-between",
           pointerEvents: "box-none",
         }}
       >
@@ -288,6 +292,11 @@ export const PersonPages = memo(function PersonPages({
           ))}
         </View>
         <FilterButton label={texts.filters.open} onPress={onFilters} />
+        {page === count - 1 && (
+          <View style={{ marginRight: -10 }}>
+            <DotsButton label={texts.safety.more} onPress={() => onSafety(person)} />
+          </View>
+        )}
       </View>
       {page === 0 && note}
       <View

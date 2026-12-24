@@ -1,4 +1,4 @@
-import type { GoodbyeLine, LoginKind, Provider } from "@tact/api"
+import type { GoodbyeLine, LoginKind, Provider, ReportReason } from "@tact/api"
 import type { Failure, Move } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
@@ -438,6 +438,49 @@ export const en = {
     gotTitle: (name: string) => `${name} said goodbye`,
     gotText: "The chat is deleted for both of you.",
     toPeople: "Back to people nearby",
+  },
+  /** Leaving someone, from a chat or from the feed. */
+  safety: {
+    /** For screen readers, like the next one. */
+    open: "Safety options",
+    more: "Block or report",
+    title: "You can leave at any time",
+    text: (name: string) => `${name} gets one line from you, then the chat is gone.`,
+    wrong: "Something felt wrong?",
+    block: "Block",
+    blockHint: "They get no goodbye and can't see you again.",
+    report: "Report",
+    reportHint: "Blocks them and sends us a copy of the chat.",
+    /** From here on for someone from the feed, without a chat. */
+    personTitle: "Don't want to see this person?",
+    personBlockHint: "You won't see each other again.",
+    personReportHint: "Blocks them and sends us a copy of the profile.",
+  },
+  report: {
+    title: "What happened?",
+    text: "We get a copy of their profile, and of your chat if you had one. They don't find out that it was you.",
+    reasons: {
+      threats: "Threats or insults",
+      sexual: "Sexual content I didn't want",
+      fake: "Not who they say they are",
+      money: "Asks for money or sells something",
+      under18: "Seems to be under 18",
+      other: "Something else",
+    } satisfies Record<ReportReason, string>,
+    note: "Anything to add?",
+    send: "Report and block",
+    doneTitle: "Thanks for telling us",
+    doneText: "A person will read your report. The two of you won't see each other again.",
+    done: "Done",
+  },
+  blocked: {
+    title: "Blocked people",
+    nobody: "Nobody",
+    count: (n: number) => `${n} ${oneOrMore(n, "person", "people")}`,
+    unblock: "Unblock",
+    /** For screen readers. `who` is a name or an age. */
+    unblockWho: (who: string) => `Unblock: ${who}`,
+    footer: "They can't see you, and you can't see them.",
   },
   chat: {
     back: "Back to chats",

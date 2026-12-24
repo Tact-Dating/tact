@@ -24,6 +24,7 @@ import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
+import { safetyLayer } from "../safety/layer.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
 
 const testSettings = Layer.succeed(SignInSettings, {
@@ -106,7 +107,7 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
+      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer)),
       Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),

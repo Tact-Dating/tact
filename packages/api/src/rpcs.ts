@@ -23,6 +23,7 @@ import { Language } from "./language.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
+import { BlockedPerson, ReportNote, ReportReason } from "./safety.ts"
 import { Square } from "./square.ts"
 
 /** Calls that work without being signed in. */
@@ -130,10 +131,21 @@ class DiamondRpcs extends RpcGroup.make(
   }),
 ).middleware(Authentication) {}
 
+/** Leaving someone for good. These also work without a face check. */
+class SafetyRpcs extends RpcGroup.make(
+  Rpc.make("ListBlocked", { success: Schema.Array(BlockedPerson) }),
+  /** Ends the chat with this person, without a goodbye. */
+  Rpc.make("Block", { payload: { id: UserId } }),
+  Rpc.make("Unblock", { payload: { id: UserId } }),
+  /** Sends us a copy of the profile and the chat, and blocks the person. */
+  Rpc.make("Report", { payload: { id: UserId, reason: ReportReason, note: ReportNote } }),
+).middleware(Authentication) {}
+
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
   .merge(ChatRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
-  .merge(DiamondRpcs) {}
+  .merge(DiamondRpcs)
+  .merge(SafetyRpcs) {}

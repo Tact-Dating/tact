@@ -14,11 +14,12 @@ import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { notSavedAtom } from "../../ahead.ts"
 import {
+  blockedAtom,
   CHATS_KEY,
   DIAMONDS_KEY,
   diamondsAtom,
@@ -36,6 +37,8 @@ import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
+import { SafetySheet } from "../../safety/SafetySheet.tsx"
+import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -76,13 +79,21 @@ function People({ checked }: { checked: boolean }) {
   const [writingTo, setWritingTo] = useState<FeedPerson | null>(null)
   const [notes, setNotes] = useState<ReadonlyMap<UserId, Note>>(new Map())
   const [liked, setLiked] = useState<ReadonlySet<UserId>>(new Set())
-  const [people, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
+  const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
   if (answer !== null && answer !== newest) {
     setNewest(answer)
-    setPeople(mergeFeed(people ?? [], answer.people, liked))
+    setPeople(mergeFeed(everyone ?? [], answer.people, liked))
   }
+  // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
+  const blocked = useAtomValue(blockedAtom)
+  const people = useMemo(() => {
+    const gone = AsyncResult.isSuccess(blocked) ? blocked.value.map(({ id }) => id) : []
+    return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
+  }, [everyone, blocked])
+  const [leaving, setLeaving] = useState<FeedPerson | null>(null)
+  const { block, ...asking } = useLeaving()
 
   const location = useLocation(newest?.hasLocation ?? null)
   const row = useRef<PeopleHandle>(null)
@@ -95,7 +106,8 @@ function People({ checked }: { checked: boolean }) {
     setFront(id)
   }, [])
   const focused = useIsFocused()
-  const covered = !focused || filtering || match !== null || writingTo !== null
+  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
+  const covered = !focused || isAsking
 
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
@@ -166,7 +178,7 @@ function People({ checked }: { checked: boolean }) {
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
     if (exit._tag === "Success") return setLiked(new Set())
-    setPeople(people)
+    setPeople(everyone)
     tell(texts.problems.notSaved)
   }
 
@@ -218,6 +230,7 @@ function People({ checked }: { checked: boolean }) {
               onLike={pressLike}
               onDiamond={pressDiamond}
               onFilters={openFilters}
+              onSafety={setLeaving}
               note={
                 person === people[0] &&
                 location.invites && (
@@ -285,6 +298,19 @@ function People({ checked }: { checked: boolean }) {
           onSend={() => onSendNote(writingTo, note)}
           onBuy={() => router.push("/diamonds")}
           onClose={() => setWritingTo(null)}
+        />
+      )}
+      {leaving !== null && (
+        <SafetySheet
+          {...asking}
+          onBlock={async () => {
+            if (await block(leaving.id)) setLeaving(null)
+          }}
+          onReport={() => {
+            setLeaving(null)
+            router.push({ pathname: "/report/[id]", params: { id: leaving.id } })
+          }}
+          onClose={() => setLeaving(null)}
         />
       )}
       {match !== null && (
