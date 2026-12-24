@@ -1,0 +1,20 @@
+{
+  "name": "@tact/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/dev.ts",
+    "build": "node src/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "5.3.2",
+    "@fontsource/spectral": "5.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
