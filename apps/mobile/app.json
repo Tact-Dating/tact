@@ -10,7 +10,7 @@
     "ios": {
       "bundleIdentifier": "dating.tact.development",
       "infoPlist": {
-        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. It also films a video for your profile, if you want one.",
+        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. The camera is also there for photos in chats, and for a video on your profile, if you want one.",
         "NSMicrophoneUsageDescription": "Tact records sound only while you film a video for your profile.",
         "NSSpeechRecognitionUsageDescription": "Tact writes down what you say, so that people can read it. This happens on your phone."
       },

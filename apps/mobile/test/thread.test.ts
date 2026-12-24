@@ -23,6 +23,7 @@ const message = (seq: number, from = them) => ({
   seq,
   from,
   text: `Message ${seq}`,
+  photo: null,
   sentAt: seq,
 })
 const status = { endsAt: 1000, keptBy: [], paused: false }
@@ -39,7 +40,7 @@ describe("a chat on the phone", () => {
   })
 
   it("holds an own message as pending until the server confirms it", () => {
-    let thread = write(receive(emptyThread, opened()), { id: uuid(1), text: "Hi" })
+    let thread = write(receive(emptyThread, opened()), { id: uuid(1), text: "Hi", photo: null })
     thread = receive(disconnected(thread), opened())
     expect(thread.pending).toHaveLength(1)
     thread = receive(thread, opened(message(1, me)))
@@ -51,7 +52,7 @@ describe("a chat on the phone", () => {
     const ended = receive(receive(emptyThread, opened(message(1))), { _tag: "Ended" })
     expect(ended.messages).toEqual([])
     expect(disconnected(ended).phase).toBe("ended")
-    expect(write(ended, { id: uuid(2), text: "Hi" }).pending).toEqual([])
+    expect(write(ended, { id: uuid(2), text: "Hi", photo: null }).pending).toEqual([])
   })
 
   it("asks for an answer near the end, but only the one who owes it", () => {
@@ -59,7 +60,7 @@ describe("a chat on the phone", () => {
     const theirs = receive(emptyThread, opened(message(1)))
     expect(isLastCall(theirs, soon - 1)).toBe(false)
     expect(isLastCall(theirs, soon)).toBe(true)
-    expect(isLastCall(write(theirs, { id: uuid(2), text: "Hi" }), soon)).toBe(false)
+    expect(isLastCall(write(theirs, { id: uuid(2), text: "Hi", photo: null }), soon)).toBe(false)
     expect(isLastCall(leave(theirs, "noMatch"), soon)).toBe(false)
     expect(isLastCall(receive(emptyThread, opened(message(1, me))), soon)).toBe(false)
     expect(isLastCall(receive(emptyThread, opened()), soon)).toBe(false)
