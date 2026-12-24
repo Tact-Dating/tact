@@ -106,6 +106,17 @@ def wheels():
         time.sleep(2)
     raise AssertionError("the year doesn't turn")
 
+def give_photo():
+    for _ in range(8):
+        shell("mkdir -p /sdcard/Pictures")
+        pushed = subprocess.run(["adb", "push", "photo.jpg", "/sdcard/Pictures/photo.jpg"], capture_output=True, text=True)
+        shell("content call --uri content://media --method scan_volume --arg external_primary")
+        time.sleep(3)
+        known = shell("content query --uri content://media/external/images/media --projection _display_name:is_pending")
+        if "photo.jpg" in known:
+            return
+        print("no photo yet:", pushed.stdout, pushed.stderr, known)
+
 def setup():
     """The rest of the profile."""
     for _ in range(7):
@@ -186,7 +197,7 @@ def main():
     step("to profile", lambda: tap("^Continue$"))
     time.sleep(2)
     step("photos", lambda: find("Show who you are"))
-    shell("content call --uri content://media --method scan_volume --arg external_primary")
+    give_photo()
     step("picker", lambda: tap("Add a photo"))
     time.sleep(4)
     shot("picker later")
