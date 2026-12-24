@@ -12,6 +12,8 @@ import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { tactChat } from "../chat/TactChat.ts"
+import { Purse } from "../diamonds/Purse.ts"
+import { Store } from "../diamonds/Store.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Likes } from "../feed/Likes.ts"
 import { profilesLayer } from "../profiles/layer.ts"
@@ -105,9 +107,16 @@ export default Cloudflare.Worker(
       RpcSerialization.layerJson,
     ).pipe(
       Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
-      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, PhotoCheck.standIn, testSettings, testTexts]),
+      Layer.provide([
+        ChatDirectory.layer,
+        photoFiles,
+        PhotoCheck.standIn,
+        Store.standIn,
+        testSettings,
+        testTexts,
+      ]),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)

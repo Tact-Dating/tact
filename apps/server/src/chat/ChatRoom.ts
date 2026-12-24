@@ -79,6 +79,9 @@ const ChatRow = Schema.Struct({
   left_by: Schema.NullOr(UserId),
   line: Schema.NullOr(GoodbyeLine),
   left_at: Schema.NullOr(Schema.Int),
+  /** Set when someone opened the chat with a diamond. */
+  note_from: Schema.NullOr(UserId),
+  answered: Schema.NullOr(Schema.BooleanFromBit),
 })
 type ChatRow = typeof ChatRow.Type
 
@@ -106,6 +109,12 @@ const decodeTold = Schema.decodeUnknownEffect(
 
 /** Stands for the chat list among those who are told about changes. */
 const CHAT_LIST = "list"
+/** The same, for the answer to a note. */
+const CHAT_LIST_ANSWER = "answer"
+
+/** Whose answer a note is waiting for. */
+const waitsFor = ({ people, note_from: from, answered }: ChatRow) =>
+  from === null || answered ? null : (people.find(({ id }) => id !== from)?.id ?? null)
 
 const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 
@@ -166,6 +175,8 @@ export class ChatRoom extends Context.Service<
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS note (
+            note_from TEXT PRIMARY KEY, answered INTEGER NOT NULL DEFAULT 0)`
           // What each inbox and the chat list heard last, to tell them only what changed.
           yield* sql`CREATE TABLE IF NOT EXISTS told (
             who TEXT PRIMARY KEY, news TEXT NOT NULL, number INTEGER NOT NULL)`
@@ -181,8 +192,8 @@ export class ChatRoom extends Context.Service<
           if (!hasAllTables) yield* createTables
           hasAllTables = true
           const [chat] = yield* sql`
-            SELECT id, people, ends_at, paused, left_by, line, left_at
-            FROM chat LEFT JOIN goodbye`.pipe(Effect.flatMap(decodeChats))
+            SELECT id, people, ends_at, paused, left_by, line, left_at, note_from, answered
+            FROM chat LEFT JOIN goodbye LEFT JOIN note`.pipe(Effect.flatMap(decodeChats))
           return Option.fromUndefinedOr(chat)
         }).pipe(Effect.orDie)
 
@@ -211,8 +222,19 @@ export class ChatRoom extends Context.Service<
           const endsAt = now + LIFETIME_MS
           yield* host.setAlarm(endsAt)
           yield* createTables.pipe(Effect.orDie)
-          yield* sql`INSERT INTO chat (id, people, ends_at)
-            VALUES (${chat.id}, ${JSON.stringify(chat.people)}, ${endsAt})`.pipe(Effect.orDie)
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                yield* sql`INSERT INTO chat (id, people, ends_at)
+                  VALUES (${chat.id}, ${JSON.stringify(chat.people)}, ${endsAt})`
+                if (chat.note === undefined) return
+                const { id, from, text } = chat.note
+                yield* sql`INSERT INTO note (note_from) VALUES (${from})`
+                yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+                  VALUES (${id}, ${from}, 1, ${text}, ${now})`
+              }),
+            )
+            .pipe(Effect.orDie)
           yield* directory.add(chat, now, endsAt)
           yield* tellAll
           return { endsAt }
@@ -225,18 +247,19 @@ export class ChatRoom extends Context.Service<
           return { _tag: "SaidGoodbye", peer, line: chat.line } as const
         }
 
-        const statusOf = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
+        const statusOf = (chat: ChatRow) =>
           keptBy.pipe(
             Effect.map(
               (people): ChatStatus => ({
                 endsAt: chat.ends_at,
                 keptBy: people,
                 paused: chat.paused,
+                waitsFor: waitsFor(chat),
               }),
             ),
             Effect.orDie,
           )
-        const announce = (chat: Pick<ChatRow, "ends_at" | "paused">) =>
+        const announce = (chat: ChatRow) =>
           Effect.flatMap(statusOf(chat), (status) =>
             host.broadcast({ _tag: "StatusChanged", status }),
           )
@@ -329,8 +352,15 @@ export class ChatRoom extends Context.Service<
           const goodbye = goodbyeIn(chat)
           if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           // The phone keeps the message and sends it again when the chat goes on.
-          if (chat.paused) return yield* announce(chat)
+          const expected = waitsFor(chat)
+          if (chat.paused || (expected !== null && expected !== userId)) {
+            return yield* announce(chat)
+          }
           yield* store(userId, command)
+          if (expected !== null) {
+            yield* sql`UPDATE note SET answered = 1`.pipe(Effect.orDie)
+            yield* announce({ ...chat, answered: true })
+          }
           // A repeat of a stored message is announced again, because the phone
           // only repeats when it did not hear back.
           const rows = yield* sql`SELECT * FROM messages WHERE id = ${command.id}`.pipe(
@@ -468,6 +498,9 @@ export class ChatRoom extends Context.Service<
             yield* tellIfNew(CHAT_LIST, "left", () => directory.leave(chat.id, leftBy, endsAt))
           } else if (endsAt === null) {
             yield* tellIfNew(CHAT_LIST, "kept", () => directory.keep(chat.id))
+          }
+          if (chat.answered) {
+            yield* tellIfNew(CHAT_LIST_ANSWER, true, () => directory.answer(chat.id))
           }
           for (const { id } of chat.people) {
             const news = yield* newsFor(chat, id)

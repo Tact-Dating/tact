@@ -56,3 +56,4 @@ jobs:
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
           TACT_TEST_NUMBERS: "yes"
           TACT_PHOTO_CHECK_STAND_IN: "yes"
+          TACT_PURCHASE_STAND_IN: "yes"

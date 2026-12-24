@@ -22,6 +22,8 @@ import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import type { NewChat } from "../src/chat/ChatDirectory.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { Purse } from "../src/diamonds/Purse.ts"
+import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
@@ -68,14 +70,18 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
     const services = yield* Layer.build(
       Layer.merge(Feeds.layer, Likes.layer).pipe(
-        Layer.provideMerge(profilesLayer),
+        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
+                if (yield* Ref.get(chatsDown))
+                  return yield* Effect.die("The chats are out of reach")
                 opened.set(chat.id, chat)
                 return { endsAt: (yield* Clock.currentTimeMillis) + 1000 }
               }),
@@ -142,6 +148,7 @@ export const startAccounts = (
       )
     return {
       accounts,
+      chatsDown,
       codes,
       count,
       feeds: Context.get(services, Feeds),
@@ -151,6 +158,7 @@ export const startAccounts = (
       opened,
       phoneProof,
       photos: Context.get(services, Photos),
+      purse: Context.get(services, Purse),
       profiles: Context.get(services, Profiles),
       pictures,
       picturesDown,

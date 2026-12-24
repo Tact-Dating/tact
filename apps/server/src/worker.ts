@@ -9,6 +9,8 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { tactChat } from "./chat/TactChat.ts"
+import { Purse } from "./diamonds/Purse.ts"
+import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { profilesLayer } from "./profiles/layer.ts"
@@ -23,8 +25,16 @@ export default Cloudflare.Worker(
   "api",
   { main: import.meta.url },
   Effect.gen(function* () {
-    const { secret, google, apple, testNumbers, photoCheckStandIn, smsapiToken, smsapiSender } =
-      yield* releaseConfig
+    const {
+      secret,
+      google,
+      apple,
+      testNumbers,
+      photoCheckStandIn,
+      purchaseStandIn,
+      smsapiToken,
+      smsapiSender,
+    } = yield* releaseConfig
     const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
     })
@@ -47,12 +57,13 @@ export default Cloudflare.Worker(
       RpcSerialization.layerJson,
     ).pipe(
       Layer.provideMerge(Layer.merge(Feeds.layer, Likes.layer)),
-      Layer.provideMerge(Layer.merge(profilesLayer, chatsOf)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([
         ChatDirectory.layer,
         photoFiles,
         photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none,
+        purchaseStandIn ? Store.standIn : Store.none,
         settings,
         texts,
       ]),
