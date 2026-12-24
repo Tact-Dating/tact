@@ -4,6 +4,9 @@ import {
   ADULT_AGE,
   ageOn,
   ConsentWithdrawn,
+  type FaceCheck,
+  FaceCheckNeeded,
+  type FaceCheckResult,
   hasWithdrawn,
   type Language,
   type LoginProof,
@@ -32,6 +35,8 @@ const ProfileRow = Schema.Struct({
   birth_date: Schema.NullOr(Schema.String),
   name: Schema.NullOr(Schema.String),
   sex: Schema.NullOr(Schema.String),
+  passed_at: Schema.NullOr(Schema.Int),
+  asked_again_at: Schema.NullOr(Schema.Int),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
@@ -42,6 +47,12 @@ const nextStep = (profile: typeof ProfileRow.Type) => {
   if (profile.name === null) return "name"
   if (profile.sex === null) return "matching"
   return null
+}
+
+const faceCheckOf = (profile: typeof ProfileRow.Type): FaceCheck => {
+  const passedAt = profile.passed_at
+  if (profile.asked_again_at !== null) return { state: "neededAgain", passedAt }
+  return { state: passedAt === null ? "notDone" : "passed", passedAt }
 }
 
 /** Opening accounts, staying signed in, and the steps of sign-up. */
@@ -55,6 +66,9 @@ export class Accounts extends Context.Service<
     readonly setBirthDate: (me: Me, birthDate: string) => Effect.Effect<Me, AccountError>
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
+    readonly passFaceCheck: (me: Me, result: FaceCheckResult) => Effect.Effect<Me>
+    /** For moderators. Until the person passes again, they are hidden and can't chat. */
+    readonly askForFaceCheck: (id: UserId) => Effect.Effect<Me>
     readonly withdrawConsent: (me: Me) => Effect.Effect<Me>
     readonly agreeAgain: (me: Me, consent: MatchingConsent) => Effect.Effect<Me>
     /** Deletes the account at once. Its chats are not part of this. */
@@ -73,8 +87,10 @@ export class Accounts extends Context.Service<
 
       const profileOf = (id: UserId) =>
         sql`
-          SELECT birth_date, name, sex, given_at, withdrawn_at FROM profiles
+          SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at
+          FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
+          LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
           WHERE profiles.user_id = ${id} ORDER BY given_at DESC LIMIT 1`.pipe(
           Effect.flatMap(decodeProfiles),
           Effect.map(([profile]) => profile),
@@ -86,7 +102,8 @@ export class Accounts extends Context.Service<
         if (profile === undefined) return yield* Effect.die("An account without a profile")
         const { name, given_at: givenAt, withdrawn_at: withdrawnAt } = profile
         const consent = givenAt === null ? null : { givenAt, withdrawnAt }
-        return { id, name, next: nextStep(profile), consent } satisfies Me
+        const faceCheck = faceCheckOf(profile)
+        return { id, name, next: nextStep(profile), consent, faceCheck } satisfies Me
       })
 
       const agreeTo = Effect.fnUntraced(function* (
@@ -200,6 +217,24 @@ export class Accounts extends Context.Service<
             WHERE user_id = ${me.id}`.pipe(Effect.orDie)
           return yield* read(me.id)
         }),
+        passFaceCheck: Effect.fn("Accounts.passFaceCheck")(function* (me, result) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
+            INSERT INTO face_checks (user_id, passed_at, passed_with)
+            VALUES (${me.id}, ${now}, ${result._tag})
+            ON CONFLICT (user_id) DO UPDATE SET passed_at = excluded.passed_at,
+              passed_with = excluded.passed_with, asked_again_at = NULL`.pipe(Effect.orDie)
+          return yield* read(me.id)
+        }),
+        askForFaceCheck: Effect.fn("Accounts.askForFaceCheck")(function* (id) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
+            INSERT INTO face_checks (user_id, asked_again_at) VALUES (${id}, ${now})
+            ON CONFLICT (user_id) DO UPDATE SET asked_again_at = excluded.asked_again_at`.pipe(
+            Effect.orDie,
+          )
+          return yield* read(id)
+        }),
         withdrawConsent: Effect.fn("Accounts.withdrawConsent")(function* (me) {
           const now = yield* Clock.currentTimeMillis
           yield* sql`
@@ -239,3 +274,9 @@ export const personOf = ({
     ? Effect.succeed({ id: me.id, name: me.name })
     : Effect.fail(new SignUpUnfinished())
 }
+
+/** The same, but only with a passed face check. For everything that others notice. */
+export const checkedPersonOf = (account: Account) =>
+  account.me.faceCheck.state === "passed"
+    ? personOf(account)
+    : Effect.andThen(personOf(account), Effect.fail(new FaceCheckNeeded()))

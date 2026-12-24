@@ -22,8 +22,9 @@ const isChatId = Schema.is(ChatId)
 export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const session = useAtomValue(sessionAtom)
-  const canChat = session !== null && !hasWithdrawn(session.me)
-  return canChat && isChatId(id) ? <Chat id={id} /> : <Redirect href="/" />
+  if (session === null || hasWithdrawn(session.me) || !isChatId(id)) return <Redirect href="/" />
+  // The server refuses the connection, so there is nothing to show.
+  return session.me.faceCheck.state === "passed" ? <Chat id={id} /> : <Closed />
 }
 
 function Chat({ id }: { id: ChatId }) {
@@ -93,6 +94,29 @@ function Chat({ id }: { id: ChatId }) {
         />
       </View>
     </KeyboardAvoidingView>
+  )
+}
+
+function Closed() {
+  const texts = useTexts()
+  const router = useRouter()
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 14 }}>
+      <Text look="title" accessibilityRole="header">
+        {texts.face.closed.title}
+      </Text>
+      <Text color={colors.soft}>{texts.face.closed.hint}</Text>
+      <MainButton
+        label={texts.face.startShort}
+        onPress={() => router.push("/face-check")}
+        style={{ marginTop: 10 }}
+      />
+      <LinkButton
+        label={texts.chat.back}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        style={{ alignSelf: "center" }}
+      />
+    </View>
   )
 }
 

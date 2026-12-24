@@ -8,6 +8,7 @@ import { listLogins } from "../account/changes.ts"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
+import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { languageNames } from "../texts/languages.ts"
 import { pickedLanguageAtom, useTexts } from "../texts/useTexts.ts"
@@ -32,6 +33,7 @@ export default function Settings() {
         value={listLogins(logins, texts) || " "}
         onPress={() => router.push("/logins")}
       />
+      <FaceCheckRow />
       <Row
         title={texts.consent.title}
         value={withdrawn ? texts.consent.isWithdrawn : texts.consent.isGiven}

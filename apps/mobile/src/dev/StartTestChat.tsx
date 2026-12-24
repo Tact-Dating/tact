@@ -1,10 +1,11 @@
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { Person } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
-import { useFocusEffect } from "expo-router"
+import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback } from "react"
 import { View } from "react-native"
 import { CHATS_KEY } from "../api.ts"
+import { sessionAtom } from "../session.ts"
 import { TestButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -18,10 +19,12 @@ export function StartTestChat() {
   const refresh = useAtomRefresh(peopleAtom)
   useFocusEffect(useCallback(() => refresh(), [refresh]))
   const [result, start] = useAtom(TestApi.mutation("StartTestChat"))
+  const router = useRouter()
+  const checked = useAtomValue(sessionAtom)?.me.faceCheck.state === "passed"
   if (people.length === 0) {
     return (
       <Text look="small" color={colors.soft}>
-        Test: sign up as a second person in another window to start a chat.
+        Test: sign up as a second person in another window, with the face check, to start a chat.
       </Text>
     )
   }
@@ -32,7 +35,12 @@ export function StartTestChat() {
           key={person.id}
           label={`Test: start a chat with ${person.name}`}
           disabled={AsyncResult.isWaiting(result)}
-          onPress={() => start({ payload: { with: person.id }, reactivityKeys: [CHATS_KEY] })}
+          // Like the heart in the feed, it opens the check until that is passed.
+          onPress={() =>
+            checked
+              ? start({ payload: { with: person.id }, reactivityKeys: [CHATS_KEY] })
+              : router.push("/face-check")
+          }
         />
       ))}
     </View>

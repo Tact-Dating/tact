@@ -8,18 +8,40 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/icon-light.png",
     "ios": {
+      "bundleIdentifier": "dating.tact.development",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. The pictures never leave your phone."
+      },
       "icon": {
         "light": "./assets/icon-light.png",
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
       }
     },
-    "web": { "output": "single" },
+    "android": {
+      "package": "dating.tact.development",
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "locales": {
+      "pl": "./languages/pl.json",
+      "uk": "./languages/uk.json",
+      "ru": "./languages/ru.json",
+      "de": "./languages/de.json",
+      "es": "./languages/es.json"
+    },
+    "web": {
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-font",
-      ["expo-localization", { "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"] }]
+      ["expo-localization", { "supportedLocales": ["pl", "en", "uk", "ru", "de", "es"] }],
+      "./plugins/appleSignIn.js"
     ],
-    "experiments": { "typedRoutes": true, "reactCompiler": true }
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
   }
 }

@@ -42,6 +42,17 @@ export class Authentication extends RpcMiddleware.Service<
   error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn]),
 }) {}
 
+/** This person has to pass the face check first, see faceCheck.ts. */
+export class FaceCheckNeeded extends Schema.TaggedError<FaceCheckNeeded>()("FaceCheckNeeded", {}) {}
+
+/** For everything that others notice, such as a like or a chat. */
+export class CheckedAuthentication extends RpcMiddleware.Service<
+  CheckedAuthentication,
+  { provides: CurrentUser }
+>()("@tact/api/CheckedAuthentication", {
+  error: Schema.Union([Unauthorized, SignUpUnfinished, ConsentWithdrawn, FaceCheckNeeded]),
+}) {}
+
 /**
  * A browser's WebSocket can't send an Authorization header, so the token travels
  * as a second subprotocol: `Sec-WebSocket-Protocol: tact.v1, <token>`.

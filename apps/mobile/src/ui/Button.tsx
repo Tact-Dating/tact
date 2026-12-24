@@ -40,6 +40,29 @@ export function MainButton({ label, style, on = "light", ...props }: ButtonProps
   )
 }
 
+/** An action that belongs to one line of a list. */
+export function SmallButton({ label, ...props }: Omit<ButtonProps, "style" | "on">) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...props}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        borderRadius: 22,
+        paddingHorizontal: 18,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: colors.ink,
+        opacity: pressedOpacity(pressed),
+      })}
+    >
+      <Text color={colors.white} style={{ fontFamily: fonts.strong, fontSize: 15 }}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
 /** Several equal ways forward, each with its own picture. */
 export function WayButton({ label, icon, ...props }: ButtonProps & { icon: ReactNode }) {
   return (
