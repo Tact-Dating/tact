@@ -10,7 +10,7 @@ import {
 } from "react"
 import { Linking, PanResponder, Platform, Pressable, TextInput, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { Close, Lock, Microphone, PhotoCamera, SendArrow, VideoCamera } from "../ui/icons.tsx"
+import { Close, Lock, Microphone, Plus, SendArrow, VideoCamera } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
@@ -36,13 +36,13 @@ export function Composer({
   blocked,
   recorder,
   onSend,
-  onPhoto,
+  onAdd,
 }: {
   field: RefObject<ComponentRef<typeof TextInput> | null>
   blocked: boolean
   recorder: RecorderState
   onSend: (text: string) => void
-  onPhoto: () => void
+  onAdd: () => void
 }) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
@@ -73,9 +73,9 @@ export function Composer({
           <>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={texts.chatPhoto.take}
+              accessibilityLabel={texts.addMenu.open}
               disabled={blocked}
-              onPress={onPhoto}
+              onPress={onAdd}
               style={({ pressed }) => ({
                 width: 40,
                 height: 48,
@@ -84,7 +84,7 @@ export function Composer({
                 opacity: pressed || blocked ? 0.5 : 1,
               })}
             >
-              <PhotoCamera />
+              <Plus color={colors.text} />
             </Pressable>
             <TextInput
               ref={field}

@@ -24,7 +24,7 @@ const allTexts = (texts: Texts) => {
         for (const kind of onlyProviders ? ["google"] : ["google", "phone"]) {
           found.push([`${path} ${kind}`, String(value(kind))])
         }
-      } else found.push([path, value(5, 20)])
+      } else found.push([path, value(5, 20, "coffee")])
     } else
       for (const [key, each] of Object.entries(value as object))
         visit(each, path ? `${path}.${key}` : key)

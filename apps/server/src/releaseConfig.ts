@@ -43,6 +43,8 @@ export const releaseConfig = Config.all({
   ),
   /** It looks at nothing, so this must stay off where real people are. */
   photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
+  /** "name:key" of each moderator, with commas. Without any, their page lets nobody in. */
+  moderatorKeys: Config.Redacted("TACT_MODERATOR_KEYS").pipe(Config.withDefault(Redacted.make(""))),
   /** It gives diamonds away, so this must stay off where real people are. */
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),

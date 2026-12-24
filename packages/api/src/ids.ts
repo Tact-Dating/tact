@@ -20,3 +20,9 @@ export const ReportId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
   Schema.brand("ReportId"),
 )
 export type ReportId = typeof ReportId.Type
+
+/** A decision of a moderator. */
+export const DecisionId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
+  Schema.brand("DecisionId"),
+)
+export type DecisionId = typeof DecisionId.Type

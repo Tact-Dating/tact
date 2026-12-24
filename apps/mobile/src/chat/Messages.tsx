@@ -1,9 +1,12 @@
-import type { MessageId } from "@tact/api"
+import type { ChatDate, Message, MessageId } from "@tact/api"
 import { Effect } from "effect"
 import { useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
+import { type DateActions, DateCard } from "../dates/DateCard.tsx"
+import { isShown, placeOf } from "../dates/place.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { useNow } from "../useNow.ts"
 import { Bubble } from "./Bubble.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
@@ -20,11 +23,18 @@ interface Hearing {
   readonly onPlaying: (id: MessageId | null) => void
 }
 
+type Listed =
+  | (PendingMessage & { readonly isPending: true })
+  | (Message & { readonly isPending: false })
+  | { readonly id: string; readonly date: ChatDate }
+
 export function Messages({
   thread,
   live,
+  dates,
   ...hearing
-}: { thread: Thread; live: LiveChat | null } & Hearing) {
+}: { thread: Thread; live: LiveChat | null; dates: DateActions } & Hearing) {
+  const now = useNow()
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set())
   // A list never takes another function for this.
   const [onViewableItemsChanged] = useState(
@@ -32,10 +42,16 @@ export function Messages({
       ({ viewableItems }: Viewable) =>
         setVisible(new Set(viewableItems.map(({ key }) => key))),
   )
-  const newestFirst = [
+  const newestFirst: Array<Listed> = [
     ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
+  const date = thread.status?.date ?? null
+  if (isShown(date, now)) {
+    // The list goes from the newest to the oldest, and starts with what is still on its way.
+    const at = date.state === "asked" ? 0 : newestFirst.length - placeOf(date, thread.messages)
+    newestFirst.splice(at, 0, { id: date.id, date })
+  }
   return (
     <FlatList
       inverted
@@ -45,6 +61,17 @@ export function Messages({
       onViewableItemsChanged={onViewableItemsChanged}
       contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}
       renderItem={({ item }) => {
+        if ("date" in item) {
+          return (
+            <DateCard
+              date={item.date}
+              me={thread.me}
+              name={thread.peer?.name ?? ""}
+              connected={thread.phase === "open"}
+              {...dates}
+            />
+          )
+        }
         const shared = {
           visible: visible.has(item.id),
           playing: hearing.playing === item.id,

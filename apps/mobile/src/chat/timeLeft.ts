@@ -3,6 +3,14 @@ import type { Texts } from "../texts/languages.ts"
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
+/**
+ * While a moderator waits for someone's new face check, the time of a chat stands still. The
+ * server says that with an end that is weeks away. A date can do the same, so ask whether the
+ * chat is paused first.
+ */
+export const isOnHold = (endsAt: number | null, now: number) =>
+  endsAt !== null && endsAt - now > 7 * 24 * HOUR
+
 /** Rounds up, so a chat never claims to be gone while it is still there. */
 export const timeLeft = (endsAt: number | null, now: number, texts: Texts): string => {
   if (endsAt === null) return texts.chat.noLimit

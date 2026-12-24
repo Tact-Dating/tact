@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { CurrentAccount, CurrentUser, Person, PhoneNumber } from "@tact/api"
-import { DevRpcs, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
-import { Config, Effect, Layer, Redacted, Schema } from "effect"
+import { CurrentAccount, CurrentUser, Person, PhoneNumber, PICKS_FOR_BADGE } from "@tact/api"
+import { DevRpcs, TEST_MODERATOR_KEY, TEST_PROVIDER_PATH, TestRpcs } from "@tact/api/dev"
+import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SqlClient } from "effect/sql"
@@ -11,6 +11,8 @@ import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
+import { ChatsOf } from "../chat/ChatsOf.ts"
+import type { DateTimes } from "../chat/Dates.ts"
 import { tactChat } from "../chat/TactChat.ts"
 import { DemoAccount } from "../demo/DemoAccount.ts"
 import { Purse } from "../diamonds/Purse.ts"
@@ -23,7 +25,7 @@ import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
 import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
-import { cleanUpEveryHour, makeFetch, TactHandlers } from "../routes.ts"
+import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
@@ -43,6 +45,12 @@ const testTexts = Layer.succeed(TextMessages, {
       Effect.sync(() => texts.unshift({ to, text })),
       Effect.log(`Text to ${to}: ${text}`),
     ),
+})
+
+/** Asks both questions soon after a yes, whatever day they picked. */
+const soon = (after: Duration.Duration): DateTimes => ({
+  stillOnFrom: ({ agreedAt }) => agreedAt + Duration.toMillis(after),
+  howFrom: ({ agreedAt }) => agreedAt + 2 * Duration.toMillis(after),
 })
 
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(Person))
@@ -71,6 +79,7 @@ export default Cloudflare.Worker(
         const sql = yield* SqlClient.SqlClient
         const accounts = yield* Accounts
         const photos = yield* Photos
+        const told = yield* ChatsOf
         const profiles = yield* Profiles
         const othersThan = (me: Person) =>
           sql`SELECT user_id AS id, name FROM profiles JOIN face_checks USING (user_id)
@@ -94,7 +103,20 @@ export default Cloudflare.Worker(
               return { id, peer, photo: null, endsAt }
             }),
           AskMeForFaceCheck: () =>
-            Effect.flatMap(CurrentAccount, ({ me }) => accounts.askForFaceCheck(me.id)),
+            Effect.flatMap(CurrentAccount, ({ me }) =>
+              Effect.tap(accounts.askForFaceCheck(me.id), () => told.lookAgain(me.id)),
+            ),
+          EarnBadges: ({ badges }) =>
+            Effect.gen(function* () {
+              const me = yield* CurrentUser
+              for (const badge of badges) {
+                yield* sql`DELETE FROM badge_picks WHERE receiver_id = ${me.id} AND badge = ${badge}`
+                for (let nth = 0; nth < PICKS_FOR_BADGE; nth++) {
+                  yield* sql`INSERT INTO badge_picks (receiver_id, badge, counts_from)
+                    VALUES (${me.id}, ${badge}, 0)`
+                }
+              }
+            }).pipe(Effect.orDie),
           DecideMyPhoto: ({ id, state }) =>
             Effect.flatMap(CurrentUser, (me) =>
               Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),
@@ -106,6 +128,7 @@ export default Cloudflare.Worker(
     const services = Layer.mergeAll(
       testHandlers,
       TactHandlers,
+      moderationLayer([{ name: "Test", key: TEST_MODERATOR_KEY }]),
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
@@ -129,10 +152,13 @@ export default Cloudflare.Worker(
   }).pipe(
     Effect.provide(
       Layer.unwrap(
-        Config.Duration("TACT_DEV_CHAT_LIFETIME").pipe(
-          Config.withDefault(CHAT_LIFETIME),
-          Effect.map(tactChat),
-        ),
+        Effect.gen(function* () {
+          const lifetime = yield* Config.Duration("TACT_DEV_CHAT_LIFETIME").pipe(
+            Config.withDefault(CHAT_LIFETIME),
+          )
+          const after = yield* Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
+          return tactChat(lifetime, Option.getOrUndefined(Option.map(after, soon)))
+        }),
       ),
     ),
     Effect.provide(tactPhotos),

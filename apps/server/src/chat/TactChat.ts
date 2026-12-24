@@ -9,7 +9,6 @@ import {
   ChatEventJson,
   type ChatPhotoRefusal,
   type ClipKind,
-  type Message,
   type MessageId,
   UserId,
 } from "@tact/api"
@@ -17,16 +16,19 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, type Duration, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Database } from "../Database.ts"
+import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import {
   AllChats,
+  type ChatCopy,
   ChatHost,
   ChatRoom,
   Inboxes,
   type NewChatClip,
   type NewChatPhoto,
 } from "./ChatRoom.ts"
+import type { DateTimes } from "./Dates.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
 import { TactPerson, tactPerson } from "./TactPerson.ts"
@@ -45,7 +47,7 @@ export class TactChat extends Cloudflare.DurableObject<
     readonly lookAgain: () => Effect.Effect<void>
     readonly play: (steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
     readonly end: () => Effect.Effect<void>
-    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
+    readonly copyFor: (userId: UserId) => Effect.Effect<ChatCopy>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
       userId: UserId,
@@ -65,12 +67,14 @@ export class TactChat extends Cloudflare.DurableObject<
   }
 >()("TactChat") {}
 
-export const tactChat = (lifetime: Duration.Duration) =>
+export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
   TactChat.make(
     Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
-      const directory = ChatDirectory.layer.pipe(Layer.provide(D1.D1Layer(d1)))
+      const inDatabase = Layer.merge(ChatDirectory.layer, Badges.layer).pipe(
+        Layer.provide(D1.D1Layer(d1)),
+      )
       const people = (yield* TactPerson).jurisdiction(REGION)
       const inboxObjects = (yield* TactInbox).jurisdiction(REGION)
 
@@ -132,12 +136,12 @@ export const tactChat = (lifetime: Duration.Duration) =>
         const isTooFast = makeRequestLimit()
 
         const services = yield* Layer.build(
-          ChatRoom.layer({ lifetime }).pipe(
+          ChatRoom.layer({ lifetime, ...(dateTimes && { dateTimes }) }).pipe(
             Layer.provide([
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),
               Layer.succeed(Inboxes, inboxes),
-              directory,
+              inDatabase,
               SqliteClient.layer({ storage: state.raw.storage }),
             ]),
           ),
