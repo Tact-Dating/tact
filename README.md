@@ -144,6 +144,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `matches` keeps two hearts at the same moment from opening two chats.
 - **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
   other person is never told.
+- **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
+  it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
+  chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
 - **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.

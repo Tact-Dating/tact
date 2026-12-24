@@ -1,9 +1,12 @@
 import {
+  CHAT_PHOTOS_A_DAY,
   type ChatCommand,
   type ChatEvent,
   ChatId,
   type ChatNews,
+  ChatPhoto,
   type ChatStatus,
+  chatPhotoPath,
   GoodbyeLine,
   MESSAGE_LIMITS,
   Message,
@@ -70,6 +73,21 @@ export class TooManyMessages extends Schema.TaggedError<TooManyMessages>()("TooM
   retryAfter: Schema.Int,
 }) {}
 
+/** One of the two can't chat right now, so nothing is added. */
+export class ChatPaused extends Schema.TaggedError<ChatPaused>()("ChatPaused", {}) {}
+
+/** This person sent CHAT_PHOTOS_A_DAY photos here within a day. */
+export class TooManyPhotos extends Schema.TaggedError<TooManyPhotos>()("TooManyPhotos", {}) {}
+
+/** A photo that was checked and found fine to send. */
+export interface NewChatPhoto {
+  readonly id: MessageId
+  readonly jpeg: Uint8Array
+  readonly width: number
+  readonly height: number
+  readonly state: ChatPhoto["state"]
+}
+
 const ChatRow = Schema.Struct({
   people: Schema.fromJsonString(Schema.Tuple([Person, Person])),
   id: ChatId,
@@ -88,7 +106,13 @@ const MessageRow = Schema.Struct({
   sender: UserId,
   text: Schema.String,
   sent_at: Schema.Int,
+  // All null when it is no photo.
+  key: Schema.NullOr(Schema.String),
+  state: Schema.NullOr(ChatPhoto.fields.state),
+  width: Schema.NullOr(Schema.Int),
+  height: Schema.NullOr(Schema.Int),
 })
+type MessageRow = typeof MessageRow.Type
 
 const decodeChats = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 const decodeMessages = Schema.decodeUnknownEffect(Schema.Array(MessageRow))
@@ -109,13 +133,23 @@ const CHAT_LIST = "list"
 
 const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 
-const toMessage = (row: typeof MessageRow.Type): Message => ({
+const photoOf = (chat: ChatId, { id, key, state, width, height }: MessageRow): ChatPhoto | null => {
+  if (key === null || state === null || width === null || height === null) return null
+  return { state, width, height, path: `${chatPhotoPath(chat, id)}?key=${key}` }
+}
+
+const toMessage = (chat: ChatId, row: MessageRow): Message => ({
   id: row.id,
   seq: row.seq,
   from: row.sender,
   text: row.text,
+  photo: photoOf(chat, row),
   sentAt: row.sent_at,
 })
+
+const Bytes = Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array])
+const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ jpeg: Bytes })))
+const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
 
 /** One chat between two people. It deletes itself unless both agree to keep it. */
 export class ChatRoom extends Context.Service<
@@ -127,6 +161,13 @@ export class ChatRoom extends Context.Service<
       userId: UserId,
       command: ChatCommand,
     ) => Effect.Effect<void, ChatNotFound | TooManyMessages>
+    /** Adds a photo as a message of its own. Sent twice, it is stored once. */
+    readonly addPhoto: (
+      userId: UserId,
+      photo: NewChatPhoto,
+    ) => Effect.Effect<void, ChatNotFound | ChatPaused | TooManyMessages | TooManyPhotos>
+    /** What the `path` of a photo leads to, once it is checked and while it is there. */
+    readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
     /**
      * Looks up whether both people can still chat. The chat stops while one of them
      * can't, and ends when one of the accounts is deleted.
@@ -163,6 +204,10 @@ export class ChatRoom extends Context.Service<
             seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
             sender TEXT NOT NULL, nth INTEGER NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, UNIQUE (sender, nth))`
+          // Whoever knows the key of a photo can load it. Only the two in this chat get to know it.
+          yield* sql`CREATE TABLE IF NOT EXISTS photos (
+            id TEXT PRIMARY KEY, key TEXT NOT NULL, state TEXT NOT NULL,
+            width INTEGER NOT NULL, height INTEGER NOT NULL, jpeg BLOB NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
@@ -264,6 +309,11 @@ export class ChatRoom extends Context.Service<
           Effect.withSpan("ChatRoom.lookAgain"),
         )
 
+        // Without the pictures themselves, which would all be in memory at once.
+        const messageColumns = sql.literal(
+          "messages.id, seq, sender, text, sent_at, key, state, width, height",
+        )
+
         const enter = Effect.fn("ChatRoom.enter")(function* (userId: UserId) {
           yield* chatFor(userId)
           // Also repairs a chat that was not told about a change.
@@ -274,15 +324,19 @@ export class ChatRoom extends Context.Service<
           const goodbye = goodbyeIn(chat)
           if (goodbye !== undefined) return goodbye
           const messages = yield* sql`
-            SELECT * FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN})
-            ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
+            SELECT ${messageColumns}
+            FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
+            LEFT JOIN photos ON photos.id = messages.id ORDER BY seq`.pipe(
+            Effect.flatMap(decodeMessages),
+            Effect.orDie,
+          )
           const [a, b] = chat.people
           return {
             _tag: "Opened" as const,
             me: userId,
             peer: a.id === userId ? b : a,
             status: yield* statusOf(chat),
-            messages: messages.map(toMessage),
+            messages: messages.map((row) => toMessage(chat.id, row)),
           }
         })
 
@@ -302,24 +356,54 @@ export class ChatRoom extends Context.Service<
           return wait
         })
 
+        const checkPhotosToday = Effect.fnUntraced(function* (userId: UserId, id: MessageId) {
+          const dayAgo = (yield* Clock.currentTimeMillis) - Duration.toMillis("1 day")
+          const [sent] = yield* sql`
+            SELECT COUNT(*) AS count FROM photos JOIN messages USING (id)
+            WHERE sender = ${userId} AND sent_at > ${dayAgo} AND id <> ${id}`.pipe(
+            Effect.flatMap(decodeCounts),
+            Effect.orDie,
+          )
+          if ((sent?.count ?? 0) >= CHAT_PHOTOS_A_DAY) return yield* new TooManyPhotos()
+        })
+
         const store = Effect.fnUntraced(
-          function* (userId: UserId, command: Extract<ChatCommand, { _tag: "Send" }>) {
-            const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${command.id}`
+          function* (userId: UserId, id: MessageId, text: string, photo?: NewChatPhoto) {
+            const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${id}`
             if (stored.length > 0) return
             const refuse = (retryAfter: number) =>
-              Effect.fail(new TooManyMessages({ id: command.id, retryAfter }))
+              Effect.fail(new TooManyMessages({ id, retryAfter }))
             const inThisChat = yield* waitFor(userId, yield* Clock.currentTimeMillis)
             if (inThisChat > 0) return yield* refuse(inThisChat)
             const inAllChats = yield* allChats.countMessage(userId)
             if (inAllChats > 0) return yield* refuse(inAllChats)
             // The chat can have ended while the other chats were asked.
             const { now } = yield* chatFor(userId)
-            yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
-            SELECT ${command.id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${command.text}, ${now}
-            FROM messages WHERE sender = ${userId}`
+            const addMessage = sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+              SELECT ${id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${text}, ${now}
+              FROM messages WHERE sender = ${userId}`
+            if (photo === undefined) return yield* addMessage
+            const { jpeg, width, height, state } = photo
+            yield* sql.withTransaction(
+              Effect.andThen(
+                sql`INSERT INTO photos (id, key, state, width, height, jpeg) VALUES
+                  (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, ${jpeg})`,
+                addMessage,
+              ),
+            )
           },
           Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
         )
+
+        /** Also for a repeat, because the phone only repeats when it did not hear back. */
+        const announceMessage = Effect.fnUntraced(function* (chat: ChatId, id: MessageId) {
+          const rows = yield* sql`
+            SELECT ${messageColumns} FROM messages LEFT JOIN photos ON photos.id = messages.id
+            WHERE messages.id = ${id}`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
+          for (const row of rows) {
+            yield* host.broadcast({ _tag: "MessageAdded", message: toMessage(chat, row) })
+          }
+        })
 
         const send = Effect.fn("ChatRoom.send")(function* (
           userId: UserId,
@@ -330,16 +414,32 @@ export class ChatRoom extends Context.Service<
           if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           // The phone keeps the message and sends it again when the chat goes on.
           if (chat.paused) return yield* announce(chat)
-          yield* store(userId, command)
-          // A repeat of a stored message is announced again, because the phone
-          // only repeats when it did not hear back.
-          const rows = yield* sql`SELECT * FROM messages WHERE id = ${command.id}`.pipe(
-            Effect.flatMap(decodeMessages),
+          yield* store(userId, command.id, command.text)
+          yield* announceMessage(chat.id, command.id)
+        })
+
+        const addPhoto = Effect.fn("ChatRoom.addPhoto")(function* (
+          userId: UserId,
+          photo: NewChatPhoto,
+        ) {
+          const chat = yield* chatFor(userId)
+          if (goodbyeIn(chat) !== undefined) return yield* new ChatNotFound()
+          if (chat.paused) return yield* new ChatPaused()
+          yield* checkPhotosToday(userId, photo.id)
+          yield* store(userId, photo.id, "", photo)
+          yield* announceMessage(chat.id, photo.id)
+        })
+
+        const openPhoto = Effect.fn("ChatRoom.openPhoto")(function* (id: MessageId, key: string) {
+          const chat = Option.getOrUndefined(yield* stored)
+          const now = yield* Clock.currentTimeMillis
+          if (chat === undefined || (chat.ends_at !== null && chat.ends_at <= now)) return null
+          const [file] = yield* sql`
+            SELECT jpeg FROM photos WHERE id = ${id} AND key = ${key} AND state <> 'checking'`.pipe(
+            Effect.flatMap(decodeFiles),
             Effect.orDie,
           )
-          for (const row of rows) {
-            yield* host.broadcast({ _tag: "MessageAdded", message: toMessage(row) })
-          }
+          return file === undefined ? null : new Uint8Array(file.jpeg)
         })
 
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
@@ -393,6 +493,7 @@ export class ChatRoom extends Context.Service<
                 yield* sql`INSERT INTO goodbye (left_by, line, left_at)
                   VALUES (${userId}, ${line}, ${chat.now})`
                 yield* sql`DELETE FROM messages`
+                yield* sql`DELETE FROM photos`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
                 yield* sql`UPDATE chat SET ends_at = ${endsAt}`
@@ -540,6 +641,9 @@ export class ChatRoom extends Context.Service<
             yield* oneAtATime.withPermit(Effect.suspend(work))
             yield* tellAll
           }),
+          addPhoto: (userId, photo) =>
+            Effect.andThen(oneAtATime.withPermit(addPhoto(userId, photo)), tellAll),
+          openPhoto,
           lookAgain,
           onAlarm,
         })
