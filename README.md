@@ -34,8 +34,9 @@ This needs a Mac with Xcode and a free Apple account, not the paid membership. A
 fast app that holds its own code, run `pnpm iphone:standalone`. It keeps the "Test" buttons and still
 needs `pnpm server` on the same Wi-Fi, but no bundler.
 
-If the build stops at signing ("No Accounts" or "No profiles"), sign in to Xcode, delete
-`apps/mobile/ios` and run `pnpm iphone` again. Expo asks Apple for a profile only in a new project.
+If the build stops at signing ("No Accounts" or "No profiles") although Xcode has your account, open
+`apps/mobile/ios/Tact.xcworkspace`, pick your "Personal Team" under Signing & Capabilities and press Run
+once. After that the command works too.
 
 If Apple says that the bundle id is taken, change `dating.tact.development` in `apps/mobile/app.json`.
 Apps built with a free account stop opening after 7 days. Run `pnpm iphone` again then. For an Android
