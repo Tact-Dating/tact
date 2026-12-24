@@ -194,6 +194,13 @@ people can pick another language in the settings. English is used when we don't 
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
+## On Android
+
+GitHub builds the app for Android after every merge to `main` that changes it, and for pull requests that
+change its native parts. `.github/workflows/android.yml` also opens it once on an emulator. The file is
+under Actions, in the run, as `tact-android`. It uses the test server, runs on 64-bit phones, and is signed
+with the key every new Expo project has, so it can't go to a store.
+
 ## The test server
 
 After every merge to `main`, once the checks pass, GitHub puts the server online as the stage `test`.
