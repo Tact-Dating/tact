@@ -1,6 +1,11 @@
 import { Layer } from "effect"
 import { Blocks } from "./Blocks.ts"
+import { Decisions } from "./Decisions.ts"
+import { Moderation } from "./Moderation.ts"
 import { Reports } from "./Reports.ts"
 
-/** Blocking and reporting. It needs a database, the chats and the photos. */
-export const safetyLayer = Reports.layer.pipe(Layer.provideMerge(Blocks.layer))
+/** Blocking, reporting, and what follows. It needs the accounts, the chats and the photos. */
+export const safetyLayer = Moderation.layer.pipe(
+  Layer.provideMerge(Reports.layer),
+  Layer.provideMerge(Layer.merge(Blocks.layer, Decisions.layer)),
+)

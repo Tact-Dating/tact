@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
@@ -9,25 +12,35 @@ import {
   InboxEventJson,
   PROVIDER_RETURN_PATH,
 } from "@tact/api"
-import { TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { TEST_MODERATOR_KEY, TEST_PROVIDER_PATH } from "@tact/api/dev"
+import { MODERATION_PATH } from "@tact/api/moderation"
 import * as Alchemy from "alchemy"
 import { Effect, Schema } from "effect"
 import { rolldown } from "rolldown"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { testProof } from "../src/dev/testProof.ts"
+import { moderationPage } from "../src/ModerationPage.ts"
 import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
 import { phoneOf } from "./startAccounts.ts"
+
+const MODERATOR_KEY = "a-key-that-is-only-used-in-these-tests"
+
+// Stands for what `vite build` makes.
+const builtPage = mkdtempSync(join(tmpdir(), "moderation-"))
+writeFileSync(join(builtPage, "index.html"), "<!doctype html><title>The page</title>")
 
 // Google, Apple and texts are left out, so those are all off.
 vitestBeforeAll(() => {
   process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
   process.env.TACT_TEST_NUMBERS = "yes"
+  process.env.TACT_MODERATOR_KEYS = `Ola:${MODERATOR_KEY}`
   process.env.TACT_REVIEWER_LOGIN = "+48107654321:482913"
 })
 vitestAfterAll(() => {
   delete process.env.TACT_AUTH_SECRET
   delete process.env.TACT_TEST_NUMBERS
+  delete process.env.TACT_MODERATOR_KEYS
   delete process.env.TACT_REVIEWER_LOGIN
 })
 
@@ -37,7 +50,8 @@ const Stack = Alchemy.Stack(
   { providers: Cloudflare.providers(), state: Alchemy.localState() },
   Effect.gen(function* () {
     const worker = yield* ReleaseWorker
-    return { url: worker.url }
+    const page = yield* moderationPage(worker, builtPage)
+    return { url: worker.url, page: page.url }
   }),
 )
 
@@ -88,6 +102,21 @@ test(
       expect(await call("ReadTestText", { ending: phone.slice(-3) })).not.toContain("Success")
       expect(await call("StartTestChat", { with: newUserId() })).not.toContain("Success")
       expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)
+      // Calls of moderators need the key of one of them.
+      for (const key of ["", TEST_MODERATOR_KEY]) {
+        const answer = await fetch(`${url}${MODERATION_PATH}`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          body: JSON.stringify({
+            _tag: "Request",
+            id: "1",
+            tag: "GetQueue",
+            payload: null,
+            headers: [],
+          }),
+        })
+        expect(await answer.text()).toContain("Unauthorized")
+      }
 
       const socket = new WebSocket(`${url?.replace("http", "ws")}${chatSocketPath(newChatId())}`, [
         CHAT_SUBPROTOCOL,
@@ -213,6 +242,35 @@ test(
       for (const wrong of ["https://evil.example", "tact://signin.evil", "http://localhost:8081"]) {
         expect(await back(wrong)).toBe(400)
       }
+    })
+  }),
+)
+
+test(
+  "the moderators' page passes on its own calls and nothing else",
+  Effect.gen(function* () {
+    const { page } = yield* stack
+    yield* Effect.promise(async () => {
+      const shown = await fetch(`${page}/`)
+      expect(await shown.text()).toContain("The page")
+      expect(shown.headers.get("content-security-policy")).toContain("frame-ancestors 'none'")
+
+      const call = (path: string, key: string) =>
+        fetch(`${page}${path}`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          body: JSON.stringify({
+            _tag: "Request",
+            id: "1",
+            tag: "GetQueue",
+            payload: null,
+            headers: [],
+          }),
+        })
+      expect(await (await call(MODERATION_PATH, MODERATOR_KEY)).text()).toContain("Ola")
+      expect(await (await call(MODERATION_PATH, "guess")).text()).toContain("Unauthorized")
+      expect((await call("/rpc", MODERATOR_KEY)).status).toBe(404)
+      expect((await fetch(`${page}/health`)).status).toBe(404)
     })
   }),
 )

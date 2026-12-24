@@ -8,7 +8,8 @@
   },
   "scripts": {
     "server": "pnpm --filter @tact/server dev",
-    "deploy:test": "pnpm --filter @tact/server deploy:test",
+    "moderation": "pnpm --filter @tact/moderation dev",
+    "deploy:test": "pnpm --filter @tact/moderation build && pnpm --filter @tact/server deploy:test",
     "test-people": "node apps/server/src/dev/addTestPeople.ts",
     "app": "pnpm --filter @tact/mobile start",
     "site": "pnpm --filter @tact/site dev",

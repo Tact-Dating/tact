@@ -3,6 +3,7 @@ import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 import { Effect, Layer } from "effect"
 import { Database } from "./src/Database.ts"
+import { moderationPage } from "./src/ModerationPage.ts"
 import { STACK_NAME, STATE_WORKER_NAME } from "./src/region.ts"
 
 /**
@@ -25,6 +26,13 @@ export default Alchemy.Stack(
     )
     const database = yield* Database
     const api = yield* worker.default
-    return { url: api.url, workerName: api.workerName, databaseName: database.databaseName }
+    // In development, `pnpm moderation` shows the page.
+    const page = dev ? undefined : yield* moderationPage(api)
+    return {
+      url: api.url,
+      moderationUrl: page?.url,
+      workerName: api.workerName,
+      databaseName: database.databaseName,
+    }
   }),
 )

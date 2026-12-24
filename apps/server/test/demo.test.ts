@@ -202,4 +202,15 @@ describe("the demo account", () => {
       assert.sameMembers(yield* seenIn(next.id), feed)
     }),
   )
+
+  it.effect("can report made-up people, who then go away without a case", () =>
+    Effect.gen(function* () {
+      const { blocks, moderation, reports, review, seenIn } = yield* start
+      const { id } = yield* review
+      const about = (yield* seenIn(id))[0] as UserId
+      yield* reports.add(id, { about, reason: "threats", note: "" })
+      assert.lengthOf((yield* moderation.queue).cases, 0)
+      assert.lengthOf(yield* blocks.list(id), 1)
+    }),
+  )
 })

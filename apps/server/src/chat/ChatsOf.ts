@@ -1,10 +1,22 @@
-import type { ChatId, Message, UserId } from "@tact/api"
+import { ChatId, MessageId, type UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
-import { type Cause, Context, Effect, Layer } from "effect"
+import { type Cause, Context, Effect, Layer, Schema } from "effect"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
+import { type ChatCopy, CLIP_PART, type CopiedMessage } from "./ChatRoom.ts"
 
 /** Cloudflare allows six connections at the same time. */
 const AT_ONCE = { concurrency: 5, discard: true } as const
+
+const isChatId = Schema.is(ChatId)
+const isMessageId = Schema.is(MessageId)
+
+/** What the address of a file in a chat says. */
+const fileIn = (path: string) => {
+  const url = new URL(path, "http://tact")
+  const [, , chat, , id] = url.pathname.split("/")
+  if (!isChatId(chat) || !isMessageId(id)) return null
+  return { chat, id, key: url.searchParams.get("key") ?? "" }
+}
 
 /** Tells someone's chats that something about the account has changed. */
 export class ChatsOf extends Context.Service<
@@ -24,12 +36,18 @@ export class ChatsOf extends Context.Service<
     /** After deleting the account: ends every chat, for both people. */
     readonly leave: (userId: UserId) => Effect.Effect<void>
     /** The newest messages between two people, for a report. Empty without a chat. */
-    readonly copyBetween: (me: UserId, other: UserId) => Effect.Effect<ReadonlyArray<Message>>
-    /** Ends the chats of deleted accounts and blocked people that could not be reached at the time. */
+    readonly copyBetween: (me: UserId, other: UserId) => Effect.Effect<ChatCopy>
+    /** What the `path` of a photo in a copied message leads to, while the chat is there. */
+    readonly loadPhoto: (path: string) => Effect.Effect<Uint8Array | null>
+    /** The same for a voice message or a round video. */
+    readonly loadClip: (
+      clip: NonNullable<CopiedMessage["clip"]>,
+    ) => Effect.Effect<Uint8Array | null>
+    /** Ends the chats of deleted and closed accounts and of blocked people that could not be reached at the time. */
     readonly endLeftBehind: Effect.Effect<void>
   }
 >()("@tact/server/ChatsOf") {
-  static readonly layer = <E1, E2, E3, E4>(objects: {
+  static readonly layer = <E1, E2, E3, E4, E5, E6>(objects: {
     readonly open: (
       chat: NewChat,
     ) => Effect.Effect<{ readonly endsAt: number | null }, E3, RuntimeContext>
@@ -39,10 +57,18 @@ export class ChatsOf extends Context.Service<
     ) => Effect.Effect<void, E3, RuntimeContext>
     readonly end: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
     readonly lookAgain: (id: ChatId) => Effect.Effect<void, E1, RuntimeContext>
-    readonly copyFor: (
+    readonly copyFor: (id: ChatId, reader: UserId) => Effect.Effect<ChatCopy, E4, RuntimeContext>
+    readonly openPhoto: (
       id: ChatId,
-      reader: UserId,
-    ) => Effect.Effect<ReadonlyArray<Message>, E4, RuntimeContext>
+      photo: MessageId,
+      key: string,
+    ) => Effect.Effect<Uint8Array | null, E5, RuntimeContext>
+    readonly clipPart: (
+      id: ChatId,
+      clip: MessageId,
+      key: string,
+      part: number,
+    ) => Effect.Effect<Uint8Array | null, E6, RuntimeContext>
     readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
   }) =>
     Layer.effect(
@@ -93,7 +119,30 @@ export class ChatsOf extends Context.Service<
                 .copyFor(id, me)
                 .pipe(Effect.timeout("5 seconds"), Effect.retry({ times: 2 }), Effect.orDie),
             )
-            return copies.flat()
+            return {
+              messages: copies.flatMap(({ messages }) => messages),
+              dates: copies.flatMap(({ dates }) => dates),
+            }
+          }, Effect.provideContext(runtime)),
+          loadPhoto: Effect.fn("ChatsOf.loadPhoto")(function* (path) {
+            const file = fileIn(path)
+            if (file === null) return null
+            return yield* objects
+              .openPhoto(file.chat, file.id, file.key)
+              .pipe(Effect.timeout("10 seconds"), Effect.orDie)
+          }, Effect.provideContext(runtime)),
+          loadClip: Effect.fn("ChatsOf.loadClip")(function* ({ path, length }) {
+            const file = fileIn(path)
+            if (file === null) return null
+            const bytes = new Uint8Array(length)
+            for (let start = 0; start < length; start += CLIP_PART) {
+              const part = yield* objects
+                .clipPart(file.chat, file.id, file.key, start / CLIP_PART)
+                .pipe(Effect.timeout("10 seconds"), Effect.orDie)
+              if (part === null) return null
+              bytes.set(part, start)
+            }
+            return bytes
           }, Effect.provideContext(runtime)),
           leave: Effect.fn("ChatsOf.leave")(function* (userId) {
             yield* lookAgain(userId)

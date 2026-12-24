@@ -1,0 +1,124 @@
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { Decision, Login } from "@tact/api"
+import { AsyncResult } from "effect/reactivity"
+import { useState } from "react"
+import { View } from "react-native"
+import { DeleteAccount } from "../account/DeleteAccount.tsx"
+import { loginsAtom, TactApi } from "../api.ts"
+import { sessionAtom } from "../session.ts"
+import { useTexts } from "../texts/useTexts.ts"
+import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Screen, ScreenCorner } from "../ui/Screen.tsx"
+import { Slides } from "../ui/Slides.tsx"
+import { Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
+import { AppealForm } from "./AppealForm.tsx"
+import { DecisionFacts } from "./DecisionFacts.tsx"
+
+const ORDER = ["closed", "appeal", "waiting", "final"] as const
+
+/** All that is left of the app once a moderator closed the account. */
+export function ClosedAccount({ decision }: { decision: Decision }) {
+  const texts = useTexts()
+  const [session, setSession] = useAtom(sessionAtom)
+  const signOut = useAtomSet(TactApi.mutation("SignOut"))
+  const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
+  const [asking, setAsking] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const at =
+    decision.appeal === "waiting"
+      ? "waiting"
+      : decision.appeal === "rejected"
+        ? "final"
+        : asking
+          ? "appeal"
+          : "closed"
+  const leave = (
+    <LinkButton
+      label={texts.settings.signOut}
+      onPress={() => {
+        signOut({ payload: undefined })
+        setSession(null)
+      }}
+      style={{ alignSelf: "center", marginBottom: -8 }}
+    />
+  )
+
+  const screen = () => {
+    if (at === "appeal") {
+      return (
+        <AppealForm
+          id={decision.id}
+          onClose={() => setAsking(false)}
+          onSent={(me) => session && setSession({ ...session, me })}
+        />
+      )
+    }
+    if (at === "waiting") {
+      return (
+        <Screen>
+          <Words title={texts.decision.waiting.title} lines={[texts.decision.waiting.text]} />
+          {leave}
+        </Screen>
+      )
+    }
+    if (at === "final") {
+      return (
+        <Screen>
+          <Words
+            title={texts.closed.finalTitle}
+            lines={[texts.closed.finalText, texts.closed.gone]}
+          />
+          {leave}
+        </Screen>
+      )
+    }
+    return (
+      <Screen>
+        <View style={{ gap: 24 }}>
+          <Words title={texts.closed.title} lines={[texts.closed.text, texts.closed.again]} />
+          <DecisionFacts decision={decision} />
+        </View>
+        <View style={{ gap: 4 }}>
+          {decision.appeal === "tooLate" ? (
+            <Text color={colors.quiet} style={{ textAlign: "center" }}>
+              {texts.decision.tooLate}
+            </Text>
+          ) : (
+            <MainButton label={texts.decision.askAgain} onPress={() => setAsking(true)} />
+          )}
+          {leave}
+        </View>
+      </Screen>
+    )
+  }
+  return (
+    <>
+      <ScreenCorner
+        value={<LinkButton label={texts.deleting.title} onPress={() => setDeleting(true)} />}
+      >
+        <Slides order={ORDER} at={at}>
+          {screen()}
+        </Slides>
+      </ScreenCorner>
+      {deleting && <DeleteAccount logins={logins} onClose={() => setDeleting(false)} />}
+    </>
+  )
+}
+
+const Words = ({ title, lines }: { title: string; lines: ReadonlyArray<string> }) => (
+  <View style={{ gap: 14, marginTop: 14 }}>
+    <Text look="huge" accessibilityRole="header">
+      {title}
+    </Text>
+    {lines.map((line, at) => (
+      <Text
+        key={line}
+        {...(at === 0 ? { look: "lead", color: colors.soft } : { color: colors.quiet })}
+      >
+        {line}
+      </Text>
+    ))}
+  </View>
+)

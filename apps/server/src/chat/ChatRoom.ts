@@ -18,8 +18,9 @@ import {
   Person,
   UserId,
 } from "@tact/api"
+import type { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
-import { SqlClient } from "effect/sql"
+import { SqlClient, type SqlError } from "effect/sql"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { DATE_TIMES, type DateTimes, makeDates, type StoredDate } from "./Dates.ts"
 
@@ -27,6 +28,12 @@ export const CHAT_LIFETIME = Duration.hours(24)
 
 /** How long to wait before another try when the chat list or an inbox could not be updated. */
 export const RETRY_AFTER = Duration.minutes(1)
+
+/**
+ * While a moderator waits for a face check, a chat's time stands still. For someone who never
+ * passes it, the chat ends after this long.
+ */
+export const STOPPED_AT_MOST = Duration.days(30)
 
 /** Older messages stay stored, but the app can't load them yet. */
 export const MESSAGES_ON_OPEN = 200
@@ -115,6 +122,10 @@ const ChatRow = Schema.Struct({
   left_by: Schema.NullOr(UserId),
   line: Schema.NullOr(GoodbyeLine),
   left_at: Schema.NullOr(Schema.Int),
+  /** Set while the time stands still. */
+  stopped_at: Schema.NullOr(Schema.Int),
+  /** When the chat would have ended. Stays set after the time started again. */
+  would_end_at: Schema.NullOr(Schema.Int),
   /** Set when someone opened the chat with a diamond. */
   note_from: Schema.NullOr(UserId),
   answered: Schema.NullOr(Schema.BooleanFromBit),
@@ -134,7 +145,11 @@ const MessageRow = Schema.Struct({
   height: Schema.NullOr(Schema.Int),
   clip: Schema.NullOr(
     Schema.fromJsonString(
-      Schema.Struct({ ...Struct.omit(ChatClip.fields, ["path"]), key: Schema.String }),
+      Schema.Struct({
+        ...Struct.omit(ChatClip.fields, ["path"]),
+        key: Schema.String,
+        length: Schema.Int,
+      }),
     ),
   ),
 })
@@ -178,7 +193,7 @@ const photoOf = (chat: ChatId, { id, key, state, width, height }: MessageRow): C
 
 const clipOf = (chat: ChatId, { id, clip }: MessageRow): ChatClip | null => {
   if (clip === null) return null
-  const { key, ...rest } = clip
+  const { key, length: _, ...rest } = clip
   return { ...rest, path: `${chatClipPath(chat, id)}?key=${key}` }
 }
 
@@ -192,6 +207,11 @@ const toMessage = (chat: ChatId, row: MessageRow): Message => ({
   sentAt: row.sent_at,
 })
 
+const toCopy = (chat: ChatId, row: MessageRow): CopiedMessage => {
+  const clip = clipOf(chat, row)
+  return { ...toMessage(chat, row), clip: clip && { ...clip, length: row.clip?.length ?? 0 } }
+}
+
 const Bytes = Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array])
 const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ jpeg: Bytes })))
 const decodeParts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ bytes: Bytes })))
@@ -199,6 +219,18 @@ const decodeLengths = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ length: Schema.Int, kind: ClipKind })),
 )
 const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
+
+/** A message in a copy for a report. Phones don't need to know how many bytes a clip has. */
+export interface CopiedMessage extends Message {
+  readonly clip: (ChatClip & { readonly length: number }) | null
+}
+
+/** What a report keeps of a chat. */
+export interface ChatCopy {
+  readonly messages: ReadonlyArray<CopiedMessage>
+  readonly dates: ReadonlyArray<CopiedDate>
+}
+const EMPTY_COPY: ChatCopy = { messages: [], dates: [] }
 
 /** One chat between two people. It deletes itself unless both agree to keep it. */
 export class ChatRoom extends Context.Service<
@@ -233,8 +265,8 @@ export class ChatRoom extends Context.Service<
     readonly lookAgain: Effect.Effect<void>
     /** Ends the chat at once for both people, without a goodbye. */
     readonly end: Effect.Effect<void>
-    /** The newest messages, for a report. Empty for someone who is not in this chat. */
-    readonly copyFor: (userId: UserId) => Effect.Effect<ReadonlyArray<Message>>
+    /** The newest messages and dates, for a report. Empty for someone who is not in this chat. */
+    readonly copyFor: (userId: UserId) => Effect.Effect<ChatCopy>
     readonly onAlarm: Effect.Effect<void>
   }
 >()("@tact/server/ChatRoom") {
@@ -282,6 +314,8 @@ export class ChatRoom extends Context.Service<
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS stop (
+            stopped_at INTEGER, would_end_at INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS note (
             note_from TEXT PRIMARY KEY, answered INTEGER NOT NULL DEFAULT 0)`
           // What each inbox and the chat list heard last, to tell them only what changed.
@@ -300,8 +334,11 @@ export class ChatRoom extends Context.Service<
           if (!hasAllTables) yield* createTables
           hasAllTables = true
           const [chat] = yield* sql`
-            SELECT id, people, ends_at, paused, left_by, line, left_at, note_from, answered
-            FROM chat LEFT JOIN goodbye LEFT JOIN note`.pipe(Effect.flatMap(decodeChats))
+            SELECT id, people, ends_at, paused, left_by, line, left_at, stopped_at, would_end_at,
+              note_from, answered
+            FROM chat LEFT JOIN goodbye LEFT JOIN stop LEFT JOIN note`.pipe(
+            Effect.flatMap(decodeChats),
+          )
           return Option.fromUndefinedOr(chat)
         }).pipe(Effect.orDie)
 
@@ -370,6 +407,46 @@ export class ChatRoom extends Context.Service<
             host.broadcast({ _tag: "StatusChanged", status }, only),
           )
 
+        /** Moves the end, together with the note about why. The alarm comes first, as always. */
+        const moveEnd = Effect.fnUntraced(function* (
+          endsAt: number,
+          note: Effect.Effect<unknown, SqlError.SqlError>,
+        ) {
+          yield* host.setAlarm(endsAt)
+          yield* sql
+            .withTransaction(Effect.andThen(note, sql`UPDATE chat SET ends_at = ${endsAt}`))
+            .pipe(Effect.orDie)
+          return endsAt
+        })
+
+        /** Nothing to do for a kept chat, or when only a goodbye is left. */
+        const stopTime = Effect.fnUntraced(function* (chat: ChatRow) {
+          if (chat.stopped_at !== null || chat.ends_at === null || chat.left_by !== null) {
+            return chat.ends_at
+          }
+          const now = yield* Clock.currentTimeMillis
+          return yield* moveEnd(
+            now + Duration.toMillis(STOPPED_AT_MOST),
+            Effect.andThen(
+              sql`DELETE FROM stop`,
+              sql`INSERT INTO stop (stopped_at, would_end_at) VALUES (${now}, ${chat.ends_at})`,
+            ),
+          )
+        })
+
+        /** The chat gets the time back that it had left. */
+        const startTime = Effect.fnUntraced(function* (chat: ChatRow) {
+          const { stopped_at: stoppedAt, would_end_at: wouldEndAt } = chat
+          if (stoppedAt === null || wouldEndAt === null || chat.left_by !== null) {
+            return chat.ends_at
+          }
+          const endsAt = (yield* Clock.currentTimeMillis) + wouldEndAt - stoppedAt
+          return yield* moveEnd(
+            endsAt,
+            sql`UPDATE stop SET stopped_at = NULL, would_end_at = ${endsAt}`,
+          )
+        })
+
         const endNow = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
           // From here on it is a chat whose time is up. The alarm is for the case
@@ -387,10 +464,13 @@ export class ChatRoom extends Context.Service<
             yield* endNow
             return
           }
-          const paused = standing === "paused"
-          if (paused === chat.paused) return
+          const endsAt = yield* standing === "stopped" ? stopTime(chat) : startTime(chat)
+          const paused = standing !== "open"
+          if (paused === chat.paused && endsAt === chat.ends_at) return
           yield* sql`UPDATE chat SET paused = ${paused ? 1 : 0}`.pipe(Effect.orDie)
-          yield* announce({ ...chat, paused })
+          // Moving the end has set the alarm for that, but a date may have something to say before.
+          yield* setNextAlarm
+          yield* announce({ ...chat, paused, ends_at: endsAt })
         }).pipe(
           oneAtATime.withPermit,
           Effect.andThen(Effect.suspend(() => tellAll)),
@@ -402,27 +482,28 @@ export class ChatRoom extends Context.Service<
           `messages.id, seq, sender, text, sent_at,
             photos.key, photos.state, photos.width, photos.height,
             CASE WHEN clips.id IS NOT NULL THEN json_object('key', clips.key, 'kind', kind,
-              'state', clips.state, 'seconds', seconds, 'bars', bars, 'words', words) END AS clip`,
+              'state', clips.state, 'seconds', seconds, 'bars', bars, 'words', words,
+              'length', length) END AS clip`,
         )
         const withFiles = sql.literal(
           "LEFT JOIN photos ON photos.id = messages.id LEFT JOIN clips ON clips.id = messages.id",
         )
 
         /** The messages that the app and a report get. Older ones stay where they are. */
-        const newestIn = (chat: ChatId) =>
-          sql`
+        const newest = sql`
             SELECT ${messageColumns}
             FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
-            ${withFiles} ORDER BY seq`.pipe(
-            Effect.flatMap(decodeMessages),
-            Effect.map((messages) => messages.map((row) => toMessage(chat, row))),
-            Effect.orDie,
-          )
+            ${withFiles} ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
 
         const copyFor = Effect.fn("ChatRoom.copyFor")((userId: UserId) =>
           chatFor(userId).pipe(
-            Effect.flatMap((chat) => newestIn(chat.id)),
-            Effect.catchTag("ChatNotFound", () => Effect.succeed([])),
+            Effect.flatMap(({ id }) =>
+              Effect.all({
+                messages: Effect.map(newest, (all) => all.map((row) => toCopy(id, row))),
+                dates: Effect.orDie(dates.asked),
+              }),
+            ),
+            Effect.catchTag("ChatNotFound", () => Effect.succeed(EMPTY_COPY)),
           ),
         )
 
@@ -442,7 +523,7 @@ export class ChatRoom extends Context.Service<
             me: userId,
             peer: a.id === userId ? b : a,
             status: yield* statusOf(chat),
-            messages: yield* newestIn(chat.id),
+            messages: (yield* newest).map((row) => toMessage(chat.id, row)),
             outcome: date?.outcomeOf(userId) ?? null,
           }
         })
@@ -785,7 +866,8 @@ export class ChatRoom extends Context.Service<
             Effect.flatMap(decodeUnread),
           )
           const saidGoodbye = chat.left_by !== null
-          const openedAt = chat.ends_at === null ? 0 : chat.ends_at - LIFETIME_MS
+          const endsAt = chat.stopped_at === null ? chat.ends_at : chat.would_end_at
+          const openedAt = endsAt === null ? 0 : endsAt - LIFETIME_MS
           const now = yield* Clock.currentTimeMillis
           return {
             id: chat.id,
@@ -827,7 +909,7 @@ export class ChatRoom extends Context.Service<
             yield* tellIfNew(CHAT_LIST, "left", () => directory.leave(chat.id, leftBy, endsAt))
           } else if (endsAt === null) {
             yield* tellIfNew(CHAT_LIST, "kept", () => directory.keep(chat.id))
-          } else if (yield* dates.any) {
+          } else if (chat.would_end_at !== null || (yield* dates.any)) {
             yield* tellIfNew(CHAT_LIST, `until ${endsAt}`, () => directory.setEnd(chat.id, endsAt))
           }
           if (chat.answered) {

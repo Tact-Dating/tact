@@ -1,5 +1,5 @@
 import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
-import { hoursOrMinutes, timeLeft } from "../chat/timeLeft.ts"
+import { hoursOrMinutes, isOnHold, timeLeft } from "../chat/timeLeft.ts"
 import { shortWhen } from "../dates/days.ts"
 import type { Texts } from "../texts/languages.ts"
 
@@ -77,6 +77,8 @@ export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) 
     if (asks !== null) return texts.dates[QUESTIONS[asks]]
     return texts.dates.listed(shortWhen(startsAt, texts))
   }
+  // A chat with a date can be open for weeks too, but then the news would say so.
+  if (news !== undefined && isOnHold(endsAt, now)) return texts.chats.paused
   if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : timeLeft(endsAt, now, texts)
   if (endsAt === null) return texts.chats.yourTurn
   return texts.chats.yourTurnFor(hoursOrMinutes(Math.max(endsAt - now, 1), texts))
