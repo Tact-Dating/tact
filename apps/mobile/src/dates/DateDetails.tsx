@@ -97,9 +97,8 @@ export function DateDetails({
       <Text look="small" color="soft" style={{ marginTop: 6, marginBottom: 12 }}>
         {texts.dates.tellFriend}
       </Text>
-      <MainButton label={texts.dates.back} onPress={onClose} />
       {isAhead(date, now) && (
-        <BottomLink danger label={texts.dates.cancel} onPress={() => setCancelling(true)} />
+        <BottomLink color="soft" label={texts.dates.cancel} onPress={() => setCancelling(true)} />
       )}
     </BottomSheet>
   )

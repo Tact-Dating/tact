@@ -18,6 +18,7 @@ export function Paper({
   surface,
   seed = 1,
   tilt = 0,
+  edge = surface === "paper" ? colors.white : colors.paper,
   style,
   children,
 }: {
@@ -26,6 +27,8 @@ export function Paper({
   seed?: number
   /** In degrees. */
   tilt?: number
+  /** The color of the light edge. On light paper it has to be white, or nobody sees it. */
+  edge?: string
   /** For the place and the size. The space inside belongs into it too. */
   style?: StyleProp<ViewStyle>
   children?: ReactNode
@@ -50,7 +53,7 @@ export function Paper({
           <Path
             transform={`translate(${-FIBER} ${-FIBER})`}
             d={tornSheet(width + 2 * FIBER, height + 2 * FIBER, seed)}
-            fill={surface === "paper" ? colors.white : colors.paper}
+            fill={edge}
           />
           <Path d={tornSheet(width, height, seed + 100)} fill={ground} />
         </Svg>

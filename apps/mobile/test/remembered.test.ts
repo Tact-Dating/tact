@@ -1,7 +1,14 @@
 import { ChatId, MESSAGES_AT_ONCE, MessageId, UserId } from "@tact/api"
 import { expect, it } from "vitest"
-import { keepOpen, type Remembered, remember, startOf } from "../src/chat/remembered.ts"
-import { disconnected, emptyThread, leave, receive, type Thread } from "../src/chat/thread.ts"
+import { keepOpen, type Remembered, remember, startOf, unsent } from "../src/chat/remembered.ts"
+import {
+  disconnected,
+  emptyThread,
+  leave,
+  receive,
+  type Thread,
+  write,
+} from "../src/chat/thread.ts"
 import { emptyInbox, type Inbox, type ListedChat } from "../src/inbox/news.ts"
 
 const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
@@ -80,8 +87,13 @@ it("shows nothing of a chat that ended while nobody looked", () => {
 
 it("drops messages that the server doesn't have any more", () => {
   const start = startOf(all, id, emptyInbox, 0)
-  const withOlder = receive(start, { ...opened(2, 3), hasOlder: true }, 0)
-  expect(withOlder.messages.map(({ seq }) => seq)).toEqual([1, 2, 3])
+  // A moderator can have refused an older photo since then, so the server is asked again.
+  const longer = receive(start, { ...opened(2, 3), hasOlder: true }, 0)
+  expect(longer.messages.map(({ seq }) => seq)).toEqual([2, 3])
+  expect(longer.older).toBe("more")
+  // Nothing was missed when only the connection was lost for a moment.
+  const back = receive(disconnected(open), { ...opened(2, 3), hasOlder: true }, 0)
+  expect(back.messages.map(({ seq }) => seq)).toEqual([1, 2, 3])
   expect(receive(start, opened(1, 3), 0).messages.map(({ seq }) => seq)).toEqual([1, 3])
   expect(receive(start, opened(), 0).messages).toEqual([])
 })
@@ -91,4 +103,22 @@ it("remembers only the newest messages of a long chat", () => {
   const long = remember(new Map(), id, receive(emptyThread, opened(...seqs), 0)).get(id)
   expect(long?.messages.map(({ seq }) => seq)).toEqual(seqs.slice(-MESSAGES_AT_ONCE))
   expect(long?.older).toBe("more")
+})
+
+it("remembers what was written and is not sent yet, with and without a connection", () => {
+  const text = { id: message(9).id, text: "Are you still up?", file: null, trouble: null }
+  const photo = { kind: "photo", uri: "file:///1.jpg", width: 1, height: 1 } as const
+  const lost = write(disconnected(open), text)
+  const kept = remember(all, id, write(lost, { ...text, id: message(10).id, file: photo }))
+  expect(startOf(kept, id, emptyInbox, 0).pending).toEqual([text])
+  expect(startOf(kept, id, emptyInbox, 0).messages).toHaveLength(2)
+  expect(unsent(kept)).toEqual([id])
+  expect(remember(new Map(), id, write(emptyThread, text)).get(id)?.pending).toEqual([text])
+
+  const sent = receive(lost, { _tag: "MessageAdded", message: { ...message(9), from: me } }, 0)
+  expect(unsent(remember(kept, id, { ...sent, phase: "open" }))).toEqual([])
+})
+
+it("keeps a chat that only the inbox knows so far", () => {
+  expect(keepOpen(all, [], inboxWith({}))).toBe(all)
 })

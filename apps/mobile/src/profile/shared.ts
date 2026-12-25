@@ -12,6 +12,18 @@ export const inCommon = (own: InCommon, theirs: InCommon) => ({
   taste: theirs.tastes.find((taste) => own.tastes.includes(taste)) ?? null,
 })
 
+/** So that everything about someone fits on their last page. */
+const MOST_SHOWN = 6
+
+/** Someone can pick as many as they like. Of a long list, what both like is shown first. */
+export const tastesToShow = (own: InCommon, theirs: InCommon) => {
+  const all = theirs.tastes.map((taste) => ({ taste, isShared: own.tastes.includes(taste) }))
+  return [...all.filter((each) => each.isShared), ...all.filter((each) => !each.isShared)].slice(
+    0,
+    MOST_SHOWN,
+  )
+}
+
 /** Both in one line, like "You both hope for long term, and you both like good talks." */
 export const inCommonText = (own: InCommon, theirs: InCommon, { feed, match }: Texts) => {
   const { hope, taste } = inCommon(own, theirs)

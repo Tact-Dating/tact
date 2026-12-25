@@ -9,6 +9,7 @@ import { TextMessages } from "./accounts/TextMessages.ts"
 import { CleanUp } from "./CleanUp.ts"
 import { ChatDirectory } from "./chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
+import { readCopyKeys } from "./chat/copyKeys.ts"
 import { tactChat } from "./chat/TactChat.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
@@ -17,9 +18,10 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PushService } from "./notifications/PushService.ts"
+import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
-import { pushConfig, releaseConfig } from "./releaseConfig.ts"
+import { copyKeysConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
@@ -37,15 +39,18 @@ export default Cloudflare.Worker(
       testNumbers,
       reviewer,
       photoCheckStandIn,
+      photoCheckAi,
       purchaseStandIn,
       moderatorKeys,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
-    const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
+    const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
+    const { chatCopies, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
+      copyKeys,
     })
 
     const settings = Layer.succeed(SignInSettings, {
@@ -61,6 +66,10 @@ export default Cloudflare.Worker(
           Layer.provide(FetchHttpClient.layer),
         ),
     })
+    // Only then, because its bindings don't exist on a developer's computer.
+    const ai = photoCheckAi ? yield* cloudflareAi : null
+    const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
+    const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
     const services = Layer.mergeAll(
       TactHandlers,
       CleanUp.layer,
@@ -73,12 +82,13 @@ export default Cloudflare.Worker(
       Layer.provideMerge(accountsLayer),
       Layer.provide([
         ChatDirectory.layer,
+        chatCopies,
         photoFiles,
         purchaseStandIn ? Store.standIn : Store.none,
         settings,
         texts,
       ]),
-      Layer.provideMerge(photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none),
+      Layer.provideMerge(photoCheck),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -89,17 +99,20 @@ export default Cloudflare.Worker(
   }).pipe(
     Effect.provide([
       Layer.unwrap(
-        Effect.map(pushConfig, (keys) =>
-          tactChat(
+        Effect.gen(function* () {
+          const push = PushService.layer(yield* pushConfig)
+          return tactChat(
             CHAT_LIFETIME,
-            PushService.layer(keys).pipe(Layer.provide(FetchHttpClient.layer)),
-          ),
-        ),
+            push.pipe(Layer.provide(FetchHttpClient.layer)),
+            yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
+          )
+        }),
       ),
     ]),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
       Cloudflare.R2.ReadWriteBucketBinding,
+      Cloudflare.Workers.AIBinding,
       Cloudflare.Workers.CronEventSourceLive,
     ]),
   ),

@@ -1,58 +1,85 @@
-import type { ReactNode } from "react"
-import { StyleSheet, View } from "react-native"
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
+import { type LayoutChangeEvent, StyleSheet, View, type ViewInstance } from "react-native"
 import { EDGE, TornEdge, TornSide } from "../ui/Paper.tsx"
 import { useSurface } from "../ui/surface.tsx"
 
-/** How high the picture is, as a part of the page. The words hide a little of it. */
-export const PICTURE = 0.67
-const WORDS = 0.34
+/** Before the words are measured, and the picture never has less than the second one. */
+const LIKELY = 0.7
+const LEAST = 0.5
+/** So much of the picture lies under the words, because their edge is torn. */
+const UNDER = 8
+
+/** From the last word to the round buttons, their size, and the room under them. */
+const BUTTONS = 18 + 62 + 24
+
+interface Words {
+  readonly ref: RefObject<ViewInstance | null>
+  readonly onLayout: (event: LayoutChangeEvent) => void
+}
+
+/**
+ * The words are only as high as they have to be, and the picture gets the rest. `picture`
+ * is its height. Only a very long text lies over a part of it.
+ */
+export function useFirstPage(height: number) {
+  const ref = useRef<ViewInstance>(null)
+  const [taken, setTaken] = useState(Math.round(height * (1 - LIKELY)))
+  // Already before it is on the screen, or the photo would jump.
+  useLayoutEffect(() => {
+    if (ref.current) setTaken(Math.round(ref.current.offsetHeight))
+  }, [])
+  const onLayout = useCallback(
+    ({ nativeEvent }: LayoutChangeEvent) => setTaken(Math.round(nativeEvent.layout.height)),
+    [],
+  )
+  const words: Words = { ref, onLayout }
+  return { words, picture: Math.max(Math.round(height * LEAST), height - taken + UNDER) }
+}
 
 /** A picture, and the words on a torn paper that lies over its lower edge. */
 export function FirstPage({
-  height,
+  page: { words, picture: height },
   picture,
-  buttons,
-  children,
+  ...props
 }: {
-  height: number
+  /** From `useFirstPage`. A copy of the page has no `words`. */
+  page: { readonly words?: Words | undefined; readonly picture: number }
   picture: ReactNode
-  /** Leaves room for the two round ones. */
-  buttons: boolean
-  children: ReactNode
-}) {
+} & Omit<ComponentProps<typeof WordsPaper>, "words">) {
   const { ground } = useSurface()
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
-      <View style={{ height: Math.round(height * PICTURE), overflow: "hidden" }}>{picture}</View>
-      <WordsPaper height={height} buttons={buttons}>
-        {children}
-      </WordsPaper>
+      <View style={{ height, overflow: "hidden" }}>{picture}</View>
+      <WordsPaper {...props} words={words} />
     </View>
   )
 }
 
 /** Fingers go through it to the photo behind, unless there is a button on it. */
 export function WordsPaper({
-  height,
+  words,
   buttons,
   children,
 }: {
-  height: number
+  /** From `useFirstPage`. A copy of the page has none. */
+  words?: Words | undefined
+  /** Leaves room for the two round ones. */
   buttons: boolean
   children: ReactNode
 }) {
   const { ground } = useSurface()
   return (
     <View
-      style={[
-        styles.paper,
-        {
-          // A long line about oneself takes a bit more of the photo.
-          minHeight: Math.round(height * WORDS),
-          paddingBottom: buttons ? 112 : 32,
-          backgroundColor: ground,
-        },
-      ]}
+      {...words}
+      style={[styles.paper, { paddingBottom: buttons ? BUTTONS : 32, backgroundColor: ground }]}
     >
       <TornSide side="right" />
       <TornEdge style={{ top: 1 - EDGE, right: 5 - EDGE }} />
@@ -69,7 +96,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingTop: 18,
     paddingHorizontal: 24,
-    boxShadow: "0 -4px 10px rgba(10,30,27,0.24)",
     pointerEvents: "box-none",
   },
 })

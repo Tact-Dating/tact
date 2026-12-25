@@ -3,6 +3,8 @@ import { Image } from "expo-image"
 
 /** Made from the drawings in `drawings/stickers`, see `drawings/draw.mjs`. */
 const STICKERS = {
+  adventures: require("../../assets/stickers/adventures.webp"),
+  animals: require("../../assets/stickers/animals.webp"),
   "badge-funny": require("../../assets/stickers/badge-funny.webp"),
   "badge-kind": require("../../assets/stickers/badge-kind.webp"),
   "badge-likePhotos": require("../../assets/stickers/badge-likePhotos.webp"),
@@ -11,11 +13,14 @@ const STICKERS = {
   "badge-sexy": require("../../assets/stickers/badge-sexy.webp"),
   "badge-smart": require("../../assets/stickers/badge-smart.webp"),
   "badge-stories": require("../../assets/stickers/badge-stories.webp"),
+  blindfolds: require("../../assets/stickers/blindfolds.webp"),
   breakfast: require("../../assets/stickers/breakfast.webp"),
   bubbles: require("../../assets/stickers/bubbles.webp"),
   cherries: require("../../assets/stickers/cherries.webp"),
   coffee: require("../../assets/stickers/coffee.webp"),
   conversation: require("../../assets/stickers/conversation.webp"),
+  cooking: require("../../assets/stickers/cooking.webp"),
+  cuddles: require("../../assets/stickers/cuddles.webp"),
   curiosity: require("../../assets/stickers/curiosity.webp"),
   dancing: require("../../assets/stickers/dancing.webp"),
   dessert: require("../../assets/stickers/dessert.webp"),
@@ -28,12 +33,17 @@ const STICKERS = {
   height: require("../../assets/stickers/height.webp"),
   humor: require("../../assets/stickers/humor.webp"),
   kisses: require("../../assets/stickers/kisses.webp"),
+  knots: require("../../assets/stickers/knots.webp"),
   languages: require("../../assets/stickers/languages.webp"),
   leading: require("../../assets/stickers/leading.webp"),
+  losingAtCards: require("../../assets/stickers/losingAtCards.webp"),
+  massages: require("../../assets/stickers/massages.webp"),
   morning: require("../../assets/stickers/morning.webp"),
+  movies: require("../../assets/stickers/movies.webp"),
   music: require("../../assets/stickers/music.webp"),
   neighbors: require("../../assets/stickers/neighbors.webp"),
   night: require("../../assets/stickers/night.webp"),
+  nightSwims: require("../../assets/stickers/nightSwims.webp"),
   noon: require("../../assets/stickers/noon.webp"),
   records: require("../../assets/stickers/records.webp"),
   "sign-aquarius": require("../../assets/stickers/sign-aquarius.webp"),
@@ -52,8 +62,10 @@ const STICKERS = {
   sun: require("../../assets/stickers/sun.webp"),
   teasing: require("../../assets/stickers/teasing.webp"),
   toothbrushes: require("../../assets/stickers/toothbrushes.webp"),
+  upLate: require("../../assets/stickers/upLate.webp"),
   voice: require("../../assets/stickers/voice.webp"),
   walk: require("../../assets/stickers/walk.webp"),
+  whispering: require("../../assets/stickers/whispering.webp"),
 } as const
 
 export type StickerName = keyof typeof STICKERS

@@ -13,7 +13,7 @@ import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
 import { connectChat } from "../src/chat/liveChat.ts"
-import { emptyThread } from "../src/chat/thread.ts"
+import { emptyThread, type Thread, write } from "../src/chat/thread.ts"
 
 class FakeSocket extends EventTarget {
   readyState = 0
@@ -53,7 +53,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
 
 const settle = TestClock.adjust(1)
 
-const start = Effect.gen(function* () {
+const startWith = Effect.fnUntraced(function* (begin: Thread) {
   const sockets: Array<FakeSocket> = []
   const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
     const socket = new FakeSocket()
@@ -64,6 +64,7 @@ const start = Effect.gen(function* () {
   const files = {
     answer: null as ChatPhotoRefusal | null | "no network",
     sent: [] as Array<MessageId>,
+    asksPerson: false,
     forgotten: [] as Array<string>,
     words: null as string | null,
   }
@@ -71,12 +72,13 @@ const start = Effect.gen(function* () {
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
-    start: emptyThread,
+    start: begin,
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
-    uploadFile: async (id) => {
+    uploadFile: async (id, _, asksPerson) => {
       if (files.answer === "no network") throw new Error("No network")
       files.sent.push(id)
+      files.asksPerson = asksPerson
       return files.answer
     },
     wordsIn: async () => files.words,
@@ -95,6 +97,25 @@ const start = Effect.gen(function* () {
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
   return { live, sockets, open, openWith, phase, screen, files }
 })
+const start = startWith(emptyThread)
+
+it.effect("sends what was written before the app was closed, and reads nothing for them", () =>
+  Effect.gen(function* () {
+    const id = MessageId.make(crypto.randomUUID())
+    const text = { id, text: "Still there?", file: null, trouble: null }
+    const { live, openWith, screen } = yield* startWith(write(emptyThread, text))
+    screen.visible = false
+    const answer = { photo: null, clip: null, sentAt: 1, from: opened.peer.id, text: "Hey" }
+    const socket = yield* openWith([{ ...answer, id: MessageId.make(crypto.randomUUID()), seq: 7 }])
+    assert.deepStrictEqual(socket.commands, [{ _tag: "Send", id, text: "Still there?" }])
+    assert.deepStrictEqual(socket.read, [])
+
+    screen.visible = true
+    yield* live.seen
+    yield* settle
+    assert.deepStrictEqual(socket.read, [7])
+  }).pipe(Effect.scoped),
+)
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
   Effect.gen(function* () {
@@ -323,6 +344,27 @@ it.effect("says why a photo was not sent, and tries again only when asked", () =
     yield* live.dropFile(lost.id)
     assert.isUndefined(yield* waiting)
     assert.deepStrictEqual(files.forgotten, [picture.uri])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("asks a person about a refused photo, also after the network was gone", () =>
+  Effect.gen(function* () {
+    const { live, open, files } = yield* start
+    yield* open
+    const waiting = Effect.map(SubscriptionRef.get(live.thread), ({ pending }) => pending[0])
+    files.answer = "refused"
+    yield* live.sendFile(picture)
+    assert.isFalse(files.asksPerson)
+    const refused = yield* waiting
+    if (refused === undefined) return assert.fail("The photo is gone")
+
+    files.answer = "no network"
+    yield* live.askPerson(refused.id)
+    assert.strictEqual((yield* waiting)?.trouble, "unreachable")
+    files.answer = "notNow"
+    yield* live.retryFile(refused.id)
+    assert.isTrue(files.asksPerson)
+    assert.deepStrictEqual(files.sent, [refused.id, refused.id])
   }).pipe(Effect.scoped),
 )
 

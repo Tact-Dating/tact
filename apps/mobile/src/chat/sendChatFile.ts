@@ -18,17 +18,23 @@ const decodeRefused = Schema.decodeUnknownSync(Schema.fromJsonString(ChatPhotoRe
 const send = async (
   chat: ChatId,
   id: MessageId,
-  file: LocalFile,
+  file: LocalFile & { readonly asksPerson: boolean },
   token: string,
   onSent: OnSent,
 ) => {
+  const { asksPerson } = file
   if (file.kind === "photo") {
     const allowed = { type: "image/jpeg", most: MAX_PHOTO_BYTES, onSent }
-    return sendFile(chatPhotoUploadPath(chat, id, await blurOf(file.uri)), file.uri, token, allowed)
+    return sendFile(
+      chatPhotoUploadPath(chat, id, { blur: await blurOf(file.uri), asksPerson }),
+      file.uri,
+      token,
+      allowed,
+    )
   }
   const { kind, bars } = file
   const blur = kind === "circle" ? await blurOfVideo(file.uri) : null
-  return sendFile(chatClipUploadPath(chat, id, { kind, bars, blur }), file.uri, token, {
+  return sendFile(chatClipUploadPath(chat, id, { kind, bars, blur, asksPerson }), file.uri, token, {
     type: kind === "voice" ? "audio/mp4" : "video/mp4",
     most: MAX_CLIP_BYTES[kind],
     onSent,

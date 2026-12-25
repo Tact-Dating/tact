@@ -64,6 +64,11 @@ export const tasteWords: Record<Taste, string> = {
   music: "Good music",
   voice: "A nice voice",
   dancing: "Dancing",
+  cooking: "Cooking",
+  adventures: "Adventures",
+  animals: "Loves animals",
+  movies: "Movies",
+  cuddles: "Cuddles",
   singing: "Loves to sing",
   hands: "Good with hands",
   neighbors: "Waking the neighbors",
@@ -72,6 +77,13 @@ export const tasteWords: Record<Taste, string> = {
   teasing: "Being teased",
   leading: "Taking the lead",
   following: "Letting you lead",
+  nightSwims: "Night swims",
+  massages: "Long massages",
+  losingAtCards: "Losing at cards",
+  blindfolds: "Blindfolds",
+  whispering: "Whispers in the ear",
+  knots: "Tying knots",
+  upLate: "Up all night",
 }
 
 export const drinks: Record<Drinking, string> = {

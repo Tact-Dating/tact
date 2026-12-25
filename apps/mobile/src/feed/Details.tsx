@@ -1,7 +1,7 @@
 import type { FeedPerson } from "@tact/api"
 import type { ReactNode } from "react"
 import { useWindowDimensions, View } from "react-native"
-import { type InCommon, inCommon } from "../profile/shared.ts"
+import { type InCommon, tastesToShow } from "../profile/shared.ts"
 import {
   badgeStickers,
   drinkingStickers,
@@ -10,19 +10,38 @@ import {
 } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Caption } from "../ui/Caption.tsx"
+import { sizeToFit } from "../ui/captionFit.ts"
 import { BESIDE, cellWidths, linesOf, WORDS } from "../ui/cellWidth.ts"
+import { PaperHeart } from "../ui/icons.tsx"
 import { Hills, Paper } from "../ui/Paper.tsx"
 import { Sticker, type StickerName, signSticker } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
 
 /** For the diamond and the heart. */
 const BUTTONS = 100
 
+/** Without the bar below. On smaller ones the papers move closer together. */
+const SMALL_PAGE = 620
+
+/** Drawings that are so much smaller than they could be are hard to make out. */
+const TINY = 0.6
+
 /** Left and right of the papers, and of what is on them. */
 const MARGINS = 2 * (18 + 12)
 
-type Item = readonly [sticker: StickerName, words: string]
+/** A drawing with words under it. `isShared` when both picked it. */
+type Item = readonly [sticker: StickerName, words: string, isShared?: boolean]
+
+/** How a group of items is laid out. The sizes are the ones it has when there is enough room. */
+interface Rows {
+  readonly items: ReadonlyArray<Item>
+  readonly inRow: number
+  readonly size: number
+  /** Between the rows, and between those in a row. */
+  readonly gap: number
+}
 
 /** The last page of a person: everything they told about themselves, on three pieces of paper. */
 export function Details({
@@ -42,36 +61,69 @@ export function Details({
   const texts = useTexts()
   const { ground } = useSurface()
   const { age, badges, details, sign } = person
-  const { drinking, hereFor, tastes, languages } = details
-  const { hope, taste: shared } = inCommon(own, details)
-  const facts: ReadonlyArray<Item> = [
-    ...(details.height === null
-      ? []
-      : [["height", texts.basics.centimeters(details.height)] as const]),
-    ...(languages.length === 0
-      ? []
-      : [["languages", languages.map((each) => each.toUpperCase()).join(", ")] as const]),
-    ...(drinking === null
-      ? []
-      : [[drinkingStickers[drinking], texts.feed.drinking[drinking]] as const]),
-    ...(sign === null ? [] : [[signSticker(sign), texts.basics.signs[sign]] as const]),
-  ]
-  const liked = tastes.map((each) => [tasteStickers[each], texts.attracts.tastes[each]] as const)
-  const said = badges.map((each) => [badgeStickers[each], texts.badges.names[each]] as const)
+  const { drinking, hereFor, languages } = details
+  const isFull = badges.length > 0
+  const facts = inRows(
+    [
+      ...(details.height === null
+        ? []
+        : [["height", texts.basics.centimeters(details.height)] as const]),
+      ...(languages.length === 0
+        ? []
+        : [["languages", languages.map((each) => each.toUpperCase()).join(", ")] as const]),
+      ...(drinking === null
+        ? []
+        : [[drinkingStickers[drinking], texts.feed.drinking[drinking]] as const]),
+      ...(sign === null ? [] : [[signSticker(sign), texts.basics.signs[sign]] as const]),
+    ],
+    isFull ? 48 : 68,
+  )
+  const tastes = tastesToShow(own, details).map(
+    ({ taste, isShared }) =>
+      [tasteStickers[taste], texts.attracts.tastes[taste], isShared] as const,
+  )
+  const said = inRows(
+    badges.map((each) => [badgeStickers[each], texts.badges.names[each]] as const),
+    50,
+  )
 
   // All of it has to fit, because a finger that moves up goes on to the next person.
   const { fontScale } = useWindowDimensions()
   const inside = width - MARGINS
-  const rows = [facts, liked, said].flatMap(rowsOf)
-  const lines = rows.reduce((sum, row) => sum + linesOf(row.map(wordsOf), inside, fontScale), 0)
-  const papers = 80 + 60 + (tastes.length > 0 ? 50 : 0) + (badges.length > 0 ? 80 : 0)
-  const room = height - top - BUTTONS - papers - 18 * fontScale * lines
-  const size = Math.max(24, Math.min(62, room / Math.max(1, rows.length) - 14))
-  const grid = { width: inside, size }
+  const isSmall = height < SMALL_PAGE
+  const gap = isSmall ? 8 : 14
+  const hopeHeight = isSmall ? 38 : 52
+  const papers = hopeHeight + 20 + gap + 32 + (tastes.length > 0 ? 42 : 0) + (isFull ? gap + 56 : 0)
+  /** How much smaller than they could be the drawings are, so that these are there too. */
+  const scaleWith = (liked: Rows) => {
+    const rows = [facts, liked, said].flatMap((group) =>
+      rowsOf(group).map((row) => ({
+        size: group.size,
+        rest:
+          2 * PADDING +
+          WORDS_ABOVE +
+          group.gap +
+          LINE * fontScale * linesIn(row, group, inside, fontScale),
+      })),
+    )
+    const room = height - top - BUTTONS - papers - rows.reduce((sum, { rest }) => sum + rest, 0)
+    const wanted = rows.reduce((sum, { size }) => sum + size, 0)
+    return Math.min(1, room / Math.max(1, wanted))
+  }
+  const all: Rows =
+    tastes.length > 4
+      ? { items: tastes, inRow: 3, size: isFull ? 60 : 84, gap: 8 }
+      : { items: tastes, inRow: 2, size: isFull ? 72 : 96, gap: 12 }
+  // Nobody can tell what a tiny drawing shows. Then only the first ones are there.
+  const liked =
+    scaleWith(all) < TINY ? { items: tastes.slice(0, 3), inRow: 3, size: 60, gap: 8 } : all
+  const scale = Math.max(0.35, scaleWith(liked))
+  const grid = { width: inside, scale }
+  const hope = hereFor ? texts.feed.hereFor[hereFor] : String(age)
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
       <Hills />
-      <View style={{ paddingTop: top, paddingHorizontal: 18, gap: 14 }}>
+      <View style={{ paddingTop: top, paddingHorizontal: 18, gap }}>
         <Paper
           surface="butter"
           seed={21}
@@ -79,42 +131,36 @@ export function Details({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 14,
-            paddingVertical: 12,
-            paddingHorizontal: 18,
+            justifyContent: "center",
+            gap: 12,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
           }}
         >
-          <Sticker
-            name={hereFor ? hereForStickers[hereFor] : shared ? tasteStickers[shared] : "bubbles"}
-            height={56}
-          />
-          <View style={{ flex: 1 }}>
-            <Text look="heading" accessibilityRole="header">
-              {hope
-                ? texts.feed.bothHereFor[hope]
-                : hereFor
-                  ? texts.feed.hereFor[hereFor]
-                  : String(age)}
-            </Text>
-            {shared && (
-              <Text style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}>
-                {texts.feed.both[shared]}
-              </Text>
-            )}
-          </View>
+          <Sticker name={hereFor ? hereForStickers[hereFor] : "bubbles"} height={hopeHeight} />
+          <Text
+            look="heading"
+            accessibilityRole="header"
+            style={{
+              flexShrink: 1,
+              fontSize: hopeSize(hope, inside - 16 - 1.2 * hopeHeight, fontScale),
+            }}
+          >
+            {hope}
+          </Text>
         </Paper>
-        {facts.length + liked.length > 0 && (
-          <Paper surface="paper" seed={22} style={{ paddingVertical: 16, paddingHorizontal: 12 }}>
-            <Grid items={facts} {...grid} />
-            {liked.length > 0 && (
+        {facts.items.length + tastes.length > 0 && (
+          <Paper surface="paper" seed={22} style={{ paddingVertical: 14, paddingHorizontal: 12 }}>
+            <Grid {...facts} {...grid} />
+            {tastes.length > 0 && (
               <>
                 <Heading>{texts.feed.attracts}</Heading>
-                <Grid items={liked} {...grid} />
+                <Grid {...liked} {...grid} />
               </>
             )}
           </Paper>
         )}
-        {said.length > 0 && (
+        {isFull && (
           <Paper
             surface="sky"
             seed={23}
@@ -122,7 +168,7 @@ export function Details({
             style={{ paddingTop: 6, paddingBottom: 10, paddingHorizontal: 12 }}
           >
             <Heading>{texts.feed.said}</Heading>
-            <Grid items={said} {...grid} />
+            <Grid {...said} {...grid} />
           </Paper>
         )}
       </View>
@@ -130,62 +176,135 @@ export function Details({
   )
 }
 
+/** Letters of the title font take at most this much of the room that those of captions do. */
+const NARROWER = 0.85
+
+/** It stays in one line, so long ones are smaller. */
+const hopeSize = (words: string, room: number, fontScale: number) =>
+  Math.max(16, sizeToFit(words, room / NARROWER, 24, 1, fontScale))
+
 const Heading = ({ children }: { children: ReactNode }) => (
   <Text
     look="heading"
     accessibilityRole="header"
-    style={{ marginTop: 6, marginBottom: 6, textAlign: "center" }}
+    style={{ marginTop: 6, marginBottom: 8, textAlign: "center" }}
   >
     {children}
   </Text>
 )
 
 /** Four stand in one row rather than one alone in a second. */
-const inRow = (items: ReadonlyArray<Item>) => (items.length === 4 ? 4 : 3)
+const inRows = (items: ReadonlyArray<Item>, size: number): Rows => ({
+  items,
+  inRow: items.length === 4 ? 4 : 3,
+  size,
+  gap: 0,
+})
 
-const rowsOf = (items: ReadonlyArray<Item>) => {
-  const count = inRow(items)
-  return Array.from({ length: Math.ceil(items.length / count) }, (_, at) =>
-    items.slice(at * count, (at + 1) * count),
+const rowsOf = ({ items, inRow }: Rows) =>
+  Array.from({ length: Math.ceil(items.length / inRow) }, (_, at) =>
+    items.slice(at * inRow, (at + 1) * inRow),
   )
-}
 
 const wordsOf = ([, words]: Item) => words
 
-const Grid = ({
-  items,
-  width,
-  size,
-}: {
-  items: ReadonlyArray<Item>
-  width: number
-  size: number
-}) => {
+/** Above and below what stands in a cell, between the drawing and the words, and one line of them. */
+const PADDING = 5
+const WORDS_ABOVE = 4
+const LINE = 18
+
+/** The room next to the words. Those on a paper of their own don't touch its edge. */
+const besideOf = (gap: number) => (gap === 0 ? BESIDE : gap / 2 + 5)
+
+const linesIn = (
+  row: ReadonlyArray<Item>,
+  { inRow, gap }: Rows,
+  width: number,
+  fontScale: number,
+) => {
+  const words = row.map(wordsOf)
+  if (gap === 0) return linesOf(words, width, fontScale)
+  // Papers of the same width look better than words in one line.
+  const isLong = (each: string) => linesOf([each], width / inRow, fontScale, besideOf(gap)) > 1
+  return words.some(isLong) ? 2 : 1
+}
+
+const Grid = ({ width, scale, ...group }: Rows & { width: number; scale: number }) => {
   const { fontScale } = useWindowDimensions()
-  return rowsOf(items).map((row) => {
-    const words = row.map(wordsOf)
-    const lines = linesOf(words, width, fontScale)
-    const widths = cellWidths(words, width, inRow(items), lines, fontScale)
+  const { inRow, size, gap } = group
+  const beside = besideOf(gap)
+  return rowsOf(group).map((row, rowAt) => {
+    const lines = linesIn(row, group, width, fontScale)
+    const widths = cellWidths(row.map(wordsOf), width, inRow, lines, fontScale, beside)
+    // All in a row have the same height, also when one of them has less room.
+    const drawing = Math.min(size * scale, ((Math.min(...widths) - gap) * 72) / 84)
     return (
       <View key={row[0]?.[1]} style={{ flexDirection: "row", justifyContent: "center" }}>
-        {row.map(([sticker, words], at) => (
-          <View
-            key={words}
-            style={{
-              width: widths[at],
-              alignItems: "center",
-              gap: 4,
-              paddingVertical: 4,
-              paddingHorizontal: BESIDE,
-            }}
-          >
-            <Sticker name={sticker} height={size} />
-            <Caption room={(widths[at] ?? 0) - 2 * BESIDE} size={WORDS} lines={lines}>
-              {words}
-            </Caption>
-          </View>
-        ))}
+        {row.map(([sticker, words, isShared = false], at) => {
+          const cell = widths[at] ?? 0
+          return (
+            <View key={words} style={{ width: cell, padding: gap / 2 }}>
+              <Cell
+                words={words}
+                isShared={isShared}
+                at={rowAt * inRow + at}
+                heart={inRow > 2 ? 28 : 34}
+              >
+                <Sticker name={sticker} height={drawing} />
+                <Caption room={cell - 2 * beside} size={WORDS} lines={lines}>
+                  {words}
+                </Caption>
+              </Cell>
+            </View>
+          )
+        })}
       </View>
     )
   })
+}
+
+/** In degrees. Papers that all lean the same way look printed. */
+const TILTS = [-2, 1.6, 1.2, -1.4, 1.8, -1.2]
+
+const inCell = {
+  flexGrow: 1,
+  alignItems: "center",
+  gap: WORDS_ABOVE,
+  paddingVertical: PADDING,
+} as const
+
+/** What both picked lies on a paper of its own, with a heart on the corner. */
+function Cell({
+  words,
+  isShared,
+  at,
+  heart,
+  children,
+}: {
+  words: string
+  isShared: boolean
+  at: number
+  heart: number
+  children: ReactNode
+}) {
+  const { feed } = useTexts()
+  if (!isShared) return <View style={inCell}>{children}</View>
+  return (
+    <View accessible role="img" accessibilityLabel={feed.alsoYours(words)} style={{ flexGrow: 1 }}>
+      <Paper
+        surface="butter"
+        seed={31 + at}
+        tilt={TILTS[at % TILTS.length] ?? 0}
+        edge={colors.white}
+        style={inCell}
+      >
+        {children}
+        <View
+          style={{ position: "absolute", top: -10, right: -4, transform: [{ rotate: "10deg" }] }}
+        >
+          <PaperHeart size={heart} />
+        </View>
+      </Paper>
+    </View>
+  )
 }

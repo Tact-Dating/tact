@@ -23,7 +23,8 @@ so "Test" buttons make the moves there.
 
 To try the feed alone, run `pnpm test-people`. It adds five made-up people who like everyone they see, so
 a heart for them is a match. After three days they are gone from the feed until it runs again. Running it
-again also makes them write first in every chat where nobody has said anything.
+again also makes them write first in every chat where nobody has said anything. `pnpm test-people <server> <folder>`
+gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces never go into this repository.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
@@ -108,6 +109,8 @@ All files are in one R2 bucket that only the server can reach (`apps/server/src/
 - `chats/<chat>/<message>`: photos, voice messages and round videos. They
   go with the chat.
 
+Locked copies of ended chats are apart from those, in a bucket of their own (`apps/server/src/chat/CopyFiles.ts`).
+
 A file is stored before the message or the state that shows it, and deleted before the record that points to
 it.
 
@@ -127,7 +130,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Three things stay: its logins, scrambled, for 30 days so they can't open another account, proof of
+  Three things stay, and copies of its ended chats once those are on: its logins, scrambled, for 30 days so they can't open another account, proof of
   what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
@@ -154,6 +157,18 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   name, no login. Never show anyone who reported them.
 - **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+- **Copies of ended chats** (`apps/server/src/chat/ChatCopies.ts`) are there so that a report can still be checked
+  when the chat is gone. They are **off** until the app and the privacy policy say so: without `TACT_CHAT_COPY_KEYS`
+  nothing is kept, and the deploy doesn't pass that secret on yet. Development has them on, with a key that protects
+  nothing. However a chat ends, its alarm copies the messages, dates, photos, voice messages and round videos of its
+  last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
+  and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
+  account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
+  for a case. Nobody can look through copies: whatever opens or holds one needs a report or a case, and writes it into
+  `moderation_log`. Reviewers' demo chats have none.
+- **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
+  To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
+  a case holds a copy from before. Without its key, a copy can't be opened again by anybody.
 - **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
   moderators see. It is checked only when something new is saved, so what is stored can always be read.
 - **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
@@ -237,7 +252,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   other person is never told.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
   it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
-  chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
+  chat, and phones hold the picture only in memory. A photo loads with a key that only the two people get.
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
@@ -259,7 +274,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   is recorded (Android tells only from version 15) and after a screenshot on an iPhone. Development builds and builds
   with `EXPO_PUBLIC_TEST_TOOLS` allow screenshots, so that people can show what is wrong. Only the cover for
   recordings works there.
-- **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
+- **A goodbye** ends a chat for both. What was said is gone for them at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
 - **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open
@@ -278,6 +293,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   with it.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
+- **Before a phone number is sent,** the app asks, in chats and in notes with a diamond (`apps/mobile/src/chat/phoneNumber.ts`).
+  The phone finds it alone, also in words or in several messages, and the server never learns it. It only asks and never
+  forbids, once for each number in a chat. Without internet it asks when the message is written, not when it goes out.
 - **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
@@ -325,6 +343,11 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shared parts:** `Paper` is a torn piece, `Frame` a photo with a border, `TornEdge` the edge between two parts of
   a screen, `Tiles` a grid of things to pick. `seed` decides how the edge is torn, so two next to each other
   should have different ones.
+- **Free room:** goes to the photo. The part with the words is only as high as what is in it, with one normal gap above
+  the buttons, on the first page of a profile (`useFirstPage`) and on "You". White on a photo at the very top, like the
+  clock, needs `TopShade`.
+- **Going on:** the button at the bottom of a sign-up step can always be pressed. When something is missing, `useMissing`
+  and `Missing` say what, right where it is missing, and that part moves a little. No gray button without a reason.
 - **What can be pressed:** a torn piece of paper with an icon and a title looks like a button, so in lists and settings
   only what opens something gets one. What is only good to know is plain text.
 - **Pictures:** `Scene` shows a landscape and `Sticker` a small thing, from `apps/mobile/assets`. They are drawn as SVG
@@ -335,9 +358,12 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
-  A swipe down, a tap beside it and Android's back button all call its `onClose`, so that must change nothing: no
-  sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only while something is on
-  its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the swipe takes the finger.
+  It brings its paper handle, so it has no "Not now", "Back" or × of its own, only the answers to a question.
+  A swipe down, a tap on the handle or beside the sheet, and Android's back button all call its `onClose`, so that
+  must change nothing: no sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only
+  while something is on its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the
+  swipe takes the finger.
+- **Torn edges:** the paper below one has no shadow. The iPhone draws it over the edge, as a straight gray line.
 - **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
   `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
   `Modal` that fades. Fading is only for people who turned movement off.
@@ -351,8 +377,15 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
   loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
   is missing. Never switch between a shape and the real thing directly.
-- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`): only in memory, never stored on the phone,
-  and gone as soon as the chat is over, the person says goodbye, or someone signs out.
+- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
+  was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
+  that was opened there, and texts that the server doesn't have yet. Those go out by themselves once there is a
+  connection. Photos, videos and recordings are not in the copy, only their colors and where to load them.
+- **The copy of the chats** is encrypted (`copyOnPhone.ts`). Its key is in the keychain of this phone alone, and the file is
+  in the cache folder, which phones leave out of backups and may empty when they run out of space. A chat leaves the
+  copy when it ends, after a goodbye or a block, and when its time runs out, even without a connection. All of it goes
+  when someone signs out, deletes the account or withdraws the consent, and when a moderator closes the account.
+  Whatever a new piece adds to `ChatCopy` has to follow these rules, and the privacy policy has to say it.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
@@ -372,7 +405,9 @@ people can pick another language in the settings. English is used when we don't 
   whether the reader is a man or a woman, like a Polish or Russian past tense.
 - **Consent:** its exact words are in `packages/api/src/account.ts`. The server stores the version and
   the language someone agreed in.
-- **Made-up names:** `apps/mobile/src/signup/names` has own lists for each language, not translations.
+- **Made-up names:** `packages/api/src/madeUpName.ts` has each word in every language. A name is saved the way it was
+  made, and recognized by its words when it is shown. So every name of a person goes through `useShownName` in the app
+  and `nameIn` on the server.
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
@@ -413,17 +448,23 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 | Code     | What happens                                      |
 | -------- | ------------------------------------------------- |
 | `700001` | Signs in                                          |
-| `700002` | The account is banned                             |
+| `700002` | Signs in and closes the account, like a moderator |
 | `700003` | The number was disconnected and rests for 30 days |
 | `700004` | The code is too old                               |
+| `700005` | The account was closed and is deleted already     |
 | Others   | The code is wrong                                 |
+
+An appeal against `700002` waits on the moderators' page, like a real one. `700001` opens the account again, but not
+one that a moderator closed.
 
 Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through, until a moderator
-clicks "Look at them myself" on their page. That button is only there with the stand-in, and it is for everyone.
+chooses on their page that the AI or they themselves look first. That choice is only there with the stand-in, and it
+is for everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+anyone who is signed in. It stores nothing. Send only made-up pictures there.
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
@@ -434,6 +475,7 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                     |
 | `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                    |
+| `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                       |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                               |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
@@ -493,6 +535,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
@@ -510,7 +553,7 @@ When the test fails, keep the old call as it was and add a new one, or give apps
 can read. Only if neither works, raise `OLDEST_LEVEL` once the new version is in both stores: older apps then show
 nothing but a screen that asks for the update. `EXPO_PUBLIC_APP_STORE_ID` is the number of the app in the App Store,
 for the button there. The test doesn't see rules that are plain functions, or the paths for photos and clips. Lists
-that will grow, like badges, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
+that will grow, like badges and what attracts people, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
 
 A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
 what the log shows. To replace a key or take one away, change the setting and deploy again.
@@ -529,8 +572,9 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
-- Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
-  Until then all of them wait for a moderator.
+- Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
+  decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
+  everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
 - Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the

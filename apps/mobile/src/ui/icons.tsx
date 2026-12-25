@@ -204,6 +204,17 @@ export const CloseCorner = (props: IconButtonProps) => (
 const HEART =
   "M12 20 C5 15 3 11.5 3 8.5 C3 5.5 5.2 4 7.5 4 C9.5 4 11 5 12 6.8 C13 5 14.5 4 16.5 4 C18.8 4 21 5.5 21 8.5 C21 11.5 19 15 12 20 Z"
 
+const PAPER_HEART =
+  "M20 34C8 25 4 19 4 13C4 7 8 4 12.5 4C16 4 18.5 6 20 9C21.5 6 24 4 27.5 4C32 4 36 7 36 13C36 19 32 25 20 34Z"
+
+/** Cut out of coral paper, like the stickers. */
+export const PaperHeart = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="-1 -1 42 40" style={abovePaper}>
+    <Path d={PAPER_HEART} fill={colors.paper} stroke={colors.paper} strokeWidth={8} />
+    <Path d={PAPER_HEART} fill={colors.coral} stroke={colors.outline} strokeWidth={2.5} />
+  </Svg>
+)
+
 export const Heart = ({ color }: { color: string }) => (
   <Svg width={28} height={28} viewBox="0 0 24 24" style={abovePaper}>
     <Path d={HEART} fill={color} />
@@ -276,6 +287,7 @@ export const Bulb = ({ color = colors.white }: { color?: string }) => (
     width={1.6}
   />
 )
+export const ArrowDown = () => <Line d="M6 9 L12 15 L18 9" size={18} width={2} />
 export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.ink} width={2.6} />
 export const Play = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" style={abovePaper}>

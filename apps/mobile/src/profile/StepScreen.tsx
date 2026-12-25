@@ -4,6 +4,7 @@ import { View } from "react-native"
 import { useSaving } from "../saving.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
+import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
@@ -24,10 +25,11 @@ export function StepScreen({
   typing = false,
   wrong = null,
   action,
-  disabled = false,
+  isReady = () => true,
   problem,
   above,
   below,
+  long = false,
   children,
 }: Pick<StepProps, "progress" | "onBack" | "onDone" | "onTakenBack"> & {
   title: string
@@ -41,16 +43,20 @@ export function StepScreen({
   wrong?: string | null
   /** What the button says, when it isn't "Continue". */
   action?: string | undefined
-  disabled?: boolean
+  /** From `useMissing`, when this step needs an answer. */
+  isReady?: () => boolean
   /** Anything else that went wrong on this screen. */
   problem?: string | null
   /** Right above and under the button. */
   above?: ReactNode
   below?: ReactNode
+  /** More than fits on a phone: the button stays in sight while the rest scrolls. */
+  long?: boolean
   children: ReactNode
 }) {
   const texts = useTexts()
   const going = useAsk()
+  const { isReady: isRight, gapOf } = useMissing({ wrong })
   const leave = useSaving({
     value: change,
     typing,
@@ -65,8 +71,28 @@ export function StepScreen({
       leave()
       onBack()
     })
+  const end = (
+    <View style={{ gap: 14 }}>
+      {above}
+      <Missing
+        gap={gapOf("wrong")}
+        otherwise={<Problem text={wrong ?? problem ?? going.problem} />}
+      />
+      {progress && (
+        <MainButton
+          label={action ?? texts.common.continue}
+          waiting={going.waiting && texts.loading.saving}
+          onPress={() => {
+            if (isReady() && isRight()) void going.ask(() => onDone(change))
+          }}
+        />
+      )}
+      {below}
+    </View>
+  )
+  const stays = long && progress !== undefined
   return (
-    <Screen progress={progress} onBack={back}>
+    <Screen progress={progress} onBack={back} {...(stays && { bottom: end })}>
       <View>
         <Text look="title" accessibilityRole="header">
           {title}
@@ -78,19 +104,7 @@ export function StepScreen({
         )}
         {children}
       </View>
-      <View style={{ gap: 14 }}>
-        {above}
-        <Problem text={wrong ?? problem ?? going.problem} />
-        {progress && (
-          <MainButton
-            label={action ?? texts.common.continue}
-            disabled={disabled || wrong !== null}
-            waiting={going.waiting && texts.loading.saving}
-            onPress={() => going.ask(() => onDone(change))}
-          />
-        )}
-        {below}
-      </View>
+      {!stays && end}
     </Screen>
   )
 }

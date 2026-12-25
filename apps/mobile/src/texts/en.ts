@@ -27,6 +27,21 @@ export const en = {
     unreachable: "Can't reach Tact right now.",
   },
   /** What a button says while it does it, and what else people read while they wait. */
+  /** What stops someone from going on. It stands where the thing is missing. */
+  missing: {
+    photo: "Add at least one photo to go on.",
+    /** There is a video, but no photo. */
+    photoToo: "A video alone isn't enough. Add at least one photo to go on.",
+    /** All photos were refused, or wait for a person to look. */
+    photoHidden: "Nobody can see these photos yet. Add a different one to go on.",
+    photoComing: "Your photo is still on its way. Wait a moment.",
+    one: "Pick one to go on.",
+    some: "Pick at least one to go on.",
+    consent: "Tick this box to go on.",
+    born: "Choose the day, month and year.",
+    number: "A Polish number has nine digits after +48.",
+    code: "Type all six digits.",
+  },
   loading: {
     /** Only for screen readers. */
     now: "Loading",
@@ -267,9 +282,9 @@ export const en = {
   },
   attracts: {
     title: "What attracts you?",
-    text: "Pick a few. Everyone sees these.",
-    showHot: "Show the hot ones",
-    showCalm: "Back to the first ones",
+    text: "Pick all you like. Everyone sees these.",
+    byDay: "By day",
+    afterDark: "After dark",
     tastes: {
       conversation: "Good talks",
       humor: "Humor",
@@ -277,6 +292,11 @@ export const en = {
       music: "Good music",
       voice: "A nice voice",
       dancing: "Dancing",
+      cooking: "Cooking",
+      adventures: "Adventures",
+      animals: "Loves animals",
+      movies: "Movies",
+      cuddles: "Cuddles",
       singing: "Loves to sing",
       hands: "Good with hands",
       neighbors: "Waking the neighbors",
@@ -285,6 +305,13 @@ export const en = {
       teasing: "Being teased",
       leading: "Taking the lead",
       following: "Letting you lead",
+      nightSwims: "Night swims",
+      massages: "Long massages",
+      losingAtCards: "Losing at cards",
+      blindfolds: "Blindfolds",
+      whispering: "Whispers in the ear",
+      knots: "Tying knots",
+      upLate: "Up all night",
     },
   },
   hereFor: {
@@ -302,7 +329,8 @@ export const en = {
   basics: {
     title: "A few basics",
     speak: "I speak",
-    more: "More languages",
+    more: "More",
+    languagesDone: "Done",
     drinking: "Drinking",
     drinkingOptions: { never: "Never", sometimes: "Sometimes", often: "Often" },
     height: "Height",
@@ -372,6 +400,11 @@ export const en = {
       music: "You both like good music",
       voice: "You both like a nice voice",
       dancing: "You both like dancing",
+      cooking: "You both like cooking",
+      adventures: "You both like adventures",
+      animals: "You both love animals",
+      movies: "You both like movies",
+      cuddles: "You both like cuddles",
       singing: "You both like singing",
       hands: "You both like people who are good with their hands",
       neighbors: "You both like waking the neighbors",
@@ -380,6 +413,13 @@ export const en = {
       teasing: "You both like being teased",
       leading: "You both like taking the lead",
       following: "You both like letting someone lead",
+      nightSwims: "You both like night swims",
+      massages: "You both like long massages",
+      losingAtCards: "You both like losing at cards",
+      blindfolds: "You both like blindfolds",
+      whispering: "You both like whispers in the ear",
+      knots: "You both like tying knots",
+      upLate: "You both like staying up all night",
     },
     hereFor: {
       date: "Here for a date",
@@ -391,6 +431,8 @@ export const en = {
     },
     drinking: { never: "Not drinking", sometimes: "Drinks sometimes", often: "Drinks often" },
     attracts: "What attracts me",
+    /** For screen readers. Others see a heart. */
+    alsoYours: (what: string) => `${what}, you both picked this`,
     said: "People I met say",
     tapToSee: "Tap to see",
     like: "Like",
@@ -793,6 +835,16 @@ export const en = {
     send: "Send",
     paused: "This chat is paused. You can't write right now.",
     waits: (name: string) => `You can write again once ${name} replies.`,
+  },
+  /** Before a phone number is sent. */
+  shareNumber: {
+    title: "Share this phone\u00a0number?",
+    text: (name: string) =>
+      `With it, ${name} can still reach you when this chat is gone, even if you block them.`,
+    /** For someone from the feed. Their name isn't known yet. */
+    personText: "With it, they can still reach you when the chat is gone, even if you block them.",
+    notYet: "Not yet",
+    send: "Yes, send it",
   },
   /** Photos in a chat. */
   chatPhoto: {

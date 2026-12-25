@@ -8,12 +8,17 @@ const login = (kind: LoginKind) => (kind === "phone" ? "tu número" : providerNa
 const Login = (kind: LoginKind) => (kind === "phone" ? "Tu número" : providerNames[kind])
 
 const tastes = {
-  conversation: "Una buena conversación",
+  conversation: "Buena conversación",
   humor: "El humor",
   curiosity: "La curiosidad",
-  music: "Buen gusto musical",
+  music: "Buena música",
   voice: "Una voz bonita",
   dancing: "Bailar",
+  cooking: "Cocinar juntos",
+  adventures: "Aventuras",
+  animals: "Amor por los animales",
+  movies: "Cine",
+  cuddles: "Mimos",
   singing: "Cantar",
   hands: "Buenas manos",
   neighbors: "Despertar a los vecinos",
@@ -22,6 +27,13 @@ const tastes = {
   teasing: "Que me provoquen",
   leading: "Llevar la iniciativa",
   following: "Dejarse llevar",
+  nightSwims: "Baños de noche",
+  massages: "Masajes largos",
+  losingAtCards: "Perder a las cartas",
+  blindfolds: "Ojos vendados",
+  whispering: "Susurros al oído",
+  knots: "Hacer nudos",
+  upLate: "Toda la noche en vela",
 }
 
 export const es: Texts = {
@@ -31,6 +43,18 @@ export const es: Texts = {
     continue: "Continuar",
     tryAgain: "Reintentar",
     unreachable: "Ahora no podemos conectar con Tact.",
+  },
+  missing: {
+    photo: "Añade al menos una foto para continuar.",
+    photoToo: "Un vídeo solo no basta. Añade al menos una foto para continuar.",
+    photoHidden: "Nadie puede ver estas fotos todavía. Añade otra distinta para continuar.",
+    photoComing: "Tu foto todavía se está enviando. Espera un momento.",
+    one: "Elige una opción para continuar.",
+    some: "Elige al menos una opción para continuar.",
+    consent: "Marca esta casilla para continuar.",
+    born: "Elige el día, el mes y el año.",
+    number: "Un número polaco tiene nueve cifras después de +48.",
+    code: "Escribe las seis cifras.",
   },
   loading: {
     now: "Cargando",
@@ -261,9 +285,9 @@ export const es: Texts = {
   },
   attracts: {
     title: "¿Qué te atrae?",
-    text: "Elige algunas. Las ve todo el mundo.",
-    showHot: "Ver lo más picante",
-    showCalm: "Volver a lo primero",
+    text: "Elige todo lo que te guste. Lo ve todo el mundo.",
+    byDay: "De día",
+    afterDark: "Al caer la noche",
     tastes,
   },
   hereFor: {
@@ -281,7 +305,8 @@ export const es: Texts = {
   basics: {
     title: "Lo básico",
     speak: "Hablo",
-    more: "Más idiomas",
+    more: "Más",
+    languagesDone: "Listo",
     drinking: "Alcohol",
     drinkingOptions: {
       never: "Nunca",
@@ -355,6 +380,7 @@ export const es: Texts = {
     },
     drinking: { never: "No bebe", sometimes: "Bebe a veces", often: "Bebe a menudo" },
     attracts: "Lo que me atrae",
+    alsoYours: (what) => `${what}, algo que os gusta a los dos`,
     said: "Dicen de mí",
     tapToSee: "Toca para ver",
     like: "Me gusta",
@@ -731,6 +757,14 @@ export const es: Texts = {
     send: "Enviar",
     paused: "Este chat está en pausa. Ahora no puedes escribir.",
     waits: (name) => `Podrás volver a escribir cuando ${name} responda.`,
+  },
+  shareNumber: {
+    title: "¿Compartir este número de teléfono?",
+    text: (name) =>
+      `Con él, ${name} podrá contactarte aunque este chat desaparezca o bloquees a esa persona.`,
+    personText: "Con él, esa persona podrá contactarte aunque el chat desaparezca o la bloquees.",
+    notYet: "Todavía no",
+    send: "Sí, enviar",
   },
   chatPhoto: {
     take: "Hacer una foto",

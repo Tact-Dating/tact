@@ -1,14 +1,32 @@
-import { createContext, type ReactNode, useContext, useState } from "react"
-import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native"
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react"
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  type ScrollViewInstance,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { Clock } from "./Clock.tsx"
 import { BackButton, PictureButton } from "./icons.tsx"
 import { Glow, useLit } from "./light.tsx"
+import { ShowPart } from "./Missing.tsx"
 import { EDGE, Hills, TornEdge } from "./Paper.tsx"
 import { Scene, type SceneName } from "./Scene.tsx"
+import { MoreBelow } from "./Shade.tsx"
 import { BACK_LEFT, BACK_SIZE, BACK_TOP, bottomSpace } from "./space.ts"
-import { On } from "./surface.tsx"
+import { On, useSurface } from "./surface.tsx"
 import { colors, litColors, type SurfaceName, surfaces } from "./theme.ts"
 
 /** What every screen inside shows at the top right, next to the way back. */
@@ -16,6 +34,13 @@ export const ScreenCorner = createContext<ReactNode>(null)
 
 /** What stays free next to the words. */
 const SIDE = 24
+
+const column = {
+  width: "100%",
+  maxWidth: 480,
+  alignSelf: "center",
+  paddingHorizontal: SIDE,
+} as const
 
 /** How far someone is in a row of steps. */
 export interface Progress {
@@ -75,6 +100,8 @@ interface ScreenProps {
   /** Lies behind everything, instead of the hills. */
   behind?: ReactNode
   progress?: Progress | undefined
+  /** Stays in sight below while the rest scrolls, like the way back above. Not with a picture. */
+  bottom?: ReactNode
   onBack?: (() => void) | undefined
   children: ReactNode
 }
@@ -111,6 +138,7 @@ function Page({
   topHeight = 300,
   behind,
   progress,
+  bottom,
   onBack,
   children,
 }: Omit<ScreenProps, "surface"> & { ground: string; glows: boolean }) {
@@ -124,7 +152,21 @@ function Page({
   // Long words take some of the picture, so that the last button or link keeps its place.
   const [taken, setTaken] = useState(0)
   const height = planned - Math.min(taken, Math.round(planned * MOST_TAKEN))
+  const scroller = useRef<ScrollViewInstance>(null)
+  const scrolled = useRef(0)
+  const showPart = useCallback(
+    (part: RefObject<ViewInstance | null>) =>
+      part.current?.measureInWindow((_x, y, _width, height) => {
+        const above = insets.top + 60 - y
+        const below = y + height + insets.bottom + 24 - window.height
+        const by = above > 0 ? -above : Math.max(0, Math.min(below, -above))
+        if (by !== 0) scroller.current?.scrollTo({ y: Math.max(0, scrolled.current + by) })
+      }),
+    [insets, window.height],
+  )
+  const { hills } = useSurface()
   const hasBar = onBack !== undefined || (corner !== null && !hasTop) || progress !== undefined
+  const stays = bottom !== undefined
   // Over a picture the bar floats, so that the picture reaches up to the edge of the phone.
   const bar = hasBar && (
     <View
@@ -157,51 +199,60 @@ function Page({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          alwaysBounceVertical={false}
-          contentContainerStyle={{ flexGrow: 1 }}
-          {...(hasTop && {
-            onContentSizeChange: (_, all) => {
-              const over = Math.ceil(all - window.height)
-              if (over > 0) setTaken(planned - height + over)
-            },
-          })}
-        >
-          {hasTop && (
-            <View style={{ height, overflow: "hidden" }}>
-              {scene ? (
-                // The moon is close to the top.
-                <Scene name={scene} position={scene === "night" ? "top" : "center"} />
-              ) : (
-                top?.(height)
-              )}
-              {/* The lantern hangs over a hill that goes on below. */}
-              {scene !== "lantern" && <TornEdge style={{ bottom: -3 }} />}
-            </View>
-          )}
-          <View
-            style={{
-              flex: 1,
-              width: "100%",
-              maxWidth: 480,
-              alignSelf: "center",
-              paddingTop: hasTop ? EDGE + 8 : insets.top + (hasBar ? BACK_TOP : 24),
-              paddingBottom: bottomSpace(insets),
-              paddingHorizontal: SIDE,
+        {stays && <View style={[column, { paddingTop: insets.top + BACK_TOP }]}>{bar}</View>}
+        <View style={{ flex: 1 }}>
+          <ScrollView
+            ref={scroller}
+            onScroll={({ nativeEvent }) => {
+              scrolled.current = nativeEvent.contentOffset.y
             }}
+            scrollEventThrottle={32}
+            keyboardShouldPersistTaps="handled"
+            alwaysBounceVertical={false}
+            contentContainerStyle={{ flexGrow: 1 }}
+            {...(hasTop && {
+              onContentSizeChange: (_, all) => {
+                const over = Math.ceil(all - window.height)
+                if (over > 0) setTaken(planned - height + over)
+              },
+            })}
           >
-            {!hasTop && bar}
-            <View style={{ flex: 1, justifyContent: "space-between", gap: 24, marginTop: 8 }}>
-              {children}
-            </View>
-            {/* It couldn't be read on the picture. */}
-            {hasTop && corner !== null && (
-              <View style={{ alignItems: "center", marginTop: 8, marginBottom: -8 }}>{corner}</View>
+            {hasTop && (
+              <View style={{ height, overflow: "hidden" }}>
+                {scene ? (
+                  // The moon is close to the top.
+                  <Scene name={scene} position={scene === "night" ? "top" : "center"} />
+                ) : (
+                  top?.(height)
+                )}
+                {/* The lantern hangs over a hill that goes on below. */}
+                {scene !== "lantern" && <TornEdge style={{ bottom: -3 }} />}
+              </View>
             )}
-          </View>
-          {hasTop && bar}
-        </ScrollView>
+            <View
+              style={{
+                flex: 1,
+                ...column,
+                paddingTop: hasTop ? EDGE + 8 : stays ? 0 : insets.top + (hasBar ? BACK_TOP : 24),
+                paddingBottom: stays ? 28 : bottomSpace(insets),
+              }}
+            >
+              {!hasTop && !stays && bar}
+              <View style={{ flex: 1, justifyContent: "space-between", gap: 24, marginTop: 8 }}>
+                <ShowPart.Provider value={showPart}>{children}</ShowPart.Provider>
+              </View>
+              {/* It couldn't be read on the picture. */}
+              {hasTop && corner !== null && (
+                <View style={{ alignItems: "center", marginTop: 8, marginBottom: -8 }}>
+                  {corner}
+                </View>
+              )}
+            </View>
+            {hasTop && bar}
+          </ScrollView>
+          {stays && <MoreBelow color={hills?.[0] ?? ground} />}
+        </View>
+        {stays && <View style={[column, { paddingBottom: bottomSpace(insets) }]}>{bottom}</View>}
       </KeyboardAvoidingView>
     </View>
   )

@@ -19,11 +19,12 @@ import {
   Person,
   UserId,
 } from "@tact/api"
-import type { CopiedDate } from "@tact/api/moderation"
+import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
 import type { Part } from "../Files.ts"
 import { Badges } from "../profiles/Badges.ts"
+import { ChatCopies, COPIES_STAY, KeptMessage } from "./ChatCopies.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
 import { DATE_TIMES, type DateTimes, makeDates, type StoredDate } from "./Dates.ts"
@@ -38,6 +39,9 @@ export const RETRY_AFTER = Duration.minutes(1)
  * passes it, the chat ends after this long.
  */
 export const STOPPED_AT_MOST = Duration.days(30)
+
+/** How much of an ended chat is copied before its alarm rings again. Files can be large. */
+const COPIED_AT_ONCE = { messages: 500, files: 10 }
 
 /** So many of the newest messages go into a report. */
 const REPORTED_MESSAGES = 200
@@ -170,6 +174,19 @@ type MessageRow = typeof MessageRow.Type
 const decodeChats = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 const decodeMessages = Schema.decodeUnknownEffect(Schema.Array(MessageRow))
 const decodeKeeps = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
+
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: MessageId })))
+const decodeEnded = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      ended_at: Schema.Int,
+      dates: Schema.fromJsonString(Schema.Array(CopiedDate)),
+    }),
+  ),
+)
+const decodeToCopy = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ ...KeptMessage.fields, hasFile: Schema.BooleanFromBit })),
+)
 
 const decodeLast = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
@@ -307,6 +324,7 @@ export class ChatRoom extends Context.Service<
         const allChats = yield* AllChats
         const inboxes = yield* Inboxes
         const badges = yield* Badges
+        const copies = yield* ChatCopies
         const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
@@ -314,6 +332,7 @@ export class ChatRoom extends Context.Service<
         const oneAtATime = yield* Semaphore.make(1)
         // Its own queue, so that a slow inbox doesn't hold up the messages.
         const tellingInTurn = yield* Semaphore.make(1)
+        const copyingInTurn = yield* Semaphore.make(1)
 
         let hasAllTables = false
         const createTables = Effect.gen(function* () {
@@ -351,6 +370,14 @@ export class ChatRoom extends Context.Service<
           // What each inbox and the chat list heard last, to tell them only what changed.
           yield* sql`CREATE TABLE IF NOT EXISTS told (
             who TEXT PRIMARY KEY, news TEXT NOT NULL, number INTEGER NOT NULL)`
+          // What was said in a chat that is over, until it is copied. Nobody can read it here.
+          yield* sql`CREATE TABLE IF NOT EXISTS ended (
+            one INTEGER PRIMARY KEY CHECK (one = 1), ended_at INTEGER NOT NULL,
+            dates TEXT NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS to_copy (
+            seq INTEGER PRIMARY KEY, id TEXT NOT NULL, sender TEXT NOT NULL, text TEXT NOT NULL,
+            sent_at INTEGER NOT NULL, what TEXT NOT NULL, has_file INTEGER NOT NULL,
+            seconds INTEGER, words TEXT)`
           yield* dates.createTables
         })
 
@@ -813,7 +840,12 @@ export class ChatRoom extends Context.Service<
           if (chat === undefined) return
           const now = yield* Clock.currentTimeMillis
           const date = yield* dates.current
-          const moments = [chat.ends_at, date === null ? null : dates.nextMoment(date, now)]
+          const toCopy = yield* sql`SELECT 1 FROM to_copy LIMIT 1`
+          const moments = [
+            chat.ends_at,
+            date === null ? null : dates.nextMoment(date, now),
+            toCopy.length > 0 ? now : null,
+          ]
           const next = moments.filter((at) => at !== null)
           if (next.length > 0) yield* host.setAlarm(Math.min(...next))
         }).pipe(Effect.orDie)
@@ -894,6 +926,84 @@ export class ChatRoom extends Context.Service<
           yield* dates.hasPicked(userId, command.id).pipe(Effect.orDie)
         })
 
+        /** What a copy needs of the messages. Longer ago than a copy stays, nothing is copied. */
+        const forCopy = (endedAt: number) => sql`
+          SELECT seq, messages.id AS id, sender, text, sent_at,
+            CASE WHEN photos.id IS NOT NULL THEN 'photo' ELSE COALESCE(clips.kind, 'text') END
+              AS what,
+            COALESCE(photos.state, clips.state, '') IN ('shown', 'blurred') AS has_file,
+            seconds, words
+          FROM messages LEFT JOIN photos ON photos.id = messages.id
+            LEFT JOIN clips ON clips.id = messages.id
+          WHERE sent_at > ${endedAt - Duration.toMillis(COPIES_STAY)}`
+
+        /** The files that have to stay until they are copied. */
+        const filesForCopy = Effect.fnUntraced(function* (endedAt: number) {
+          if (!copies.isOn) return new Set<MessageId>()
+          const rows = yield* sql`SELECT id FROM (${forCopy(endedAt)}) WHERE has_file`.pipe(
+            Effect.flatMap(decodeIds),
+          )
+          return new Set(rows.map(({ id }) => id))
+        }, Effect.orDie)
+
+        /** Notes what `copySome` has to copy. A chat ends only once, so again it does nothing. */
+        const setAside = Effect.fnUntraced(function* (endedAt: number) {
+          if (!copies.isOn) return
+          const before = yield* sql`SELECT 1 FROM ended`
+          const said = yield* sql`SELECT 1 FROM messages LIMIT 1`
+          const asked = yield* dates.asked
+          if (before.length > 0 || (said.length === 0 && asked.length === 0)) return
+          yield* sql`INSERT INTO ended (one, ended_at, dates)
+            VALUES (1, ${endedAt}, ${JSON.stringify(asked)})`
+          yield* sql`INSERT INTO to_copy
+            (seq, id, sender, text, sent_at, what, has_file, seconds, words) ${forCopy(endedAt)}`
+        })
+
+        /**
+         * Copies the next part of what was set aside. True when nothing is left. It can stop at any
+         * point: the next time writes the same files again.
+         */
+        const copySome = Effect.fn("ChatRoom.copySome")(
+          function* (chat: Pick<ChatRow, "id" | "people">) {
+            const [ended] = yield* sql`SELECT ended_at, dates FROM ended`.pipe(
+              Effect.flatMap(decodeEnded),
+            )
+            if (ended === undefined) return true
+            const { id, people } = chat
+            const folder = yield* copies.begin({
+              id,
+              people,
+              endedAt: ended.ended_at,
+              dates: ended.dates,
+            })
+            const rows = yield* sql`
+            SELECT id, seq, sender AS "from", text, sent_at AS "sentAt", what,
+              has_file AS "hasFile", seconds, words
+            FROM to_copy ORDER BY seq LIMIT ${COPIED_AT_ONCE.messages}`.pipe(
+              Effect.flatMap(decodeToCopy),
+            )
+            const lastFile = rows.filter(({ hasFile }) => hasFile)[COPIED_AT_ONCE.files - 1]
+            const part = lastFile ? rows.slice(0, rows.indexOf(lastFile) + 1) : rows
+            const withFile = part.filter(({ hasFile }) => hasFile)
+            if (folder !== null) {
+              for (const message of withFile) {
+                const bytes = yield* files.get(id, message.id)
+                // Gone when this stopped halfway before. Then the copy is there already.
+                if (bytes !== null) yield* copies.putFile(folder, message.id, new Uint8Array(bytes))
+              }
+              yield* copies.putMessages(folder, part)
+            }
+            for (const message of withFile) yield* files.remove(id, message.id)
+            const last = part.at(-1)
+            if (last !== undefined) yield* sql`DELETE FROM to_copy WHERE seq <= ${last.seq}`
+            if (part.length < rows.length || rows.length === COPIED_AT_ONCE.messages) return false
+            // The row stays until everything is wiped, so that nothing is set aside again.
+            return true
+          },
+          copyingInTurn.withPermit,
+          Effect.orDie,
+        )
+
         /**
          * Deletes what was said and leaves only the line. It stays as long as a new
          * chat, also when this one was about to end or had no end.
@@ -908,12 +1018,13 @@ export class ChatRoom extends Context.Service<
           if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           const endsAt = chat.now + LIFETIME_MS
           yield* host.setAlarm(endsAt)
-          yield* files.removeAll(chat.id)
+          yield* files.removeAll(chat.id, yield* filesForCopy(chat.now))
           yield* sql
             .withTransaction(
               Effect.gen(function* () {
                 yield* sql`INSERT INTO goodbye (left_by, line, left_at)
                   VALUES (${userId}, ${line}, ${chat.now})`
+                yield* setAside(chat.now)
                 yield* sql`DELETE FROM messages`
                 yield* sql`DELETE FROM photos`
                 yield* sql`DELETE FROM clips`
@@ -931,6 +1042,8 @@ export class ChatRoom extends Context.Service<
             if (id !== userId && left !== undefined) yield* host.broadcast(left, id)
           }
           yield* host.disconnect(userId)
+          // The copy doesn't have to wait until the line is gone.
+          yield* setNextAlarm
         })
 
         /** Once the line was read, the rest goes too. */
@@ -1056,10 +1169,14 @@ export class ChatRoom extends Context.Service<
           if (chat === undefined) return
           const now = yield* Clock.currentTimeMillis
           if (chat.ends_at === null || chat.ends_at > now) {
+            // After a goodbye.
+            yield* copySome(chat)
             // Back to what comes next first. Telling them sets an earlier alarm if it fails.
             yield* setNextAlarm
             return yield* tellAll
           }
+          yield* sql.withTransaction(setAside(chat.ends_at))
+          if (!(yield* copySome(chat))) return yield* host.setAlarm(now)
           // Nothing about it may still be on its way to an inbox when it is taken out there.
           yield* tellingInTurn.withPermit(
             Effect.gen(function* () {

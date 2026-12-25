@@ -13,6 +13,7 @@ import { CleanUp } from "../CleanUp.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
+import { readCopyKeys } from "../chat/copyKeys.ts"
 import type { DateTimes } from "../chat/Dates.ts"
 import { tactChat } from "../chat/TactChat.ts"
 import { DemoAccount } from "../demo/DemoAccount.ts"
@@ -61,6 +62,9 @@ const soon = (after: Duration.Duration): DateTimes => ({
   howFrom: ({ agreedAt }) => agreedAt + 2 * Duration.toMillis(after),
 })
 
+/** Copies are on in development. This key protects nothing. */
+const DEV_COPY_KEYS = Redacted.make(`1:${btoa("only-for-development-not-secret!")}`)
+
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(Person))
 
 /** The server for local development: stand-ins for everything that costs money. */
@@ -78,10 +82,12 @@ export default Cloudflare.Worker(
   },
   Effect.gen(function* () {
     // Expo and browsers each have their own address to return to.
-    const { chats, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
+    const copyKeys = yield* Effect.orDie(readCopyKeys(DEV_COPY_KEYS))
+    const { chatCopies, chats, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: () => true,
       // `pnpm moderation` calls from another port.
       moderationThroughPage: false,
+      copyKeys,
     })
 
     const testHandlers = TestRpcs.toLayer(
@@ -146,8 +152,15 @@ export default Cloudflare.Worker(
       Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
       Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer, Notifications.layer)),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
-      Layer.provideMerge(PhotoCheck.standIn),
+      Layer.provide([
+        ChatDirectory.layer,
+        chatCopies,
+        photoFiles,
+        Store.standIn,
+        testSettings,
+        testTexts,
+      ]),
+      Layer.provideMerge(PhotoCheck.standIn(null)),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -168,7 +181,13 @@ export default Cloudflare.Worker(
             Config.withDefault(CHAT_LIFETIME),
           )
           const after = yield* Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
-          return tactChat(lifetime, testPushes, Option.getOrUndefined(Option.map(after, soon)))
+          const copyKeys = yield* Effect.orDie(readCopyKeys(DEV_COPY_KEYS))
+          return tactChat(
+            lifetime,
+            testPushes,
+            copyKeys,
+            Option.getOrUndefined(Option.map(after, soon)),
+          )
         }),
       ),
     ),

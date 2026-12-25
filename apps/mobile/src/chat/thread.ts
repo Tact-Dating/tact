@@ -43,6 +43,8 @@ export interface PendingMessage {
   readonly file: LocalFile | null
   /** Why the file is not there yet, or null while it is on its way. */
   readonly trouble: FileTrouble | null
+  /** The check refused the file, and a moderator should look at it instead. */
+  readonly asksPerson?: boolean
 }
 
 /** What one phone knows about a chat. */
@@ -55,6 +57,8 @@ export interface Thread {
   readonly messages: ReadonlyArray<Message>
   /** Whether the server has messages from before these. "loading" once this phone wants them. */
   readonly older: "none" | "more" | "loading"
+  /** These messages are from an earlier time, so the server's newest ones replace them all. */
+  readonly fromBefore: boolean
   /** Written here, not confirmed by the server yet. Sent again after a reconnect. */
   readonly pending: ReadonlyArray<PendingMessage>
   /** Set while the server takes no more messages from this person. */
@@ -76,6 +80,7 @@ export const emptyThread: Thread = {
   status: null,
   messages: [],
   older: "none",
+  fromBefore: false,
   pending: [],
   limitedUntil: null,
   goodbye: null,
@@ -103,9 +108,10 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
     case "Opened": {
       const first = event.messages[0]?.seq ?? 0
       // What is here from before those stays, unless too much was written since then to
-      // know what is missing in between.
+      // know what is missing in between. What this phone only remembered goes: a moderator
+      // can have refused a photo since then.
       const known =
-        event.hasOlder && lastSeq(thread) >= first
+        event.hasOlder && !thread.fromBefore && lastSeq(thread) >= first
           ? thread.messages.filter(({ seq }) => seq < first)
           : []
       return withMessages(
@@ -118,6 +124,7 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
               : event.hasOlder
                 ? "more"
                 : "none",
+          fromBefore: false,
           phase: "open",
           me: event.me,
           peer: event.peer,
@@ -168,6 +175,13 @@ export const write = (thread: Thread, message: PendingMessage): Thread =>
 export const fileTrouble = (thread: Thread, id: MessageId, trouble: FileTrouble | null) => ({
   ...thread,
   pending: thread.pending.map((message) => (message.id === id ? { ...message, trouble } : message)),
+})
+
+export const askPerson = (thread: Thread, id: MessageId): Thread => ({
+  ...thread,
+  pending: thread.pending.map((message) =>
+    message.id === id ? { ...message, asksPerson: true } : message,
+  ),
 })
 
 /** Gives up on a message that never reached the server. */

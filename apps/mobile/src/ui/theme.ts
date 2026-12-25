@@ -14,15 +14,20 @@ export const colors = {
   /** Sheets, the bar at the bottom, cards. */
   paper: "#FBF6EA",
   mint: "#E3ECE8",
+  coral: "#FF9B82",
   sky: "#A9E4FF",
   white: "#FFFFFF",
   /** Text on everything that is light. */
   ink: "#17302F",
+  /** The lines of the stickers. */
+  outline: "#12131C",
 
   /** Can't be undone, or went wrong, on light paper. */
   danger: "#A9382A",
   /** The dot at a chat with something new. */
   news: "#B5341F",
+  /** The strip that a sheet is pulled by. */
+  handle: "#C9BFA8",
   /** Over what lies behind a sheet. */
   shade: "rgba(9,28,25,0.62)",
   /** Behind a button or a few words that stand on a picture. */

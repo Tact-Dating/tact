@@ -22,6 +22,7 @@ import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
+import { ChatCopies } from "./ChatCopies.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
 import {
@@ -34,6 +35,8 @@ import {
   type NewChatClip,
   type NewChatPhoto,
 } from "./ChatRoom.ts"
+import { CopyBucket, CopyFiles } from "./CopyFiles.ts"
+import type { CopyKey } from "./copyKeys.ts"
 import type { DateTimes } from "./Dates.ts"
 import { makeRequestLimit } from "./requestLimit.ts"
 import { TactInbox, tactInbox } from "./TactInbox.ts"
@@ -79,6 +82,7 @@ export class TactChat extends Cloudflare.DurableObject<
 export const tactChat = (
   lifetime: Duration.Duration,
   pushService: Layer.Layer<PushService, never, SqlClient.SqlClient>,
+  copyKeys: ReadonlyArray<CopyKey>,
   dateTimes?: DateTimes,
 ) =>
   TactChat.make(
@@ -86,8 +90,10 @@ export const tactChat = (
       const state = yield* Cloudflare.DurableObjectState
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
       const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
+      const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
+        ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
         Badges.layer,
         Pushes.layer.pipe(Layer.provide(pushService)),
       ).pipe(Layer.provide(D1.D1Layer(d1)))

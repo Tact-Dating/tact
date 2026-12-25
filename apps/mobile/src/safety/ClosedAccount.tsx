@@ -14,6 +14,7 @@ import { Text } from "../ui/Text.tsx"
 import { AppealForm } from "./AppealForm.tsx"
 import { DecisionFacts } from "./DecisionFacts.tsx"
 import { Rules } from "./Rules.tsx"
+import { Words } from "./Words.tsx"
 
 const ORDER = ["closed", "appeal", "waiting", "final", "rules"] as const
 
@@ -117,16 +118,3 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
     </>
   )
 }
-
-const Words = ({ title, lines }: { title: string; lines: ReadonlyArray<string> }) => (
-  <View style={{ gap: 14 }}>
-    <Text look="title" accessibilityRole="header">
-      {title}
-    </Text>
-    {lines.map((line, at) => (
-      <Text key={line} look={at === 0 ? "lead" : "body"} color="soft">
-        {line}
-      </Text>
-    ))}
-  </View>
-)

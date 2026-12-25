@@ -4,6 +4,7 @@ import { useWindowDimensions, View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
+import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
@@ -11,6 +12,9 @@ import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
 import { localDay } from "./today.ts"
 import { ROW, WHEEL_HEIGHT, Wheel } from "./Wheel.tsx"
+
+/** Under the wheels, with room for two lines. */
+const NOTE = { minHeight: 48, textAlign: "center" } as const
 
 const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1))
 const THIS_YEAR = new Date().getFullYear()
@@ -65,6 +69,10 @@ export function Born({
   const typed = dateOf(rows)
   const date = chosen && isRealDate(typed) && typed <= localDay() ? typed : null
 
+  const { isReady, gapOf } = useMissing({
+    date: date !== null ? null : chosen ? texts.born.noSuchDate : texts.missing.born,
+  })
+
   const sent = useRef(false)
   useEffect(() => {
     if (!saveAtOnce || known === null || sent.current) return
@@ -77,7 +85,16 @@ export function Born({
       <Text look="title" accessibilityRole="header">
         {texts.born.title}
       </Text>
-      <View style={{ gap: 24 }}>
+      <Missing
+        gap={gapOf("date")}
+        style={{ gap: 24 }}
+        textStyle={NOTE}
+        otherwise={
+          <Text color="soft" accessibilityLiveRegion="polite" style={NOTE}>
+            {noteFor(rows, date, texts)}
+          </Text>
+        }
+      >
         <View style={{ flexDirection: "row" }}>
           <Middle />
           <View style={{ width: small ? 56 : 76 }}>
@@ -105,25 +122,18 @@ export function Born({
             />
           </View>
         </View>
-        <Text
-          color="soft"
-          accessibilityLiveRegion="polite"
-          style={{ minHeight: 48, textAlign: "center" }}
-        >
-          {noteFor(rows, date, texts)}
-        </Text>
-      </View>
+      </Missing>
       <View style={{ gap: 12 }}>
         <Problem text={problem} />
         <MainButton
           label={texts.common.continue}
-          disabled={date === null}
           waiting={waiting && texts.loading.saving}
-          onPress={() => setConfirming(true)}
+          onPress={() => isReady() && setConfirming(true)}
         />
       </View>
       {confirming && date !== null && (
         <Sheet
+          asks
           title={sure.question(ageOn(localDay(), date))}
           text={sure.text(
             texts.time.date(rows.day, texts.born.months[rows.month - 1] ?? "", yearOf(rows)),

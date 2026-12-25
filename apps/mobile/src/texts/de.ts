@@ -10,9 +10,14 @@ const tastes = {
   conversation: "Gute Gespräche",
   humor: "Humor",
   curiosity: "Neugier",
-  music: "Guter Musikgeschmack",
+  music: "Gute Musik",
   voice: "Eine schöne Stimme",
   dancing: "Tanzen",
+  cooking: "Zusammen kochen",
+  adventures: "Abenteuer",
+  animals: "Tierliebe",
+  movies: "Filme",
+  cuddles: "Kuscheln",
   singing: "Gern singen",
   hands: "Geschickte Hände",
   neighbors: "Die Nachbarn wecken",
@@ -21,6 +26,13 @@ const tastes = {
   teasing: "Geneckt werden",
   leading: "Die Führung übernehmen",
   following: "Sich führen lassen",
+  nightSwims: "Nachts schwimmen",
+  massages: "Lange Massagen",
+  losingAtCards: "Beim Poker verlieren",
+  blindfolds: "Augen verbinden",
+  whispering: "Ins Ohr flüstern",
+  knots: "Knoten binden",
+  upLate: "Die ganze Nacht wach",
 }
 
 export const de: Texts = {
@@ -30,6 +42,18 @@ export const de: Texts = {
     continue: "Weiter",
     tryAgain: "Noch mal versuchen",
     unreachable: "Tact ist gerade nicht erreichbar.",
+  },
+  missing: {
+    photo: "Füg mindestens ein Foto hinzu, um weiterzumachen.",
+    photoToo: "Ein Video allein reicht nicht. Füg mindestens ein Foto hinzu, um weiterzumachen.",
+    photoHidden: "Diese Fotos kann noch niemand sehen. Füg ein anderes hinzu, um weiterzumachen.",
+    photoComing: "Dein Foto ist noch unterwegs. Warte einen Moment.",
+    one: "Wähl eine Antwort, um weiterzumachen.",
+    some: "Wähl mindestens eine Antwort, um weiterzumachen.",
+    consent: "Setz hier das Häkchen, um weiterzumachen.",
+    born: "Wähl Tag, Monat und Jahr.",
+    number: "Eine polnische Nummer hat neun Ziffern nach +48.",
+    code: "Gib alle sechs Ziffern ein.",
   },
   loading: {
     now: "Wird geladen",
@@ -260,9 +284,9 @@ export const de: Texts = {
   },
   attracts: {
     title: "Was zieht dich an?",
-    text: "Such dir ein paar aus. Alle sehen sie.",
-    showHot: "Die heißen zeigen",
-    showCalm: "Zurück zu den ersten",
+    text: "Such dir alles aus, was dir gefällt. Alle sehen es.",
+    byDay: "Am Tag",
+    afterDark: "Nach Einbruch der Nacht",
     tastes,
   },
   hereFor: {
@@ -280,7 +304,8 @@ export const de: Texts = {
   basics: {
     title: "Ein paar Eckdaten",
     speak: "Ich spreche",
-    more: "Mehr Sprachen",
+    more: "Mehr",
+    languagesDone: "Fertig",
     drinking: "Alkohol",
     drinkingOptions: {
       never: "Nie",
@@ -354,6 +379,7 @@ export const de: Texts = {
     },
     drinking: { never: "Trinkt nicht", sometimes: "Trinkt manchmal", often: "Trinkt oft" },
     attracts: "Was mich anzieht",
+    alsoYours: (what) => `${what}, das mögt ihr beide`,
     said: "Meine Dates sagen",
     tapToSee: "Zum Ansehen tippen",
     like: "Gefällt mir",
@@ -732,6 +758,15 @@ export const de: Texts = {
     send: "Senden",
     paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
     waits: (name) => `Du kannst weiterschreiben, sobald ${name} antwortet.`,
+  },
+  shareNumber: {
+    title: "Diese Telefonnummer teilen?",
+    text: (name) =>
+      `Damit kann ${name} dich auch dann noch erreichen, wenn dieser Chat weg ist oder du die Person blockierst.`,
+    personText:
+      "Damit kann dich die Person auch dann noch erreichen, wenn der Chat weg ist oder du sie blockierst.",
+    notYet: "Noch nicht",
+    send: "Ja, senden",
   },
   chatPhoto: {
     take: "Foto aufnehmen",

@@ -3,7 +3,8 @@ import { Platform } from "react-native"
 
 interface Storage {
   readonly read: (key: string) => string | null
-  readonly write: (key: string, value: string) => void
+  /** With `onlyHere` it is in no backup, and never gets to another phone. */
+  readonly write: (key: string, value: string, options?: { readonly onlyHere: boolean }) => void
   readonly remove: (key: string) => void
 }
 
@@ -16,7 +17,14 @@ const keychain: Storage = {
       return null
     }
   },
-  write: (key, value) => SecureStore.setItem(key, value),
+  write: (key, value, options) =>
+    SecureStore.setItem(
+      key,
+      value,
+      options?.onlyHere
+        ? { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
+        : undefined,
+    ),
   remove: (key) => void SecureStore.deleteItemAsync(key).catch(() => undefined),
 }
 

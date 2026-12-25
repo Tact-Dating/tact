@@ -4,8 +4,8 @@ import { type ReactNode, useEffect, useState } from "react"
 import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
-import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton } from "../ui/Button.tsx"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
+import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker, type StickerName } from "../ui/Sticker.tsx"
@@ -71,6 +71,7 @@ export function AskDateSheet({
   onClose: (draft: Draft | null) => void
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   const now = useNow()
   // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
@@ -201,7 +202,7 @@ export function AskDateSheet({
       />
       <Problem text={reason === null || reason === "taken" ? null : texts.dates.problems[reason]} />
       <MainButton
-        label={texts.dates.ask(thread.peer?.name ?? "")}
+        label={texts.dates.ask(shown(thread.peer?.name ?? ""))}
         disabled={startsAt <= now}
         waiting={waiting && texts.loading.sending}
         onPress={() =>
@@ -215,7 +216,6 @@ export function AskDateSheet({
         }
         style={{ marginTop: 8 }}
       />
-      <BottomLink label={texts.dates.notNow} onPress={leave} />
     </BottomSheet>
   )
 }

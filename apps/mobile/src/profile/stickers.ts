@@ -6,9 +6,15 @@ export const tasteStickers: Record<Taste, StickerName> = {
   humor: "humor",
   curiosity: "curiosity",
   music: "music",
-  voice: "voice",
+  // The bird stands for the good voice, and the microphone for singing.
+  voice: "singing",
   dancing: "dancing",
-  singing: "singing",
+  cooking: "cooking",
+  adventures: "adventures",
+  animals: "animals",
+  movies: "movies",
+  cuddles: "cuddles",
+  singing: "voice",
   hands: "hands",
   neighbors: "neighbors",
   breakfast: "breakfast",
@@ -16,6 +22,13 @@ export const tasteStickers: Record<Taste, StickerName> = {
   teasing: "teasing",
   leading: "leading",
   following: "following",
+  nightSwims: "nightSwims",
+  massages: "massages",
+  losingAtCards: "losingAtCards",
+  blindfolds: "blindfolds",
+  whispering: "whispering",
+  knots: "knots",
+  upLate: "upLate",
 }
 
 export const hereForStickers: Record<HereFor, StickerName> = {

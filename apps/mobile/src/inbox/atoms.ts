@@ -3,26 +3,28 @@ import { Effect, type SubscriptionRef } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import { useCallback } from "react"
+import { savedAtom } from "../chat/saved.ts"
 import { SOCKET_URL } from "../server.ts"
 import { askWhoIAmAtom, sessionAtom, tokenAtom } from "../session.ts"
 import { storage } from "../storage.ts"
 import { useNow } from "../useNow.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { connectInbox } from "./liveInbox.ts"
-import { emptyInbox, hasNews } from "./news.ts"
+import { type emptyInbox, hasNews } from "./news.ts"
 
 /** The one connection for all chats. The tabs keep it, so it lives as long as they do. */
 const liveInboxAtom = Atom.make((get) =>
   connectInbox({
     serverUrl: SOCKET_URL,
     token: get(tokenAtom),
+    start: get.once(savedAtom).inbox,
     onSignedOutElsewhere: Effect.sync(() => get.set(askWhoIAmAtom, get.once(askWhoIAmAtom) + 1)),
   }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)),
 )
 
 export const inboxAtom = Atom.make((get) => {
   const live = get(liveInboxAtom)
-  return AsyncResult.isSuccess(live) ? get(inboxOf(live.value.inbox)) : emptyInbox
+  return AsyncResult.isSuccess(live) ? get(inboxOf(live.value.inbox)) : get.once(savedAtom).inbox
 })
 
 const inboxOf = Atom.family((inbox: SubscriptionRef.SubscriptionRef<typeof emptyInbox>) =>

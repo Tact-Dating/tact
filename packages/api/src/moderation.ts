@@ -193,20 +193,21 @@ export type LogEntry = typeof LogEntry.Type
 
 export const LOG_PAGE = 100
 
+/** Who looks at new photos and videos on a test server, before others see them. */
+export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
+export type WhoLooks = typeof WhoLooks.Type
+
 export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("GetQueue", {
     success: Schema.Struct({
       moderator: Schema.String,
       queue: Queue,
-      /**
-       * Where a stand-in takes the place of the check: whether moderators look at every new
-       * photo and video, or nobody does. Null where there is a real check.
-       */
-      byHand: Schema.NullOr(Schema.Boolean),
+      /** Null on a server for real people, where nobody can switch the check off. */
+      whoLooks: Schema.NullOr(Schema.Struct({ now: WhoLooks, hasAi: Schema.Boolean })),
     }),
   }),
-  /** Does nothing where there is no stand-in. */
-  Rpc.make("SetByHand", { payload: { byHand: Schema.Boolean } }),
+  /** Does nothing on a server for real people. */
+  Rpc.make("SetWhoLooks", { payload: { who: WhoLooks } }),
   /** Only for someone with a report or a decision. Opening it is written into the log. */
   Rpc.make("OpenCase", {
     payload: { about: UserId },

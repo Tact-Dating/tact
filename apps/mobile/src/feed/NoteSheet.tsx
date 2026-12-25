@@ -1,7 +1,10 @@
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
+import { useState } from "react"
 import { View } from "react-native"
+import { NumberSheet } from "../chat/NumberSheet.tsx"
+import { phoneNumbersIn } from "../chat/phoneNumber.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton } from "../ui/Button.tsx"
+import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
 import { HoldsStill } from "../ui/HoldsStill.tsx"
 import { BlueDiamond, Diamond } from "../ui/icons.tsx"
@@ -34,6 +37,20 @@ export function NoteSheet({
   const texts = useTexts()
   const { waiting, problem, ask, forget } = useAsk()
   const disabled = waiting || (!isOut && text.trim() === "")
+  const [number, setNumber] = useState<string | null>(null)
+  const send = () => {
+    setNumber(null)
+    void ask(onSend)
+  }
+  const press = () => {
+    if (isOut) return onBuy()
+    const found = phoneNumbersIn(text)[0]
+    if (found === undefined) send()
+    else setNumber(found.shown)
+  }
+  if (number !== null) {
+    return <NumberSheet number={number} onSend={send} onClose={() => setNumber(null)} />
+  }
   return (
     <BottomSheet close={texts.diamonds.notNow} onClose={onClose} stays={waiting}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -68,16 +85,14 @@ export function NoteSheet({
         />
       </HoldsStill>
       <Problem text={problem} />
-      <View style={{ gap: 8, marginTop: 10 }}>
-        <MainButton
-          icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
-          label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
-          disabled={disabled}
-          waiting={waiting && texts.loading.sending}
-          onPress={() => (isOut ? onBuy() : void ask(onSend))}
-        />
-        <BottomLink label={texts.diamonds.notNow} disabled={waiting} onPress={onClose} />
-      </View>
+      <MainButton
+        icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
+        label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
+        disabled={disabled}
+        waiting={waiting && texts.loading.sending}
+        onPress={press}
+        style={{ marginTop: 10 }}
+      />
     </BottomSheet>
   )
 }
