@@ -26,6 +26,7 @@ import { Language } from "./language.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
+import { FoundPlace, PlaceSearch, Spot } from "./places.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import {
   AppealNote,
@@ -221,6 +222,22 @@ class LikeRpcs extends RpcGroup.make(
   }),
 ).middleware(CheckedAuthentication) {}
 
+/**
+ * Places for the map on Android. iPhones search with Apple's own map. Null means that the
+ * server doesn't search, because it is switched off or fails. Then people type a name.
+ */
+class PlaceRpcs extends RpcGroup.make(
+  Rpc.make("FindPlaces", {
+    payload: PlaceSearch.fields,
+    success: Schema.NullOr(Schema.Array(FoundPlace)),
+  }),
+  /** What stands at the pin: a name or a street. Null also when nobody knows. */
+  Rpc.make("NameSpot", {
+    payload: { spot: Spot, language: Language },
+    success: Schema.NullOr(Schema.String),
+  }),
+).middleware(CheckedAuthentication) {}
+
 class DiamondRpcs extends RpcGroup.make(
   Rpc.make("BuyDiamonds", {
     payload: { purchase: Purchase },
@@ -257,5 +274,6 @@ export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
   .merge(InviteRpcs)
+  .merge(PlaceRpcs)
   .merge(DiamondRpcs)
   .merge(SafetyRpcs) {}

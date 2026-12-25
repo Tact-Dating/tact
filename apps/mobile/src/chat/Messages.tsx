@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { type ReactElement, useMemo, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
-import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
+import { isLast, isLoadedAt, isShown, placeOf } from "../dates/place.ts"
 import { WaitsNote } from "../offline/Notes.tsx"
 import { useAway } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
@@ -108,9 +108,9 @@ export function Messages({
   ]
   const date = thread.status?.date ?? null
   // It comes with the messages around it.
-  if (isShown(date, now) && isLoadedAt(date, thread)) {
+  if (isShown(date, now) && isLoadedAt(date, thread, now)) {
     // The list goes from the newest to the oldest, and starts with what is still on its way.
-    const at = date.state === "asked" ? 0 : newestFirst.length - placeOf(date, thread.messages)
+    const at = isLast(date, now) ? 0 : newestFirst.length - placeOf(date, thread.messages, now)
     newestFirst.splice(at, 0, { id: date.id, date })
   }
   const rowOf = (item: Listed) => {

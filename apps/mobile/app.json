@@ -75,7 +75,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Tact uses your location only to say roughly how far away people are. It keeps about a square kilometer, never the exact place.",
+          "locationWhenInUsePermission": "Tact uses your location to say roughly how far away people are, and to check that you are at the place of a date when you tap “I'm here”. It keeps about a square kilometer, never the exact place.",
           "motionUsagePermission": false,
           "locationFullAccuracyPermission": false,
           "locationAlwaysPermission": false,
@@ -93,6 +93,7 @@
       "./plugins/appleSignIn.js",
       "./plugins/faceDetector.js",
       "./plugins/invitationLinks.js",
+      "./plugins/maps.js",
       "./plugins/notifications.js"
     ],
     "experiments": {

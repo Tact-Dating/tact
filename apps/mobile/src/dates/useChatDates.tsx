@@ -1,5 +1,6 @@
 import {
   type ChatId,
+  canSayHere,
   type DateId,
   type DateQuestion,
   dateQuestion,
@@ -15,6 +16,7 @@ import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
+import { BothHere } from "./BothHere.tsx"
 import type { DateActions } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
@@ -25,6 +27,9 @@ import { wantsNudge } from "./wantsNudge.ts"
 
 type Open =
   "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "badges" | "bothLiked"
+
+/** The dates for which they have seen that both have come. Once is enough. */
+const seenBoth = new Set<DateId>()
 
 /** Everything about dates that the screen of one chat shows. */
 export const useChatDates = ({
@@ -81,6 +86,10 @@ export const useChatDates = ({
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
+  const [, setSeenBoth] = useState(false)
+  const bothHere =
+    date !== null && !seenBoth.has(date.id) && date.hereBy.length === 2 && canSayHere(date, now)
+
   const close = () => {
     setDay(null)
     setOpen("nothing")
@@ -102,9 +111,20 @@ export const useChatDates = ({
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
     onAsk: () => setOpen("ask"),
     onDetails: () => setOpen("details"),
+    onHere: () => date && tell({ _tag: "ImHere", id: date.id }),
+    photo,
   }
 
   const over = () => {
+    if (bothHere)
+      return (
+        <BothHere
+          onClose={() => {
+            seenBoth.add(date.id)
+            setSeenBoth(true)
+          }}
+        />
+      )
     if (open === "ask") {
       const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (

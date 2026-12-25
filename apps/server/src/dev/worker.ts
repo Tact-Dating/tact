@@ -26,6 +26,7 @@ import { Notifications } from "../notifications/Notifications.ts"
 import { Pushes } from "../notifications/Pushes.ts"
 import { PushService } from "../notifications/PushService.ts"
 import { tellLate } from "../notifications/tellLate.ts"
+import { PlaceService } from "../places/Places.ts"
 import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
@@ -59,6 +60,29 @@ const testPushes = Layer.succeed(PushService, {
     Effect.as(Effect.log(`Notification to ${platform}: ${line}`), "sent" as const),
 })
 
+/** A few made-up places around the middle of Warsaw, whatever someone looks for. */
+const testPlaces = Layer.succeed(PlaceService, {
+  find: () =>
+    Effect.succeed([
+      {
+        name: "Café by the old bridge",
+        address: "Warsaw",
+        spot: { latitude: 52.2497, longitude: 21.0222 },
+      },
+      {
+        name: "Tea house in the park",
+        address: "Warsaw",
+        spot: { latitude: 52.2151, longitude: 21.0355 },
+      },
+      {
+        name: "Records and cake",
+        address: "Warsaw",
+        spot: { latitude: 52.2297, longitude: 21.0122 },
+      },
+    ]),
+  nameAt: () => Effect.succeed("Riverside 12"),
+})
+
 /** Asks both questions soon after a yes, whatever day they picked. */
 const soon = (after: Duration.Duration): DateTimes => ({
   stillOnFrom: ({ agreedAt }) => agreedAt + Duration.toMillis(after),
@@ -86,7 +110,7 @@ export default Cloudflare.Worker(
   Effect.gen(function* () {
     // Expo and browsers each have their own address to return to.
     const copyKeys = yield* Effect.orDie(readCopyKeys(DEV_COPY_KEYS))
-    const { copies, chats, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
+    const { copies, chats, chatsOf, database, fetch, photoFiles, places } = yield* makeFetch({
       isReturnUrl: () => true,
       // `pnpm moderation` calls from another port.
       moderationThroughPage: false,
@@ -161,7 +185,14 @@ export default Cloudflare.Worker(
         ),
       ),
       Layer.provideMerge(
-        Layer.mergeAll(profilesLayer, chatsOf, copies, Purse.layer, Notifications.layer),
+        Layer.mergeAll(
+          profilesLayer,
+          chatsOf,
+          copies,
+          Purse.layer,
+          Notifications.layer,
+          places.pipe(Layer.provide(testPlaces)),
+        ),
       ),
       Layer.provideMerge(accountsLayer),
       Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),

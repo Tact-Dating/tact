@@ -47,6 +47,7 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
+import { Places } from "./places/Places.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
@@ -89,6 +90,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const reports = yield* Reports
     const decisions = yield* Decisions
     const notifications = yield* Notifications
+    const places = yield* Places
 
     /** Someone with a closed account must not free the logins that are banned with it. */
     const openCaller = Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -288,6 +290,10 @@ export const TactHandlers = TactRpcs.toLayer(
       ListInvited: () => Effect.flatMap(CurrentUser, (me) => invites.waiting(me.id)),
       DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 
+      FindPlaces: (search) => Effect.flatMap(CurrentUser, (me) => places.find(me.id, search)),
+      NameSpot: ({ spot, language }) =>
+        Effect.flatMap(CurrentUser, (me) => places.nameAt(me.id, spot, language)),
+
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>
         Effect.flatMap(CurrentUser, (me) => purse.buy(me.id, purchase)),
@@ -449,7 +455,8 @@ export const makeFetch = (options: {
       ChatCopies.layer(options.copyKeys),
       ProfileCopies.layer(options.copyKeys).pipe(Layer.provide(photoFiles)),
     ).pipe(Layer.provide(CopyFiles.layer(copyBucket)))
-    return { copies, chats: here, chatsOf, database, fetch, photoFiles }
+    const places = Places.layer((id) => people.jurisdiction(REGION).getByName(id).countSearch())
+    return { copies, chats: here, chatsOf, database, fetch, photoFiles, places }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */

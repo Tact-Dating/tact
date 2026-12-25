@@ -1,8 +1,9 @@
 import { type ChatDate, isAhead } from "@tact/api"
 import { useEffect, useState } from "react"
-import { View } from "react-native"
+import { Linking, View } from "react-native"
+import { mapsLink } from "../places/mapsLink.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton, SecondButton } from "../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
@@ -84,6 +85,13 @@ export function DateDetails({
           </Text>
         </View>
       ))}
+      {date.spot !== null && (
+        <LinkButton
+          label={texts.dates.openMaps}
+          onPress={() => date.spot && void Linking.openURL(mapsLink(date.place, date.spot))}
+          style={{ alignSelf: "flex-end", paddingHorizontal: 0 }}
+        />
+      )}
       <Text look="small" color="soft" style={{ marginTop: 6, marginBottom: 12 }}>
         {texts.dates.tellFriend}
       </Text>

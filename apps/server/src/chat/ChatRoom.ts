@@ -852,7 +852,15 @@ export class ChatRoom extends Context.Service<
 
         type DateCommand = Extract<
           ChatCommand,
-          { _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" }
+          {
+            _tag:
+              | "AskForDate"
+              | "AnswerDate"
+              | "CancelDate"
+              | "ConfirmDate"
+              | "ImHere"
+              | "SayHowItWent"
+          }
         >
 
         const aboutDate = Effect.fn("ChatRoom.aboutDate")(function* (
@@ -885,6 +893,9 @@ export class ChatRoom extends Context.Service<
               case "ConfirmDate":
                 yield* dates.confirm(userId, command.id, now)
                 break
+              case "ImHere":
+                yield* dates.arrive(userId, command.id, now)
+                break
               case "SayHowItWent":
                 if (yield* dates.sayHowItWent(userId, command, now)) {
                   for (const { id } of chat.people) {
@@ -896,7 +907,9 @@ export class ChatRoom extends Context.Service<
             }
             return null
           })
-          const refusal = yield* sql.withTransaction(work).pipe(Effect.orDie)
+          const refusal = yield* sql
+            .withTransaction(Effect.tap(work, () => dates.tidy(now)))
+            .pipe(Effect.orDie)
           if (refusal !== null) {
             yield* host.broadcast({ _tag: "DateRefused", id: command.id, reason: refusal }, userId)
           } else if (command._tag === "AskForDate") yield* noteAnswered(chat)
@@ -1171,6 +1184,7 @@ export class ChatRoom extends Context.Service<
           if (chat.ends_at === null || chat.ends_at > now) {
             // After a goodbye.
             yield* copySome(chat)
+            yield* dates.tidy(now)
             // Back to what comes next first. Telling them sets an earlier alarm if it fails.
             yield* setNextAlarm
             return yield* tellAll

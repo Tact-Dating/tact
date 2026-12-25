@@ -1,7 +1,7 @@
 import { Duration, Effect, Schema, Struct } from "effect"
 import { Badge, MAX_BADGES } from "./badges.ts"
 import { Blur, blurQuery } from "./blur.ts"
-import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
+import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal, DateSpot } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
 import { knownOr } from "./known.ts"
 import { Photo, PhotoRefusal } from "./photo.ts"
@@ -192,12 +192,17 @@ export const ChatCommand = Schema.Union([
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
   /** Asks the other person out, or changes what this person asked before. */
-  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields }),
+  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields, spot: DateSpot }),
   Schema.TaggedStruct("AnswerDate", { id: DateId, yes: Schema.Boolean }),
   /** Takes back a question, or cancels what both agreed on. */
   Schema.TaggedStruct("CancelDate", { id: DateId }),
   /** "I'll be there", on the day. */
   Schema.TaggedStruct("ConfirmDate", { id: DateId }),
+  /**
+   * The phone has seen that it is at the place of the date. Only that is sent, never where it
+   * is, and nothing at all when it is somewhere else.
+   */
+  Schema.TaggedStruct("ImHere", { id: DateId }),
   Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
   /** Once, after a date that they liked. The other person is never told. */
   Schema.TaggedStruct("PickBadges", {

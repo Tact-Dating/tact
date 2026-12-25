@@ -97,6 +97,8 @@ describe("a day that two people agree on", () => {
       after: 2,
       stillOnFrom: null,
       coming: [],
+      spot: null,
+      hereBy: [],
       howFrom: null,
       bothLiked: false,
     } as const
