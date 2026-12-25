@@ -32,6 +32,18 @@ export const es: Texts = {
     tryAgain: "Reintentar",
     unreachable: "Ahora no podemos conectar con Tact.",
   },
+  missing: {
+    photo: "Añade al menos una foto para continuar.",
+    photoToo: "Un vídeo solo no basta. Añade al menos una foto para continuar.",
+    photoHidden: "Nadie puede ver estas fotos todavía. Añade otra distinta para continuar.",
+    photoComing: "Tu foto todavía se está enviando. Espera un momento.",
+    one: "Elige una opción para continuar.",
+    some: "Elige al menos una opción para continuar.",
+    consent: "Marca esta casilla para continuar.",
+    born: "Elige el día, el mes y el año.",
+    number: "Un número polaco tiene nueve cifras después de +48.",
+    code: "Escribe las seis cifras.",
+  },
   loading: {
     now: "Cargando",
     slow: "Tu conexión es lenta",

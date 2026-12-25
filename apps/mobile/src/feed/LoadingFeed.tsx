@@ -9,7 +9,7 @@ import { Scene } from "../ui/Scene.tsx"
 import { BACK_LEFT, BACK_TOP } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { LATE } from "../ui/WhileLoading.tsx"
-import { FirstPage } from "./FirstPage.tsx"
+import { FirstPage, useFirstPage } from "./FirstPage.tsx"
 
 /** Stands where the first person will be, before we know who that is, or when we can't. */
 export function LoadingFeed({
@@ -33,6 +33,7 @@ export function LoadingFeed({
   const insets = useSafeAreaInsets()
   const { slow, startOver } = useSlow(!failed)
   const waits = !slow && !failed
+  const page = useFirstPage(height)
   return (
     <On surface="brick">
       <Animated.View
@@ -44,7 +45,7 @@ export function LoadingFeed({
         style={{ width, height, overflow: "hidden" }}
       >
         <FirstPage
-          height={height}
+          page={page}
           picture={
             <>
               <Scene name="river" />
@@ -59,10 +60,10 @@ export function LoadingFeed({
         >
           {waits ? (
             <>
-              <TextBar width="94%" height={26} />
-              <TextBar width="66%" height={26} after={150} style={{ marginTop: 12 }} />
-              <View style={{ flexDirection: "row", gap: 12, marginTop: 20 }}>
-                <TextBar width={54} height={46} after={300} />
+              <TextBar width="94%" height={26} style={{ marginTop: 5 }} />
+              <TextBar width="66%" height={26} after={150} style={{ marginTop: 10 }} />
+              <View style={{ flexDirection: "row", gap: 12, marginTop: 19 }}>
+                <TextBar width={54} height={54} after={300} />
                 <View style={{ justifyContent: "center", gap: 10 }}>
                   <TextBar width={170} after={300} />
                   <TextBar width={110} after={450} />

@@ -27,6 +27,21 @@ export const en = {
     unreachable: "Can't reach Tact right now.",
   },
   /** What a button says while it does it, and what else people read while they wait. */
+  /** What stops someone from going on. It stands where the thing is missing. */
+  missing: {
+    photo: "Add at least one photo to go on.",
+    /** There is a video, but no photo. */
+    photoToo: "A video alone isn't enough. Add at least one photo to go on.",
+    /** All photos were refused, or wait for a person to look. */
+    photoHidden: "Nobody can see these photos yet. Add a different one to go on.",
+    photoComing: "Your photo is still on its way. Wait a moment.",
+    one: "Pick one to go on.",
+    some: "Pick at least one to go on.",
+    consent: "Tick this box to go on.",
+    born: "Choose the day, month and year.",
+    number: "A Polish number has nine digits after +48.",
+    code: "Type all six digits.",
+  },
   loading: {
     /** Only for screen readers. */
     now: "Loading",

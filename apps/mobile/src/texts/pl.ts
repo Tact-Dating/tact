@@ -28,6 +28,18 @@ export const pl: Texts = {
     tryAgain: "Spróbuj ponownie",
     unreachable: "Nie możemy teraz połączyć się z Tact.",
   },
+  missing: {
+    photo: "Dodaj co najmniej jedno zdjęcie, żeby przejść dalej.",
+    photoToo: "Samo wideo nie wystarczy. Dodaj co najmniej jedno zdjęcie, żeby przejść dalej.",
+    photoHidden: "Nikt jeszcze nie widzi tych zdjęć. Dodaj inne, żeby przejść dalej.",
+    photoComing: "Zdjęcie jest jeszcze w drodze. Poczekaj chwilę.",
+    one: "Wybierz jedną odpowiedź, żeby przejść dalej.",
+    some: "Wybierz co najmniej jedną odpowiedź, żeby przejść dalej.",
+    consent: "Zaznacz to pole, żeby przejść dalej.",
+    born: "Wybierz dzień, miesiąc i rok.",
+    number: "Polski numer ma dziewięć cyfr po +48.",
+    code: "Wpisz wszystkie sześć cyfr.",
+  },
   loading: {
     now: "Wczytujemy",
     slow: "Masz wolne połączenie",
