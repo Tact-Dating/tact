@@ -1067,7 +1067,6 @@ export const uk: Texts = {
     pinned: "Місце на мапі",
     openMaps: "Відкрити в мапах",
     seeOnMap: "Подивитися на мапі",
-    findInMaps: "Знайти в мапах",
     tapHere: "Натисни «Я на місці», коли прийдеш.",
     offerTap: "Натиснути «Я на місці» за тебе?",
     offerTapText: (name) =>

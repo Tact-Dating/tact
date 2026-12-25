@@ -1083,7 +1083,6 @@ export const de: Texts = {
     pinned: "Der Ort auf der Karte",
     openMaps: "In Karten öffnen",
     seeOnMap: "Auf der Karte ansehen",
-    findInMaps: "In Karten suchen",
     tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
     offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
     offerTapText: (name) =>

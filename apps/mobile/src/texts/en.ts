@@ -1204,8 +1204,6 @@ export const en = {
     pinned: "The place on the map",
     openMaps: "Open in maps",
     seeOnMap: "See it on the map",
-    /** For a place that someone only wrote down. */
-    findInMaps: "Find it in maps",
     /** Under the card, before the day. */
     tapHere: "Tap “I'm here” when you arrive.",
     /** Instead of that, until they answer. Then the phone taps it, once they opened Tact on the way. */

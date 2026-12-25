@@ -88,7 +88,7 @@ export function DateCard({
   const scene = sceneOf(date)
   const when = state === "agreed" ? agreedWhen : longWhen
   const about = (
-    <View style={{ marginTop: 8, marginBottom: place === "" ? 16 : 8 }}>
+    <View style={{ marginTop: 8, marginBottom: date.spot === null ? 16 : 8 }}>
       <Text>{[when(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}</Text>
       <PlaceLink date={date} onMap={onMap} style={{ alignSelf: "flex-start" }} />
     </View>

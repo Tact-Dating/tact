@@ -7,7 +7,10 @@ import { Text } from "../ui/Text.tsx"
 import { hasMap } from "./hasMap.ts"
 import { openInMaps } from "./mapsLink.ts"
 
-/** Shows where the place of a date is: in Tact, or in the phone's own maps if Tact can't. */
+/**
+ * Shows where the place of a date is: in Tact, or in the phone's own maps if Tact can't. A
+ * place that was only typed has no link, because a search for its words can find anything.
+ */
 export function PlaceLink({
   date: { place, spot },
   onMap,
@@ -22,13 +25,10 @@ export function PlaceLink({
   style?: StyleProp<ViewStyle>
 }) {
   const { dates } = useTexts()
-  if (place === "" && spot === null) return null
-  const [label, onPress] =
-    spot === null
-      ? [dates.findInMaps, () => openInMaps(place, null)]
-      : hasMap
-        ? [dates.seeOnMap, onMap]
-        : [dates.openMaps, () => openInMaps(place, spot)]
+  if (spot === null) return null
+  const [label, onPress] = hasMap
+    ? [dates.seeOnMap, onMap]
+    : [dates.openMaps, () => openInMaps(place, spot)]
   if (main) return <MainButton label={label} onPress={onPress} />
   return (
     <Pressable
