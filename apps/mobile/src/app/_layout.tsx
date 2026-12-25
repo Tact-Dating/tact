@@ -1,7 +1,7 @@
 import { RegistryContext, RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
-import { hasWithdrawn, isClosed, Unauthorized } from "@tact/api"
+import { hasToAgreeAgain, hasWithdrawn, isClosed, Unauthorized } from "@tact/api"
 import { Cause } from "effect"
 import { useFonts } from "expo-font"
 import { DarkTheme, Stack, ThemeProvider } from "expo-router"
@@ -11,6 +11,7 @@ import { useCallback, useContext, useEffect, useRef } from "react"
 import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
+import { NewConsent } from "../account/NewConsent.tsx"
 import { TactApi, updateNeededAtom } from "../api.ts"
 import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepChats } from "../chat/KeepChats.tsx"
@@ -42,7 +43,7 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.pine, card: colors.pine },
 }
 
-const ORDER = ["signUp", "closed", "app", "update"] as const
+const ORDER = ["signUp", "closed", "consent", "app", "update"] as const
 
 /** During sign-up, for example, and everywhere on Android. */
 const ClockOutsideScreens = () => <StatusBar style={useClock()} />
@@ -57,15 +58,16 @@ function Screens() {
     ((session.me.next === null && session.me.hasProfile) || hasWithdrawn(session.me))
   const updateNeeded = useAtomValue(updateNeededAtom)
   const closedBy = session !== null && isClosed(session.me) ? session.me.decision : null
+  const asksAgain = signedUp && hasToAgreeAgain(session.me)
+  const place = asksAgain ? "consent" : signedUp ? "app" : "signUp"
   return (
-    <Slides
-      order={ORDER}
-      at={updateNeeded ? "update" : closedBy ? "closed" : signedUp ? "app" : "signUp"}
-    >
+    <Slides order={ORDER} at={updateNeeded ? "update" : closedBy ? "closed" : place}>
       {updateNeeded ? (
         <UpdateNeeded />
       ) : closedBy ? (
         <ClosedAccount decision={closedBy} />
+      ) : asksAgain ? (
+        <NewConsent />
       ) : signedUp ? (
         <>
           <KeepLoaded />

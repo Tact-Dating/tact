@@ -56,6 +56,7 @@ jobs:
           # GitHub turns a secret that nobody has set into an empty text.
           if [ -z "$TACT_MODERATOR_KEYS" ]; then unset TACT_MODERATOR_KEYS; fi
           if [ -z "$TACT_REVIEWER_LOGIN" ]; then unset TACT_REVIEWER_LOGIN; fi
+          if [ -z "$TACT_CHAT_COPY_KEYS" ]; then unset TACT_CHAT_COPY_KEYS; fi
           if [ -z "$TACT_APNS_KEY" ]; then unset TACT_APNS_KEY; fi
           if [ -z "$TACT_APNS_KEY_ID" ]; then unset TACT_APNS_KEY_ID; fi
           if [ -z "$TACT_APNS_TEAM_ID" ]; then unset TACT_APNS_TEAM_ID; fi
@@ -77,6 +78,7 @@ jobs:
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
           TACT_MODERATOR_KEYS: ${{ secrets.TACT_MODERATOR_KEYS }}
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
+          TACT_CHAT_COPY_KEYS: ${{ secrets.TACT_CHAT_COPY_KEYS }}
           TACT_APNS_KEY: ${{ secrets.TACT_APNS_KEY }}
           TACT_APNS_KEY_ID: ${{ secrets.TACT_APNS_KEY_ID }}
           TACT_APNS_TEAM_ID: ${{ secrets.TACT_APNS_TEAM_ID }}

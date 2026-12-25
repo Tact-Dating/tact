@@ -620,11 +620,11 @@ export const es: Texts = {
     first: "Cómo empiezan, siguen y terminan los chats",
     welcome: "Te damos la bienvenida a Tact.",
     howChats:
-      "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis.",
+      "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.",
     howGoodbye:
       "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando.",
     howReport:
-      "¿Algo no estuvo bien? Puedes denunciar a alguien hasta 30 días después de que termine el chat, en los ajustes, en «Personas bloqueadas».",
+      "¿Algo no estuvo bien? Puedes denunciar a alguien hasta 90 días después de que termine el chat, en los ajustes, en «Personas bloqueadas».",
     faceCheck:
       "Falta una cosa: la prueba facial. Hasta entonces nadie te ve, y no puedes dar me gusta ni escribir.",
     noReply: "Aquí no se puede responder.",
@@ -660,7 +660,7 @@ export const es: Texts = {
   goodbye: {
     title: (name) => `Despedida de ${name}`,
     text: (name) =>
-      `${name} recibe una frase y no se queda esperando. Después el chat se borra en ambos teléfonos.`,
+      `${name} recibe una frase y no se queda esperando. Después el chat desaparece en ambos lados. Guardamos una copia bloqueada durante 90 días.`,
     lines: {
       noMatch: "Ha sido un gusto hablar, pero no encajamos.",
       metSomeone: "He conocido a alguien. Gracias por la charla.",
@@ -669,7 +669,8 @@ export const es: Texts = {
     send: "Enviar y terminar el chat",
     back: "Volver al chat",
     gotTitle: (name) => `${name} se despide`,
-    gotText: "El chat se ha borrado en ambos lados.",
+    gotText:
+      "El chat ha desaparecido en ambos lados. Guardamos una copia bloqueada durante 90 días.",
     toPeople: "Volver a la gente cercana",
   },
   safety: {
@@ -798,7 +799,7 @@ export const es: Texts = {
     footer: "No te ven, y tú no las ves.",
     ended: "Chats terminados",
     endedText:
-      "Puedes denunciar a alguien hasta 30 días después de que termine el chat. Luego su nombre desaparece también de aquí.",
+      "Puedes denunciar a alguien hasta 90 días después de que termine el chat. Luego su nombre desaparece también de aquí.",
     report: "Denunciar",
     reportWho: (who) => `Denunciar: ${who}`,
   },
@@ -816,7 +817,7 @@ export const es: Texts = {
     today: "hoy",
     tomorrow: "mañana",
     goneTitle: "Este chat ya no existe",
-    goneText: "Se ha borrado en ambos lados.",
+    goneText: "Ha terminado en ambos lados.",
     keep: "Conservar este chat",
     undoKeep: "Has pedido conservarlo. Deshacer",
     theyKeep: (name) => `${name} quiere conservar este chat. Conservar`,
@@ -1148,6 +1149,12 @@ export const es: Texts = {
     agree: "Vuelvo a aceptar",
     answer: "Responder otra vez",
   },
+  newConsent: {
+    title: "Hemos cambiado lo que aceptaste",
+    text: "Novedad: cuando termina un chat, guardamos durante 90 días una copia bloqueada, para poder revisar las denuncias. Si no aceptas, tu perfil estará oculto hasta que lo hagas.",
+    agree: "Acepto",
+    decline: "No acepto",
+  },
   hidden: {
     title: "Tu perfil está oculto",
     text: "Has retirado tu consentimiento. Podrás explorar perfiles y usar tus chats cuando vuelvas a aceptar.",
@@ -1155,9 +1162,9 @@ export const es: Texts = {
   },
   deleting: {
     title: "Eliminar mi cuenta",
-    short: "Tu perfil, tus fotos y tus chats se borran para siempre",
+    short: "Tu perfil, tus fotos y tus chats desaparecen",
     question: "¿Eliminar tu cuenta?",
-    text: "Tu perfil y tus chats se borran para siempre, también para las personas con las que chateas. No podrás abrir otra cuenta con el mismo acceso durante 30 días.",
+    text: "Tu perfil y tus chats desaparecen al momento, también para las personas con las que chateas. Guardamos una copia bloqueada de tu perfil y tu acceso durante 90 días, y de los chats terminados durante 90 días desde su final. Solo la abrimos por una denuncia o cuando la ley lo exige. No podrás abrir otra cuenta con el mismo acceso durante 30 días.",
     diamonds: "También se pierden los diamantes que te queden.",
     apple:
       "Para quitar Tact también de tu cuenta de Apple, busca «Iniciar sesión con Apple» en los ajustes de Apple.",
@@ -1165,7 +1172,7 @@ export const es: Texts = {
     action: "Eliminar para siempre",
     sure: "¿Eliminarla de verdad?",
     sureText: (diamonds) =>
-      `Tu perfil, tus fotos${diamonds ? ", tus chats y tus diamantes" : " y tus chats"} desaparecerán en cuanto elimines la cuenta. Nadie puede recuperarlos, ni siquiera nosotros.`,
+      `Tu perfil, tus fotos${diamonds ? ", tus chats y tus diamantes" : " y tus chats"} desaparecerán en cuanto elimines la cuenta. No podrás recuperarlos.`,
     blocked: (seconds) => `Podrás eliminarla en ${seconds} s`,
   },
   language: {

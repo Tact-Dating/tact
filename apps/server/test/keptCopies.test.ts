@@ -44,6 +44,10 @@ const start = Effect.gen(function* () {
     message(4, "photo", false),
   ] as const
   const [, sent, filmed] = messages
+  // Only chats that began after both agreed to copies get one.
+  const [a, b] = people as [(typeof people)[0], (typeof people)[0]]
+  yield* all.sql`INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at, ends_at)
+    VALUES (${id}, ${a.id}, ${a.name}, ${b.id}, ${b.name}, ${yield* now}, NULL)`
   const folder = yield* copies.begin({
     id,
     people: [people[0], people[1]] as never,
