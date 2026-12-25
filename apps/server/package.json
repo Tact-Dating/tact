@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev",
     "deploy:test": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy deploy --stage test --yes",
+    "deploy:production": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy deploy --stage prod --yes",
     "save-level": "node test/oldApps/save.ts",
     "typecheck": "tsc --noEmit",
     "test": "ALCHEMY_TELEMETRY_DISABLED=1 vitest run"
