@@ -55,7 +55,7 @@ export class Likes extends Context.Service<
       const missingIn = Effect.fnUntraced(function* (me: Person) {
         const [own] = yield* sql`
           SELECT seen_by, EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id
-            AND state IN ('shown', 'blurred')) AS has_photo
+            AND kind = 'photo' AND state IN ('shown', 'blurred')) AS has_photo
           FROM profiles WHERE user_id = ${me.id}`.pipe(Effect.flatMap(decodeOwn), Effect.orDie)
         if (own?.seen_by === "nobody") return "hidden"
         return own?.has_photo ? null : "noPhoto"
