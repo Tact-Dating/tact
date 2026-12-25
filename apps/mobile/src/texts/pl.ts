@@ -591,6 +591,7 @@ export const pl: Texts = {
     text: "Dostaniemy kopię profilu tej osoby i waszego czatu, jeśli był. Nie dowie się, że zgłoszenie jest od ciebie.",
     /** The same when there is no chat any more. */
     over: "Waszego czatu już nie ma, więc napisz poniżej, co się stało. Dostaniemy kopię profilu tej osoby. Nie dowie się, że zgłoszenie jest od ciebie.",
+    page: "Zobaczymy też, która strona profilu była otwarta.",
     open: "Zgłoś tę osobę",
     reasons: {
       threats: "Groźby lub obelgi",

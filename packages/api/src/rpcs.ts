@@ -30,6 +30,7 @@ import {
   AppealReason,
   BlockedPerson,
   EndedChat,
+  ReportedPage,
   ReportNote,
   ReportReason,
   SafetyNews,
@@ -189,7 +190,15 @@ class SafetyRpcs extends RpcGroup.make(
   /** Whom they can still report although the chat is over. The last one first. */
   Rpc.make("ListEndedChats", { success: Schema.Array(EndedChat) }),
   /** Sends us a copy of the profile and the chat, and blocks the person. */
-  Rpc.make("Report", { payload: { id: UserId, reason: ReportReason, note: ReportNote } }),
+  Rpc.make("Report", {
+    payload: {
+      id: UserId,
+      reason: ReportReason,
+      note: ReportNote,
+      /** Missing when they came from somewhere else than a profile. */
+      page: Schema.optionalKey(ReportedPage),
+    },
+  }),
 ).middleware(Authentication) {}
 
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */

@@ -591,6 +591,7 @@ export const es: Texts = {
     text: "Recibimos una copia de su perfil y de vuestro chat, si lo hubo. No sabrá que la denuncia es tuya.",
     /** The same when there is no chat any more. */
     over: "Vuestro chat ya no existe, así que cuéntanos abajo qué ha pasado. Recibimos una copia de su perfil. No sabrá que la denuncia es tuya.",
+    page: "También vemos en qué página del perfil estabas.",
     open: "Denunciar a esta persona",
     reasons: {
       threats: "Amenazas o insultos",

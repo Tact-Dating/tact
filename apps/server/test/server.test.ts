@@ -900,7 +900,12 @@ test(
       expect(filmed.status).toBe(204)
       return b
     })
-    yield* ania.client.Report({ id: marek.id, reason: "sexual", note: "" })
+    yield* ania.client.Report({
+      id: marek.id,
+      reason: "sexual",
+      note: "",
+      page: { page: "details" },
+    })
 
     for (const key of ["", "made-up", marek.token]) {
       const refused = yield* Effect.flip((yield* moderatorFor(url, key)).GetQueue())
