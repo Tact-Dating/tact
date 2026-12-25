@@ -155,7 +155,8 @@ test(
       const phone = "+48100000003"
       const signIn = (code: string) => call("SignIn", { proof: { _tag: "Phone", phone, code } })
       expect(await call("SendCode", { phone, language: "pl" })).toContain("Success")
-      expect(await signIn("300002")).toContain("banned")
+      expect(await signIn("300005")).toContain("banned")
+      expect(await signIn("300002")).toContain('"measure":"closed"')
       expect(await signIn("300001")).toContain("birthDate")
     })
   }),
