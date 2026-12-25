@@ -744,6 +744,15 @@ export const pl: Texts = {
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
     waits: (name) => `Znowu możesz pisać, gdy ${name} odpisze.`,
   },
+  shareNumber: {
+    title: "Udostępnić ten numer telefonu?",
+    text: (name) =>
+      `${name} może się z tobą przez niego kontaktować, nawet gdy ten czat zniknie albo zablokujesz tę osobę.`,
+    personText:
+      "Ta osoba może się z tobą przez niego kontaktować, nawet gdy czat zniknie albo ją zablokujesz.",
+    notYet: "Jeszcze nie",
+    send: "Tak, wyślij",
+  },
   chatPhoto: {
     take: "Zrób zdjęcie",
     turn: "Obróć aparat",

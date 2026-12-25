@@ -745,6 +745,14 @@ export const es: Texts = {
     paused: "Este chat está en pausa. Ahora no puedes escribir.",
     waits: (name) => `Podrás volver a escribir cuando ${name} responda.`,
   },
+  shareNumber: {
+    title: "¿Compartir este número de teléfono?",
+    text: (name) =>
+      `Con él, ${name} podrá contactarte aunque este chat desaparezca o bloquees a esa persona.`,
+    personText: "Con él, esa persona podrá contactarte aunque el chat desaparezca o la bloquees.",
+    notYet: "Todavía no",
+    send: "Sí, enviar",
+  },
   chatPhoto: {
     take: "Hacer una foto",
     turn: "Girar la cámara",
