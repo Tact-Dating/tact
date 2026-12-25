@@ -45,6 +45,7 @@ import { Photos } from "./profiles/Photos.ts"
 import { Profiles } from "./profiles/Profiles.ts"
 import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TactPhotos } from "./profiles/TactPhotos.ts"
+import { TRY_AI_PATH, tryAi } from "./profiles/tryAi.ts"
 import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
@@ -357,6 +358,9 @@ export const makeFetch = (options: {
         }
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
+        }
+        if (pathname === TRY_AI_PATH && request.method === "PUT") {
+          return yield* tryAi(url.searchParams.get("kind") === "video")
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo

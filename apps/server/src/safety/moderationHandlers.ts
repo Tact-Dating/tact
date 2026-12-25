@@ -6,7 +6,7 @@ import { Moderation } from "./Moderation.ts"
 export const ModerationHandlers = ModerationRpcs.toLayer(
   Effect.gen(function* () {
     const moderation = yield* Moderation
-    const { byHand } = yield* PhotoCheck
+    const { standIn } = yield* PhotoCheck
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
       Effect.flatMap(CurrentModerator, ({ name }) => work(name))
 
@@ -16,10 +16,13 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
           Effect.all({
             moderator: Effect.succeed(moderator),
             queue: moderation.queue,
-            byHand: byHand === null ? Effect.succeed(null) : byHand.get,
+            whoLooks:
+              standIn === null
+                ? Effect.succeed(null)
+                : Effect.map(standIn.get, (now) => ({ now, hasAi: standIn.ai !== null })),
           }),
         ),
-      SetByHand: (wanted) => (byHand === null ? Effect.void : byHand.set(wanted.byHand)),
+      SetWhoLooks: ({ who }) => (standIn === null ? Effect.void : standIn.set(who)),
       OpenCase: ({ about }) => as((by) => moderation.openCase(by, about)),
       DecideCase: (decision) => as((by) => moderation.decideCase(by, decision)),
       DecideAppeal: ({ id, reversed }) => as((by) => moderation.decideAppeal(by, id, reversed)),

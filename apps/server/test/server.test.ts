@@ -13,6 +13,7 @@ import {
   type ClipKind,
   chatClipUploadPath,
   chatPhotoPath,
+  chatPhotoUploadPath,
   chatSocketPath,
   INBOX_PATH,
   INBOX_PING,
@@ -802,6 +803,15 @@ test(
       expect(loaded.body.includes(SECRET_PLACE)).toBe(false)
       expect((await load(`${chatPhotoPath(chat.id, id)}?key=guess`)).status).toBe(404)
 
+      const asked = await fetch(
+        `${url}${chatPhotoUploadPath(chat.id, randomUUID(), { blur: null, asksPerson: true })}`,
+        { method: "PUT", headers: { authorization: `Bearer ${ania.token}` }, body: small },
+      )
+      expect(asked.status).toBe(204)
+      await expect
+        .poll(() => b.events.at(-1))
+        .toMatchObject({ message: { photo: { state: "checking" } } })
+
       expect(await send(zofia.token, small)).toMatchObject({
         status: 422,
         body: '{"reason":"gone"}',
@@ -833,11 +843,16 @@ test(
       for (const each of [a, b]) each.send({ _tag: "Keep", keep: true })
       await expect.poll(() => a.events.at(-1)).toMatchObject({ status: { endsAt: null } })
 
-      const send = async (kind: ClipKind, body: Uint8Array<ArrayBuffer>, bars = "") => {
+      const send = async (
+        kind: ClipKind,
+        body: Uint8Array<ArrayBuffer>,
+        bars = "",
+        asksPerson = false,
+      ) => {
         const blur = kind === "circle" ? TEST_BLUR : null
         const id = MessageId.make(randomUUID())
         const answer = await fetch(
-          `${url}${chatClipUploadPath(chat.id, id, { kind, bars, blur })}`,
+          `${url}${chatClipUploadPath(chat.id, id, { kind, bars, blur, asksPerson })}`,
           {
             method: "PUT",
             headers: { authorization: `Bearer ${ania.token}` },
@@ -877,6 +892,10 @@ test(
       expect(middle).toMatchObject({ status: 206, type: "video/mp4" })
       expect(middle.body.length).toBe(6)
 
+      const asked = await send("circle", testVideo(), "", true)
+      expect(asked.status).toBe(204)
+      await expect.poll(last).toMatchObject({ id: asked.id, clip: { state: "checking" } })
+
       expect((await send("voice", testVideo())).status).toBe(422)
       expect((await send("circle", testVoice())).status).toBe(422)
       expect((await send("voice", testVoice(), "loud")).status).toBe(404)
@@ -907,7 +926,7 @@ test(
       expect(sent.status).toBe(204)
       const circle = MessageId.make(randomUUID())
       const filmed = await fetch(
-        `${url}${chatClipUploadPath(chat.id, circle, { kind: "circle", bars: "", blur: null })}`,
+        `${url}${chatClipUploadPath(chat.id, circle, { kind: "circle", bars: "", blur: null, asksPerson: false })}`,
         {
           method: "PUT",
           headers: { authorization: `Bearer ${marek.token}` },

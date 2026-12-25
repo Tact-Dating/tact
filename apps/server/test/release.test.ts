@@ -23,6 +23,7 @@ import { rolldown } from "rolldown"
 import { expect, afterAll as vitestAfterAll, beforeAll as vitestBeforeAll } from "vitest"
 import { testProof } from "../src/dev/testProof.ts"
 import { moderationPage } from "../src/ModerationPage.ts"
+import { TRY_AI_PATH } from "../src/profiles/tryAi.ts"
 import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
 import ReleaseWorker from "../src/worker.ts"
 import { phoneOf } from "./startAccounts.ts"
@@ -105,6 +106,8 @@ test(
       expect(await call("ReadTestText", { ending: phone.slice(-3) })).not.toContain("Success")
       expect(await call("StartTestChat", { with: newUserId() })).not.toContain("Success")
       expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)
+      // Only with the AI and the stand-in.
+      expect((await fetch(`${url}${TRY_AI_PATH}`, { method: "PUT", body: "x" })).status).toBe(404)
       // Calls of moderators only come through their page, also with the right key.
       for (const key of ["", TEST_MODERATOR_KEY, MODERATOR_KEY]) {
         const answer = await fetch(`${url}${MODERATION_PATH}`, {

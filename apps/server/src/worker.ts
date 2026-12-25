@@ -17,6 +17,7 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PushService } from "./notifications/PushService.ts"
+import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { tactPhotos } from "./profiles/TactPhotos.ts"
@@ -38,6 +39,7 @@ export default Cloudflare.Worker(
       testNumbers,
       reviewer,
       photoCheckStandIn,
+      photoCheckAi,
       purchaseStandIn,
       moderatorKeys,
       smsapiToken,
@@ -62,6 +64,10 @@ export default Cloudflare.Worker(
           Layer.provide(FetchHttpClient.layer),
         ),
     })
+    // Only then, because its bindings don't exist on a developer's computer.
+    const ai = photoCheckAi ? yield* cloudflareAi : null
+    const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
+    const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
     const services = Layer.mergeAll(
       TactHandlers,
       CleanUp.layer,
@@ -79,7 +85,7 @@ export default Cloudflare.Worker(
         settings,
         texts,
       ]),
-      Layer.provideMerge(photoCheckStandIn ? PhotoCheck.standIn : PhotoCheck.none),
+      Layer.provideMerge(photoCheck),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -102,6 +108,7 @@ export default Cloudflare.Worker(
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
       Cloudflare.R2.ReadWriteBucketBinding,
+      Cloudflare.Workers.AIBinding,
       Cloudflare.Workers.CronEventSourceLive,
     ]),
   ),

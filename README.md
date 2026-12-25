@@ -423,7 +423,9 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through, until a moderator
-clicks "Look at them myself" on their page. That button is only there with the stand-in, and it is for everyone.
+chooses on their page that the AI or they themselves look first. That choice is only there with the stand-in, and it
+is for everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+anyone who is signed in. It stores nothing. Send only made-up pictures there.
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
@@ -434,6 +436,7 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                     |
 | `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                    |
+| `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                       |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                               |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
@@ -478,6 +481,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
+| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
@@ -514,8 +518,9 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
-- Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
-  Until then all of them wait for a moderator.
+- Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
+  decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
+  everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
 - Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the

@@ -56,8 +56,10 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       start: get.once(startAtom(chatId)),
       newId: Crypto.randomUUID,
       isVisible: () => AppState.currentState === "active",
-      uploadFile: (id, file) =>
-        sendChatFile(chatId, id, file, token, (sent) => get.set(sentAtom(id), sent)),
+      uploadFile: (id, file, asksPerson) =>
+        sendChatFile(chatId, id, { ...file, asksPerson }, token, (sent) =>
+          get.set(sentAtom(id), sent),
+        ),
       wordsIn: async ({ uri }) => {
         const said = textOf((await writeDown(uri, languageNow())) ?? []).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said

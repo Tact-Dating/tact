@@ -136,7 +136,7 @@ export const startAccounts = (
             // Takes a moment, so that two uploads at once can meet here.
             look: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
             watch: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
-            byHand: null,
+            standIn: null,
           }),
           Layer.succeed(PhotoFiles, {
             put: (owner, id, jpeg) => unlessDown(() => putOnce(keyOf(owner, id), jpeg)),

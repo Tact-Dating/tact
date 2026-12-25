@@ -1,6 +1,12 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { APPEAL_ANSWERED_WITHIN } from "@tact/api"
-import type { Queue, WaitingAppeal, WaitingCase, WaitingPhoto } from "@tact/api/moderation"
+import type {
+  Queue,
+  WaitingAppeal,
+  WaitingCase,
+  WaitingPhoto,
+  WhoLooks,
+} from "@tact/api/moderation"
 import { Duration } from "effect"
 import { type ReactNode, useEffect } from "react"
 import { addressOf, type Place } from "./address.ts"
@@ -22,9 +28,9 @@ export function QueuePage() {
   }, [refresh])
   return (
     <Loaded result={result} onRetry={refresh}>
-      {({ queue, byHand }) => (
+      {({ queue, whoLooks }) => (
         <div className="flex flex-col gap-6">
-          {byHand !== null && <WhoLooks byHand={byHand} />}
+          {whoLooks !== null && <WhoLooksCard {...whoLooks} />}
           <Waiting queue={queue} onRefresh={refresh} />
         </div>
       )}
@@ -82,7 +88,7 @@ function Waiting({ queue, onRefresh }: { queue: Queue; onRefresh: () => void }) 
               </Badge>
             )}
             <Badge>
-              {each.state === "asked" ? "The owner asks for a person" : "Not checked yet"}
+              {each.state === "asked" ? "The owner asks for a person" : "Not decided yet"}
             </Badge>
             {each.refusedBy !== null && <Badge>Refused by {each.refusedBy}</Badge>}
           </Line>
@@ -99,27 +105,44 @@ const HOUR = Duration.toMillis(Duration.hours(1))
 const DAY = Duration.toMillis(Duration.days(1))
 const answerBy = ({ since }: WaitingAppeal) => since + Duration.toMillis(APPEAL_ANSWERED_WITHIN)
 
-/** Only on a test server, where nothing checks photos before moderators do. */
-function WhoLooks({ byHand }: { byHand: boolean }) {
-  const save = useAtomSet(Moderation.mutation("SetByHand"), { mode: "promiseExit" })
+const lookers: Record<WhoLooks, { readonly title: string; readonly text: string }> = {
+  nobody: {
+    title: "Nobody",
+    text: "Everyone sees them at once, and nobody looks at them first.",
+  },
+  ai: {
+    title: "The AI",
+    text: "The AI decides clear cases. What it isn't sure about waits here until you decide.",
+  },
+  moderators: {
+    title: "I do",
+    text: "They wait here until you decide. Nobody else sees them before that.",
+  },
+}
+
+/** Only on a test server. Where real people are, nobody can switch the check off. */
+function WhoLooksCard({ now, hasAi }: { now: WhoLooks; hasAi: boolean }) {
+  const save = useAtomSet(Moderation.mutation("SetWhoLooks"), { mode: "promiseExit" })
   const { waiting, problem, decide } = useDecision()
+  const choices = (["nobody", "ai", "moderators"] as const).filter((who) => who !== "ai" || hasAi)
   return (
     <Card>
-      <CardTitle>Test server: new photos and videos</CardTitle>
-      <p className="text-sm text-muted-foreground">
-        {byHand
-          ? "They wait here until you decide. Nobody else sees them before that."
-          : "Everyone sees them at once, and nobody looks at them first."}
-      </p>
+      <CardTitle>Test server: who looks at new photos and videos?</CardTitle>
+      <div className="flex flex-wrap gap-2">
+        {choices.map((who) => (
+          <Button
+            key={who}
+            variant={who === now ? "default" : "outline"}
+            aria-pressed={who === now}
+            disabled={waiting}
+            onClick={() => void decide(save({ payload: { who }, reactivityKeys: [QUEUE] }))}
+          >
+            {lookers[who].title}
+          </Button>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">{lookers[now].text}</p>
       <Problem text={problem} />
-      <Button
-        variant="outline"
-        className="self-start"
-        disabled={waiting}
-        onClick={() => void decide(save({ payload: { byHand: !byHand }, reactivityKeys: [QUEUE] }))}
-      >
-        {byHand ? "Show them without a look" : "Look at them myself"}
-      </Button>
     </Card>
   )
 }

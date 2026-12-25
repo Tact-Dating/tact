@@ -193,6 +193,7 @@ function Trouble({
       trouble={trouble}
       problems={file?.kind === "photo" ? texts.chatPhoto.problems : texts.clips.problems}
       onRetry={() => live && Effect.runFork(live.retryFile(id))}
+      onAskPerson={() => live && Effect.runFork(live.askPerson(id))}
       onDrop={() => live && Effect.runFork(live.dropFile(id))}
     />
   )

@@ -12,11 +12,13 @@ export function NotSent({
   trouble,
   problems,
   onRetry,
+  onAskPerson,
   onDrop,
 }: {
   trouble: FileTrouble
   problems: Record<FileTrouble, string>
   onRetry: () => void
+  onAskPerson: () => void
   onDrop: () => void
 }) {
   const texts = useTexts()
@@ -32,6 +34,9 @@ export function NotSent({
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
         <LinkButton label={texts.chatPhoto.drop} onPress={onDrop} />
+        {trouble === "refused" && (
+          <LinkButton label={texts.photos.askPerson} onPress={onAskPerson} />
+        )}
         {canRetry(trouble) && <LinkButton label={texts.common.tryAgain} onPress={onRetry} />}
       </View>
     </View>
