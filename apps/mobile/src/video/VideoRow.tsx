@@ -10,7 +10,15 @@ import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 
 /** The own video under the photos, or the offer to film one. */
-export function VideoRow({ video, onPress }: { video: Video | null; onPress: () => void }) {
+export function VideoRow({
+  video,
+  disabled,
+  onPress,
+}: {
+  video: Video | null
+  disabled: boolean
+  onPress: () => void
+}) {
   const texts = useTexts()
   const about =
     video === null
@@ -21,8 +29,10 @@ export function VideoRow({ video, onPress }: { video: Video | null; onPress: () 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({ marginTop: 18, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ marginTop: 18, opacity: pressed || disabled ? 0.6 : 1 })}
     >
       <Paper
         surface="paper"

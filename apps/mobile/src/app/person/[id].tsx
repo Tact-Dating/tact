@@ -53,7 +53,7 @@ function Person({ id }: { id: UserId }) {
   /** The page they were on when they opened the sheet. Null without a sheet. */
   const [choosing, setChoosing] = useState<ReportedPage | null>(null)
   const openReport = useOpenReport()
-  const { block, ...asking } = useLeaving()
+  const { block } = useLeaving()
   const [blocking, setBlocking] = useState(false)
 
   // After a block the server has nothing more to show, but this screen still slides away.
@@ -116,11 +116,10 @@ function Person({ id }: { id: UserId }) {
         ))}
       {choosing !== null && (
         <SafetySheet
-          {...asking}
           hasChat={shared.length > 0}
-          onBlock={async () => {
+          onBlock={() => {
             setBlocking(true)
-            if (!(await block(id))) return setBlocking(false)
+            block(id)
             setChoosing(null)
             router.dismissTo("/chats")
           }}

@@ -3,9 +3,10 @@ import { hasWithdrawn, type InviteCode, spacedCode } from "@tact/api"
 import { Redirect } from "expo-router"
 import { Share, View } from "react-native"
 import { problemOf } from "../account/problems.ts"
-import { useAhead, useTakeAnswer } from "../ahead.ts"
+import { useTakeAnswer } from "../ahead.ts"
 import { inviteAhead, inviteAtom, TactApi } from "../api.ts"
 import { messageWith } from "../invites/linkOf.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { sessionAtom } from "../session.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
@@ -30,9 +31,9 @@ function OwnLink() {
   const loaded = useLoaded(inviteAtom, { fresh: true })
   const code = loaded.value?.code
   const set = useAtomSet(TactApi.mutation("SetInvite"), { mode: "promiseExit" })
-  const change = useAhead(inviteAhead)
   const take = useTakeAnswer(inviteAhead)
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note } = useNeedsInternet()
 
   const send = async (code: InviteCode) => {
     try {
@@ -44,13 +45,9 @@ function OwnLink() {
       throw error
     }
   }
-  const switchOff = () =>
-    change(
-      () => ({ code: null }),
-      () => set({ payload: { on: false } }),
-    )
-  const makeNew = async () => {
-    const exit = await set({ payload: { on: true } })
+  // Nobody should think that the link is off before it is.
+  const change = async (on: boolean) => {
+    const exit = await set({ payload: { on } })
     if (exit._tag === "Success") take(exit.value)
     return problemOf(exit, texts)
   }
@@ -63,11 +60,15 @@ function OwnLink() {
         <View style={{ gap: 8, marginTop: 24 }}>
           <Problem text={problem} />
           {code === null ? (
-            <MainButton
-              label={texts.invite.again}
-              waiting={waiting && texts.loading.moment}
-              onPress={() => ask(makeNew)}
-            />
+            <>
+              {note}
+              <MainButton
+                label={texts.invite.again}
+                waiting={waiting && texts.loading.moment}
+                disabled={blocked}
+                onPress={() => ask(() => change(true))}
+              />
+            </>
           ) : (
             <>
               <MainButton
@@ -75,10 +76,11 @@ function OwnLink() {
                 disabled={code === undefined}
                 onPress={() => code && ask(() => send(code))}
               />
+              {note}
               <BottomLink
                 label={texts.invite.off}
-                disabled={code === undefined}
-                onPress={() => void switchOff()}
+                disabled={code === undefined || waiting || blocked}
+                onPress={() => ask(() => change(false))}
               />
             </>
           )}

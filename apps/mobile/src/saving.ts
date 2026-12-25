@@ -1,7 +1,7 @@
 import { useAtomSet } from "@effect/atom-react"
 import { useEffect, useRef } from "react"
 import { AppState } from "react-native"
-import { notSavedAtom } from "./ahead.ts"
+import { notSavedAtom } from "./offline/outbox.ts"
 import { useTexts } from "./texts/useTexts.ts"
 
 /** In milliseconds. A slider changes many times before the finger is up. */

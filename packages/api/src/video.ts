@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect"
 import { Blur, blurQuery } from "./blur.ts"
+import { hidesContact } from "./contact.ts"
 import { knownOr } from "./known.ts"
-import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
@@ -50,9 +50,9 @@ export const isBetweenCaptions = (captions: ReadonlyArray<Caption>, seconds: num
 export const captionsHideContact = (captions: ReadonlyArray<{ readonly text: string }>) =>
   hidesContact(captions.map(({ text }) => text).join(" "))
 
-/** In the order they are said. */
-export const Captions = Schema.Array(Caption).check(
-  Schema.isMaxLength(MAX_CAPTIONS),
+/** In the order they are said. Those from before a rule grew must still be readable. */
+export const Captions = Schema.Array(Caption).check(Schema.isMaxLength(MAX_CAPTIONS))
+export const NewCaptions = Captions.check(
   Schema.makeFilter(
     (captions: ReadonlyArray<Caption>) => !captionsHideContact(captions) || "Captions not allowed",
   ),

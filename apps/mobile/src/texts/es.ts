@@ -57,6 +57,38 @@ export const es: Texts = {
     code: "Escribe las seis cifras.",
     invite: "Un código tiene seis letras y números. Míralo otra vez.",
   },
+  offline: {
+    title: "Ahora no hay internet",
+    people: "La gente nueva aparecerá sola cuando vuelva. Todos tus chats están aquí.",
+    openChats: "Abrir tus chats",
+    other: "Se cargará solo cuando vuelva.",
+    down: "No podemos conectar con Tact",
+    downPeople:
+      "El problema es nuestro, no de tu internet. Seguimos intentándolo, y la gente aparecerá cuando vuelva a funcionar.",
+    downOther: "El problema es nuestro, no de tu internet. Seguimos intentándolo.",
+    photo: {
+      noInternet: "Se cargará cuando vuelva internet",
+      down: "Se cargará cuando Tact vuelva a funcionar",
+    },
+    sends: {
+      noInternet: "Se enviará cuando vuelva internet",
+      down: "Se enviará cuando Tact vuelva a funcionar",
+    },
+    starts: {
+      noInternet: "Empezará cuando vuelva internet.",
+      down: "Empezará cuando Tact vuelva a funcionar.",
+    },
+    stillSeen: "Hasta entonces, la gente todavía puede verte.",
+    endsAt: (time) => `Este chat termina a las ${time}`,
+    endsText: {
+      noInternet: (name) => `${name} solo recibirá tu mensaje si internet vuelve antes.`,
+      down: (name) => `${name} solo recibirá tu mensaje si Tact vuelve a funcionar antes.`,
+    },
+    missed: "Este chat ha terminado",
+    missedText: "Tu último mensaje no llegó a tiempo",
+    needs: "Para esto necesitas internet.",
+    needsForNote: "Para enviar esto necesitas internet. Tu nota se queda aquí.",
+  },
   loading: {
     now: "Cargando",
     slow: "Tu conexión es lenta",
@@ -798,6 +830,30 @@ export const es: Texts = {
     personText: "Con él, esa persona podrá contactarte aunque el chat desaparezca o la bloquees.",
     notYet: "Todavía no",
     send: "Sí, enviar",
+  },
+  shareHandle: {
+    title: (app) => (app === null ? "¿Compartir tu nombre de usuario?" : `¿Compartir tu ${app}?`),
+    text: (name) =>
+      `Allí ${name} podrá escribirte aunque bloquees aquí a esa persona, y no podremos ayudarte si algo sale mal.`,
+    personText:
+      "Allí esa persona podrá escribirte aunque la bloquees aquí, y no podremos ayudarte si algo sale mal.",
+  },
+  links: {
+    hidden: "Un mensaje con un enlace",
+    open: "Toca para verlo",
+    close: "Cerrar",
+    title: "Este mensaje tiene un enlace",
+    text: "Lleva fuera de Tact y no sabemos qué hay allí. Nunca escribas una contraseña, un código o el número de tu tarjeta en una página así.",
+    imitates:
+      "Cuidado: esta dirección tiene letras que solo se parecen a otras. Así se suelen copiar páginas conocidas. Nunca escribas allí una contraseña, un código o el número de tu tarjeta.",
+    show: "Mostrar el mensaje",
+    wrong: (name) => `Bloquear o denunciar a ${name}`,
+  },
+  money: {
+    title: (name) => `¿${name} te pide dinero?`,
+    text: "Nunca envíes dinero ni códigos BLIK a alguien que aún no conoces en persona, sea cual sea el motivo.",
+    fine: "Todo bien",
+    wrong: "Bloquear o denunciar",
   },
   chatPhoto: {
     take: "Hacer una foto",

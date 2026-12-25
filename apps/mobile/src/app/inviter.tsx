@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native"
 import { problemOf } from "../account/problems.ts"
 import { INVITED_KEY, inviterAtom, TactApi } from "../api.ts"
 import { ageAndPlace } from "../invites/aboutThem.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton, SecondButton } from "../ui/Button.tsx"
@@ -35,6 +36,7 @@ function Inviter({ person, isGone }: { person: FeedPerson; isGone: boolean }) {
   const answer = useAtomSet(TactApi.mutation("AnswerInviter"), { mode: "promiseExit" })
   const askWhoIAm = useAtomSet(askWhoIAmAtom)
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note } = useNeedsInternet()
   const [hello, setHello] = useState(false)
   const [photo] = person.photos
   const { hereFor } = person.details
@@ -88,16 +90,16 @@ function Inviter({ person, isGone }: { person: FeedPerson; isGone: boolean }) {
         <Text color="soft">{texts.invite.inviterText}</Text>
       </View>
       <View style={{ gap: 12 }}>
-        <Problem text={problem} />
+        {note ?? <Problem text={problem} />}
         <MainButton
           label={texts.invite.hello}
-          disabled={waiting}
+          disabled={waiting || blocked}
           waiting={waiting && hello && texts.loading.sending}
           onPress={() => say(true)}
         />
         <SecondButton
           label={texts.invite.keep}
-          disabled={waiting}
+          disabled={waiting || blocked}
           waiting={waiting && !hello && texts.loading.moment}
           onPress={() => say(false)}
         />

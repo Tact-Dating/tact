@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Captions, MATCHING_CONSENT, PhotoId, UserId } from "@tact/api"
+import { MATCHING_CONSENT, NewCaptions, PhotoId, UserId } from "@tact/api"
 import { Effect, Ref, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { cleanMp4 } from "../src/profiles/mp4.ts"
@@ -107,7 +107,7 @@ describe("the video on a profile", () => {
       yield* photos.addVideo(me.id, second, "aboutMe", testVideo())
       assert.deepStrictEqual((yield* photos.videoFor(me.id, "others"))?.captions, [])
 
-      const allowed = Schema.is(Captions)
+      const allowed = Schema.is(NewCaptions)
       assert.isTrue(allowed(captions))
       const number = ["call me at 512 34", "56 789"]
       assert.isFalse(allowed(number.map((text) => ({ text, from: 0, to: 1 }))))

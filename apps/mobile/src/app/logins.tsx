@@ -188,6 +188,7 @@ export default function Logins() {
       </Slides>
       {step.at === "others" && (
         <Sheet
+          needsInternet
           title={texts.logins.askOthers}
           action={texts.logins.others}
           keep={texts.logins.notNow}
@@ -209,6 +210,7 @@ export default function Logins() {
       )}
       {step.at === "ask" && change && confirming && (
         <Sheet
+          needsInternet
           title={questionFor(change, texts)}
           action={
             confirming.kind === "phone"
@@ -266,6 +268,7 @@ function NewProvider({
   const texts = useTexts()
   return (
     <Sheet
+      needsInternet
       title={texts.logins.itsYou}
       action={texts.signIn.with(provider)}
       keep={texts.logins.notNow}

@@ -7,23 +7,15 @@ import {
   LikeRefused,
   type UserId,
 } from "@tact/api"
-import { Cause, Exit } from "effect"
+import { Cause } from "effect"
 import { Redirect, useIsFocused, useRouter } from "expo-router"
 import { useEffect, useRef, useState } from "react"
 import { Pressable, View } from "react-native"
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated"
-import { useAhead } from "../ahead.ts"
-import {
-  chatsAtom,
-  FEED_KEY,
-  INVITED_KEY,
-  invitedAhead,
-  invitedAtom,
-  startedChatsAtom,
-  TactApi,
-} from "../api.ts"
+import { chatsAtom, invitedAtom, startedChatsAtom } from "../api.ts"
 import { Match } from "../feed/Match.tsx"
 import { ageAndPlace } from "../invites/aboutThem.ts"
+import { useSendBehind } from "../offline/outbox.ts"
 import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { LinkButton } from "../ui/Button.tsx"
@@ -49,14 +41,14 @@ function Invited() {
   const router = useRouter()
   const focused = useIsFocused()
   const loaded = useLoaded(invitedAtom, { fresh: true })
-  const like = useAtomSet(TactApi.mutation("Like"), { mode: "promiseExit" })
-  const dismiss = useAtomSet(TactApi.mutation("DismissInvited"), { mode: "promiseExit" })
-  const change = useAhead(invitedAhead)
+  const send = useSendBehind()
   const setStarted = useAtomSet(startedChatsAtom)
   const refreshChats = useAtomRefresh(chatsAtom)
   const refresh = useAtomRefresh(invitedAtom)
   const askWhoIAm = useAtomSet(askWhoIAmAtom)
   const [liking, setLiking] = useState<UserId | null>(null)
+  /** Whoever gets a heart stays in sight until the server has said if it is a match. */
+  const [held, setHeld] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [match, setMatch] = useState<ChatSummary | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -74,19 +66,24 @@ function Invited() {
     if (liking !== null) return
     setProblem(null)
     setLiking(id)
-    const exit = await like({ payload: { id } })
+    setHeld(loaded.value ?? null)
+    const outcome = await send({ _tag: "Like", id })
     setLiking(null)
-    if (exit._tag === "Success") {
-      const { match } = exit.value
+    setHeld(null)
+    // Without internet the heart goes out later, and the chat is in the list then.
+    if (outcome._tag === "Waits") return
+    if (outcome._tag === "Saved") {
+      const { match } = outcome.sent
       // Without a match they have left in the meantime.
-      if (match !== null) {
+      if (match) {
         setStarted((all) => [...all, { ...match, silence: null }])
         refreshChats()
         setMatch(match)
       }
       return refresh()
     }
-    const error = Cause.squash(exit.cause)
+    const { exit } = outcome
+    const error = exit._tag === "Failure" ? Cause.squash(exit.cause) : null
     if (error instanceof FaceCheckNeeded) {
       askWhoIAm((times) => times + 1)
       return router.push("/face-check")
@@ -97,15 +94,7 @@ function Invited() {
     else router.push({ pathname: "/edit/[part]", params: { part: "photos" } })
   }
 
-  const onDismiss = ({ id }: FeedPerson) =>
-    void change(
-      (all) => all.filter((person) => person.id !== id),
-      async () =>
-        Exit.map(
-          await dismiss({ payload: { id }, reactivityKeys: [INVITED_KEY, FEED_KEY] }),
-          () => undefined,
-        ),
-    )
+  const onDismiss = ({ id }: FeedPerson) => void send({ _tag: "DismissInvited", id })
 
   return (
     <>
@@ -117,7 +106,7 @@ function Invited() {
           </View>
         )}
         <Loads
-          loaded={loaded}
+          loaded={{ ...loaded, value: held ?? loaded.value }}
           style={{ gap: 30, marginTop: 28 }}
           shapes={
             <View style={row}>

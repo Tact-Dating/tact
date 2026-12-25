@@ -13,8 +13,11 @@ export class ChatFiles extends Context.Service<
     readonly put: (chat: ChatId, id: MessageId, bytes: Uint8Array) => Effect.Effect<void>
     readonly get: (chat: ChatId, id: MessageId, part?: Part) => Effect.Effect<Uint8Array | null>
     readonly remove: (chat: ChatId, id: MessageId) => Effect.Effect<void>
-    /** Also what a chat doesn't know of, because it stopped before it wrote the message down. */
-    readonly removeAll: (chat: ChatId) => Effect.Effect<void>
+    /**
+     * Also what a chat doesn't know of, because it stopped before it wrote the message down.
+     * Leaves those that still have to be copied.
+     */
+    readonly removeAll: (chat: ChatId, except?: ReadonlySet<MessageId>) => Effect.Effect<void>
   }
 >()("@tact/server/ChatFiles") {
   static readonly layer = (bucket: ReadWriteBucketClient) =>
@@ -28,17 +31,22 @@ export class ChatFiles extends Context.Service<
           put: (chat, id, bytes) => run(Effect.asVoid(bucket.put(folderOf(chat) + id, bytes))),
           get: (chat, id, part) => run(readFile(bucket, folderOf(chat) + id, part)),
           remove: (chat, id) => run(bucket.delete(folderOf(chat) + id)),
-          removeAll: (chat) =>
+          removeAll: (chat, except = new Set()) =>
             run(
               Effect.gen(function* () {
-                while (true) {
+                const stay = new Set([...except].map((id) => folderOf(chat) + id))
+                let cursor: string | undefined
+                do {
                   // As many as can be deleted at once.
-                  const found = yield* bucket.list({ prefix: folderOf(chat), limit: 1000 })
-                  if (found.objects.length > 0) {
-                    yield* bucket.delete(found.objects.map(({ key }) => key))
-                  }
-                  if (!found.truncated) return
-                }
+                  const found = yield* bucket.list({
+                    prefix: folderOf(chat),
+                    limit: 1000,
+                    ...(cursor && { cursor }),
+                  })
+                  const keys = found.objects.map(({ key }) => key).filter((key) => !stay.has(key))
+                  if (keys.length > 0) yield* bucket.delete(keys)
+                  cursor = found.truncated ? found.cursor : undefined
+                } while (cursor !== undefined)
               }),
             ),
         })

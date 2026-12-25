@@ -7,10 +7,13 @@ import { useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom, invitedAtom } from "../../api.ts"
+import { rememberedAtom } from "../../chat/atoms.ts"
+import { missedChats } from "../../chat/remembered.ts"
 import { useChats } from "../../chat/useChats.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
 import { countOf, endOf, type ListedChat, lineOf, listChats, notListed } from "../../inbox/news.ts"
 import { InvitedStrip } from "../../invites/InvitedStrip.tsx"
+import { useReach } from "../../offline/useReach.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useShownName, useTexts } from "../../texts/useTexts.ts"
@@ -68,7 +71,10 @@ function Chats() {
 
   const open = useMemo(() => listChats(chats, inbox, now), [chats, inbox, now])
   const waits = useShapes(loaded.value === undefined && !loaded.failed)
-  const lost = loaded.value !== undefined && AsyncResult.isFailure(result)
+  // Without internet nobody has to do anything, and it comes back by itself.
+  const reach = useReach()
+  const lost = loaded.value !== undefined && AsyncResult.isFailure(result) && reach === "ok"
+  const missed = missedChats(useAtomValue(rememberedAtom), inbox, now)
   const closed = useAtomValue(sessionAtom)?.me.faceCheck.state === "neededAgain"
   const tactCount = welcomeRead ? 0 : 1
 
@@ -129,20 +135,33 @@ function Chats() {
             ) : undefined
           }
           ListFooterComponent={
-            <ChatRow
-              picture={<TactPhoto {...PHOTO} at={open.length} />}
-              name="Tact"
-              line={
-                closed
-                  ? texts.chats.needsCheck
-                  : tactCount > 0
-                    ? texts.chats.newMessages(tactCount)
-                    : texts.tact.about
-              }
-              below={closed ? texts.chats.closedUntil : texts.tact.first}
-              count={closed ? 1 : tactCount}
-              onPress={() => router.push(closed ? "/face-check" : "/tact")}
-            />
+            <>
+              {missed.map(({ id, name }, at) => (
+                <ChatRow
+                  key={id}
+                  picture={<PersonPhoto {...PHOTO} at={open.length + at} photo={null} />}
+                  name={shown(name)}
+                  line={texts.offline.missed}
+                  below={texts.offline.missedText}
+                  count={0}
+                  onPress={() => router.push({ pathname: "/chat/[id]", params: { id } })}
+                />
+              ))}
+              <ChatRow
+                picture={<TactPhoto {...PHOTO} at={open.length} />}
+                name="Tact"
+                line={
+                  closed
+                    ? texts.chats.needsCheck
+                    : tactCount > 0
+                      ? texts.chats.newMessages(tactCount)
+                      : texts.tact.about
+                }
+                below={closed ? texts.chats.closedUntil : texts.tact.first}
+                count={closed ? 1 : tactCount}
+                onPress={() => router.push(closed ? "/face-check" : "/tact")}
+              />
+            </>
           }
         />
         {StartTestChat && (

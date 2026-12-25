@@ -19,7 +19,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { notSavedAtom } from "../../ahead.ts"
 import {
   blockedAtom,
   CHATS_KEY,
@@ -43,6 +42,8 @@ import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
+import { hiddenPeople } from "../../offline/actions.ts"
+import { notSavedAtom, outboxAtom, useSendBehind } from "../../offline/outbox.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
@@ -87,7 +88,7 @@ function People({ checked }: { checked: boolean }) {
   const refresh = useAtomRefresh(feedAtom)
   const refreshChats = useAtomRefresh(chatsAtom)
   const profile = useAtomValue(profileAtom)
-  const like = useAtomSet(TactApi.mutation("Like"), { mode: "promiseExit" })
+  const send = useSendBehind()
   const sendNote = useAtomSet(TactApi.mutation("SendNote"), { mode: "promiseExit" })
   const diamonds = useAtomValue(diamondsAtom)
   const refreshDiamonds = useAtomRefresh(diamondsAtom)
@@ -104,7 +105,12 @@ function People({ checked }: { checked: boolean }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [writingTo, setWritingTo] = useState<FeedPerson | null>(null)
   const [notes, setNotes] = useState<ReadonlyMap<UserId, Note>>(new Map())
-  const [liked, setLiked] = useState<ReadonlySet<UserId>>(new Set())
+  const outbox = useAtomValue(outboxAtom)
+  // Some can still wait for the internet from the last time.
+  const [liked, setLiked] = useState(
+    (): ReadonlySet<UserId> =>
+      new Set(outbox.flatMap(({ action }) => (action._tag === "Like" ? [action.id] : []))),
+  )
   const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
@@ -116,12 +122,13 @@ function People({ checked }: { checked: boolean }) {
   const blocked = useAtomValue(blockedAtom)
   const [held, setHeld] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const allowed = useMemo(() => {
-    const gone = AsyncResult.isSuccess(blocked) ? blocked.value.map(({ id }) => id) : []
-    return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
-  }, [everyone, blocked])
+    const gone = hiddenPeople(outbox)
+    const known = AsyncResult.isSuccess(blocked) ? blocked.value.map(({ id }) => id) : []
+    return everyone?.filter(({ id }) => !gone.has(id) && !known.includes(id)) ?? null
+  }, [everyone, blocked, outbox])
   const people = held ?? allowed
   const [leaving, setLeaving] = useState<Leaving | null>(null)
-  const { block, ...asking } = useLeaving()
+  const { block } = useLeaving()
   const openReport = useOpenReport()
 
   const location = useLocation(newest)
@@ -154,10 +161,10 @@ function People({ checked }: { checked: boolean }) {
     setProblem(null)
     setLiked((now) => new Set(now).add(person.id))
     const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
-    const exit = await like({ payload: { id: person.id } })
-    if (exit._tag === "Success") {
+    const outcome = await send({ _tag: "Like", id: person.id })
+    if (outcome._tag !== "Refused") {
       await seen
-      const { match } = exit.value
+      const match = outcome._tag === "Saved" ? outcome.sent.match : null
       if (match) {
         setStarted((all) => [...all, { ...match, silence: null }])
         refreshChats()
@@ -168,12 +175,10 @@ function People({ checked }: { checked: boolean }) {
       return
     }
     setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
-    const error = Cause.squash(exit.cause)
-    if (error instanceof FaceCheckNeeded) {
-      // A moderator may have asked for a new one.
-      askWhoIAm((times) => times + 1)
-      return router.push("/face-check")
-    }
+    const { exit } = outcome
+    const error = exit._tag === "Failure" ? Cause.squash(exit.cause) : null
+    // A moderator may have asked for a new one.
+    if (error instanceof FaceCheckNeeded) return router.push("/face-check")
     if (error instanceof LikeRefused) return showMissing(error.reason)
     setProblem(texts.problems.unreachable)
   }
@@ -222,10 +227,10 @@ function People({ checked }: { checked: boolean }) {
     return null
   }
 
-  const onBlock = async (person: FeedPerson) => {
+  const onBlock = (person: FeedPerson) => {
     // Otherwise they are gone before the next one can move in.
     setHeld(people)
-    if (!(await block(person.id))) return setHeld(null)
+    block(person.id)
     setLeaving(null)
     // Part of the last person would stay in sight above the end, so nobody glides there.
     if (fades || people?.at(-1)?.id === person.id) {
@@ -377,8 +382,7 @@ function People({ checked }: { checked: boolean }) {
       )}
       {leaving !== null && (
         <SafetySheet
-          {...asking}
-          onBlock={() => void onBlock(leaving.person)}
+          onBlock={() => onBlock(leaving.person)}
           onReport={() => {
             setLeaving(null)
             openReport(leaving.person.id, leaving.open)

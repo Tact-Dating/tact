@@ -27,9 +27,12 @@ import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
 import { CleanUp } from "./CleanUp.ts"
+import { ChatCopies } from "./chat/ChatCopies.ts"
 import { ChatDirectory, type ListedChat } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
+import { CopyBucket, CopyFiles } from "./chat/CopyFiles.ts"
 import { chatFileRoute } from "./chat/chatFileRoutes.ts"
+import type { CopyKey } from "./chat/copyKeys.ts"
 import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
@@ -329,12 +332,15 @@ export const makeFetch = (options: {
   readonly isReturnUrl: (url: string) => boolean
   /** Whether moderators' calls may only come through the Worker of their page. */
   readonly moderationThroughPage: boolean
+  /** Without any, ended chats leave no copy. */
+  readonly copyKeys: ReadonlyArray<CopyKey>
 }) =>
   Effect.gen(function* () {
     const chats = yield* TactChat
     const people = yield* TactPerson
     const inboxes = yield* TactInbox
     const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
+    const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
 
@@ -412,7 +418,10 @@ export const makeFetch = (options: {
         ),
     })
     const photoFiles = PhotoFiles.layer(files)
-    return { chats: here, chatsOf, database, fetch, photoFiles }
+    const chatCopies = ChatCopies.layer(options.copyKeys).pipe(
+      Layer.provide(CopyFiles.layer(copyBucket)),
+    )
+    return { chatCopies, chats: here, chatsOf, database, fetch, photoFiles }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */

@@ -1,4 +1,5 @@
 import type {
+  ChatCommand,
   ChatEvent,
   ChatNews,
   ChatPhotoRefusal,
@@ -32,6 +33,21 @@ export interface LocalClip {
   readonly bars: string
 }
 
+/** What has to reach the server although nobody writes it into the chat. */
+export type SaidCommand = Extract<
+  ChatCommand,
+  {
+    _tag:
+      | "Keep"
+      | "AskForDate"
+      | "AnswerDate"
+      | "CancelDate"
+      | "ConfirmDate"
+      | "SayHowItWent"
+      | "PickBadges"
+  }
+>
+
 export type LocalFile = LocalPhoto | LocalClip
 
 export type FileTrouble = ChatPhotoRefusal | "unreachable"
@@ -45,6 +61,18 @@ export interface PendingMessage {
   readonly trouble: FileTrouble | null
   /** The check refused the file, and a moderator should look at it instead. */
   readonly asksPerson?: boolean
+}
+
+/** What someone decided here, until the server has said something about it. */
+export interface Said {
+  readonly command: SaidCommand
+  /**
+   * There was no connection when they said it, so the screen goes on as if the server knew.
+   * With one, the answer is there in a moment, and it can be a no.
+   */
+  readonly late: boolean
+  /** Went out over the connection there is now. */
+  readonly sent: boolean
 }
 
 /** What one phone knows about a chat. */
@@ -61,6 +89,8 @@ export interface Thread {
   readonly fromBefore: boolean
   /** Written here, not confirmed by the server yet. Sent again after a reconnect. */
   readonly pending: ReadonlyArray<PendingMessage>
+  /** Sent again after a reconnect, like the messages. In the order they said it. */
+  readonly said: ReadonlyArray<Said>
   /** Set while the server takes no more messages from this person. */
   readonly limitedUntil: number | null
   /** The other person's last line. */
@@ -82,6 +112,7 @@ export const emptyThread: Thread = {
   older: "none",
   fromBefore: false,
   pending: [],
+  said: [],
   limitedUntil: null,
   goodbye: null,
   leaving: null,
@@ -131,6 +162,10 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
           status: event.status,
           outcome: event.outcome,
           limitedUntil: null,
+          said: thread.said
+            // A chat that both keep has no end, and nobody can take that back.
+            .filter(({ command }) => command._tag !== "Keep" || event.status.endsAt !== null)
+            .map((each) => ({ ...each, sent: false })),
         },
         event.messages,
       )
@@ -150,10 +185,17 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
       return {
         ...thread,
         status: event.status,
+        said: answered(thread.said),
         outcome: event.status.date?.id === thread.status?.date?.id ? thread.outcome : null,
       }
     case "DateRefused":
-      return { ...thread, refused: { id: event.id, reason: event.reason } }
+      return {
+        ...thread,
+        said: thread.said.filter(
+          ({ command }) => command._tag !== "AskForDate" || command.id !== event.id,
+        ),
+        refused: { id: event.id, reason: event.reason },
+      }
     case "OutcomeSaved":
       return event.id === thread.status?.date?.id ? { ...thread, outcome: event.outcome } : thread
     case "SaidGoodbye":
@@ -166,10 +208,29 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
   }
 }
 
+/** The server says how things are after each of them, one after the other. */
+const answered = (said: Thread["said"]) => (said[0]?.sent ? said.slice(1) : said)
+
 const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
 
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
+
+export const say = (thread: Thread, command: SaidCommand): Thread =>
+  isOver(thread)
+    ? thread
+    : {
+        ...thread,
+        said: [...thread.said, { command, late: thread.phase !== "open", sent: false }],
+      }
+
+/** All of it is on its way. The server never says anything about badges. */
+export const saidSent = (thread: Thread): Thread => ({
+  ...thread,
+  said: thread.said
+    .filter(({ command }) => command._tag !== "PickBadges")
+    .map((each) => ({ ...each, sent: true })),
+})
 
 /** Notes how sending a file is going. */
 export const fileTrouble = (thread: Thread, id: MessageId, trouble: FileTrouble | null) => ({
@@ -188,6 +249,21 @@ export const askPerson = (thread: Thread, id: MessageId): Thread => ({
 export const drop = (thread: Thread, id: MessageId): Thread => ({
   ...thread,
   pending: thread.pending.filter((message) => message.id !== id),
+})
+
+/** Files that didn't get through and can be tried again. */
+export const lostFiles = ({ pending }: Thread) =>
+  pending.filter(({ file, trouble }) => file !== null && trouble === "unreachable")
+
+/** Nobody knows how far the files got that were on their way before. */
+export const startAgain = (thread: Thread): Thread => ({
+  ...thread,
+  said: thread.said.map((each) => ({ ...each, sent: false })),
+  pending: thread.pending.map((message) =>
+    message.file !== null && message.trouble === null
+      ? { ...message, trouble: "unreachable" }
+      : message,
+  ),
 })
 
 /** What goes out over the connection to the chat. */

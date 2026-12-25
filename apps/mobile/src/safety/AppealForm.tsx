@@ -4,6 +4,7 @@ import { useState } from "react"
 import { View } from "react-native"
 import { problemOf } from "../account/problems.ts"
 import { TactApi } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, Choice, MainButton } from "../ui/Button.tsx"
 import { NoteField } from "../ui/NoteField.tsx"
@@ -25,6 +26,7 @@ export function AppealForm({
   const texts = useTexts()
   const appeal = useAtomSet(TactApi.mutation("Appeal"), { mode: "promiseExit" })
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const [reason, setReason] = useState<AppealReason | null>(null)
   const [note, setNote] = useState("")
   useBack(onClose)
@@ -61,10 +63,10 @@ export function AppealForm({
         />
       </View>
       <View style={{ gap: 8 }}>
-        <Problem text={problem} />
+        {needs ?? <Problem text={problem} />}
         <MainButton
           label={texts.appeal.send}
-          disabled={reason === null}
+          disabled={reason === null || blocked}
           waiting={waiting && texts.loading.sending}
           onPress={() => reason !== null && void send(reason)}
         />

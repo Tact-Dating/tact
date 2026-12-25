@@ -3,12 +3,16 @@ import { Option } from "effect"
 import { AsyncResult, type Atom } from "effect/reactivity"
 import { useEffect, useRef } from "react"
 import { isOld } from "./isOld.ts"
+import { useAgainOnBack, useReach } from "./offline/useReach.ts"
 
 /** Something from the server, as a screen needs it. */
 export interface Loaded<A> {
   /** The last one we know. It stays when asking for a newer one fails. */
   readonly value: A | undefined
-  /** There is nothing to show, and nobody is asking for it any more. */
+  /**
+   * There is nothing to show, and nobody is asking for it. Without internet, the app asks by
+   * itself once it is back.
+   */
   readonly failed: boolean
   readonly again: () => void
 }
@@ -23,6 +27,8 @@ export const useLoaded = <A, E>(
 ): Loaded<A> => {
   const result = useAtomValue(atom)
   const again = useAtomRefresh(atom)
+  const reach = useReach()
+  useAgainOnBack(atom)
   const value = Option.getOrUndefined(AsyncResult.value(result))
   // What failed on another screen gets another try on this one.
   const missing = value === undefined && !result.waiting && !AsyncResult.isInitial(result)
@@ -36,7 +42,11 @@ export const useLoaded = <A, E>(
   }, [again])
   return {
     value,
-    failed: value === undefined && AsyncResult.isFailure(result) && !result.waiting,
+    failed:
+      value === undefined &&
+      AsyncResult.isFailure(result) &&
+      !result.waiting &&
+      reach !== "checking",
     again,
   }
 }

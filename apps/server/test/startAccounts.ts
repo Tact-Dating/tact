@@ -22,9 +22,11 @@ import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
 import { CleanUp } from "../src/CleanUp.ts"
+import { ChatCopies } from "../src/chat/ChatCopies.ts"
 import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
+import { CopyFiles } from "../src/chat/CopyFiles.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
@@ -43,6 +45,7 @@ import { Decisions } from "../src/safety/Decisions.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
+import { copyFilesInMemory } from "./copyFilesInMemory.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -114,6 +117,12 @@ export const startAccounts = (
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
           Store.standIn,
+          ChatCopies.layer([]).pipe(
+            Layer.provide([
+              Layer.succeed(CopyFiles, copyFilesInMemory().service),
+              SqliteClient.layer({ filename }),
+            ]),
+          ),
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {

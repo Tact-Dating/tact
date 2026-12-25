@@ -43,6 +43,50 @@ export const en = {
     code: "Type all six digits.",
     invite: "A code has six letters and numbers. Check this one again.",
   },
+  offline: {
+    title: "No internet right now",
+    /** In the feed, before anyone was loaded. */
+    people: "New people show up by themselves when it's back. Your chats are all here.",
+    openChats: "Open your chats",
+    /** Everywhere else. */
+    other: "This loads by itself when it's back.",
+    /** The internet works, but our server doesn't. */
+    down: "Can't reach Tact",
+    downPeople:
+      "It's on our side, not your internet. We keep trying, and people show up when it works again.",
+    downOther: "It's on our side, not your internet. We keep trying.",
+    /** In the place of a photo in the feed. */
+    photo: {
+      noInternet: "Loads when the internet is back",
+      down: "Loads when Tact works again",
+    },
+    /** Under a message or a date. */
+    sends: {
+      noInternet: "Sends when the internet is back",
+      down: "Sends when Tact works again",
+    },
+    /** Under who sees them. */
+    starts: {
+      noInternet: "Starts when the internet is back.",
+      down: "Starts when Tact works again.",
+    },
+    /** After `starts`, when they want to be seen less. */
+    stillSeen: "Until then people can still see you.",
+    /** While a message waits. `time` is like 19:40. */
+    endsAt: (time: string) => `This chat ends at ${time}`,
+    endsText: {
+      noInternet: (name: string) =>
+        `${name} gets your message only if the internet is back before then.`,
+      down: (name: string) => `${name} gets your message only if Tact works again before then.`,
+    },
+    /** In the list of chats, like the line under it. */
+    missed: "This chat has ended",
+    missedText: "Your last message didn't arrive in time",
+    /** Over a button that can't be pressed now. */
+    needs: "You need the internet for this.",
+    /** The same in the sheet of a diamond. */
+    needsForNote: "You need the internet to send this. Your note stays here.",
+  },
   loading: {
     /** Only for screen readers. */
     now: "Loading",
@@ -884,6 +928,33 @@ export const en = {
     send: "Yes, send it",
   },
   /** Photos in a chat. */
+  shareHandle: {
+    /** Without an app when nothing says which one it is for. */
+    title: (app: string | null) => (app === null ? "Share your username?" : `Share your ${app}?`),
+    text: (name: string) =>
+      `There, ${name} can still write to you if you block them here, and we can't help when something goes wrong.`,
+    /** For someone from the feed. */
+    personText:
+      "There, they can still write to you if you block them here, and we can't help when something goes wrong.",
+  },
+  links: {
+    hidden: "A message with a link",
+    open: "Tap to see it",
+    close: "Close",
+    title: "This message has a link",
+    text: "It leads out of Tact, and we don't know what is there. Never type a password, a code or your card number on a page like this.",
+    /** Instead of `text`, when the address imitates another one. */
+    imitates:
+      "Careful: this address has letters that only look like others, a common way to copy a known page. Never type a password, a code or your card number there.",
+    show: "Show the message",
+    wrong: (name: string) => `Block or report ${name}`,
+  },
+  money: {
+    title: (name: string) => `Is ${name} asking for money?`,
+    text: "Never send money or BLIK codes to someone you haven't met, whatever the reason.",
+    fine: "It's fine",
+    wrong: "Block or report",
+  },
   chatPhoto: {
     take: "Take a photo",
     turn: "Turn the camera round",
