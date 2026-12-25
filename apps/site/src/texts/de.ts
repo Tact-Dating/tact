@@ -79,4 +79,6 @@ export const de: Texts = {
   copies: "Der Knopf kopiert den Code. Die App fragt einmal danach.",
   copy: "Code kopieren",
   copied: "Kopiert",
+  askAgain:
+    "Noch gibt es Tact nicht in den Stores. Sobald es so weit ist, bitte die Person, von der dieser Link kommt, um einen neuen.",
 }

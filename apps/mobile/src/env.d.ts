@@ -11,8 +11,6 @@ declare const process: {
     readonly EXPO_PUBLIC_TEST_TOOLS?: string
     /** "yes" once Apple and Google let the app notify. See the README. */
     readonly EXPO_PUBLIC_NOTIFICATIONS?: string
-    /** Like "https://example.com", once the landing page is online. Invitations lead there. */
-    readonly EXPO_PUBLIC_SITE_ADDRESS?: string
     readonly EXPO_PUBLIC_GOOGLE_CLIENT_ID?: string
     readonly EXPO_PUBLIC_APPLE_SERVICES_ID?: string
   }

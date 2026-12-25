@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -27,6 +27,7 @@ import { testProof } from "../src/dev/testProof.ts"
 import { moderationPage } from "../src/ModerationPage.ts"
 import { TRY_AI_PATH } from "../src/profiles/tryAi.ts"
 import { newChatId, newUserId, STACK_NAME } from "../src/region.ts"
+import { sitePage } from "../src/SitePage.ts"
 import ReleaseWorker from "../src/worker.ts"
 import { phoneOf } from "./startAccounts.ts"
 
@@ -35,6 +36,12 @@ const MODERATOR_KEY = "a-key-that-is-only-used-in-these-tests"
 // Stands for what `vite build` makes.
 const builtPage = mkdtempSync(join(tmpdir(), "moderation-"))
 writeFileSync(join(builtPage, "index.html"), "<!doctype html><title>The page</title>")
+
+// And this for the landing page.
+const builtSite = mkdtempSync(join(tmpdir(), "site-"))
+mkdirSync(join(builtSite, "en/i"), { recursive: true })
+writeFileSync(join(builtSite, "en/i/index.html"), "<!doctype html><title>Invited</title>")
+writeFileSync(join(builtSite, "_headers"), "/*\n  X-Robots-Tag: noindex\n")
 
 // Google, Apple and texts are left out, so those are all off.
 vitestBeforeAll(() => {
@@ -57,7 +64,8 @@ const Stack = Alchemy.Stack(
   Effect.gen(function* () {
     const worker = yield* ReleaseWorker
     const page = yield* moderationPage(worker, builtPage)
-    return { url: worker.url, page: page.url }
+    const site = yield* sitePage(builtSite)
+    return { url: worker.url, page: page.url, site: site.url }
   }),
 )
 
@@ -316,6 +324,18 @@ test(
       }
       expect((await call("/rpc", MODERATOR_KEY)).status).toBe(404)
       expect((await fetch(`${page}/health`)).status).toBe(404)
+    })
+  }),
+)
+
+test(
+  "the landing page is there for invitations, with its own headers",
+  Effect.gen(function* () {
+    const { site } = yield* stack
+    yield* Effect.promise(async () => {
+      const shown = await fetch(`${site}/en/i/`)
+      expect(await shown.text()).toContain("Invited")
+      expect(shown.headers.get("x-robots-tag")).toBe("noindex")
     })
   }),
 )

@@ -143,8 +143,6 @@ export const en = {
     text: "They join with your link. If you both want to, you get a chat.",
     /** Sent through other apps, with the link after it. */
     message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
-    /** The same as long as there is no page behind the links. */
-    messageWithCode: "I'm on Tact, a dating app where people really meet. Join me with this code.",
     yourCode: "Your code",
     privacy:
       "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",

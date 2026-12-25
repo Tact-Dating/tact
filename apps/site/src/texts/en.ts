@@ -77,6 +77,8 @@ export type Texts = Readonly<{
   /** Instead of the two buttons, as long as the app is in no store. */
   copy: string
   copied: string
+  /** Under "Coming to iPhone and Android", because a code ends after 30 days. */
+  askAgain: string
 }>
 
 export const en: Texts = {
@@ -156,4 +158,5 @@ export const en: Texts = {
   copies: "The button copies the code. The app asks for it once.",
   copy: "Copy the code",
   copied: "Copied",
+  askAgain: "It isn't in the stores yet. Once it is, ask whoever sent you this link for a new one.",
 }

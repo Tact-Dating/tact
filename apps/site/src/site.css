@@ -211,6 +211,17 @@ button:focus-visible {
 }
 
 /* The page behind an invitation */
+.invitation .soon p + p {
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.first.invitation .soon {
+  max-width: 340px;
+}
+
 .invitation [hidden] {
   display: none;
 }

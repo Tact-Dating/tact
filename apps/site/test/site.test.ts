@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { SITE_ADDRESS } from "@tact/api"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { build } from "../src/build.ts"
 import { html } from "../src/html.ts"
@@ -74,4 +75,13 @@ it("escapes texts, and keeps single letters and dashes where they belong", () =>
   expect(html`<p>${'<b> & "w domu"'}</p>`.text).toBe("<p>&lt;b&gt; &amp; &quot;w domu&quot;</p>")
   expect(html`${"spotkanie w Warszawie"}`.text).toBe("spotkanie w\u00a0Warszawie")
   expect(html`${"Конец — тоже ответ"}`.text).toBe("Конец\u00a0— тоже ответ")
+})
+
+it("stays out of search engines as long as its address is only borrowed", async () => {
+  const there = await mkdtemp(join(tmpdir(), "tact-site-"))
+  await build(there, SITE_ADDRESS)
+  expect(await readFile(join(there, "_headers"), "utf8")).toContain("X-Robots-Tag: noindex")
+  await build(there, "https://example.com")
+  expect(await readFile(join(there, "_headers"), "utf8")).not.toContain("noindex")
+  await rm(there, { recursive: true })
 })

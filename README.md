@@ -454,7 +454,8 @@ It is signed with the key every new Expo project has, which anyone can use. A st
 ## The landing page
 
 `pnpm --filter @tact/site build` writes the pages to `apps/site/dist`. Polish is at `/`, every other language in
-its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
+its own folder, like `/en/`. Every deploy of the test server puts it online too, at `SITE_ADDRESS` in
+`packages/api/src/site.ts`. The app sends people there with invitations.
 
 - **Texts:** `apps/site/src/texts`, one file per language, with the same rules as in the app. Words on the drawn
   phones are the app's own where it has them, so change both.
@@ -465,10 +466,10 @@ its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
 - **Headings:** Newsreader has no Cyrillic letters, so Ukrainian and Russian use Source Serif 4.
 - **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
 - **Invitations** lead to `/i/` in each language, the only pages with a script (`src/invitation.js`). Once the app is
-  in the stores, build with `TACT_APP_STORE` and `TACT_GOOGLE_PLAY`, or the page only says that it comes. The app needs
-  `EXPO_PUBLIC_SITE_ADDRESS` to send links. Without it, people send only the code.
-- **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
-  languages, and shared links get a picture.
+  in the stores, build with `TACT_APP_STORE` and `TACT_GOOGLE_PLAY`, or the page says that it comes and to
+  ask for a new link then, because a code ends after 30 days.
+- **Address:** it is a free one from Cloudflare so far, and search engines are asked to leave that out. For our own,
+  change `SITE_ADDRESS`, and keep the old address working, because apps and messages have it.
 
 ## The test server
 

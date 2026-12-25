@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, extname, join } from "node:path"
+import { SITE_ADDRESS } from "@tact/api"
 import {
   DRAWINGS,
   type Drawing,
@@ -16,11 +17,14 @@ import { languages } from "./texts/all.ts"
 const ROOT = join(import.meta.dirname, "..")
 const require = createRequire(import.meta.url)
 
+/** Search engines should only learn about an address of our own, not about the free one. */
+const isBorrowed = (address: string | undefined) => address?.endsWith(".workers.dev") === true
+
 /** What Cloudflare sends with every file. The page loads nothing from anyone else. */
-const HEADERS = `/*
+const headers = (address: string | undefined) => `/*
   Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
-  X-Content-Type-Options: nosniff
+  X-Content-Type-Options: nosniff${isBorrowed(address) ? "\n  X-Robots-Tag: noindex" : ""}
 /files/*
   Cache-Control: public, max-age=31536000, immutable
 `
@@ -85,12 +89,12 @@ export const build = async (out: string, address?: string, stores?: Made["stores
     await mkdir(invitation, { recursive: true })
     await writeFile(join(invitation, "index.html"), invitationPage(language, texts, made))
   }
-  await writeFile(join(out, "_headers"), HEADERS)
+  await writeFile(join(out, "_headers"), headers(made.address))
 }
 
-const { TACT_SITE_ADDRESS, TACT_APP_STORE, TACT_GOOGLE_PLAY } = process.env
+const { TACT_APP_STORE, TACT_GOOGLE_PLAY } = process.env
 const stores =
   TACT_APP_STORE && TACT_GOOGLE_PLAY
     ? { iphone: TACT_APP_STORE, android: TACT_GOOGLE_PLAY }
     : undefined
-if (import.meta.main) await build(join(ROOT, "dist"), TACT_SITE_ADDRESS, stores)
+if (import.meta.main) await build(join(ROOT, "dist"), SITE_ADDRESS, stores)

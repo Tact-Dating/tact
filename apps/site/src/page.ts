@@ -157,7 +157,7 @@ export const invitationPage = (language: string, texts: Texts, made: Made) => {
         ? html`<div class="stores"><a class="copies" href="${made.stores.iphone}">${texts.iphone}</a><a class="copies" href="${made.stores.android}">${texts.android}</a></div>`
         : html`<div class="stores"><button type="button" class="copies" data-done="${texts.copied}" hidden>${texts.copy}</button></div>`
     }
-    ${made.stores ? html`` : html`<p class="soon torn">${texts.soon}</p>`}
+    ${made.stores ? html`` : html`<div class="soon torn"><p>${texts.soon}</p><p>${texts.askAgain}</p></div>`}
   </section>
 </div>
 <footer>${texts.adults}</footer>

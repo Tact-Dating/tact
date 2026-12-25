@@ -78,4 +78,6 @@ export const pl: Texts = {
   copies: "Przycisk kopiuje kod. Aplikacja zapyta o niego raz.",
   copy: "Kopiuj kod",
   copied: "Skopiowano",
+  askAgain:
+    "Nie ma go jeszcze w sklepach z aplikacjami. Gdy się pojawi, poproś o nowy link osobę, która wysłała ci ten.",
 }

@@ -139,8 +139,6 @@ export const es: Texts = {
     text: "Esa persona entra con tu enlace. Si ambas partes queréis, tenéis un chat.",
     message:
       "Estoy en Tact, una app de citas donde la gente queda de verdad. Entra con este enlace.",
-    messageWithCode:
-      "Estoy en Tact, una app de citas donde la gente queda de verdad. Entra con este código.",
     yourCode: "Tu código",
     privacy:
       "Tu enlace no muestra ni nombre ni foto. Solo ve tu perfil quien ha entrado con él y ha pasado la prueba facial.",

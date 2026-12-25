@@ -139,8 +139,6 @@ export const de: Texts = {
     text: "Jemand kommt mit deinem Link dazu. Wenn ihr beide wollt, habt ihr einen Chat.",
     message:
       "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Link dazu.",
-    messageWithCode:
-      "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Code dazu.",
     yourCode: "Dein Code",
     privacy:
       "Dein Link zeigt keinen Namen und kein Foto. Nur wer damit dazugekommen ist und den Gesichtscheck gemacht hat, sieht dein Profil.",

@@ -98,11 +98,7 @@ function OwnLink() {
             tilt={-0.8}
             style={{ marginTop: 26, paddingTop: 20, paddingHorizontal: 20, paddingBottom: 16 }}
           >
-            <Text look="lead">
-              {process.env.EXPO_PUBLIC_SITE_ADDRESS
-                ? texts.invite.message
-                : texts.invite.messageWithCode}
-            </Text>
+            <Text look="lead">{texts.invite.message}</Text>
             <View
               style={{
                 marginTop: 14,
