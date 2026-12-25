@@ -14,10 +14,13 @@ export const colors = {
   /** Sheets, the bar at the bottom, cards. */
   paper: "#FBF6EA",
   mint: "#E3ECE8",
+  coral: "#FF9B82",
   sky: "#A9E4FF",
   white: "#FFFFFF",
   /** Text on everything that is light. */
   ink: "#17302F",
+  /** The lines of the stickers. */
+  outline: "#12131C",
 
   /** Can't be undone, or went wrong, on light paper. */
   danger: "#A9382A",

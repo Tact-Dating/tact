@@ -521,7 +521,7 @@ When the test fails, keep the old call as it was and add a new one, or give apps
 can read. Only if neither works, raise `OLDEST_LEVEL` once the new version is in both stores: older apps then show
 nothing but a screen that asks for the update. `EXPO_PUBLIC_APP_STORE_ID` is the number of the app in the App Store,
 for the button there. The test doesn't see rules that are plain functions, or the paths for photos and clips. Lists
-that will grow, like badges, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
+that will grow, like badges and what attracts people, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
 
 A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
 what the log shows. To replace a key or take one away, change the setting and deploy again.
