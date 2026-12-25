@@ -297,6 +297,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   in words, in several messages or with letters in place of digits, names by a link, an "@", or the app that was just
   talked about. The server never learns it. It only asks and never forbids, once for each in a chat. Without internet
   it asks when the message is written, not when it goes out.
+- **New words** for all this, like another nickname of an app or another way to ask for money, belong into
+  `packages/api/src/wordLists.ts`. The app has a copy, asks the server for a newer one once a day, and keeps it for
+  when there is no internet, so a new word needs only a deploy. The rules around the words are code, and need a new
+  app. To take a word away for profiles does too, because the app checks a line before it sends it.
 - **A message with a link** is hidden from the one who gets it (`TheirWords.tsx`). A tap tells first where it leads
   (`packages/api/src/link.ts`), and offers to block or report. Links that Tact itself writes would stay visible.
 - **Under a message that seems to ask for money** (`money.ts`), the one who is asked gets a warning, for a day or until

@@ -1,32 +1,6 @@
 import { linksIn } from "./link.ts"
+import { rulesOf, WORD_LISTS, type WordLists, type WordRules } from "./wordLists.ts"
 import { oneOf, plain } from "./words.ts"
-
-/** The apps people move to, with what they call them in the languages of the app. */
-const APPS = [
-  {
-    app: "Telegram",
-    isName: oneOf("telegram* telega telege telegu tg телеграм* телега телеге телегу телезі тг"),
-  },
-  {
-    app: "Instagram",
-    isName: oneOf(
-      "instagram* insta inst instie ig инстаграм* инста инсте инсту інстаграм* інста інсті інсту",
-    ),
-  },
-  {
-    app: "WhatsApp",
-    isName: oneOf("whatsapp* whatsap watsap* wapp whatsup вотсап* ватсап* вацап* вотсапп*"),
-  },
-  { app: "Messenger", isName: oneOf("messenger* мессенджер* месенджер*") },
-  { app: "Facebook", isName: oneOf("facebook* fb fejs* facebuk* фейсбук* фб") },
-  { app: "Snapchat", isName: oneOf("snapchat* snap snapa snapie снапчат* снап") },
-  { app: "Signal", isName: oneOf("signal signalu сигнал сігнал сигнале") },
-  { app: "Viber", isName: oneOf("viber* вайбер* вібер* вибер") },
-  { app: "TikTok", isName: oneOf("tiktok* тикток* тікток*") },
-  { app: "Threads", isName: oneOf("threads тредс") },
-  { app: "Discord", isName: oneOf("discord* дискорд* діскорд*") },
-  { app: "VK", isName: oneOf("vk vkontakte вк вконтакте") },
-] as const
 
 const LINKS = [
   { app: "Telegram", link: /\b(?:t|telegram)\.me\/(?:s\/)?@?([\w.]{3,})/i },
@@ -67,19 +41,6 @@ const looksLikeOne = (word: string) => {
   return /[a-z]{3,}.*\d|[a-z]\d+[a-z]/i.test(word)
 }
 
-/** What follows an app's name in a sentence about something else. */
-const isOrdinary = oneOf(`
-  account profile stories story reels posts photos pictures videos handle username name link please
-  private public empty boring dead deleted gone old new hidden blocked secret down there here now
-  lover addict fan model free girl boy
-  yes yeah yep nope sure okay maybe later sorry none nothing never what which where who same also too
-  konto profil relacje zdjecia nazwa prywatne puste stare nowe usuniete tutaj teraz pozniej niestety
-  jasne pewnie moze zaraz potem brak nieaktywne lepiej tylko tez
-  privat leer langweilig geloscht alt neu hier jetzt spater leider klar gerne vielleicht keins
-  privado privada vacio vacia aburrido borrado viejo nuevo aqui ahora luego claro vale quiza tampoco
-  cuenta perfil fotos historias
-`)
-
 /** People ask for it, or say whose it is. */
 const isOwn = oneOf("my mine mój moj moja moje mojego mein meine mi мой моя моё мій моє мене меня")
 const isBetween = oneOf("is its it's to jest это це ist es name nick nickname handle user username")
@@ -92,22 +53,20 @@ const partsOf = (text: string) =>
     .map((part) => part.replace(/^[.'’]+|[.'’]+$/g, ""))
     .filter(Boolean)
 
-const appNamed = (text: string) => {
+const appNamed = (text: string, { apps }: WordRules) => {
   const parts = partsOf(text).map(plain)
   // "Whats app" is one word for whoever writes it.
   if (/\bwhat'?s\s?app\b/i.test(text)) return "WhatsApp"
-  return APPS.find(({ isName }) => parts.some((part) => isName(part)))?.app ?? null
+  return apps.find(({ isName }) => parts.some((part) => isName(part)))?.app ?? null
 }
 
-const isAnApp = (part: string) => APPS.some(({ isName }) => isName(plain(part)))
-
 /** The last word, when all before it only says that it is the name: "My insta is annakow". */
-const said = (text: string) => {
+const said = (text: string, { apps, notAName }: WordRules) => {
+  const isAnApp = (part: string) => apps.some(({ isName }) => isName(plain(part)))
   const parts = partsOf(text)
   const last = parts.at(-1)
   const rest = parts.slice(0, -1)
-  if (last === undefined || !LATIN.test(last) || isOrdinary(plain(last)) || isAnApp(last))
-    return null
+  if (last === undefined || !LATIN.test(last) || notAName(plain(last)) || isAnApp(last)) return null
   if (rest.length === 0 || !rest.some(isAnApp)) return null
   if (rest.every((part) => isAnApp(part) || isOwn(plain(part)) || isBetween(plain(part))))
     return last
@@ -126,15 +85,19 @@ const RECENT = 4
 export const handleIn = (
   text: string,
   before: ReadonlyArray<{ readonly text: string; readonly mine: boolean }> = [],
+  lists: WordLists = WORD_LISTS,
 ): Handle | null => {
+  const rules = rulesOf(lists)
   for (const { app, link } of LINKS) {
     const name = text.match(link)?.[1]
     if (name !== undefined) return { app, shown: `@${name}` }
   }
-  const here = appNamed(text)
+  const here = appNamed(text, rules)
   const recent = before.slice(-RECENT).reverse()
   const app =
-    here ?? recent.map((message) => appNamed(message.text)).find((name) => name !== null) ?? null
+    here ??
+    recent.map((message) => appNamed(message.text, rules)).find((name) => name !== null) ??
+    null
   const withAt = text.normalize("NFKC").match(WITH_AT)?.[1]
   if (withAt !== undefined) return { app, shown: `@${withAt}` }
 
@@ -146,14 +109,14 @@ export const handleIn = (
   // Without an app, only an underscore makes it clear.
   if (sure !== undefined && (app !== null || sure.includes("_"))) return { app, shown: sure }
   if (here !== null) {
-    const name = said(withoutLinks)
+    const name = said(withoutLinks, rules)
     return name === null ? null : { app, shown: name }
   }
   // "What's your insta?" "annakow"
   const asked = recent.find(({ mine }) => !mine)
   const [only = ""] = parts
-  const answers = parts.length === 1 && LATIN.test(only) && !isOrdinary(plain(only))
+  const answers = parts.length === 1 && LATIN.test(only) && !rules.notAName(plain(only))
   if (!answers || asked === undefined || !asked.text.includes("?")) return null
-  const askedFor = appNamed(asked.text)
+  const askedFor = appNamed(asked.text, rules)
   return askedFor === null ? null : { app: askedFor, shown: only }
 }

@@ -16,6 +16,7 @@ import {
   TactRpcs,
   UPDATE_NEEDED,
   type UserId,
+  WORD_LISTS,
 } from "@tact/api"
 import { MODERATION_HOST, MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { Effect, Layer, Schema } from "effect"
@@ -144,6 +145,7 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentAccount, ({ sessionId }) =>
           notifications.setAddress(sessionId, address),
         ),
+      GetWordLists: () => Effect.succeed(WORD_LISTS),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
       SignOutOthers: () =>
         Effect.flatMap(CurrentAccount, (account) =>

@@ -3,6 +3,7 @@ import { Blur, blurQuery } from "./blur.ts"
 import { hidesContact } from "./contact.ts"
 import { knownOr } from "./known.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
+import type { WordLists } from "./wordLists.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
 export const VIDEO_SECONDS = { min: 1, max: 30, filmed: 60 } as const
@@ -47,8 +48,10 @@ export const isBetweenCaptions = (captions: ReadonlyArray<Caption>, seconds: num
 }
 
 /** Together, because a number can go on in the next caption. */
-export const captionsHideContact = (captions: ReadonlyArray<{ readonly text: string }>) =>
-  hidesContact(captions.map(({ text }) => text).join(" "))
+export const captionsHideContact = (
+  captions: ReadonlyArray<{ readonly text: string }>,
+  lists?: WordLists,
+) => hidesContact(captions.map(({ text }) => text).join(" "), lists)
 
 /** In the order they are said. Those from before a rule grew must still be readable. */
 export const Captions = Schema.Array(Caption).check(Schema.isMaxLength(MAX_CAPTIONS))

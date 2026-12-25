@@ -1,4 +1,4 @@
-import { useAtom } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import { NAME_LENGTH, nameProblem, type Sex } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
@@ -9,6 +9,7 @@ import { Choices } from "../signup/Who.tsx"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { Field } from "../ui/Field.tsx"
 import { Text } from "../ui/Text.tsx"
+import { wordListsAtom } from "../wordLists.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -24,7 +25,8 @@ export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: S
   const [typing, setTyping] = useState(false)
   const send = useSendBehind()
   const name = typed.trim().replace(/\s+/g, " ")
-  const wrong = nameProblem(name)
+  const lists = useAtomValue(wordListsAtom)
+  const wrong = nameProblem(name, lists)
   const note =
     wrong === null
       ? null

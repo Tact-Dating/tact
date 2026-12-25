@@ -7,6 +7,7 @@ import { onlyKnown } from "./known.ts"
 import { Photo } from "./photo.ts"
 import { Sign } from "./sign.ts"
 import { Video } from "./video.ts"
+import type { WordLists } from "./wordLists.ts"
 
 /** The color behind someone's line and the last page of their profile. */
 export const Look = Schema.Literals(["burgundy", "plum", "night", "forest", "amber", "smoke"])
@@ -86,9 +87,9 @@ const fits = (line: string) =>
   line.split("\n").length <= 5
 
 /** What keeps someone's line off their profile. An empty one is fine. */
-export const lineProblem = (line: string): LineProblem | null => {
+export const lineProblem = (line: string, lists?: WordLists): LineProblem | null => {
   if (!fits(line)) return "length"
-  if (hidesContact(line)) return "contact"
+  if (hidesContact(line, lists)) return "contact"
   return insults(line) ? "insult" : null
 }
 

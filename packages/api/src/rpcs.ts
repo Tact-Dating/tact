@@ -37,6 +37,7 @@ import {
 } from "./safety.ts"
 import { Square } from "./square.ts"
 import { NewCaptions } from "./video.ts"
+import { WordLists } from "./wordLists.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -62,6 +63,8 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
   /** Works at any time after signing in, and again when a moderator asks for it. */
   Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
+  /** The newest words for what the phone alone looks for in chats. */
+  Rpc.make("GetWordLists", { success: WordLists }),
   Rpc.make("SignOut"),
   /** Signs out every phone but the one that asks. */
   Rpc.make("SignOutOthers"),

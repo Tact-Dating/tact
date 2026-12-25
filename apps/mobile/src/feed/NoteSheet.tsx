@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
@@ -13,6 +14,7 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, titleFont } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { wordListsAtom } from "../wordLists.ts"
 
 /**
  * Writes to someone without a match. It doesn't say how many diamonds are left.
@@ -35,6 +37,7 @@ export function NoteSheet({
   onBuy: () => void
   onClose: () => void
 }) {
+  const lists = useAtomValue(wordListsAtom)
   const texts = useTexts()
   const { waiting, problem, ask, forget } = useAsk()
   const { blocked, note } = useNeedsInternet(texts.offline.needsForNote)
@@ -46,7 +49,7 @@ export function NoteSheet({
   }
   const press = () => {
     if (isOut) return onBuy()
-    const found = contactIn(text)
+    const found = contactIn(text, lists)
     if (found === null) send()
     else setContact(found)
   }

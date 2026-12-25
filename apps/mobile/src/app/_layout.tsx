@@ -30,6 +30,7 @@ import { OverPlace } from "../ui/Place.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
+import { useNewWordLists } from "../wordLists.ts"
 
 // In a browser the sign-in window comes back to this app, which then closes it.
 WebBrowser.maybeCompleteAuthSession()
@@ -87,6 +88,13 @@ function Screens() {
 
 /** Over the sheets too. Before sign-in there is nothing to hide. */
 const CoverProfiles = () => (useAtomValue(sessionAtom) === null ? null : <ScreenCover />)
+
+/** From sign-up on, because names are checked too. */
+function KeepWordLists() {
+  useNewWordLists()
+  return null
+}
+const WordsWhenSignedIn = () => (useAtomValue(sessionAtom) === null ? null : <KeepWordLists />)
 
 /** Notices when the account is gone, or when another phone went on with sign-up. */
 function KeepSession() {
@@ -154,6 +162,7 @@ export default function Layout() {
         <SafeAreaProvider>
           <ClockOutsideScreens />
           <KeepSession />
+          <WordsWhenSignedIn />
           <KeepChats />
           <KeepOutbox />
           <ThemeProvider value={theme}>

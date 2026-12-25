@@ -12,6 +12,7 @@ import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useShapes } from "../ui/shapes.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
+import { wordListsAtom } from "../wordLists.ts"
 import { Arriving } from "./Arriving.tsx"
 import { fineAtom, openedLinksAtom, sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
@@ -84,10 +85,11 @@ export function Messages({
   const [fine, setFine] = useAtom(fineAtom)
   /** The message with links that they were just told about. */
   const [asked, setAsked] = useState<Message | null>(null)
+  const lists = useAtomValue(wordListsAtom)
   const { me, messages } = thread
   const wantsMoney = useMemo(
-    () => messages.findLast(({ from, text }) => from !== me && asksForMoney(text)),
-    [me, messages],
+    () => messages.findLast(({ from, text }) => from !== me && asksForMoney(text, lists)),
+    [me, messages, lists],
   )
   const warnsAbout =
     wantsMoney !== undefined &&
