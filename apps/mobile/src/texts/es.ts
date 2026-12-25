@@ -281,7 +281,8 @@ export const es: Texts = {
   basics: {
     title: "Lo básico",
     speak: "Hablo",
-    more: "Más idiomas",
+    more: "Más",
+    languagesDone: "Listo",
     drinking: "Alcohol",
     drinkingOptions: {
       never: "Nunca",

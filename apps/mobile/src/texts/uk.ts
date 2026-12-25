@@ -277,7 +277,8 @@ export const uk: Texts = {
   basics: {
     title: "Трохи основного",
     speak: "Я розмовляю",
-    more: "Більше мов",
+    more: "Більше",
+    languagesDone: "Готово",
     drinking: "Алкоголь",
     drinkingOptions: {
       never: "Ніколи",

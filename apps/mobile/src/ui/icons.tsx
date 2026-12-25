@@ -276,6 +276,7 @@ export const Bulb = ({ color = colors.white }: { color?: string }) => (
     width={1.6}
   />
 )
+export const ArrowDown = () => <Line d="M6 9 L12 15 L18 9" size={18} width={2} />
 export const Pause = () => <Line d="M9 6 V18 M15 6 V18" color={colors.ink} width={2.6} />
 export const Play = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" style={abovePaper}>

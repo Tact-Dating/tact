@@ -23,7 +23,8 @@ so "Test" buttons make the moves there.
 
 To try the feed alone, run `pnpm test-people`. It adds five made-up people who like everyone they see, so
 a heart for them is a match. After three days they are gone from the feed until it runs again. Running it
-again also makes them write first in every chat where nobody has said anything.
+again also makes them write first in every chat where nobody has said anything. `pnpm test-people <server> <folder>`
+gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces never go into this repository.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in

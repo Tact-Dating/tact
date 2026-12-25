@@ -278,7 +278,8 @@ export const ru: Texts = {
   basics: {
     title: "Немного основного",
     speak: "Я говорю на",
-    more: "Больше языков",
+    more: "Ещё",
+    languagesDone: "Готово",
     drinking: "Алкоголь",
     drinkingOptions: {
       never: "Никогда",
