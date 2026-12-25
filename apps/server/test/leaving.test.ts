@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { MATCHING_CONSENT, type Me } from "@tact/api"
-import { Context, Duration, Effect, Layer } from "effect"
+import { Clock, Context, Duration, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { CONSENT_PROOF_STAYS, personOf } from "../src/accounts/Accounts.ts"
@@ -171,9 +171,10 @@ describe("the consent", () => {
 
 it.effect("the clean-up forgets logins, codes and proof when their time is over", () =>
   Effect.gen(function* () {
-    const { accounts, signInWith, phoneProof, count } = yield* start
+    const { accounts, signInWith, phoneProof, finish, count } = yield* start
     const { userId } = yield* signInWith(yield* phoneProof(phoneOf(1)))
-    yield* signInWith(yield* phoneProof(phoneOf(2)))
+    const other = yield* signInWith(yield* phoneProof(phoneOf(2)))
+    yield* finish(other.me)
     yield* accounts.deleteAccount(userId)
     yield* TestClock.adjust("1 day")
     yield* accounts.cleanUp
@@ -182,11 +183,11 @@ it.effect("the clean-up forgets logins, codes and proof when their time is over"
     yield* TestClock.adjust("29 days")
     yield* accounts.cleanUp
     assert.strictEqual(yield* count("released_logins"), 0)
-    assert.strictEqual(yield* count("consents"), 2)
+    assert.strictEqual(yield* count("consents"), 3)
     yield* TestClock.adjust(CONSENT_PROOF_STAYS)
     yield* accounts.cleanUp
     // The other person still has their account.
-    assert.strictEqual(yield* count("consents"), 1)
+    assert.strictEqual(yield* count("consents"), 2)
   }).pipe(Effect.scoped),
 )
 
@@ -225,3 +226,62 @@ it.effect("the chat list knows who withdrew and who is gone", () =>
     assert.deepStrictEqual(yield* directory.idsFor(marek.id), [id])
   }).pipe(Effect.scoped),
 )
+
+describe("a sign-up that nobody finished", () => {
+  it.effect("is forgotten after 30 days, and leaves the login free", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, rows, sql } = yield* start
+      const { me } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      yield* accounts.setBirthDate(me, "1995-04-23")
+      yield* accounts.setName(me, "Ania")
+      const lastHere = (at: number) =>
+        sql`UPDATE "session" SET "updatedAt" = ${new Date(at).toISOString()}`
+      const began = yield* Clock.currentTimeMillis
+      yield* lastHere(began)
+      yield* TestClock.adjust(Duration.subtract(Duration.days(30), Duration.minutes(1)))
+      yield* accounts.cleanUp
+      assert.lengthOf(yield* rows("profiles"), 1)
+
+      // Back again, just in time.
+      yield* lastHere(yield* Clock.currentTimeMillis)
+      yield* TestClock.adjust("2 minutes")
+      yield* accounts.cleanUp
+      assert.lengthOf(yield* rows("profiles"), 1)
+
+      yield* TestClock.adjust("30 days")
+      yield* accounts.cleanUp
+      for (const table of ["user", "session", "account", "profiles", "consents"])
+        assert.lengthOf(yield* rows(table), 0, table)
+      assert.lengthOf(yield* rows("released_logins"), 0)
+      yield* signInWith(yield* phoneProof(phoneOf(1)))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is never an account that was finished, however long nobody uses it", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, finish, rows, sql } = yield* start
+      const people = []
+      for (const at of [1, 2, 3, 4]) {
+        const { me } = yield* signInWith(yield* phoneProof(phoneOf(at)))
+        people.push(yield* finish(me))
+      }
+      // The others have no profile yet. One of them never comes back after withdrawing the
+      // consent, so the answers go, and one agrees again after that.
+      const [first, second, third] = people
+      if (!first || !second || !third) return assert.fail()
+      yield* sql`UPDATE profiles SET set_up_at = 1 WHERE user_id = ${first.id}`
+      const withdrawn = yield* accounts.withdrawConsent(second)
+      yield* accounts.withdrawConsent(third)
+      yield* sql`DELETE FROM "session"`
+      yield* TestClock.adjust(`${5 * 366} days`)
+      yield* accounts.cleanUp
+      yield* accounts.agreeAgain(yield* accounts.look(withdrawn.id), consent)
+      yield* accounts.cleanUp
+      assert.sameMembers(
+        (yield* rows("profiles")).map((row) => row.user_id),
+        people.map(({ id }) => id),
+      )
+      assert.lengthOf(yield* rows("user"), 4)
+    }).pipe(Effect.scoped),
+  )
+})
