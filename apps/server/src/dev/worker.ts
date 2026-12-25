@@ -72,6 +72,8 @@ export default Cloudflare.Worker(
     // Expo and browsers each have their own address to return to.
     const { chats, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: () => true,
+      // `pnpm moderation` calls from another port.
+      moderationThroughPage: false,
     })
 
     const testHandlers = TestRpcs.toLayer(

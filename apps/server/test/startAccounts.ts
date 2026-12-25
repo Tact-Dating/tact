@@ -81,6 +81,12 @@ export const startAccounts = (
     }
     const picturesDown = yield* Ref.make(false)
     const verdict = yield* Ref.make<"checking" | "shown" | "blurred" | "refused">("shown")
+    /** Like TactPhotos: what is stored stays. */
+    const putOnce = (key: string, bytes: Uint8Array) => {
+      const stored = pictures.get(key)
+      if (stored === undefined) pictures.set(key, bytes)
+      return stored === undefined || Buffer.compare(stored, bytes) === 0
+    }
     const unlessDown = <A>(work: () => A) =>
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
@@ -113,14 +119,14 @@ export const startAccounts = (
             endLeftBehind: Effect.void,
           }),
           Layer.succeed(PhotoCheck, {
-            look: () => Ref.get(verdict),
-            watch: () => Ref.get(verdict),
+            // Takes a moment, so that two uploads at once can meet here.
+            look: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
+            watch: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
           }),
           Layer.succeed(PhotoFiles, {
-            put: (owner, id, jpeg) => unlessDown(() => void pictures.set(keyOf(owner, id), jpeg)),
+            put: (owner, id, jpeg) => unlessDown(() => putOnce(keyOf(owner, id), jpeg)),
             get: (owner, id) => unlessDown(() => pictures.get(keyOf(owner, id)) ?? null),
-            putVideo: (owner, id, mp4) =>
-              unlessDown(() => void pictures.set(keyOf(owner, id), mp4)),
+            putVideo: (owner, id, mp4) => unlessDown(() => putOnce(keyOf(owner, id), mp4)),
             getVideoPart: (owner, id, part) =>
               unlessDown(
                 () =>

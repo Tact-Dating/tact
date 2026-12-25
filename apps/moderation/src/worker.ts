@@ -10,9 +10,11 @@ interface Env {
 export default {
   fetch(request: Request, env: Env) {
     const { pathname } = new URL(request.url)
-    const isKnown =
-      pathname === "/moderation/rpc" ||
-      (request.method === "GET" && /^\/(photos|videos)\//.test(pathname))
-    return isKnown ? env.API.fetch(request) : new Response(null, { status: 404 })
+    if (pathname === "/moderation/rpc") {
+      // MODERATION_HOST in @tact/api/moderation, which would bring all of Effect along.
+      return env.API.fetch(new Request(`https://moderation.invalid${pathname}`, request))
+    }
+    const isFile = request.method === "GET" && /^\/(photos|videos)\//.test(pathname)
+    return isFile ? env.API.fetch(request) : new Response(null, { status: 404 })
   },
 }
