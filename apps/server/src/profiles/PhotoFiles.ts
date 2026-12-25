@@ -15,9 +15,14 @@ export type FileOwner = UserId | ReportId
 export class PhotoFiles extends Context.Service<
   PhotoFiles,
   {
-    readonly put: (owner: FileOwner, id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void>
+    /**
+     * What is stored stays, so that nobody can swap a picture that was already looked at.
+     * False when that is something else than this.
+     */
+    readonly put: (owner: FileOwner, id: PhotoId, jpeg: Uint8Array) => Effect.Effect<boolean>
     readonly get: (owner: FileOwner, id: PhotoId) => Effect.Effect<Uint8Array | null>
-    readonly putVideo: (owner: FileOwner, id: PhotoId, mp4: Uint8Array) => Effect.Effect<void>
+    /** Like `put`. */
+    readonly putVideo: (owner: FileOwner, id: PhotoId, mp4: Uint8Array) => Effect.Effect<boolean>
     /** A video is stored in parts of VIDEO_PART bytes. The last one is shorter. */
     readonly getVideoPart: (
       owner: FileOwner,
@@ -29,13 +34,13 @@ export class PhotoFiles extends Context.Service<
 >()("@tact/server/PhotoFiles") {
   static readonly layer = <E>(
     of: (owner: FileOwner) => {
-      readonly put: (id: PhotoId, jpeg: Uint8Array) => Effect.Effect<void, E, RuntimeContext>
+      readonly put: (id: PhotoId, jpeg: Uint8Array) => Effect.Effect<boolean, E, RuntimeContext>
       readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
       readonly putVideoPart: (
         id: PhotoId,
         part: number,
         bytes: Uint8Array,
-      ) => Effect.Effect<void, E, RuntimeContext>
+      ) => Effect.Effect<boolean, E, RuntimeContext>
       readonly getVideoPart: (
         id: PhotoId,
         part: number,
@@ -64,8 +69,7 @@ export class PhotoFiles extends Context.Service<
                     mp4.slice(part * VIDEO_PART, (part + 1) * VIDEO_PART),
                   ),
                 ),
-              { discard: true },
-            ),
+            ).pipe(Effect.map((parts) => parts.every((isStored) => isStored))),
           getVideoPart: (owner, id, part) => run(of(owner).getVideoPart(id, part)),
           remove: (owner, ids) => run(of(owner).remove(ids)),
         })

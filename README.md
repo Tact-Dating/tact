@@ -149,6 +149,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
+  The released server takes these calls only from that Worker (`MODERATION_HOST`).
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
