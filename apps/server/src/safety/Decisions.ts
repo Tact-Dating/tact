@@ -43,11 +43,12 @@ export class Decisions extends Context.Service<
       return Decisions.of({
         appeal: Effect.fn("Decisions.appeal")(function* (me, id, reason, note) {
           const now = yield* Clock.currentTimeMillis
-          // A refused photo has its own way: its owner asks a person to look at it.
+          // A refused photo on a profile has its own way: its owner asks a person to look at
+          // it. One from a chat is deleted, so nobody could look again.
           yield* sql`
             UPDATE decisions SET appealed_at = ${now}, appeal_reason = ${reason},
               appeal_note = ${note.trim()}
-            WHERE id = ${id} AND about_id = ${me} AND measure <> 'photo' AND appealed_at IS NULL
+            WHERE id = ${id} AND about_id = ${me} AND measure NOT IN ('photo', 'chatPhoto') AND appealed_at IS NULL
               AND decided_at > ${now - Duration.toMillis(APPEAL_WITHIN)}`.pipe(Effect.orDie)
         }),
         newsFor: Effect.fn("Decisions.newsFor")(function* (me) {

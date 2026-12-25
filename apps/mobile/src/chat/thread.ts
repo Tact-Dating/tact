@@ -128,8 +128,11 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
         event.messages,
       )
     }
-    case "MessageAdded":
-      return withMessages(thread, [event.message])
+    case "MessageAdded": {
+      // A moderator decided about an older photo that is not loaded yet. It would leave a hole.
+      const isNotLoaded = thread.older !== "none" && event.message.seq < firstSeq(thread)
+      return isNotLoaded ? thread : withMessages(thread, [event.message])
+    }
     case "OlderMessages":
       if (event.before !== firstSeq(thread)) return thread
       return { ...withMessages(thread, event.messages), older: event.hasOlder ? "more" : "none" }

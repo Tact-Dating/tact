@@ -3,14 +3,14 @@ import type { Decision, ReportAnswer, SafetyNews } from "@tact/api"
 /** One thing that a moderator decided, on a screen of its own. */
 export type NewsItem =
   | {
-      readonly kind: "warning" | "warningStays" | "checkStays" | "wrong" | "photo"
+      readonly kind: "warning" | "warningStays" | "checkStays" | "wrong" | "photo" | "chatPhoto"
       readonly id: string
       readonly decision: Decision
     }
   | { readonly kind: "answer"; readonly id: string; readonly answer: ReportAnswer }
 
 const kindOf = ({ measure, appeal }: Decision): Exclude<NewsItem["kind"], "answer"> | null => {
-  if (measure === "photo") return "photo"
+  if (measure === "photo" || measure === "chatPhoto") return measure
   if (appeal === "reversed") return "wrong"
   // A closed account has its own screens, and so has the new face check.
   if (measure === "closed") return null

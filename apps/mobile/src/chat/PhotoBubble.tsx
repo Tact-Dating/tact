@@ -84,10 +84,10 @@ export function PhotoBubble({
 
   const size = photo ?? file
   if (size === null) return null
-  if (photo?.state === "checking") {
+  if (photo?.state === "checking" || photo?.state === "refused") {
     return (
       <View style={bubble(mine)}>
-        <Text color={mine ? colors.white : colors.ink}>{texts.chatPhoto.checking}</Text>
+        <Text color={mine ? colors.white : colors.ink}>{texts.chatPhoto[photo.state]}</Text>
       </View>
     )
   }

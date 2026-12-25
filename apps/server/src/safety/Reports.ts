@@ -59,8 +59,14 @@ export class Reports extends Context.Service<
      * are no messages to copy, but the report still counts.
      */
     readonly add: (me: UserId, report: NewReport) => Effect.Effect<void>
-    /** A moderator's own report. It has the whole profile, also what nobody else sees. */
-    readonly keepProfile: (about: UserId) => Effect.Effect<void>
+    /**
+     * A moderator's own report. It has the whole profile, also what nobody else sees, and
+     * these messages of theirs. Fails when one of the pictures can't be copied.
+     */
+    readonly keepProfile: (
+      about: UserId,
+      messages: ReadonlyArray<CopiedMessage>,
+    ) => Effect.Effect<void>
     /** The profile as it is now. Undefined for a deleted or unfinished account. */
     readonly look: (about: UserId) => Effect.Effect<ProfileCopy | undefined>
   }
@@ -148,22 +154,21 @@ export class Reports extends Context.Service<
           ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
         if (added.length === 0) return
         const copying = photos.copyTo(id, about, shown)
-        yield* from === BY_MODERATOR
-          ? // This one is kept for the pictures. Closed so long ago, it doesn't stand in the way
-            // of the next try, and the next clean-up deletes the pictures and then the row.
-            Effect.onError(copying, () =>
-              Effect.orDie(sql`UPDATE reports SET closed_at = 0 WHERE id = ${id}`),
-            )
-          : orWithout(copying)
         // The newest first, in case that there is no time for all. They can be large, so few at once.
-        yield* Effect.forEach(
-          messages.toReversed(),
-          (message) => orWithout(copyFile(id, message)),
-          {
-            concurrency: 2,
-            discard: true,
-          },
-        )
+        const copyMessages = (copyOne: (message: CopiedMessage) => Effect.Effect<void>) =>
+          Effect.forEach(messages.toReversed(), copyOne, { concurrency: 2, discard: true })
+        if (from === BY_MODERATOR) {
+          // This one is kept for the pictures. Closed so long ago, it doesn't stand in the way
+          // of the next try, and the next clean-up deletes the pictures and then the row.
+          return yield* copying.pipe(
+            Effect.andThen(copyMessages((message) => copyFile(id, message))),
+            Effect.onError(() =>
+              Effect.orDie(sql`UPDATE reports SET closed_at = 0 WHERE id = ${id}`),
+            ),
+          )
+        }
+        yield* orWithout(copying)
+        yield* copyMessages((message) => orWithout(copyFile(id, message)))
       })
 
       return Reports.of({
@@ -189,7 +194,7 @@ export class Reports extends Context.Service<
             Effect.orDie,
           )
         }),
-        keepProfile: Effect.fn("Reports.keepProfile")(function* (about) {
+        keepProfile: Effect.fn("Reports.keepProfile")(function* (about, messages) {
           const profile = yield* look(about)
           if (profile === undefined) return
           const report = { about, reason: "under18", note: "" } as const
@@ -197,7 +202,7 @@ export class Reports extends Context.Service<
             BY_MODERATOR,
             report,
             profile,
-            { messages: [], dates: [] },
+            { messages, dates: [] },
             yield* photos.filesOf(about),
           )
         }),

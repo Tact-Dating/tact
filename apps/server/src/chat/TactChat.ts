@@ -27,6 +27,7 @@ import {
   type ChatCopy,
   ChatHost,
   ChatRoom,
+  type DecidedState,
   Inboxes,
   type NewChatClip,
   type NewChatPhoto,
@@ -59,6 +60,7 @@ export class TactChat extends Cloudflare.DurableObject<
       photo: NewChatPhoto,
     ) => Effect.Effect<ChatPhotoRefusal | null>
     readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
+    readonly decideFile: (id: MessageId, state: DecidedState) => Effect.Effect<void>
     readonly addClip: (userId: UserId, clip: NewChatClip) => Effect.Effect<ChatPhotoRefusal | null>
     readonly findClip: (
       id: MessageId,
@@ -192,6 +194,7 @@ export const tactChat = (
             }).pipe(Effect.provideContext(runtime)),
           copyFor: room.copyFor,
           openPhoto: room.openPhoto,
+          decideFile: room.decideFile,
           addPhoto: (userId: UserId, photo: NewChatPhoto) => whyNot(room.addPhoto(userId, photo)),
           addClip: (userId: UserId, clip: NewChatClip) => whyNot(room.addClip(userId, clip)),
           findClip: room.findClip,

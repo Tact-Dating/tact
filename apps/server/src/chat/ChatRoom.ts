@@ -117,6 +117,8 @@ export interface NewChatClip
   readonly bytes: Uint8Array
 }
 
+export type DecidedState = Exclude<ChatPhoto["state"], "checking">
+
 /** What stands behind a message that is no text. */
 type NewFile = { readonly photo: NewChatPhoto } | { readonly clip: NewChatClip }
 
@@ -172,6 +174,9 @@ const decodeLast = Schema.decodeUnknownEffect(
 )
 const decodeUnread = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ unread: Schema.Int, opened: Schema.BooleanFromBit })),
+)
+const decodeReviews = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: MessageId, review_key: Schema.String })),
 )
 const decodeTold = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ news: Schema.String, number: Schema.Int })),
@@ -273,6 +278,11 @@ export class ChatRoom extends Context.Service<
     /** What the `path` of a photo leads to, once it is checked and while it is there. */
     readonly openPhoto: (id: MessageId, key: string) => Effect.Effect<Uint8Array | null>
     /**
+     * What a moderator decided about a photo or round video that waits. A refused one is
+     * deleted, and only its message stays. Does nothing when it doesn't wait any more.
+     */
+    readonly decideFile: (id: MessageId, state: DecidedState) => Effect.Effect<void>
+    /**
      * Looks up whether both people can still chat. The chat stops while one of them
      * can't, and ends when one of the accounts is deleted or one blocked the other.
      */
@@ -328,6 +338,10 @@ export class ChatRoom extends Context.Service<
             id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part))`
           // Of photos and clips. A table of its own, because older chats have the other two.
           yield* sql`CREATE TABLE IF NOT EXISTS blurs (id TEXT PRIMARY KEY, blur TEXT NOT NULL)`
+          // Those that wait for a moderator, who gets a key of their own. The two in the chat
+          // know the other one, and must not see anything with it yet.
+          yield* sql`CREATE TABLE IF NOT EXISTS reviews (
+            id TEXT PRIMARY KEY, review_key TEXT NOT NULL, asked INTEGER NOT NULL DEFAULT 0)`
           yield* sql`CREATE TABLE IF NOT EXISTS reads (person TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS goodbye (
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
@@ -616,6 +630,13 @@ export class ChatRoom extends Context.Service<
             ? Effect.void
             : Effect.asVoid(sql`INSERT INTO blurs (id, blur) VALUES (${id}, ${blur})`)
 
+        const storeReview = ({ id, state }: NewChatPhoto | NewChatClip) =>
+          state === "checking"
+            ? Effect.asVoid(
+                sql`INSERT INTO reviews (id, review_key) VALUES (${id}, ${crypto.randomUUID()})`,
+              )
+            : Effect.void
+
         const store = Effect.fnUntraced(
           function* (userId: UserId, id: MessageId, text: string, file?: NewFile) {
             const stored = yield* sql`SELECT 1 FROM messages WHERE id = ${id}`
@@ -636,6 +657,7 @@ export class ChatRoom extends Context.Service<
               Effect.gen(function* () {
                 yield* "photo" in file ? storePhoto(file.photo) : storeClip(file.clip)
                 yield* storeBlur("photo" in file ? file.photo : file.clip)
+                yield* storeReview("photo" in file ? file.photo : file.clip)
                 yield* addMessage
               }),
             )
@@ -706,12 +728,15 @@ export class ChatRoom extends Context.Service<
             return yield* find
           })
 
-        const isClip = (id: MessageId, key: string) =>
-          sql`clips.id = ${id} AND key = ${key} AND state <> 'checking'`
+        /** On a row of `photos` or `clips`: whether this key opens it now. */
+        const opensWith = (id: MessageId, key: string) =>
+          sql`id = ${id} AND ((state IN ('shown', 'blurred') AND key = ${key})
+            OR (state = 'checking' AND EXISTS (SELECT 1 FROM reviews
+              WHERE reviews.id = ${id} AND review_key = ${key})))`
 
         const findClip = (id: MessageId, key: string) =>
           whileOpen(
-            sql`SELECT length, kind FROM clips WHERE ${isClip(id, key)}`.pipe(
+            sql`SELECT length, kind FROM clips WHERE ${opensWith(id, key)}`.pipe(
               Effect.flatMap(decodeLengths),
               Effect.map(([clip]) => clip ?? null),
               Effect.orDie,
@@ -720,7 +745,7 @@ export class ChatRoom extends Context.Service<
         const clipPart = (id: MessageId, key: string, part: number) =>
           whileOpen(
             sql`SELECT bytes FROM clip_parts JOIN clips USING (id)
-              WHERE ${isClip(id, key)} AND part = ${part}`.pipe(
+              WHERE ${opensWith(id, key)} AND part = ${part}`.pipe(
               Effect.flatMap(decodeParts),
               Effect.map(([found]) => (found ? new Uint8Array(found.bytes) : null)),
               Effect.orDie,
@@ -729,13 +754,39 @@ export class ChatRoom extends Context.Service<
 
         const openPhoto = (id: MessageId, key: string) =>
           whileOpen(
-            sql`SELECT jpeg FROM photos
-              WHERE id = ${id} AND key = ${key} AND state <> 'checking'`.pipe(
+            sql`SELECT jpeg FROM photos WHERE ${opensWith(id, key)}`.pipe(
               Effect.flatMap(decodeFiles),
               Effect.map(([file]) => (file ? new Uint8Array(file.jpeg) : null)),
               Effect.orDie,
             ),
           )
+
+        const decideFile = Effect.fn("ChatRoom.decideFile")(function* (
+          id: MessageId,
+          state: DecidedState,
+        ) {
+          const chat = Option.getOrUndefined(yield* stored)
+          if (chat === undefined) return
+          const decided = yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const waiting = yield* sql`SELECT 1 FROM reviews WHERE id = ${id}`
+                if (waiting.length === 0) return false
+                if (state === "refused") {
+                  // The picture first. The message stays, so that its sender sees what happened.
+                  yield* sql`UPDATE photos SET jpeg = x'' WHERE id = ${id}`
+                  yield* sql`DELETE FROM clip_parts WHERE id = ${id}`
+                  yield* sql`DELETE FROM blurs WHERE id = ${id}`
+                }
+                yield* sql`UPDATE photos SET state = ${state} WHERE id = ${id}`
+                yield* sql`UPDATE clips SET state = ${state} WHERE id = ${id}`
+                yield* sql`DELETE FROM reviews WHERE id = ${id}`
+                return true
+              }),
+            )
+            .pipe(Effect.orDie)
+          if (decided) yield* announceMessage(chat.id, id)
+        })
 
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
           const chat = yield* chatFor(userId)
@@ -880,6 +931,7 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM clips`
                 yield* sql`DELETE FROM clip_parts`
                 yield* sql`DELETE FROM blurs`
+                yield* sql`DELETE FROM reviews`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
                 yield* dates.forget
@@ -955,9 +1007,30 @@ export class ChatRoom extends Context.Service<
           yield* sql`UPDATE told SET news = ${json} WHERE who = ${who}`
         })
 
+        const askModerators = Effect.fnUntraced(function* (chat: ChatId) {
+          const reviews = yield* sql`SELECT id, review_key FROM reviews WHERE asked = 0`.pipe(
+            Effect.flatMap(decodeReviews),
+          )
+          for (const { id, review_key: key } of reviews) {
+            const rows = yield* sql`
+              SELECT ${messageColumns} FROM messages ${withFiles} WHERE messages.id = ${id}`.pipe(
+              Effect.flatMap(decodeMessages),
+            )
+            for (const row of rows) {
+              const clip = row.clip && { ...row.clip, key }
+              yield* directory.askModerator(
+                chat,
+                toCopy(chat, { ...row, clip, key: row.key && key }),
+              )
+            }
+            yield* sql`UPDATE reviews SET asked = 1 WHERE id = ${id}`
+          }
+        })
+
         const tellEveryone = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
+          yield* askModerators(chat.id)
           const { left_by: leftBy, ends_at: endsAt } = chat
           if (leftBy !== null && endsAt !== null) {
             yield* tellIfNew(CHAT_LIST, "left", () => directory.leave(chat.id, leftBy, endsAt))
@@ -1058,6 +1131,7 @@ export class ChatRoom extends Context.Service<
           findClip,
           clipPart,
           openPhoto,
+          decideFile: (id, state) => oneAtATime.withPermit(decideFile(id, state)),
           lookAgain,
           end: Effect.gen(function* () {
             if (Option.isSome(yield* stored)) yield* endNow

@@ -52,6 +52,8 @@ export const WaitingPhoto = Schema.Struct({
   since: Schema.Int,
   /** The moderator who refused it before, if one did. */
   refusedBy: Schema.NullOr(Schema.String),
+  /** Set when it was sent in a chat. It is gone when the chat ends, unless that is kept. */
+  chat: Schema.NullOr(Schema.Struct({ endsAt: Schema.NullOr(Schema.Int) })),
 })
 export type WaitingPhoto = typeof WaitingPhoto.Type
 
@@ -192,7 +194,19 @@ export type LogEntry = typeof LogEntry.Type
 export const LOG_PAGE = 100
 
 export class ModerationRpcs extends RpcGroup.make(
-  Rpc.make("GetQueue", { success: Schema.Struct({ moderator: Schema.String, queue: Queue }) }),
+  Rpc.make("GetQueue", {
+    success: Schema.Struct({
+      moderator: Schema.String,
+      queue: Queue,
+      /**
+       * Where a stand-in takes the place of the check: whether moderators look at every new
+       * photo and video, or nobody does. Null where there is a real check.
+       */
+      byHand: Schema.NullOr(Schema.Boolean),
+    }),
+  }),
+  /** Does nothing where there is no stand-in. */
+  Rpc.make("SetByHand", { payload: { byHand: Schema.Boolean } }),
   /** Only for someone with a report or a decision. Opening it is written into the log. */
   Rpc.make("OpenCase", {
     payload: { about: UserId },
@@ -219,7 +233,7 @@ export class ModerationRpcs extends RpcGroup.make(
   /** Only one that waits. Opening it is written into the log. */
   Rpc.make("OpenPhoto", {
     payload: { id: PhotoId },
-    success: Schema.Struct({ about: UserId, file: ShownFile }),
+    success: Schema.Struct({ about: UserId, file: ShownFile, isInChat: Schema.Boolean }),
     error: NothingToDecide,
   }),
   Rpc.make("DecidePhoto", {

@@ -58,6 +58,8 @@ describe("a chat on the phone", () => {
     const hasOlder = true
     let thread = receive(emptyThread, { ...opened(message(5), message(6)), hasOlder })
     expect(thread.older).toBe("more")
+    // One that changed, but is not loaded yet.
+    expect(receive(thread, { _tag: "MessageAdded", message: message(2) })).toBe(thread)
     thread = wantOlder(thread)
     const older = { _tag: "OlderMessages", before: 5, hasOlder: false } as const
     thread = receive(thread, { ...older, messages: [message(3), message(4)] })

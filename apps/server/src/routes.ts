@@ -385,6 +385,7 @@ export const makeFetch = (options: {
       disconnectInbox: (who) => inboxes.jurisdiction(REGION).getByName(who).disconnect(),
       copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),
+      decideFile: (id, file, state) => here.getByName(id).decideFile(file, state),
       clipPart: (id, clip, key, part) => here.getByName(id).clipPart(clip, key, part),
       forget: (id) =>
         Effect.andThen(

@@ -14,7 +14,9 @@ export default {
       // MODERATION_HOST in @tact/api/moderation, which would bring all of Effect along.
       return env.API.fetch(new Request(`https://moderation.invalid${pathname}`, request))
     }
-    const isFile = request.method === "GET" && /^\/(photos|videos)\//.test(pathname)
+    const isFile =
+      request.method === "GET" &&
+      /^\/(photos|videos|chats\/[^/]+\/(photos|clips))\/[^/]+$/.test(pathname)
     return isFile ? env.API.fetch(request) : new Response(null, { status: 404 })
   },
 }
