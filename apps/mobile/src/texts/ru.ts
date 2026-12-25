@@ -1070,7 +1070,6 @@ export const ru: Texts = {
     pinned: "Место на карте",
     openMaps: "Открыть в картах",
     seeOnMap: "Посмотреть на карте",
-    findInMaps: "Найти в картах",
     tapHere: "Нажми «Я на месте», когда придёшь.",
     offerTap: "Нажать «Я на месте» за тебя?",
     offerTapText: (name) =>

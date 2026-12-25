@@ -1076,7 +1076,6 @@ export const pl: Texts = {
     pinned: "Miejsce na mapie",
     openMaps: "Otwórz w mapach",
     seeOnMap: "Zobacz na mapie",
-    findInMaps: "Znajdź w mapach",
     tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
     offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
     offerTapText: (name) =>
