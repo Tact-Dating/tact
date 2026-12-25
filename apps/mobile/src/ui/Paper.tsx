@@ -91,6 +91,8 @@ export function Frame({
 export const EDGE = 12
 /** So much of it is sometimes torn away. */
 const DEPTH = 6
+/** The light edge ends behind the paper, or a thin line of it shows where both end. */
+const BEHIND = EDGE - 2
 
 /**
  * The torn upper edge of a paper that goes on below, over the whole width. It stands with
@@ -118,8 +120,32 @@ export function TornEdge({
       style={[styles.torn, style]}
     >
       <Svg width={width} height={EDGE}>
-        {fiber && <Path d={tornEdge(width, EDGE, seed + 40, DEPTH - 1)} fill={colors.paper} />}
+        {fiber && <Path d={tornEdge(width, BEHIND, seed + 40, DEPTH - 1)} fill={colors.paper} />}
         <Path d={tornEdge(width, EDGE, seed, DEPTH, fiber ? 3 : 0)} fill={color ?? ground} />
+      </Svg>
+    </View>
+  )
+}
+
+/** The torn side of a paper. It stands out over it by `EDGE`, so the parent must not clip. */
+export function TornSide({ side, seed = 5 }: { side: "left" | "right"; seed?: number }) {
+  const { ground } = useSurface()
+  const window = useWindowDimensions()
+  const [length, setLength] = useState(window.height)
+  // It is an upper edge, turned.
+  const turn = side === "left" ? "matrix(0 1 1 0 0 0)" : `matrix(0 1 -1 0 ${EDGE} 0)`
+  return (
+    <View
+      onLayout={({ nativeEvent }) => setLength(Math.ceil(nativeEvent.layout.height))}
+      style={[styles.side, side === "left" ? { left: 1 - EDGE } : { right: 1 - EDGE }]}
+    >
+      <Svg width={EDGE} height={length}>
+        <Path
+          transform={turn}
+          d={tornEdge(length, BEHIND, seed + 40, DEPTH - 1)}
+          fill={colors.paper}
+        />
+        <Path transform={turn} d={tornEdge(length, EDGE, seed, DEPTH, 3)} fill={ground} />
       </Svg>
     </View>
   )
@@ -144,5 +170,6 @@ const styles = StyleSheet.create({
   plain: { position: "absolute", inset: 3, boxShadow: SHADOW },
   edge: { position: "absolute", top: -FIBER, left: -FIBER, pointerEvents: "none" },
   torn: { position: "absolute", left: 0, right: 0, height: EDGE, pointerEvents: "none" },
+  side: { position: "absolute", top: 0, bottom: 0, width: EDGE, pointerEvents: "none" },
   hills: { position: "absolute", bottom: 0, left: 0, pointerEvents: "none" },
 })

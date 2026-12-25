@@ -6,13 +6,14 @@ import Animated, {
   interpolate,
   type SharedValue,
   useAnimatedStyle,
+  useDerivedValue,
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
 import type { InCommon } from "../profile/shared.ts"
 import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Diamond, DotsButton, PictureButton } from "../ui/icons.tsx"
-import { Paper } from "../ui/Paper.tsx"
+import { EDGE, Paper, TornEdge, TornSide } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
@@ -110,10 +111,16 @@ export const PersonPages = memo(function PersonPages({
   // The photo is as large as it is alone, and drawn smaller while the words are under it.
   // When they leave, it stays where it is and grows into the room.
   const wide = Math.round(width / PICTURE)
+  const alone = useDerivedValue(() =>
+    interpolate(offset.value, [width, width * 2], [0, 1], Extrapolation.CLAMP),
+  )
   const still = useAnimatedStyle(() => {
-    const gone = interpolate(offset.value, [width, width * 2], [0, 1], Extrapolation.CLAMP)
+    const gone = alone.value
     return { transform: [{ translateX: gone * width }, { scale: PICTURE + gone * (1 - PICTURE) }] }
   })
+
+  // The paper below the photo is gone once the photo fills the screen.
+  const below = useAnimatedStyle(() => ({ transform: [{ translateY: alone.value * EDGE }] }))
 
   const top = inset + 8
   const surface = lookSurfaces[details.look]
@@ -164,17 +171,29 @@ export const PersonPages = memo(function PersonPages({
                   left: (width - wide) / 2,
                   width: wide,
                   height,
-                  overflow: "hidden",
                   transformOrigin: "top",
                 },
                 copy ? { transform: [{ scale: PICTURE }] } : still,
               ]}
             >
-              <PhotoView photo={main} hidden={isHidden(main)} priority={active ? "high" : "low"} />
+              <View style={{ flex: 1, overflow: "hidden" }}>
+                <PhotoView
+                  photo={main}
+                  hidden={isHidden(main)}
+                  priority={active ? "high" : "low"}
+                />
+              </View>
+              {!copy && (
+                <Animated.View style={[styles.below, below]}>
+                  <TornEdge seed={8} style={{ bottom: 0 }} />
+                </Animated.View>
+              )}
             </Animated.View>
-            <WordsPaper height={height} buttons={hasButtons}>
-              {words}
-            </WordsPaper>
+            <Loose place={place} width={width} offset={offset}>
+              <WordsPaper height={height} buttons={hasButtons}>
+                {words}
+              </WordsPaper>
+            </Loose>
           </>
         ) : (
           <FirstPage height={height} buttons={hasButtons} picture={<NoPhotos person={person} />}>
@@ -191,8 +210,12 @@ export const PersonPages = memo(function PersonPages({
     )
   }
   const last = (place: number) => (
-    <Page key={place} width={width} hidden={place === 0 || page !== count - 1}>
-      <Details person={person} own={own} top={top + 48} height={height} />
+    <Page key={place} width={width} hidden={place === 0 || page !== count - 1} above>
+      <Loose place={place} width={width} offset={offset}>
+        <Details person={person} own={own} top={top + 48} height={height} />
+        <TornSide side="left" seed={6} />
+        <TornSide side="right" seed={7} />
+      </Loose>
     </Page>
   )
 
@@ -370,10 +393,13 @@ function RoundButton({
 function Page({
   width,
   hidden,
+  above = false,
   children,
 }: {
   width: number
   hidden: boolean
+  /** Its torn sides lie over the pages next to it. */
+  above?: boolean
   children: ReactNode
 }) {
   return (
@@ -381,11 +407,37 @@ function Page({
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       aria-hidden={hidden}
-      style={{ width, height: "100%" }}
+      style={{ width, height: "100%", zIndex: above ? 1 : 0 }}
     >
       {children}
     </View>
   )
+}
+
+/** From here on, a paper on its way out hurries a bit, as a part of the width. */
+const HURRY = 0.92
+
+/**
+ * A paper on a page. Its torn sides stand out over the page, so it goes a bit farther than
+ * the page does. Otherwise they would stay in sight on the next one.
+ */
+function Loose({
+  place,
+  width,
+  offset,
+  children,
+}: {
+  place: number
+  width: number
+  offset: SharedValue<number>
+  children: ReactNode
+}) {
+  const farther = useAnimatedStyle(() => {
+    const away = offset.value / width - place
+    const by = interpolate(away, [-1, -HURRY, HURRY, 1], [EDGE, 0, 0, -EDGE], Extrapolation.CLAMP)
+    return { transform: [{ translateX: by }] }
+  })
+  return <Animated.View style={[styles.loose, farther]}>{children}</Animated.View>
 }
 
 /** The sea stands for someone who doesn't show their photos, or has none. */
@@ -451,3 +503,8 @@ function PhotoButton({
     </Pressable>
   )
 }
+
+const styles = StyleSheet.create({
+  below: { position: "absolute", left: 0, right: 0, bottom: -2, height: EDGE },
+  loose: { position: "absolute", inset: 0, pointerEvents: "box-none" },
+})
