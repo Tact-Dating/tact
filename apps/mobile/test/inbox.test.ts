@@ -139,6 +139,7 @@ it.effect("stays connected while the server answers, and starts over when it doe
       return socket as unknown as WebSocket
     })
     const live = yield* connectInbox({
+      start: emptyInbox,
       serverUrl: "ws://server",
       token: "token",
       onSignedOutElsewhere: Effect.void,
@@ -171,6 +172,7 @@ it.effect("says so when the server closes it because the other phones were signe
     })
     let told = 0
     yield* connectInbox({
+      start: emptyInbox,
       serverUrl: "ws://server",
       token: "token",
       onSignedOutElsewhere: Effect.sync(() => {

@@ -55,6 +55,8 @@ export interface Thread {
   readonly messages: ReadonlyArray<Message>
   /** Whether the server has messages from before these. "loading" once this phone wants them. */
   readonly older: "none" | "more" | "loading"
+  /** These messages are from an earlier time, so the server's newest ones replace them all. */
+  readonly fromBefore: boolean
   /** Written here, not confirmed by the server yet. Sent again after a reconnect. */
   readonly pending: ReadonlyArray<PendingMessage>
   /** Set while the server takes no more messages from this person. */
@@ -76,6 +78,7 @@ export const emptyThread: Thread = {
   status: null,
   messages: [],
   older: "none",
+  fromBefore: false,
   pending: [],
   limitedUntil: null,
   goodbye: null,
@@ -103,9 +106,10 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
     case "Opened": {
       const first = event.messages[0]?.seq ?? 0
       // What is here from before those stays, unless too much was written since then to
-      // know what is missing in between.
+      // know what is missing in between. What this phone only remembered goes: a moderator
+      // can have refused a photo since then.
       const known =
-        event.hasOlder && lastSeq(thread) >= first
+        event.hasOlder && !thread.fromBefore && lastSeq(thread) >= first
           ? thread.messages.filter(({ seq }) => seq < first)
           : []
       return withMessages(
@@ -118,6 +122,7 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
               : event.hasOlder
                 ? "more"
                 : "none",
+          fromBefore: false,
           phase: "open",
           me: event.me,
           peer: event.peer,

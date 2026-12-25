@@ -239,7 +239,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   other person is never told.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
   it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
-  chat, and phones hold it only in memory. A photo loads with a key that only the two people get.
+  chat, and phones hold the picture only in memory. A photo loads with a key that only the two people get.
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
@@ -351,8 +351,15 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
   loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
   is missing. Never switch between a shape and the real thing directly.
-- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`): only in memory, never stored on the phone,
-  and gone as soon as the chat is over, the person says goodbye, or someone signs out.
+- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
+  was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
+  that was opened there, and texts that the server doesn't have yet. Those go out by themselves once there is a
+  connection. Photos, videos and recordings are not in the copy, only their colors and where to load them.
+- **The copy of the chats** is encrypted (`copyOnPhone.ts`). Its key is in the keychain of this phone alone, and the file is
+  in the cache folder, which phones leave out of backups and may empty when they run out of space. A chat leaves the
+  copy when it ends, after a goodbye or a block, and when its time runs out, even without a connection. All of it goes
+  when someone signs out, deletes the account or withdraws the consent, and when a moderator closes the account.
+  Whatever a new piece adds to `ChatCopy` has to follow these rules, and the privacy policy has to say it.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.

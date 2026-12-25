@@ -13,6 +13,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi, updateNeededAtom } from "../api.ts"
 import { ScreenCover } from "../capture/ScreenCover.tsx"
+import { KeepChats } from "../chat/KeepChats.tsx"
+import { copyAtom, useCopy } from "../chat/saved.ts"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { ClosedAccount } from "../safety/ClosedAccount.tsx"
 import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
@@ -134,13 +136,15 @@ export default function Layout() {
     TactTitle: require("../../assets/fonts/TactTitle-Regular.ttf"),
     TactTitleCyrillic: require("../../assets/fonts/TactTitleCyrillic-Regular.ttf"),
   })
-  if (!ready && !failed) return null
+  const copy = useCopy()
+  if ((!ready && !failed) || copy === undefined) return null
   return (
-    <RegistryProvider>
+    <RegistryProvider initialValues={[[copyAtom, copy]]}>
       <GestureHandlerRootView>
         <SafeAreaProvider>
           <ClockOutsideScreens />
           <KeepSession />
+          <KeepChats />
           <ThemeProvider value={theme}>
             <OverPlace>
               <Screens />

@@ -50,6 +50,8 @@ export interface LiveChat {
   readonly dropFile: (id: MessageId) => Effect.Effect<void>
   /** Gets the messages from before the oldest one, if there are any. */
   readonly loadOlder: Effect.Effect<void>
+  /** Tells the server what is on the screen, for a chat that was connected before it was. */
+  readonly seen: Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
   /** Only goes out while connected. What came of it is in the thread. */
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
@@ -271,6 +273,12 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     loadOlder: Effect.gen(function* () {
       const before = yield* SubscriptionRef.getAndUpdate(thread, wantOlder)
       if (before.older === "more") yield* askForOlder
+    }),
+    seen: Effect.gen(function* () {
+      if (!options.isVisible()) return
+      const now = yield* SubscriptionRef.get(thread)
+      if (now.phase === "goodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
+      yield* whenOpen({ _tag: "Read", seq: lastSeq(now) })
     }),
     setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
     aboutDate: whenOpen,
