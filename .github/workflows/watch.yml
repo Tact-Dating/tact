@@ -19,4 +19,4 @@ jobs:
       - name: The server answers
         run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 20 "$SERVER/health"
       - name: The hourly clean-up works
-        run: curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 20 "$SERVER/health/clean-up"
+        run: curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors --retry-delay 20 "$SERVER/health/clean-up"

@@ -22,7 +22,7 @@ describe("the hourly clean-up", () => {
     Effect.gen(function* () {
       const { accounts, cleanUp, count, join, marek, picturesDown, sql } = yield* startFeed
       yield* cleanUp.run
-      assert.isFalse(yield* cleanUp.isLate)
+      assert.isNull(yield* cleanUp.late)
 
       const ania = yield* join("woman", ["man"])
       yield* sql`
@@ -38,16 +38,19 @@ describe("the hourly clean-up", () => {
       assert.isTrue(Exit.isFailure(failed) && failed.cause.reasons.length > 1)
       assert.strictEqual(yield* count("released_logins"), 0)
       assert.strictEqual(yield* count("phone_codes"), 0)
-      assert.isTrue(yield* cleanUp.isLate)
+      const late = yield* cleanUp.late
+      assert.include(late, "Failed: accounts, photos.")
 
       yield* sql`ALTER TABLE away RENAME TO consents`
       yield* Ref.set(picturesDown, false)
       yield* cleanUp.run
-      assert.isFalse(yield* cleanUp.isLate)
+      assert.isNull(yield* cleanUp.late)
       yield* TestClock.adjust("2 hours")
-      assert.isFalse(yield* cleanUp.isLate)
+      assert.isNull(yield* cleanUp.late)
       yield* TestClock.adjust("2 hours")
-      assert.isTrue(yield* cleanUp.isLate)
+      assert.include(yield* cleanUp.late, "It last began at")
+      yield* sql`UPDATE clean_up SET failed = NULL`
+      assert.include(yield* cleanUp.late, "didn't get to the end")
     }).pipe(Effect.scoped),
   )
 })

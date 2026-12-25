@@ -12,7 +12,13 @@ import { Moderation } from "./safety/Moderation.ts"
 export const LATE_AFTER = Duration.hours(3)
 
 const decodeRuns = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ all_done_at: Schema.Int })),
+  Schema.Array(
+    Schema.Struct({
+      all_done_at: Schema.Int,
+      began_at: Schema.NullOr(Schema.Int),
+      failed: Schema.NullOr(Schema.fromJsonString(Schema.Array(Schema.String))),
+    }),
+  ),
 )
 
 /** Deletes on time what the privacy policy says we delete later. */
@@ -21,8 +27,11 @@ export class CleanUp extends Context.Service<
   {
     /** Every job, whatever happens to the others. Dies if one of them did. */
     readonly run: Effect.Effect<void>
-    /** For so long not everything has worked that someone should look at it. */
-    readonly isLate: Effect.Effect<boolean>
+    /**
+     * What went wrong, when for so long not everything has worked that someone should look
+     * at it. Null while it is in time. Anyone can read this, so it only names the jobs.
+     */
+    readonly late: Effect.Effect<string | null>
   }
 >()("@tact/server/CleanUp") {
   static readonly layer = Layer.effect(
@@ -38,23 +47,40 @@ export class CleanUp extends Context.Service<
 
       return CleanUp.of({
         run: Effect.gen(function* () {
-          yield* runAll([
-            accounts.cleanUp,
-            moderation.cleanUp,
-            chatsOf.endLeftBehind,
-            photos.cleanUp,
-            purse.cleanUp,
-            feeds.cleanUp,
-          ])
-          yield* sql`UPDATE clean_up SET all_done_at = ${yield* Clock.currentTimeMillis}`
+          const jobs = {
+            accounts: accounts.cleanUp,
+            moderation: moderation.cleanUp,
+            chats: chatsOf.endLeftBehind,
+            photos: photos.cleanUp,
+            diamonds: purse.cleanUp,
+            feeds: feeds.cleanUp,
+          }
+          yield* sql`
+            UPDATE clean_up SET began_at = ${yield* Clock.currentTimeMillis}, failed = NULL`
+          const failed: Array<string> = []
+          const worked = yield* runAll(
+            Object.entries(jobs).map(([name, job]) =>
+              Effect.onError(job, () => Effect.sync(() => void failed.push(name))),
+            ),
+          ).pipe(Effect.exit)
+          const now = yield* Clock.currentTimeMillis
+          yield* failed.length === 0
+            ? sql`UPDATE clean_up SET failed = '[]', all_done_at = ${now}`
+            : sql`UPDATE clean_up SET failed = ${JSON.stringify(failed)}`
+          yield* worked
         }).pipe(Effect.orDie, Effect.withSpan("CleanUp.run")),
-        isLate: Effect.gen(function* () {
-          const [last] = yield* sql`SELECT all_done_at FROM clean_up`.pipe(
+        late: Effect.gen(function* () {
+          const [last] = yield* sql`SELECT all_done_at, began_at, failed FROM clean_up`.pipe(
             Effect.flatMap(decodeRuns),
           )
           const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(LATE_AFTER)
-          return last === undefined || last.all_done_at < before
-        }).pipe(Effect.orDie, Effect.withSpan("CleanUp.isLate")),
+          if (last !== undefined && last.all_done_at >= before) return null
+          const { began_at: beganAt = null, failed = null } = last ?? {}
+          if (beganAt === null) return "It never began."
+          const at = `It last began at ${new Date(beganAt).toISOString()}`
+          if (failed === null) return `${at} and didn't get to the end.`
+          return failed.length > 0 ? `${at}. Failed: ${failed.join(", ")}.` : `${at}.`
+        }).pipe(Effect.orDie, Effect.withSpan("CleanUp.late")),
       })
     }),
   )
