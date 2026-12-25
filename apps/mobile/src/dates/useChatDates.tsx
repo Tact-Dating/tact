@@ -14,7 +14,7 @@ import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
-import { AskDateSheet } from "./AskDateSheet.tsx"
+import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import type { DateActions } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
@@ -65,6 +65,7 @@ export const useChatDates = ({
   const [open, setOpen] = useState<Open>("nothing")
   /** What they picked for the next one, right after a date. */
   const [idea, setIdea] = useState<DateIdea | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   // A question fills the screen only when they come in. It never interrupts what they write.
   const [cameIn, setCameIn] = useState(false)
   if (!cameIn && connected && now > 0) {
@@ -107,8 +108,12 @@ export const useChatDates = ({
           thread={thread}
           before={mine ? date : null}
           idea={idea}
+          draft={draft}
           onAsk={tell}
-          onClose={close}
+          onClose={(left) => {
+            setDraft(left)
+            close()
+          }}
         />
       )
     }
