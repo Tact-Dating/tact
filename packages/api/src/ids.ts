@@ -2,11 +2,11 @@ import { Schema } from "effect"
 
 /**
  * An id says which region holds the data and what it stands for, like "eu_user_0b0e7a52-…",
- * so nobody mixes them up. The first ones, from the test server, have only the region.
+ * so nobody mixes them up.
  */
 const idOf = (type: string) =>
   Schema.String.check(
-    Schema.isPattern(new RegExp(`^[a-z]{2}_(${type}_)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)),
+    Schema.isPattern(new RegExp(`^[a-z]{2}_${type}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)),
   )
 
 export const UserId = idOf("user").pipe(Schema.brand("UserId"))

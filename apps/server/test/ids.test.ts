@@ -9,7 +9,5 @@ describe("ids", () => {
     assert.isTrue(isUser(newUserId()))
     assert.isFalse(isUser(newChatId()))
     assert.isFalse(Schema.is(ChatId)(newUserId()))
-    // Those from before ids had a type.
-    assert.isTrue(isUser("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"))
   })
 })

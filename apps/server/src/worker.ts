@@ -19,7 +19,6 @@ import { Notifications } from "./notifications/Notifications.ts"
 import { PushService } from "./notifications/PushService.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
-import { tactPhotos } from "./profiles/TactPhotos.ts"
 import { pushConfig, releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
@@ -97,7 +96,6 @@ export default Cloudflare.Worker(
           ),
         ),
       ),
-      tactPhotos,
     ]),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,

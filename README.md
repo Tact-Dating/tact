@@ -91,9 +91,8 @@ pnpm format          # fixes formatting
 | `apps/site`       | The landing page: plain pages in six languages, no framework                 |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
-which is the only place that stores messages. Each person has three more: one only counts what they
-send, for the limits over all their chats, one held their photos before they went to R2, and `TactInbox`
-knows what is new.
+which is the only place that stores messages. Each person has two more: one only counts what they
+send, for the limits over all their chats, and `TactInbox` knows what is new.
 
 While the app is open it has one WebSocket to its inbox, whatever the number of chats. A chat works out
 what each of the two should know (how many messages are unread, whose turn it is) and tells their inbox when
@@ -110,8 +109,7 @@ All files are in one R2 bucket that only the server can reach (`apps/server/src/
   go with the chat.
 
 A file is stored before the message or the state that shows it, and deleted before the record that points to
-it. Before there was R2, `TactPhotos` and the chats held the files themselves. The server still reads and
-deletes what the test server has there.
+it.
 
 Better Auth keeps users and sessions and checks what Google and Apple say. None of its web calls are
 public: `apps/server/src/accounts` decides who may open an account, and sends and checks phone codes.
@@ -120,7 +118,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 
 - **Names:** every Cloudflare resource starts with `tact-eu-`, where `eu` is the region set in
   `apps/server/src/region.ts`. The stack's name adds it, so don't pass `name` to a resource. Durable
-  Object classes can't contain a hyphen and start with `Tact` instead, like `TactChat`. A test
+  Object classes can't contain a hyphen and start with `TactEu` instead, like `TactEuChat`. A test
   checks both. Something shared by all regions would start with `tact-`; nothing is so far.
 - **Test code**, like the stand-ins for texts, Google and Apple, lives in `src/dev` folders and
   `packages/api/src/dev.ts`. The released server and app must not contain it. Tests and CI check that.

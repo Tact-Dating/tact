@@ -33,7 +33,7 @@ export class TactInbox extends Cloudflare.DurableObject<
     /** Deletes everything stored here, for when the account is deleted. */
     readonly forget: () => Effect.Effect<void>
   }
->()("TactInbox") {}
+>()("TactEuInbox") {}
 
 /** Exists only inside Cloudflare, so it has no import. */
 declare const WebSocketRequestResponsePair: typeof import("@cloudflare/workers-types").WebSocketRequestResponsePair
