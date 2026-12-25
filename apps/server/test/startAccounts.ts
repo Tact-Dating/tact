@@ -83,7 +83,7 @@ export const startAccounts = (
     }
     const picturesDown = yield* Ref.make(false)
     const verdict = yield* Ref.make<"checking" | "shown" | "blurred" | "refused">("shown")
-    /** Like TactPhotos: what is stored stays. */
+    /** What is stored stays, like in R2. */
     const putOnce = (key: string, bytes: Uint8Array) => {
       const stored = pictures.get(key)
       if (stored === undefined) pictures.set(key, bytes)

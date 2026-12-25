@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
+  APP_LEVEL,
+  APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
   type ChatEvent,
   ChatEventJson,
@@ -68,6 +70,8 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack), { timeout: 240_000 })
 afterAll(destroy(Stack))
 
+const fromApp = { "content-type": "application/json", [APP_LEVEL_HEADER]: `${APP_LEVEL}` }
+
 test(
   "the released server contains no development code",
   Effect.promise(async () => {
@@ -96,7 +100,7 @@ test(
       const call = (tag: string, payload: unknown) =>
         fetch(`${url}/rpc`, {
           method: "POST",
-          headers: { authorization: "Bearer made-up", "content-type": "application/json" },
+          headers: { ...fromApp, authorization: "Bearer made-up" },
           body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
         }).then((response) => response.text())
       const phone = phoneOf(1)
@@ -145,7 +149,7 @@ test(
       const call = (tag: string, payload: unknown) =>
         fetch(`${url}/rpc`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: fromApp,
           body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
         }).then((response) => response.text())
       const phone = "+48100000003"
@@ -165,7 +169,7 @@ test(
       const call = async (tag: string, payload: unknown, token = "") => {
         const response = await fetch(`${url}/rpc`, {
           method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          headers: { ...fromApp, authorization: `Bearer ${token}` },
           body: JSON.stringify({ _tag: "Request", id: "1", tag, payload, headers: [] }),
         })
         const [answer] = await response.json()

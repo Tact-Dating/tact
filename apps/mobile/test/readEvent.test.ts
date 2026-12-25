@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { expect, it } from "vitest"
 import { readEvent } from "../src/readEvent.ts"
 
-const id = "eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"
+const id = "eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"
 const read = (event: unknown) =>
   Effect.runPromise(readEvent(InboxEventJson, "Inbox")(JSON.stringify(event)))
 

@@ -43,8 +43,8 @@ class FakeSocket extends EventTarget {
 
 const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   _tag: "Opened",
-  me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
-  peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
+  me: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
+  peer: { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
   status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
   messages: [],
   hasOlder: false,
@@ -70,7 +70,7 @@ const start = Effect.gen(function* () {
   }
   const live = yield* connectChat({
     serverUrl: "ws://server",
-    chatId: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+    chatId: ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
     start: emptyThread,
     newId: () => crypto.randomUUID(),
@@ -189,7 +189,7 @@ const theirs = (seq: number): ChatEvent => ({
   message: {
     id: MessageId.make(crypto.randomUUID()),
     seq,
-    from: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
+    from: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"),
     text: "Hi",
     photo: null,
     clip: null,
@@ -234,7 +234,7 @@ it.effect("shows a goodbye also after the chat is gone", () =>
   Effect.gen(function* () {
     const { live, open, sockets } = yield* start
     const socket = yield* open
-    const peer = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
+    const peer = { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
     socket.deliver({ _tag: "SaidGoodbye", peer, line: "noMatch" })
     yield* settle
     assert.deepStrictEqual(socket.commands, [{ _tag: "GoodbyeSeen" }])
@@ -258,7 +258,7 @@ it.effect("sends nothing after a note until the other person answered", () =>
       keptBy: [],
       paused: false,
       date: null,
-      waitsFor: UserId.make("eu_a0000000-0000-4000-8000-000000000002"),
+      waitsFor: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"),
     }
     socket.deliver({ _tag: "StatusChanged", status })
     yield* settle
@@ -292,7 +292,7 @@ it.effect("shows a photo until the server has it, and then deletes it from the p
       message: {
         id: waiting.id,
         seq: 1,
-        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        from: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
         text: "",
         photo: { state: "shown", width: 1200, height: 1600, path: "/photo", blur: null },
         clip: null,
@@ -368,7 +368,7 @@ it.effect("sends what was said in a voice message once it is written down", () =
       message: {
         id: waiting.id,
         seq: 1,
-        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        from: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
         text: "",
         photo: null,
         clip: {
@@ -411,7 +411,7 @@ it.effect("does not write down a round video", () =>
       message: {
         id: waiting.id,
         seq: 1,
-        from: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
+        from: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
         text: "",
         photo: null,
         clip: {

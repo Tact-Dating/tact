@@ -26,7 +26,6 @@ import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
-import { tactPhotos } from "../profiles/TactPhotos.ts"
 import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
@@ -173,7 +172,6 @@ export default Cloudflare.Worker(
         }),
       ),
     ),
-    Effect.provide(tactPhotos),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
       Cloudflare.R2.ReadWriteBucketBinding,
