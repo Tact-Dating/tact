@@ -139,6 +139,7 @@ export const pl: Texts = {
     length: (min, max) => `Użyj od ${min} do ${max} znaków.`,
     contact: "Bez numerów, linków i innych aplikacji. Możesz je podać w czacie.",
     staff: "To brzmi jak ktoś z ekipy Tact. Wybierz coś innego.",
+    insult: "To imię może kogoś zranić. Wybierz inne.",
   },
   who: {
     title: "Ty i osoby, które lubisz",
@@ -253,6 +254,7 @@ export const pl: Texts = {
       },
     },
     contact: "Bez numerów, linków i innych aplikacji. Możesz je podać w czacie.",
+    insult: "To może kogoś zranić. Napisz to inaczej.",
     length: "To trochę za długie.",
   },
   attracts: {
@@ -455,6 +457,8 @@ export const pl: Texts = {
     howChats:
       "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie.",
     howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
+    howReport:
+      "Coś było nie w porządku? Możesz zgłosić kogoś do 30 dni po zakończeniu czatu, w ustawieniach w „Zablokowane osoby”.",
     faceCheck:
       "Brakuje jednej rzeczy: testu twarzy. Do tego czasu nikt Cię nie widzi i nie możesz nikogo polubić ani pisać.",
     noReply: "Tutaj nie można odpisać.",
@@ -521,6 +525,9 @@ export const pl: Texts = {
   report: {
     title: "Co się stało?",
     text: "Dostaniemy kopię profilu tej osoby i waszego czatu, jeśli był. Nie dowie się, że zgłoszenie jest od ciebie.",
+    /** The same when there is no chat any more. */
+    over: "Waszego czatu już nie ma, więc napisz poniżej, co się stało. Dostaniemy kopię profilu tej osoby. Nie dowie się, że zgłoszenie jest od ciebie.",
+    open: "Zgłoś tę osobę",
     reasons: {
       threats: "Groźby lub obelgi",
       sexual: "Niechciane treści seksualne",
@@ -615,6 +622,10 @@ export const pl: Texts = {
     unblock: "Odblokuj",
     unblockWho: (who) => `Odblokuj: ${who}`,
     footer: "Te osoby nie widzą ciebie, a ty nie widzisz ich.",
+    ended: "Zakończone czaty",
+    endedText: "Możesz zgłosić kogoś do 30 dni po zakończeniu czatu. Potem imię zniknie i stąd.",
+    report: "Zgłoś",
+    reportWho: (who) => `Zgłoś: ${who}`,
   },
   person: {
     open: (name) => `Otwórz profil: ${name}`,
@@ -991,5 +1002,10 @@ export const pl: Texts = {
       "Jeden numer otwiera jedno konto. Jeśli tamto konto jest twoje, wyloguj się tutaj i zaloguj tym numerem.",
     otherNumber: "Użyj innego numeru",
     leaveIt: "Zostaw, jak było",
+    others: "Wyloguj inne telefony",
+    askOthers: "Wylogować inne telefony?",
+    othersText:
+      "Kto używa tam twojego konta, będzie musiał zalogować się ponownie. Tutaj nic się nie zmieni.",
+    othersOut: "Inne telefony są wylogowane.",
   },
 }

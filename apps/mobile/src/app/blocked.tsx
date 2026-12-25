@@ -1,5 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { BlockedPerson } from "@tact/api"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
 import Animated, {
@@ -9,11 +10,20 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import { useAhead } from "../ahead.ts"
-import { BLOCKED_KEY, blockedAhead, blockedAtom, FEED_KEY, TactApi } from "../api.ts"
+import {
+  BLOCKED_KEY,
+  blockedAhead,
+  blockedAtom,
+  endedChatsAtom,
+  FEED_KEY,
+  TactApi,
+} from "../api.ts"
+import { dayText } from "../texts/dayText.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { SmallButton } from "../ui/Button.tsx"
+import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { PersonPhoto } from "../ui/Person.tsx"
+import { Row } from "../ui/Row.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
@@ -41,6 +51,7 @@ export default function BlockedPeople() {
             <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
               {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
             </Text>
+            <EndedChats />
           </Animated.View>
         </>
       ) : (
@@ -54,6 +65,38 @@ export default function BlockedPeople() {
         </WhileLoading>
       )}
     </SettingsScreen>
+  )
+}
+
+/** Whoever says goodbye can still tell us about the other one. The names are all that is left. */
+function EndedChats() {
+  const texts = useTexts()
+  const router = useRouter()
+  const { value: chats = [] } = useLoaded(endedChatsAtom, { fresh: true })
+  if (chats.length === 0) return null
+  return (
+    <View style={{ marginTop: 40 }}>
+      <Text look="heading" accessibilityRole="header">
+        {texts.blocked.ended}
+      </Text>
+      <Text color="soft" style={{ fontSize: 15, marginTop: 6, marginBottom: 6 }}>
+        {texts.blocked.endedText}
+      </Text>
+      {chats.map(({ id, name, endedAt }) => (
+        <Row
+          key={id}
+          title={name}
+          value={dayText(endedAt, texts)}
+          end={
+            <LinkButton
+              label={texts.blocked.report}
+              accessibilityLabel={texts.blocked.reportWho(name)}
+              onPress={() => router.push({ pathname: "/report/[id]", params: { id, over: "yes" } })}
+            />
+          }
+        />
+      ))}
+    </View>
   )
 }
 

@@ -1,5 +1,12 @@
 import { assert, it } from "@effect/vitest"
-import { ChatId, type ChatNews, type InboxEvent, InboxEventJson, UserId } from "@tact/api"
+import {
+  ChatClose,
+  ChatId,
+  type ChatNews,
+  type InboxEvent,
+  InboxEventJson,
+  UserId,
+} from "@tact/api"
 import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
@@ -131,9 +138,11 @@ it.effect("stays connected while the server answers, and starts over when it doe
       sockets.push(socket)
       return socket as unknown as WebSocket
     })
-    const live = yield* connectInbox({ serverUrl: "ws://server", token: "token" }).pipe(
-      Effect.provide(webSockets),
-    )
+    const live = yield* connectInbox({
+      serverUrl: "ws://server",
+      token: "token",
+      onSignedOutElsewhere: Effect.void,
+    }).pipe(Effect.provide(webSockets))
     yield* TestClock.adjust(1)
     const [first] = sockets as [FakeSocket]
     first.accept()
@@ -149,5 +158,37 @@ it.effect("stays connected while the server answers, and starts over when it doe
     assert.isAbove(sockets.length, 1)
     // What was known stays on the screen in the meantime.
     assert.strictEqual((yield* SubscriptionRef.get(live.inbox)).news.size, 1)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("says so when the server closes it because the other phones were signed out", () =>
+  Effect.gen(function* () {
+    const sockets: Array<FakeSocket> = []
+    const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket as unknown as WebSocket
+    })
+    let told = 0
+    yield* connectInbox({
+      serverUrl: "ws://server",
+      token: "token",
+      onSignedOutElsewhere: Effect.sync(() => {
+        told += 1
+      }),
+    }).pipe(Effect.provide(webSockets))
+    yield* TestClock.adjust(1)
+    sockets[0]?.accept()
+    yield* TestClock.adjust(1)
+    sockets[0]?.close(1006)
+    yield* TestClock.adjust("1 second")
+    assert.strictEqual(told, 0)
+    sockets[1]?.accept()
+    yield* TestClock.adjust(1)
+    sockets[1]?.close(ChatClose.signedOutElsewhere)
+    yield* TestClock.adjust("2 seconds")
+    assert.strictEqual(told, 1)
+    // The phone that is still signed in connects again.
+    assert.strictEqual(sockets.length, 3)
   }).pipe(Effect.scoped),
 )

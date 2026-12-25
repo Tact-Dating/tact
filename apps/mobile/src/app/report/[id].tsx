@@ -18,13 +18,20 @@ const ORDER = ["form", "sent"] as const
 const isUserId = Schema.is(UserId)
 
 export default function ReportRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, over } = useLocalSearchParams<{ id: string; over?: string }>()
   const session = useAtomValue(sessionAtom)
   if (session === null || hasWithdrawn(session.me) || !isUserId(id)) return <Redirect href="/" />
-  return <Report id={id} />
+  return <Report id={id} isOver={over !== undefined} />
 }
 
-function Report({ id }: { id: UserId }) {
+function Report({
+  id,
+  isOver,
+}: {
+  id: UserId
+  /** There is no chat any more that we could get a copy of. */
+  isOver: boolean
+}) {
   const texts = useTexts()
   const router = useRouter()
   const { waiting, problem, report } = useLeaving()
@@ -56,7 +63,7 @@ function Report({ id }: { id: UserId }) {
               {texts.report.title}
             </Text>
             <Text look="lead" color="soft" style={{ marginTop: 14, marginBottom: 20 }}>
-              {texts.report.text}
+              {isOver ? texts.report.over : texts.report.text}
             </Text>
             <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
               {ReportReason.literals.map((each) => (

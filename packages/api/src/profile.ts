@@ -1,6 +1,7 @@
 import { Schema, Struct } from "effect"
 import { Sex, WantsToMeet } from "./account.ts"
 import { Badge } from "./badges.ts"
+import { insults } from "./insults.ts"
 import { hidesContact } from "./name.ts"
 import { Photo } from "./photo.ts"
 import { Sign } from "./sign.ts"
@@ -63,17 +64,24 @@ export const HEIGHT = { min: 140, max: 210 } as const
 
 export const MAX_LINE_LENGTH = 120
 
-export type LineProblem = "length" | "contact"
+export type LineProblem = "length" | "contact" | "insult"
 
-/** What keeps someone's line off their profile. An empty one is fine. */
-export const lineProblem = (line: string): LineProblem | null => {
+const longOrContact = (line: string) => {
   if (line !== line.trim() || [...line].length > MAX_LINE_LENGTH) return "length"
   // The box grows with the text, but a column of single letters would fill the screen.
   if (line.split("\n").length > 5) return "length"
   return hidesContact(line) ? "contact" : null
 }
 
+/** What keeps someone's line off their profile. An empty one is fine. */
+export const lineProblem = (line: string): LineProblem | null =>
+  longOrContact(line) ?? (insults(line) ? "insult" : null)
+
+/** The list of insults can grow, and lines from before must still be readable. */
 export const Line = Schema.String.check(
+  Schema.makeFilter((line: string) => longOrContact(line) === null || "Line not allowed"),
+)
+const NewLine = Schema.String.check(
   Schema.makeFilter((line: string) => lineProblem(line) === null || "Line not allowed"),
 )
 
@@ -108,7 +116,9 @@ export const ProfileDetails = Schema.Struct({
 export type ProfileDetails = typeof ProfileDetails.Type
 
 /** Only what someone changed. */
-export const ProfileChange = ProfileDetails.mapFields(Struct.map(Schema.optionalKey))
+export const ProfileChange = Schema.Struct({ ...ProfileDetails.fields, line: NewLine }).mapFields(
+  Struct.map(Schema.optionalKey),
+)
 export type ProfileChange = typeof ProfileChange.Type
 
 /** Something that others need to see is still missing. */
