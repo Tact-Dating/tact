@@ -15,8 +15,8 @@ import { Bubble } from "./Bubble.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
 import { NotSent } from "./NotSent.tsx"
-import { PendingPhoto, PhotoBubble } from "./PhotoBubble.tsx"
-import type { PendingMessage, Thread } from "./thread.ts"
+import { PhotoBubble } from "./PhotoBubble.tsx"
+import type { FileTrouble, LocalFile, PendingMessage, Thread } from "./thread.ts"
 import { VoiceBubble } from "./VoiceBubble.tsx"
 
 type Viewable = Parameters<NonNullable<FlatListProps<unknown>["onViewableItemsChanged"]>>[0]
@@ -81,16 +81,12 @@ export function Messages({
       playing: hearing.playing === item.id,
       onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
     }
+    const mine = item.isPending || item.from === thread.me
+    if (isPicture(item)) return <Picture message={item} mine={mine} live={live} {...shared} />
     if (item.isPending) return <Pending message={item} live={live} {...shared} />
-    const mine = item.from === thread.me
-    if (item.photo !== null) return <PhotoBubble photo={item.photo} mine={mine} />
     if (item.clip === null) return <Bubble mine={mine}>{item.text}</Bubble>
     const uri = `${SERVER_URL}${item.clip.path}`
-    return item.clip.kind === "voice" ? (
-      <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
-    ) : (
-      <CircleBubble {...item.clip} {...shared} uri={uri} mine={mine} />
-    )
+    return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
   }
   return (
     <FlatList
@@ -108,45 +104,89 @@ export function Messages({
     />
   )
 }
+
+type Sent = Extract<Listed, { isPending: boolean }>
+
+interface Shared {
+  readonly live: LiveChat | null
+  readonly visible: boolean
+  readonly playing: boolean
+  readonly onPlay: (play: boolean) => void
+}
+
+/** Photos and round videos, sent or on their way. */
+const isPicture = (item: Sent) => {
+  if (item.isPending) return item.file !== null && item.file.kind !== "voice"
+  return item.photo !== null || item.clip?.kind === "circle"
+}
+
+/** One component before and after sending, so that the picture stays on the screen. */
+function Picture({ message, mine, live, ...shared }: { message: Sent; mine: boolean } & Shared) {
+  const part = useAtomValue(sentAtom(message.id))
+  const trouble = message.isPending ? message.trouble : null
+  const sent = !message.isPending ? 1 : trouble === null ? part : null
+  const file = message.isPending ? message.file : null
+  const photo = message.isPending ? null : message.photo
+  const clip = message.isPending ? null : message.clip
+  return (
+    <View>
+      {photo !== null || file?.kind === "photo" ? (
+        <PhotoBubble
+          id={message.id}
+          photo={photo}
+          file={file?.kind === "photo" ? file : null}
+          sent={sent}
+          mine={mine}
+        />
+      ) : clip !== null ? (
+        <CircleBubble {...clip} {...shared} uri={`${SERVER_URL}${clip.path}`} mine={mine} />
+      ) : (
+        file !== null && <CircleBubble {...file} {...shared} blur={null} sent={sent} mine={mine} />
+      )}
+      {trouble !== null && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
+    </View>
+  )
+}
+
+/** Words and voice messages that are on their way. */
 function Pending({
   message: { id, text, file, trouble },
   live,
   ...shared
-}: {
-  message: PendingMessage
-  live: LiveChat | null
-  visible: boolean
-  playing: boolean
-  onPlay: (play: boolean) => void
-}) {
-  const texts = useTexts()
-  const part = useAtomValue(sentAtom(id))
-  const sent = trouble === null ? part : null
-  if (file === null) {
+}: { message: PendingMessage } & Shared) {
+  if (file?.kind !== "voice") {
     return (
       <Bubble mine sent={false}>
         {text}
       </Bubble>
     )
   }
-  const own = { ...shared, mine: true }
   return (
     <View>
-      {file.kind === "photo" ? (
-        <PendingPhoto photo={file} sent={sent} />
-      ) : file.kind === "voice" ? (
-        <VoiceBubble {...file} {...own} sent={false} words={null} />
-      ) : (
-        <CircleBubble {...file} {...own} blur={null} sent={sent} />
-      )}
-      {trouble !== null && (
-        <NotSent
-          trouble={trouble}
-          problems={file.kind === "photo" ? texts.chatPhoto.problems : texts.clips.problems}
-          onRetry={() => live && Effect.runFork(live.retryFile(id))}
-          onDrop={() => live && Effect.runFork(live.dropFile(id))}
-        />
-      )}
+      <VoiceBubble {...file} {...shared} mine sent={false} words={null} />
+      {trouble !== null && <Trouble id={id} file={file} trouble={trouble} live={live} />}
     </View>
+  )
+}
+
+function Trouble({
+  id,
+  file,
+  trouble,
+  live,
+}: {
+  id: MessageId
+  file: LocalFile | null
+  trouble: FileTrouble
+  live: LiveChat | null
+}) {
+  const texts = useTexts()
+  return (
+    <NotSent
+      trouble={trouble}
+      problems={file?.kind === "photo" ? texts.chatPhoto.problems : texts.clips.problems}
+      onRetry={() => live && Effect.runFork(live.retryFile(id))}
+      onDrop={() => live && Effect.runFork(live.dropFile(id))}
+    />
   )
 }

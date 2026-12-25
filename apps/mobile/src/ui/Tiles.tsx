@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from "react"
 import { Pressable, View } from "react-native"
+import { Caption } from "./Caption.tsx"
 import { Sticker, type StickerName } from "./Sticker.tsx"
 import { useSurface } from "./surface.tsx"
-import { Text } from "./Text.tsx"
 
 const GAP = 10
+/** Left and right of the words. */
+const SIDE = 6
 
 /** A picture with words under it, to pick. */
 export function Tile({
@@ -38,7 +40,7 @@ export function Tile({
       style={({ pressed }) => ({
         width,
         minHeight: height ?? 0,
-        paddingHorizontal: 6,
+        paddingHorizontal: SIDE,
         paddingVertical: 10,
         borderRadius: 18,
         alignItems: "center",
@@ -49,13 +51,12 @@ export function Tile({
       })}
     >
       {picture}
-      <Text
-        look="label"
+      <Caption
+        room={typeof width === "number" ? width - 2 * SIDE : null}
         color={picked ? "onMain" : "text"}
-        style={{ fontSize: 15, lineHeight: 19, textAlign: "center" }}
       >
         {label}
-      </Text>
+      </Caption>
     </Pressable>
   )
 }

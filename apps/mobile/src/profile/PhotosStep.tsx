@@ -1,9 +1,9 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
 import * as Crypto from "expo-crypto"
-import { Image } from "expo-image"
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
+import Animated, { FadeIn } from "react-native-reanimated"
 import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
 import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
@@ -34,13 +34,16 @@ const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
 /** Others can't see it, so it doesn't count as one. */
 const isRefused = ({ state }: Photo) => state === "refused" || state === "asked"
 
-/** On its way to the server, shown from the phone meanwhile. */
-type Pending = {
+/** Added here, and shown from the phone while it is on its way to the server. */
+type Added = {
   readonly id: PhotoId
   readonly uri: string
   /** How much of it is sent, from 0 to 1. Null before its turn. */
   readonly sent: number | null
 }
+
+/** So nothing about a photo changes from one moment to the next. */
+const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
 
 const NOTHING = {}
 const CHANGES = { mode: "promiseExit" } as const
@@ -56,7 +59,7 @@ export function PhotosStep({
   const texts = useTexts()
   const token = useAtomValue(tokenAtom)
   const refresh = useAtomRefresh(profileAtom)
-  const [sending, setSending] = useState<ReadonlyArray<Pending>>([])
+  const [added, setAdded] = useState<ReadonlyArray<Added>>([])
   const [opened, setOpened] = useState<PhotoId | null>(null)
   const [filming, setFilming] = useState(false)
   const [askingVideo, setAskingVideo] = useState(false)
@@ -73,22 +76,31 @@ export function PhotosStep({
     }
   }, [])
 
-  // Until the profile is loaded again, a photo is in both lists.
-  const pending = sending.filter(({ id }) => !photos.some((photo) => photo.id === id))
+  // They stay in this list after that, so that they are still shown from the phone.
+  const pending = added.filter(({ id }) => !photos.some((photo) => photo.id === id))
   const refusedAt = photos.findIndex(({ state }) => state === "refused")
   const refused = photos[refusedAt] ?? (video?.state === "refused" ? video : undefined)
+
+  const forgetAdded = (id: PhotoId) => setAdded((all) => all.filter((each) => each.id !== id))
+  const remove = (id: PhotoId) => {
+    forgetAdded(id)
+    change.remove(id)
+  }
 
   const add = () =>
     adding.ask(async () => {
       const assets = await pickPhotos(MAX_PHOTOS - photos.length)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
-      setSending(chosen.map(({ asset, id }) => ({ id, uri: asset.uri, sent: null })))
+      setAdded((all) => [
+        ...all,
+        ...chosen.map(({ asset, id }) => ({ id, uri: asset.uri, sent: null })),
+      ])
       // A photo that was just removed has to make room first.
       await allSaved()
       let problem: string | null = null
       for (const { asset, id } of chosen) {
         const onSent = (sent: number) =>
-          setSending((all) => all.map((each) => (each.id === id ? { ...each, sent } : each)))
+          setAdded((all) => all.map((each) => (each.id === id ? { ...each, sent } : each)))
         onSent(0)
         const jpeg = await shrink(asset).catch(() => null)
         const refusal =
@@ -102,7 +114,7 @@ export function PhotosStep({
         }
         problem =
           refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
-        setSending((all) => all.filter((each) => each.id !== id))
+        forgetAdded(id)
       }
       if (problem !== null && !isHere.current) tell(problem)
       return problem
@@ -110,18 +122,19 @@ export function PhotosStep({
 
   const cellAt = (at: number, over: number) => {
     const photo = photos[at]
-    const local = sending.find(({ id }) => id === photo?.id)?.uri
+    const { uri, sent } =
+      (photo ? added.find(({ id }) => id === photo.id) : pending[at - photos.length]) ?? {}
     return (
-      photo && (
-        <PhotoCell photo={photo} local={local} at={over} onPress={() => setOpened(photo.id)} />
-      )
+      <PhotoCell
+        photo={photo ?? null}
+        local={uri}
+        sent={photo ? undefined : sent}
+        at={over}
+        onPress={() => photo && setOpened(photo.id)}
+      />
     )
   }
-  const emptyAt = (at: number) => {
-    const sent = pending[at - photos.length]
-    if (sent) return <PendingCell {...sent} at={at} />
-    return <EmptyCell at={at} disabled={adding.waiting} onPress={add} />
-  }
+  const emptyAt = (at: number) => <EmptyCell at={at} disabled={adding.waiting} onPress={add} />
   const shown = photos.find(({ id }) => id === opened)
 
   return (
@@ -144,7 +157,8 @@ export function PhotosStep({
       below={below}
     >
       <PhotoGrid
-        ids={photos.map(({ id }) => id)}
+        ids={[...photos, ...pending].map(({ id }) => id)}
+        still={pending.length}
         photo={cellAt}
         empty={emptyAt}
         onOrder={change.order}
@@ -170,7 +184,7 @@ export function PhotosStep({
             />
             <SmallButton
               label={texts.photos.remove}
-              onPress={() => change.remove(refused.id)}
+              onPress={() => remove(refused.id)}
               style={{ flex: 1 }}
             />
           </View>
@@ -198,7 +212,14 @@ export function PhotosStep({
         />
       )}
       {filming && <MakeVideo spoken={details.languages} onClose={() => setFilming(false)} />}
-      {shown && <PhotoSheet photo={shown} photos={photos} onClose={() => setOpened(null)} />}
+      {shown && (
+        <PhotoSheet
+          photo={shown}
+          photos={photos}
+          onRemove={() => remove(shown.id)}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </StepScreen>
   )
 }
@@ -269,14 +290,16 @@ const usePhotoChanges = () => {
 function PhotoSheet({
   photo,
   photos,
+  onRemove,
   onClose,
 }: {
   photo: Photo
   photos: ReadonlyArray<Photo>
+  onRemove: () => void
   onClose: () => void
 }) {
   const texts = useTexts()
-  const { makeMain, remove } = usePhotoChanges()
+  const { makeMain } = usePhotoChanges()
   const isMain = photo.id === photos[0]?.id
   return (
     <BottomSheet close={texts.photos.keep} onClose={onClose}>
@@ -292,7 +315,7 @@ function PhotoSheet({
       <SecondButton
         label={texts.photos.remove}
         onPress={() => {
-          remove(photo.id)
+          onRemove()
           onClose()
         }}
       />
@@ -341,41 +364,61 @@ const PhotoFrame = ({ at, children }: { at: number; children: ReactNode }) => (
   </Frame>
 )
 
+/** A photo, also while it is on its way. It is the same view then, so nothing flashes. */
 function PhotoCell({
   photo,
   local,
+  sent,
   at,
   onPress,
 }: {
-  photo: Photo
+  /** Null until the server has it. */
+  photo: Photo | null
   /** Where it is on this phone, when it was just added. */
   local: string | undefined
+  /** How much of it is sent, while it is on its way. Null before its turn. */
+  sent: number | null | undefined
   at: number
   onPress: () => void
 }) {
   const texts = useTexts()
-  const { state } = photo
-  const label = state !== "shown" ? texts.photos[state] : at === 0 ? texts.photos.main : null
+  const state = photo?.state ?? "shown"
+  const label =
+    photo === null
+      ? null
+      : state !== "shown"
+        ? texts.photos[state]
+        : at === 0
+          ? texts.photos.main
+          : null
   const covered = state !== "shown" && state !== "blurred"
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[texts.photos.one(at + 1), label].filter(Boolean).join(", ")}
+      accessibilityState={{ busy: photo === null }}
+      disabled={photo === null}
       onPress={onPress}
       style={{ flex: 1 }}
     >
       <PhotoFrame at={at}>
-        <PhotoView
-          photo={photo}
-          local={local}
-          hidden={isRefused(photo) || state === "blurred"}
-          blurring={14}
-        />
+        <Animated.View
+          style={[StyleSheet.absoluteFill, GENTLY, { opacity: sent === null ? 0.5 : 1 }]}
+        >
+          <PhotoView
+            photo={photo}
+            local={local}
+            hidden={(photo !== null && isRefused(photo)) || state === "blurred"}
+            blurring={14}
+          />
+        </Animated.View>
+        {local !== undefined && <SentLine sent={sent} />}
         {covered && (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,58,54,0.45)" }]} />
         )}
         {label !== null && (
-          <View
+          <Animated.View
+            {...(local !== undefined && { entering: FadeIn.duration(280) })}
             style={{
               position: "absolute",
               left: 5,
@@ -397,26 +440,30 @@ function PhotoCell({
             >
               {label}
             </Text>
-          </View>
+          </Animated.View>
         )}
       </PhotoFrame>
     </Pressable>
   )
 }
 
-/** On its way. The line round it is as long as what is sent already. */
-function PendingCell({ uri, sent, at }: Pending & { at: number }) {
-  return (
-    <PhotoFrame at={at}>
-      <Image
-        source={{ uri }}
-        contentFit="cover"
-        style={[StyleSheet.absoluteFill, { opacity: sent === null ? 0.5 : 1 }]}
-      />
-      {sent !== null && <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent} />}
-    </PhotoFrame>
-  )
-}
+/** As long as what is sent already. It fades away when all of it is there. */
+const SentLine = ({ sent }: { sent: number | null | undefined }) => (
+  <Animated.View
+    style={[
+      StyleSheet.absoluteFill,
+      GENTLY,
+      { pointerEvents: "none", opacity: sent == null ? 0 : 1 },
+    ]}
+  >
+    <EdgeLine
+      radius={0}
+      thickness={5}
+      color={colors.butter}
+      done={sent === undefined ? 1 : (sent ?? 0)}
+    />
+  </Animated.View>
+)
 
 function EmptyCell({
   at,

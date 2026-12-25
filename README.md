@@ -298,6 +298,8 @@ what people add, so they stay real pictures and never get a paper look of their 
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
+- **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
+  phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
 
 ## Texts and languages

@@ -1,7 +1,7 @@
-import type { ChatPhoto } from "@tact/api"
-import { Image } from "expo-image"
+import type { ChatPhoto, MessageId } from "@tact/api"
 import { type ReactNode, useState } from "react"
 import { Modal, Pressable, StyleSheet, View } from "react-native"
+import Animated from "react-native-reanimated"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
@@ -13,6 +13,9 @@ import { colors } from "../ui/theme.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { bubble } from "./Bubble.tsx"
 import type { LocalPhoto } from "./thread.ts"
+
+/** So nothing about a photo changes from one moment to the next. */
+const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
 
 /** Very long or wide photos are cut in the chat. A tap shows all of them. */
 const sizeIn = ({ width, height }: { width: number; height: number }) => {
@@ -55,31 +58,66 @@ function Print({
 const seedOf = (words: string) =>
   [...words].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 50
 
-/** A photo that the server has. */
-export function PhotoBubble({ photo, mine }: { photo: ChatPhoto; mine: boolean }) {
+/** A photo in a chat. It is the same view before and after sending, so nothing flashes. */
+export function PhotoBubble({
+  id,
+  photo,
+  file,
+  sent = 1,
+  mine,
+}: {
+  id: MessageId
+  /** Null until the server has it. */
+  photo: ChatPhoto | null
+  /** The one on this phone, until the server has it. */
+  file: LocalPhoto | null
+  /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
+  sent?: number | null
+  mine: boolean
+}) {
   const texts = useTexts()
   const [open, setOpen] = useState(false)
   const [revealed, setRevealed] = useState(mine)
+  // The file is deleted soon after sending, but what is on the screen stays.
+  const [local] = useState(file?.uri)
   const label = mine ? texts.chatPhoto.yours : texts.chatPhoto.theirs
 
-  if (photo.state === "checking") {
+  const size = photo ?? file
+  if (size === null) return null
+  if (photo?.state === "checking") {
     return (
       <View style={bubble(mine)}>
         <Text color={mine ? colors.white : colors.ink}>{texts.chatPhoto.checking}</Text>
       </View>
     )
   }
-  const hidden = photo.state === "blurred" && !revealed
+  const hidden = photo?.state === "blurred" && !revealed
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={hidden ? `${label}, ${texts.feed.tapToSee}` : label}
+        disabled={photo === null}
         onPress={() => (hidden ? setRevealed(true) : setOpen(true))}
       >
-        <Print photo={{ ...photo, seed: seedOf(photo.path) }} mine={mine}>
-          {/* The chat disappears, so the phone must not store a copy. */}
-          <PhotoView inMemory photo={photo} hidden={hidden} />
+        <Print photo={{ width: size.width, height: size.height, seed: seedOf(id) }} mine={mine}>
+          <Animated.View
+            style={[StyleSheet.absoluteFill, GENTLY, { opacity: sent === null ? 0.55 : 1 }]}
+          >
+            {/* The chat disappears, so the phone must not store a copy. */}
+            <PhotoView inMemory photo={photo} local={local} hidden={hidden} />
+          </Animated.View>
+          {local !== undefined && (
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                GENTLY,
+                { pointerEvents: "none", opacity: photo === null && sent !== null ? 1 : 0 },
+              ]}
+            >
+              <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent ?? 0} />
+            </Animated.View>
+          )}
           {hidden && (
             <View
               style={[
@@ -98,7 +136,7 @@ export function PhotoBubble({ photo, mine }: { photo: ChatPhoto; mine: boolean }
           )}
         </Print>
       </Pressable>
-      {open && <WholePhoto photo={photo} label={label} onClose={() => setOpen(false)} />}
+      {open && photo && <WholePhoto photo={photo} label={label} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -129,29 +167,5 @@ function Whole({ photo, label, onClose }: Parameters<typeof WholePhoto>[0]) {
       <PhotoView inMemory photo={photo} fit="contain" />
       <CloseCorner label={texts.chatPhoto.closePhoto} onPress={onClose} />
     </View>
-  )
-}
-
-/** One that is on its way, or didn't get there. */
-export function PendingPhoto({
-  photo,
-  sent,
-}: {
-  photo: LocalPhoto
-  /** How much is sent, from 0 to 1. Null when it stopped. */
-  sent: number | null
-}) {
-  const texts = useTexts()
-  return (
-    <Print photo={{ ...photo, seed: seedOf(photo.uri) }} mine>
-      <Image
-        accessibilityLabel={texts.chatPhoto.yours}
-        source={{ uri: photo.uri }}
-        contentFit="cover"
-        cachePolicy="memory"
-        style={[StyleSheet.absoluteFill, { opacity: sent === null ? 0.55 : 1 }]}
-      />
-      {sent !== null && <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent} />}
-    </Print>
   )
 }

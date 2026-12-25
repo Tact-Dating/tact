@@ -1,8 +1,8 @@
-import { StatusBar } from "expo-status-bar"
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
+import { Clock } from "../ui/Clock.tsx"
 import { BackButton } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { BACK_LEFT, BACK_TOP } from "../ui/space.ts"
@@ -16,7 +16,7 @@ const LOWER = 3
 export function ChatHeader(props: Parameters<typeof Header>[0]) {
   return (
     <On surface="pine">
-      <StatusBar style="light" />
+      <Clock color="light" />
       <Header {...props} />
     </On>
   )

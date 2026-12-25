@@ -1,9 +1,9 @@
-import { StatusBar } from "expo-status-bar"
 import { useState } from "react"
 import { Image, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Clock } from "../ui/Clock.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -22,7 +22,7 @@ export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: ()
   const [wordsAt, setWordsAt] = useState(0)
   return (
     <On surface="pine">
-      <StatusBar style="dark" />
+      <Clock color="dark" />
       <View style={{ flex: 1, backgroundColor: colors.pine }}>
         {wordsAt > 0 && (
           <View style={{ position: "absolute", left: 0, right: 0, height: wordsAt + OVERLAP }}>
