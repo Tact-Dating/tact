@@ -226,6 +226,7 @@ export const TactHandlers = TactRpcs.toLayer(
           return chat === null ? null : yield* feeds.person(me.id, id, chat)
         }),
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
+      Skip: ({ ids }) => Effect.flatMap(CurrentUser, (me) => feeds.skip(me.id, ids)),
       SetFilters: ({ filters }) =>
         Effect.flatMap(CurrentUser, (me) => feeds.setFilters(me.id, filters)),
       SetSquare: ({ square }) =>

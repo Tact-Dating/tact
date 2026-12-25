@@ -150,6 +150,10 @@ class PersonRpcs extends RpcGroup.make(
 class FeedRpcs extends RpcGroup.make(
   Rpc.make("GetFeed", { success: Feed }),
   Rpc.make("SetFilters", { payload: { filters: Filters } }),
+  /** They went on to the next person without a like. */
+  Rpc.make("Skip", {
+    payload: { ids: Schema.Array(UserId).check(Schema.isMaxLength(100)) },
+  }),
   /** Null once they no longer share their location. */
   Rpc.make("SetSquare", { payload: { square: Schema.NullOr(Square) } }),
   Rpc.make("GetSeenBy", { success: SeenBy }),

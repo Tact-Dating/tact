@@ -196,7 +196,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   deletes it, because the police may need it.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
-  liked someone comes first in that person's feed. The app never says so, never says how many people fit
+  liked someone comes first in that person's feed, until they are skipped. Then come people who were not in it
+  yet, first those who are in the fewest feeds that day, with a head start for new ones (`NEW_AHEAD`). The app
+  tells the server whom someone went past without a like (`Skip`). Those come last for 30 days, so they are back
+  only when nobody else is left. The app never says who liked them, never says how many people fit
   the filters, and never says how long someone has been away.
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
