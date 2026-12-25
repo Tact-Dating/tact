@@ -194,9 +194,19 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
-- **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
-  behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
-  there the app must not say something is done before it is.
+- **Choices don't wait for the server.** `useSendBehind` (`apps/mobile/src/offline/outbox.ts`) shows a change at once,
+  sends it behind that, and takes it back with a note if the server refuses it. Consent, logins and deleting still
+  wait, because there the app must not say something is done before it is.
+- **Without internet** the app goes on, and there is no badge for it. `watch` (`apps/mobile/src/offline/watch.ts`) finds
+  out whether the internet or only our server is gone. People hear about it after three seconds, in the place where it
+  matters, and everything loads and goes out by itself afterwards. For a new piece, pick one of these:
+  - *Nobody has to know*, like a like, a change of the profile, a goodbye, a block or a report: an `Action` in
+    `offline/actions.ts`. These wait on the phone, also while the app is closed, and go out one by one in their order.
+    They can arrive twice, so the server has to count them once.
+  - *It waits, and people should know*, like a message or an answer to a date: `WaitsNote`, a small clock right where
+    it was done.
+  - *It can't wait*, like paying, signing in, deleting or the consent: `useNeedsInternet` blocks the button and says why.
+  - What only shows something uses `useLoaded`, which says "No internet right now" and tries again by itself.
 - **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
   (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
   can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
@@ -285,7 +295,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Requests:** what screens ask for at the same moment goes in one request (`batch` in `apps/mobile/src/api.ts`).
   A tab asks again when someone opens it or comes back to it, but not within a minute (`useKeepFresh`), and
   the inbox tells what changes in chats. When a call answers with what it changed, show that answer
-  (`useAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
+  (`makeAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
   stays (`sourceOf` in `PhotoView.tsx`), because the rest changes every day.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. Every job runs, also when another one fails. `/health/clean-up` fails when they haven't all
@@ -362,8 +372,9 @@ what people add, so they stay real pictures and never get a paper look of their 
   is missing. Never switch between a shape and the real thing directly.
 - **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
   was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
-  that was opened there, and texts that the server doesn't have yet. Those go out by themselves once there is a
-  connection. Photos, videos and recordings are not in the copy, only their colors and where to load them.
+  that was opened there, and what the server doesn't have yet: texts, decisions about the chat or a date, where an unsent
+  file is, and the waiting actions. Those go out by themselves once there is a connection. When a chat ends before a
+  message got out, only the name stays for a day, so that the list can say so. Received photos, videos and recordings are not in the copy, only their colors and where to load them.
 - **The copy of the chats** is encrypted (`copyOnPhone.ts`). Its key is in the keychain of this phone alone, and the file is
   in the cache folder, which phones leave out of backups and may empty when they run out of space. A chat leaves the
   copy when it ends, after a goodbye or a block, and when its time runs out, even without a connection. All of it goes

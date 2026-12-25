@@ -1,11 +1,13 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { type Caption, MAX_PHOTOS, type Photo, PhotoId, type Video } from "@tact/api"
+import { type Caption, MAX_PHOTOS, type Photo, PhotoId } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
-import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
-import { profileAhead, profileAtom, TactApi } from "../api.ts"
+import { profileAtom } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
+import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
+import { useAway } from "../offline/useReach.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
@@ -48,7 +50,6 @@ type Added = {
 const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
 
 const NOTHING = {}
-const CHANGES = { mode: "promiseExit" } as const
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
 export function PhotosStep({
@@ -67,7 +68,10 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
+  const away = useAway()
+  const { note: needs } = useNeedsInternet()
   const change = usePhotoChanges()
+  const allSaved = useAllSaved()
   const tell = useAtomSet(notSavedAtom)
   // Someone can go on to the next step while the other photos are on their way.
   const isHere = useRef(true)
@@ -88,7 +92,9 @@ export function PhotosStep({
     photo: !photos.every(isRefused)
       ? null
       : pending.length > 0
-        ? missing.photoComing
+        ? away === null
+          ? missing.photoComing
+          : texts.offline.needs
         : photos.length > 0
           ? missing.photoHidden
           : video !== null
@@ -156,7 +162,7 @@ export function PhotosStep({
       at={at}
       // The first one is where the next photo goes.
       gap={at === photos.length + pending.length ? gap : null}
-      disabled={adding.waiting}
+      disabled={adding.waiting || away !== null}
       onPress={add}
     />
   )
@@ -190,8 +196,11 @@ export function PhotosStep({
           onOrder={change.order}
         />
       </Missing>
+      {/* In sign-up it stands over the button. */}
+      {needs && progress === undefined && <View style={{ marginTop: 18 }}>{needs}</View>}
       <VideoRow
         video={video}
+        disabled={video === null && away !== null}
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
       />
       {refused && (
@@ -252,65 +261,14 @@ export function PhotosStep({
 }
 
 const usePhotoChanges = () => {
-  const change = useAhead(profileAhead)
-  const remove = useAtomSet(TactApi.mutation("RemovePhoto"), CHANGES)
-  const makeMain = useAtomSet(TactApi.mutation("MakeMainPhoto"), CHANGES)
-  const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
-  const order = useAtomSet(TactApi.mutation("OrderPhotos"), CHANGES)
-  const caption = useAtomSet(TactApi.mutation("CaptionVideo"), CHANGES)
-  const what = (id: PhotoId) => ({ payload: { id } })
+  const send = useSendBehind()
   return {
-    remove: (id: PhotoId) =>
-      change(
-        ({ photos, video, ...rest }) => ({
-          ...rest,
-          photos: photos.filter((photo) => photo.id !== id),
-          video: video?.id === id ? null : video,
-        }),
-        () => remove(what(id)),
-      ),
-    makeMain: (id: PhotoId) =>
-      change(
-        (profile) => ({
-          ...profile,
-          photos: [
-            ...profile.photos.filter((photo) => photo.id === id),
-            ...profile.photos.filter((photo) => photo.id !== id),
-          ],
-        }),
-        () => makeMain(what(id)),
-      ),
-    order: (ids: ReadonlyArray<PhotoId>) =>
-      change(
-        (profile) => ({
-          ...profile,
-          photos: [
-            ...ids.flatMap((id) => profile.photos.filter((photo) => photo.id === id)),
-            ...profile.photos.filter((photo) => !ids.includes(photo.id)),
-          ],
-        }),
-        () => order({ payload: { ids } }),
-      ),
-    caption: (id: PhotoId, captions: ReadonlyArray<Caption>) =>
-      change(
-        ({ video, ...rest }) => ({
-          ...rest,
-          video: video?.id === id ? { ...video, captions } : video,
-        }),
-        () => caption({ payload: { id, captions } }),
-      ),
-    askPerson: (id: PhotoId) => {
-      const asked = <P extends Photo | Video>(each: P): P =>
-        each.id === id ? { ...each, state: "asked" } : each
-      change(
-        ({ photos, video, ...rest }) => ({
-          ...rest,
-          photos: photos.map(asked),
-          video: video && asked(video),
-        }),
-        () => askPerson(what(id)),
-      )
-    },
+    remove: (id: PhotoId) => void send({ _tag: "RemovePhoto", id }),
+    makeMain: (id: PhotoId) => void send({ _tag: "MakeMainPhoto", id }),
+    order: (ids: ReadonlyArray<PhotoId>) => void send({ _tag: "OrderPhotos", ids }),
+    caption: async (id: PhotoId, captions: ReadonlyArray<Caption>) =>
+      (await send({ _tag: "CaptionVideo", id, captions }))._tag !== "Refused",
+    askPerson: (id: PhotoId) => void send({ _tag: "AskAboutPhoto", id }),
   }
 }
 

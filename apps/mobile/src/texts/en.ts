@@ -42,6 +42,50 @@ export const en = {
     number: "A Polish number has nine digits after +48.",
     code: "Type all six digits.",
   },
+  offline: {
+    title: "No internet right now",
+    /** In the feed, before anyone was loaded. */
+    people: "New people show up by themselves when it's back. Your chats are all here.",
+    openChats: "Open your chats",
+    /** Everywhere else. */
+    other: "This loads by itself when it's back.",
+    /** The internet works, but our server doesn't. */
+    down: "Can't reach Tact",
+    downPeople:
+      "It's on our side, not your internet. We keep trying, and people show up when it works again.",
+    downOther: "It's on our side, not your internet. We keep trying.",
+    /** In the place of a photo in the feed. */
+    photo: {
+      noInternet: "Loads when the internet is back",
+      down: "Loads when Tact works again",
+    },
+    /** Under a message or a date. */
+    sends: {
+      noInternet: "Sends when the internet is back",
+      down: "Sends when Tact works again",
+    },
+    /** Under who sees them. */
+    starts: {
+      noInternet: "Starts when the internet is back.",
+      down: "Starts when Tact works again.",
+    },
+    /** After `starts`, when they want to be seen less. */
+    stillSeen: "Until then people can still see you.",
+    /** While a message waits. `time` is like 19:40. */
+    endsAt: (time: string) => `This chat ends at ${time}`,
+    endsText: {
+      noInternet: (name: string) =>
+        `${name} gets your message only if the internet is back before then.`,
+      down: (name: string) => `${name} gets your message only if Tact works again before then.`,
+    },
+    /** In the list of chats, like the line under it. */
+    missed: "This chat has ended",
+    missedText: "Your last message didn't arrive in time",
+    /** Over a button that can't be pressed now. */
+    needs: "You need the internet for this.",
+    /** The same in the sheet of a diamond. */
+    needsForNote: "You need the internet to send this. Your note stays here.",
+  },
   loading: {
     /** Only for screen readers. */
     now: "Loading",

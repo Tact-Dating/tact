@@ -11,11 +11,9 @@ import { Tiles } from "../ui/Tiles.tsx"
 /** After a date that they liked. It is asked once, and picking nothing is fine. */
 export function PickBadges({
   name,
-  connected,
   onDone,
 }: {
   name: string
-  connected: boolean
   onDone: (badges: ReadonlyArray<Badge>) => void
 }) {
   const texts = useTexts()
@@ -39,11 +37,7 @@ export function PickBadges({
           onPick={setPicked}
         />
       </View>
-      <MainButton
-        label={texts.badges.done}
-        disabled={!connected && picked.length > 0}
-        onPress={() => onDone(picked)}
-      />
+      <MainButton label={texts.badges.done} onPress={() => onDone(picked)} />
     </QuestionScreen>
   )
 }

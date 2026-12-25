@@ -1,16 +1,21 @@
 import { useAtomValue } from "@effect/atom-react"
+import type { ChatId } from "@tact/api"
 import { Effect, type SubscriptionRef } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import { useCallback } from "react"
+import { chatsAtom, startedChatsAtom } from "../api.ts"
 import { savedAtom } from "../chat/saved.ts"
+import { hiddenPeople, leftChats } from "../offline/actions.ts"
+import { outboxAtom } from "../offline/outbox.ts"
+import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
 import { askWhoIAmAtom, sessionAtom, tokenAtom } from "../session.ts"
 import { storage } from "../storage.ts"
 import { useNow } from "../useNow.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { connectInbox } from "./liveInbox.ts"
-import { type emptyInbox, hasNews } from "./news.ts"
+import { type emptyInbox, hasNews, without } from "./news.ts"
 
 /** The one connection for all chats. The tabs keep it, so it lives as long as they do. */
 const liveInboxAtom = Atom.make((get) =>
@@ -19,12 +24,28 @@ const liveInboxAtom = Atom.make((get) =>
     token: get(tokenAtom),
     start: get.once(savedAtom).inbox,
     onSignedOutElsewhere: Effect.sync(() => get.set(askWhoIAmAtom, get.once(askWhoIAmAtom) + 1)),
-  }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)),
+    onLost: noticeTrouble,
+  }).pipe(
+    Effect.tap(({ reconnect }) => reconnectOnBack(reconnect)),
+    Effect.provide(Socket.layerWebSocketConstructorGlobal),
+  ),
 )
 
 export const inboxAtom = Atom.make((get) => {
   const live = get(liveInboxAtom)
-  return AsyncResult.isSuccess(live) ? get(inboxOf(live.value.inbox)) : get.once(savedAtom).inbox
+  const inbox = AsyncResult.isSuccess(live)
+    ? get(inboxOf(live.value.inbox))
+    : get.once(savedAtom).inbox
+  return without(inbox, get(leftChatsAtom))
+})
+
+/** After a goodbye, a block or a report a chat is gone from this phone at once. */
+const leftChatsAtom = Atom.make((get): ReadonlySet<ChatId> => {
+  const entries = get(outboxAtom)
+  const people = hiddenPeople(entries)
+  const listed = AsyncResult.getOrElse(get(chatsAtom), () => get(savedAtom).chats)
+  const theirs = [...listed, ...get(startedChatsAtom)].filter(({ peer }) => people.has(peer.id))
+  return new Set([...leftChats(entries), ...theirs.map(({ id }) => id)])
 })
 
 const inboxOf = Atom.family((inbox: SubscriptionRef.SubscriptionRef<typeof emptyInbox>) =>

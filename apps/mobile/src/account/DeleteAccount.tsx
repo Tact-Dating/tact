@@ -34,6 +34,7 @@ export function DeleteAccount({
       <Sheet
         key="first"
         danger
+        needsInternet
         title={deleting.question}
         text={[
           deleting.text,
@@ -53,6 +54,7 @@ export function DeleteAccount({
     <Sheet
       key="last"
       danger
+      needsInternet
       title={deleting.sure}
       text={deleting.sureText(hasDiamonds)}
       action={deleting.action}

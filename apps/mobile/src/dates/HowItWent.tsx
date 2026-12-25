@@ -20,7 +20,6 @@ const REASONS = ["moved", "cancelledTogether", "iCouldNot", "theyDidNotCome"] as
 export function HowItWent({
   name,
   photo,
-  waiting,
   onSay,
   onWrong,
   onClose,
@@ -28,7 +27,6 @@ export function HowItWent({
   name: string
   photo: Photo | null | undefined
   /** An answer is on its way, or there is no connection. */
-  waiting: boolean
   onSay: (outcome: DateOutcome) => void
   /** Leads to blocking and reporting. */
   onWrong: () => void
@@ -51,7 +49,6 @@ export function HowItWent({
                   <SecondButton
                     key={reason}
                     label={texts.dates.outcomes[reason]}
-                    disabled={waiting}
                     onPress={() => onSay(reason)}
                   />
                 ))}
@@ -74,24 +71,9 @@ export function HowItWent({
             <Question title={texts.dates.howTitle(name)} text={texts.dates.howText(name)} />
             <View style={{ gap: 8 }}>
               <View style={{ gap: 12 }}>
-                <Answer
-                  {...texts.dates.yesAgain}
-                  seed={2}
-                  disabled={waiting}
-                  onPress={() => onSay("liked")}
-                />
-                <Answer
-                  {...texts.dates.notAgain}
-                  seed={5}
-                  disabled={waiting}
-                  onPress={() => onSay("notForMe")}
-                />
-                <Answer
-                  {...texts.dates.itDidNot}
-                  seed={8}
-                  disabled={waiting}
-                  onPress={() => setWhy(true)}
-                />
+                <Answer {...texts.dates.yesAgain} seed={2} onPress={() => onSay("liked")} />
+                <Answer {...texts.dates.notAgain} seed={5} onPress={() => onSay("notForMe")} />
+                <Answer {...texts.dates.itDidNot} seed={8} onPress={() => setWhy(true)} />
               </View>
               {wrong}
             </View>
@@ -118,21 +100,17 @@ const Answer = ({
   title,
   text,
   seed,
-  disabled,
   onPress,
 }: {
   title: string
   text: string
   seed: number
-  disabled: boolean
   onPress: () => void
 }) => (
   <Pressable
     accessibilityRole="button"
-    accessibilityState={{ disabled }}
-    disabled={disabled}
     onPress={onPress}
-    style={({ pressed }) => ({ opacity: disabled ? 0.55 : pressed ? 0.7 : 1 })}
+    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
   >
     <Paper surface="paper" seed={seed} style={{ paddingVertical: 13, paddingHorizontal: 20 }}>
       <Text look="strong">{title}</Text>

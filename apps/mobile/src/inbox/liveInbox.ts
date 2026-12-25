@@ -30,6 +30,8 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
   readonly start: Inbox
   /** The account's other phones were signed out. This one may be among them. */
   readonly onSignedOutElsewhere: Effect.Effect<void>
+  /** The connection broke, or there was none. */
+  readonly onLost?: Effect.Effect<void>
 }) {
   const inbox = yield* SubscriptionRef.make(options.start)
   const socket = yield* Socket.makeWebSocket(options.serverUrl + INBOX_PATH, {
@@ -71,6 +73,7 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
         ),
       )
     }),
+    options.onLost,
   )
   return { inbox, reconnect } satisfies LiveInbox
 })

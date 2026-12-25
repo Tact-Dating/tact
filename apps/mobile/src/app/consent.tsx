@@ -8,6 +8,7 @@ import { View } from "react-native"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { problemOf } from "../account/problems.ts"
 import { CHATS_KEY, loginsAtom, TactApi } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { sessionAtom } from "../session.ts"
 import { Who } from "../signup/Who.tsx"
 import { dayText } from "../texts/dayText.ts"
@@ -32,6 +33,7 @@ export default function Consent() {
   const agreeAgain = useAtomSet(TactApi.mutation("AgreeAgain"), CHANGES)
   const saveMatching = useAtomSet(TactApi.mutation("SetMatching"), CHANGES)
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const [answering, setAnswering] = useState(false)
   const [deleting, setDeleting] = useState(false)
   useBack(answering ? () => setAnswering(false) : undefined)
@@ -83,10 +85,11 @@ export default function Consent() {
                       )}
               </Text>
               <View style={{ flex: 1, justifyContent: "flex-end", gap: 6 }}>
-                <Problem text={problem} />
+                {needs ?? <Problem text={problem} />}
                 {withdrawnAt === null ? (
                   <SecondButton
                     label={texts.consent.withdraw}
+                    disabled={blocked}
                     waiting={waiting && texts.loading.saving}
                     onPress={() => ask(async () => update(await withdraw({ payload: undefined })))}
                   />
@@ -94,6 +97,7 @@ export default function Consent() {
                   <>
                     <MainButton
                       label={next === "matching" ? texts.consent.answer : texts.consent.agree}
+                      disabled={blocked}
                       waiting={waiting && texts.loading.saving}
                       onPress={() => {
                         if (next === "matching") return setAnswering(true)

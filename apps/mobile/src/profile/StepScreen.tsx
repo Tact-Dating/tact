@@ -1,6 +1,7 @@
 import type { ProfileChange } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useSaving } from "../saving.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
@@ -53,6 +54,7 @@ export function StepScreen({
 }) {
   const texts = useTexts()
   const going = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const { isReady: isRight, gapOf } = useMissing({ wrong })
   const leave = useSaving({
     value: change,
@@ -87,8 +89,10 @@ export function StepScreen({
           gap={gapOf("wrong")}
           otherwise={<Problem text={wrong ?? problem ?? going.problem} />}
         />
+        {progress && needs}
         {progress && (
           <MainButton
+            disabled={blocked}
             label={action ?? texts.common.continue}
             waiting={going.waiting && texts.loading.saving}
             onPress={() => {

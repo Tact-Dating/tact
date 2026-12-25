@@ -1,5 +1,6 @@
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
@@ -33,7 +34,8 @@ export function NoteSheet({
 }) {
   const texts = useTexts()
   const { waiting, problem, ask, forget } = useAsk()
-  const disabled = waiting || (!isOut && text.trim() === "")
+  const { blocked, note } = useNeedsInternet(texts.offline.needsForNote)
+  const disabled = blocked || waiting || (!isOut && text.trim() === "")
   return (
     <BottomSheet close={texts.diamonds.notNow} onClose={onClose} stays={waiting}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -67,7 +69,7 @@ export function NoteSheet({
           }}
         />
       </HoldsStill>
-      <Problem text={problem} />
+      {note ?? <Problem text={problem} />}
       <MainButton
         icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
         label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}

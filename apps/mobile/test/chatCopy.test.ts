@@ -9,7 +9,7 @@ import {
   lastEnd,
 } from "../src/chat/chatCopy.ts"
 import { remember } from "../src/chat/remembered.ts"
-import { emptyThread, receive, type Thread, write } from "../src/chat/thread.ts"
+import { disconnected, emptyThread, receive, type Thread, write } from "../src/chat/thread.ts"
 import { emptyInbox } from "../src/inbox/news.ts"
 
 const uuid = (end: number) => `a0000000-0000-4000-8000-${String(end).padStart(12, "0")}`
@@ -57,7 +57,13 @@ const text = { id: MessageId.make(uuid(6)), text: "Still up?", file: null, troub
 const all: Chats = {
   chats: [chat(first, 1000), chat(second, 2000)],
   inbox: { ...emptyInbox, news: new Map([[first, news(first, 1000)]]) },
-  remembered: remember(remember(new Map(), first, write(thread(1000), text)), second, thread(2000)),
+  remembered: remember(
+    remember(new Map(), first, write(thread(1000), text), 0),
+    second,
+    thread(2000),
+    0,
+  ),
+  waiting: [],
 }
 const reopened = (chats: Chats, closedAt: number, openedAt: number) => {
   const copy = decodeCopy(encodeCopy(copyOf(me, chats, closedAt)))
@@ -77,8 +83,11 @@ it("has nothing of a chat whose time ran out meanwhile", () => {
   const { chats, inbox, remembered } = reopened(all, 0, 1000)
   expect(chats.map(({ id }) => id)).toEqual([second])
   expect(inbox.news.size).toBe(0)
-  expect([...remembered.keys()]).toEqual([second])
-  expect(encodeCopy(copyOf(me, all, 1000))).not.toContain(first)
+  // Only what they wrote is left, until the server says that the chat is over.
+  expect(remembered.get(first)?.messages).toEqual([])
+  expect(remembered.get(first)?.pending).toEqual([text])
+  const sent = { ...all, remembered: remember(new Map(), first, thread(1000), 0) }
+  expect(encodeCopy(copyOf(me, sent, 1000))).not.toContain(first)
   expect(lastEnd(all, 999)).toBe(0)
   expect(lastEnd(all, 1500)).toBe(1000)
 })
@@ -99,4 +108,29 @@ it("knows from the inbox that a chat goes on or is over", () => {
 it("reads nothing that another version of the app wrote", () => {
   expect(decodeCopy("{}")).toBeNull()
   expect(decodeCopy("not even JSON")).toBeNull()
+})
+
+it("keeps where an unsent file is, and what the server doesn't know yet", () => {
+  const file = { kind: "photo", uri: "file:///old/unsent/1.jpg", width: 1, height: 1 } as const
+  const said = { command: { _tag: "Keep", keep: true }, late: true, sent: false } as const
+  const like = (id: string, savedAt: number | null) => ({
+    id,
+    action: { _tag: "Like" as const, id: peer.id },
+    savedAt,
+  })
+  const lost = disconnected(write(thread(1000), { ...text, file }))
+  const chats: Chats = {
+    ...all,
+    remembered: remember(new Map(), first, { ...lost, said: [said] }, 0),
+    waiting: [like("1", null), like("2", 5)],
+  }
+  const copy = copyOf(me, chats, 0, () => "unsent/1.jpg")
+  // The folder of the app has another address after an update.
+  const again = chatsIn(copy, 0, (path) => `file:///new/${path}`)
+  const pending = again.remembered.get(first)?.pending
+  expect(pending?.[0]?.file?.uri).toBe("file:///new/unsent/1.jpg")
+  expect(again.remembered.get(first)?.said).toEqual([said])
+  expect(again.waiting).toEqual([like("1", null)])
+  // Browsers can't keep files.
+  expect(encodeCopy(copyOf(me, chats, 0, () => null))).not.toContain("1.jpg")
 })

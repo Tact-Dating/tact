@@ -7,11 +7,13 @@ import {
   UPDATE_NEEDED,
   type UserId,
 } from "@tact/api"
-import { Effect, Layer } from "effect"
+import { Effect, Fiber, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { makeAhead } from "./ahead.ts"
+import { profileChange } from "./offline/actions.ts"
+import { watch } from "./offline/watch.ts"
 import { SERVER_URL } from "./server.ts"
 import { tokenAtom } from "./session.ts"
 
@@ -34,13 +36,27 @@ export const rpcProtocol = (get: Atom.AtomContext) => {
         HttpClient.tap(({ status }) =>
           Effect.sync(() => {
             if (status === UPDATE_NEEDED) get.set(updateNeededAtom, true)
+            if (status < 500) watch.works()
+            else watch.trouble()
           }),
         ),
+        HttpClient.tapError(() => Effect.sync(watch.trouble)),
+        HttpClient.transformResponse(noticeSilence),
       ),
     // What screens ask for at the same moment travels together, like when the app opens.
     batch: { window: "10 millis" },
   }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
 }
+
+/** A network can swallow a call without an answer. Then the app looks, and the call goes on. */
+const ANSWERS_WITHIN = "8 seconds"
+
+const noticeSilence = <A, E, R>(call: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const silent = Effect.sleep(ANSWERS_WITHIN).pipe(Effect.andThen(Effect.sync(watch.trouble)))
+    const waiting = yield* Effect.forkChild(silent)
+    return yield* call.pipe(Effect.ensuring(Fiber.interrupt(waiting)))
+  })
 
 export class TactApi extends AtomRpc.Service<TactApi>()("@tact/mobile/TactApi", {
   group: TactRpcs,
@@ -76,6 +92,7 @@ export const SEEN_BY_KEY = "seenBy"
 
 export const seenByAhead = makeAhead(
   TactApi.query("GetSeenBy", undefined, { reactivityKeys: [SEEN_BY_KEY] }),
+  (action) => (action._tag === "SetSeenBy" ? () => action.seenBy : null),
 )
 export const seenByAtom = seenByAhead.shown
 
@@ -84,6 +101,7 @@ export const NOTIFY_KEY = "notify"
 /** What the phone shows about new messages. */
 export const notifyAhead = makeAhead(
   TactApi.query("GetNotify", undefined, { reactivityKeys: [NOTIFY_KEY] }),
+  (action) => (action._tag === "SetNotify" ? () => action.notify : null),
 )
 export const notifyAtom = notifyAhead.shown
 
@@ -92,6 +110,7 @@ export const PROFILE_KEY = "profile"
 /** The own profile. The server lets nobody see it who has withdrawn their consent. */
 export const profileAhead = makeAhead(
   TactApi.query("GetMyProfile", undefined, { reactivityKeys: [PROFILE_KEY] }),
+  profileChange,
 )
 export const profileAtom = profileAhead.shown
 
@@ -106,6 +125,8 @@ export const BLOCKED_KEY = "blocked"
 
 export const blockedAhead = makeAhead(
   TactApi.query("ListBlocked", undefined, { reactivityKeys: [BLOCKED_KEY] }),
+  (action) =>
+    action._tag === "Unblock" ? (all) => all.filter(({ id }) => id !== action.id) : null,
 )
 export const blockedAtom = blockedAhead.shown
 

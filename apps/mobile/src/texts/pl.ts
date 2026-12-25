@@ -40,6 +40,39 @@ export const pl: Texts = {
     number: "Polski numer ma dziewięć cyfr po +48.",
     code: "Wpisz wszystkie sześć cyfr.",
   },
+  offline: {
+    title: "Nie ma teraz internetu",
+    people: "Nowe osoby pojawią się same, gdy wróci. Wszystkie Twoje czaty są tutaj.",
+    openChats: "Otwórz czaty",
+    other: "Wczyta się samo, gdy wróci.",
+    down: "Nie możemy połączyć się z Tact",
+    downPeople:
+      "To nasza wina, nie Twojego internetu. Próbujemy dalej, a osoby pojawią się, gdy wszystko znów zadziała.",
+    downOther: "To nasza wina, nie Twojego internetu. Próbujemy dalej.",
+    photo: {
+      noInternet: "Wczyta się, gdy wróci internet",
+      down: "Wczyta się, gdy Tact znów zadziała",
+    },
+    sends: {
+      noInternet: "Wyśle się, gdy wróci internet",
+      down: "Wyśle się, gdy Tact znów zadziała",
+    },
+    starts: {
+      noInternet: "Zacznie działać, gdy wróci internet.",
+      down: "Zacznie działać, gdy Tact znów zadziała.",
+    },
+    stillSeen: "Do tego czasu inni nadal mogą Cię widzieć.",
+    endsAt: (time) => `Ten czat kończy się o ${time}`,
+    endsText: {
+      noInternet: (name) =>
+        `${name} dostanie Twoją wiadomość tylko wtedy, gdy internet wróci wcześniej.`,
+      down: (name) => `${name} dostanie Twoją wiadomość tylko wtedy, gdy Tact zadziała wcześniej.`,
+    },
+    missed: "Ten czat się skończył",
+    missedText: "Twoja ostatnia wiadomość nie dotarła na czas",
+    needs: "Do tego potrzebny jest internet.",
+    needsForNote: "Żeby to wysłać, potrzebny jest internet. Twój tekst tu zostanie.",
+  },
   loading: {
     now: "Wczytujemy",
     slow: "Masz wolne połączenie",

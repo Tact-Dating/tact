@@ -44,6 +44,38 @@ export const es: Texts = {
     number: "Un número polaco tiene nueve cifras después de +48.",
     code: "Escribe las seis cifras.",
   },
+  offline: {
+    title: "Ahora no hay internet",
+    people: "La gente nueva aparecerá sola cuando vuelva. Todos tus chats están aquí.",
+    openChats: "Abrir tus chats",
+    other: "Se cargará solo cuando vuelva.",
+    down: "No podemos conectar con Tact",
+    downPeople:
+      "El problema es nuestro, no de tu internet. Seguimos intentándolo, y la gente aparecerá cuando vuelva a funcionar.",
+    downOther: "El problema es nuestro, no de tu internet. Seguimos intentándolo.",
+    photo: {
+      noInternet: "Se cargará cuando vuelva internet",
+      down: "Se cargará cuando Tact vuelva a funcionar",
+    },
+    sends: {
+      noInternet: "Se enviará cuando vuelva internet",
+      down: "Se enviará cuando Tact vuelva a funcionar",
+    },
+    starts: {
+      noInternet: "Empezará cuando vuelva internet.",
+      down: "Empezará cuando Tact vuelva a funcionar.",
+    },
+    stillSeen: "Hasta entonces, la gente todavía puede verte.",
+    endsAt: (time) => `Este chat termina a las ${time}`,
+    endsText: {
+      noInternet: (name) => `${name} solo recibirá tu mensaje si internet vuelve antes.`,
+      down: (name) => `${name} solo recibirá tu mensaje si Tact vuelve a funcionar antes.`,
+    },
+    missed: "Este chat ha terminado",
+    missedText: "Tu último mensaje no llegó a tiempo",
+    needs: "Para esto necesitas internet.",
+    needsForNote: "Para enviar esto necesitas internet. Tu nota se queda aquí.",
+  },
   loading: {
     now: "Cargando",
     slow: "Tu conexión es lenta",

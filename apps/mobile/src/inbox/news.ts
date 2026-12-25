@@ -8,20 +8,32 @@ export interface Inbox {
   readonly news: ReadonlyMap<ChatId, ChatNews>
   /** Chats that ended while the app was open. The list may still hold them. */
   readonly gone: ReadonlySet<ChatId>
+  /** Those of them that this person has left. The server may not know that yet. */
+  readonly left: ReadonlySet<ChatId>
 }
 
-export const emptyInbox: Inbox = { news: new Map(), gone: new Set() }
+export const emptyInbox: Inbox = { news: new Map(), gone: new Set(), left: new Set() }
 
-export const receive = ({ news, gone }: Inbox, event: InboxEvent): Inbox => {
+/** Takes out the chats that this person has left. */
+export const without = (inbox: Inbox, left: ReadonlySet<ChatId>): Inbox =>
+  left.size === 0
+    ? inbox
+    : {
+        news: new Map([...inbox.news].filter(([id]) => !left.has(id))),
+        gone: new Set([...inbox.gone, ...left]),
+        left,
+      }
+
+export const receive = ({ news, gone, left }: Inbox, event: InboxEvent): Inbox => {
   switch (event._tag) {
     case "Inbox":
-      return { gone, news: new Map(event.chats.map((chat) => [chat.id, chat])) }
+      return { left, gone, news: new Map(event.chats.map((chat) => [chat.id, chat])) }
     case "ChatChanged":
-      return { gone, news: new Map(news).set(event.chat.id, event.chat) }
+      return { left, gone, news: new Map(news).set(event.chat.id, event.chat) }
     case "ChatGone": {
       const rest = new Map(news)
       rest.delete(event.id)
-      return { news: rest, gone: new Set(gone).add(event.id) }
+      return { left, news: rest, gone: new Set(gone).add(event.id) }
     }
   }
 }

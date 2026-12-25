@@ -11,7 +11,6 @@ export function StillOn({
   date,
   me,
   name,
-  connected,
   onComing,
   onCancel,
   onClose,
@@ -19,7 +18,6 @@ export function StillOn({
   date: ChatDate
   me: UserId | null
   name: string
-  connected: boolean
   onComing: () => void
   onCancel: () => void
   onClose: () => void
@@ -52,7 +50,7 @@ export function StillOn({
         <MainButton label={texts.dates.back} onPress={onClose} />
       ) : (
         <View style={{ gap: 8 }}>
-          <MainButton label={texts.dates.coming} disabled={!connected} onPress={onComing} />
+          <MainButton label={texts.dates.coming} onPress={onComing} />
           <BottomLink label={texts.dates.notComing} onPress={onCancel} />
         </View>
       )}

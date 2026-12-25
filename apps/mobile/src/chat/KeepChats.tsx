@@ -1,17 +1,19 @@
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react"
 import { type ChatId, hasWithdrawn, isClosed, type UserId } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useMemo } from "react"
+import { useContext, useEffect, useMemo, useRef } from "react"
 import { AppState } from "react-native"
 import { chatsAtom, startedChatsAtom, updateNeededAtom } from "../api.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
+import { outboxAtom } from "../offline/outbox.ts"
 import { sessionAtom } from "../session.ts"
 import { useNow } from "../useNow.ts"
-import { rememberedAtom, threadAtom, useRemember } from "./atoms.ts"
+import { rememberedAtom, useRemember } from "./atoms.ts"
 import { copyOf, encodeCopy, lastEnd } from "./chatCopy.ts"
 import { deleteChats, writeChatsNow, writeChatsSoon } from "./copyOnPhone.ts"
-import { keepOpen, unsent } from "./remembered.ts"
+import { filesIn, keepOpen, unsent } from "./remembered.ts"
 import { copyAtom } from "./saved.ts"
+import { forgetFiles, pathOf } from "./unsentFiles.ts"
 import { useChats } from "./useChats.ts"
 
 /**
@@ -35,11 +37,15 @@ export function KeepChats() {
 }
 
 function Forget() {
-  const setCopy = useAtomSet(copyAtom)
+  const registry = useContext(RegistryContext)
   useEffect(() => {
-    setCopy(null)
+    forgetFiles(filesIn(registry.get(rememberedAtom)))
+    registry.set(rememberedAtom, new Map())
+    // Nothing goes out under the account of whoever signs in next.
+    registry.set(outboxAtom, [])
+    registry.set(copyAtom, null)
     void deleteChats()
-  }, [setCopy])
+  }, [registry])
   return null
 }
 
@@ -49,6 +55,7 @@ function Keep({ person, canSend }: { person: UserId; canSend: boolean }) {
   const { value: listed } = useChats()
   const started = useAtomValue(startedChatsAtom)
   const inbox = useAtomValue(inboxAtom)
+  const waiting = useAtomValue(outboxAtom)
   const now = useNow()
 
   const chats = useMemo(() => {
@@ -64,14 +71,26 @@ function Keep({ person, canSend }: { person: UserId; canSend: boolean }) {
         remembered,
         chats.map((chat) => ({ chat })),
         inbox,
+        now,
       ),
     )
-  }, [isLoaded, remembered, chats, inbox, setRemembered])
+  }, [isLoaded, remembered, chats, inbox, now, setRemembered])
 
-  const all = useMemo(() => ({ chats, inbox, remembered }), [chats, inbox, remembered])
+  // The files of what was sent, taken back, or can't be sent any more.
+  const files = useRef<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    const left = filesIn(remembered)
+    forgetFiles([...files.current].filter((uri) => !left.has(uri)))
+    files.current = left
+  }, [remembered])
+
+  const all = useMemo(
+    () => ({ chats, inbox, remembered, waiting }),
+    [chats, inbox, remembered, waiting],
+  )
   // Time alone changes nothing in the copy until the next chat runs out of it.
   const end = lastEnd(all, now)
-  useEffect(() => writeChatsSoon(encodeCopy(copyOf(person, all, end))), [person, all, end])
+  useEffect(() => writeChatsSoon(encodeCopy(copyOf(person, all, end, pathOf))), [person, all, end])
   useEffect(() => {
     // Soon after this the phone can stop the app.
     const subscription = AppState.addEventListener("change", (state) => {
@@ -85,6 +104,6 @@ function Keep({ person, canSend }: { person: UserId; canSend: boolean }) {
 
 /** Connects to a chat that nobody has open, until the server has what was written there. */
 function SendUnsent({ id }: { id: ChatId }) {
-  useRemember(id, useAtomValue(threadAtom(id)))
+  useRemember(id)
   return null
 }

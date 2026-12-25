@@ -15,6 +15,7 @@ import {
 } from "./api.ts"
 import { KeepNotified } from "./notifications/KeepNotified.tsx"
 import { NOTIFIES } from "./notifications/phone.ts"
+import { useKept } from "./offline/useReach.ts"
 import { SERVER_URL } from "./server.ts"
 import { sessionAtom } from "./session.ts"
 import { blurOf, blurOfVideo } from "./ui/blurOf.ts"
@@ -39,17 +40,17 @@ export function KeepLoaded() {
 }
 
 function Always() {
-  useAtomMount(loginsAtom)
-  useAtomMount(diamondsAtom)
+  useKept(loginsAtom)
+  useKept(diamondsAtom)
   return null
 }
 
 function WithConsent() {
-  useAtomMount(chatsAtom)
+  useKept(chatsAtom)
   useAtomMount(startedChatsAtom)
-  useAtomMount(seenByAtom)
-  useAtomMount(blockedAtom)
-  useAtomMount(endedChatsAtom)
+  useKept(seenByAtom)
+  useKept(blockedAtom)
+  useKept(endedChatsAtom)
   useMissingBlurs()
   return null
 }

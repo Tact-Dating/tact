@@ -14,7 +14,7 @@ import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Diamond, PictureButton } from "../ui/icons.tsx"
 import { EDGE, Paper, TornEdge, TornSide } from "../ui/Paper.tsx"
-import { PhotoView } from "../ui/PhotoView.tsx"
+import { PhotoView, PhotoWaits } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
 import { BACK_LEFT, BACK_SIZE } from "../ui/space.ts"
@@ -131,6 +131,11 @@ export const PersonPages = memo(function PersonPages({
     return { transform: [{ translateX: gone * width }, { scale: part + gone * (1 - part) }] }
   })
 
+  // Words on the photo stay as large as others.
+  const asLarge = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 / (part + alone.value * (1 - part)) }],
+  }))
+
   // The paper below the photo is gone once the photo fills the screen.
   const below = useAnimatedStyle(() => ({ transform: [{ translateY: alone.value * EDGE }] }))
 
@@ -201,6 +206,16 @@ export const PersonPages = memo(function PersonPages({
             >
               <View style={{ flex: 1, overflow: "hidden" }}>
                 <PhotoView
+                  waits={
+                    <Animated.View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        copy ? { transform: [{ scale: 1 / part }] } : asLarge,
+                      ]}
+                    >
+                      <PhotoWaits />
+                    </Animated.View>
+                  }
                   photo={main}
                   hidden={isHidden(main)}
                   priority={active ? "high" : "low"}
@@ -260,6 +275,7 @@ export const PersonPages = memo(function PersonPages({
               {/* The photo of the first page still shows here. */}
               {at > 0 && (
                 <PhotoView
+                  waits={<PhotoWaits />}
                   photo={photo}
                   hidden={isHidden(photo)}
                   priority={active ? "normal" : "low"}

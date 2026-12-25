@@ -376,6 +376,17 @@ export const Lock = () => (
     <Line d="M6 15L12 9L18 15" size={20} width={1.7} />
   </>
 )
+/** Something waits for the internet. */
+export const WaitClock = ({ color, size = 16 }: { color: string; size?: number }) => (
+  <Line d="M12 4a8 8 0 1 0 0.010 0Z M12 8V12L14.500 14" color={color} size={size} width={2} />
+)
+export const NoInternet = ({ color, size = 20 }: { color: string; size?: number }) => (
+  <Line
+    d="M8.500 16a5 5 0 0 1 7 0 M5 12.500a10 10 0 0 1 5 -2.700M14.500 10a10 10 0 0 1 4.500 2.500 M2 9a14.500 14.500 0 0 1 4.500 -2.900M10.500 5a14.500 14.500 0 0 1 11.500 4 M12 19.500h0.010 M4 3L20 21"
+    color={color}
+    size={size}
+  />
+)
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />
 )

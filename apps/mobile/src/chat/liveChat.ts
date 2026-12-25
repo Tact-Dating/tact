@@ -8,6 +8,7 @@ import {
   type ChatId,
   type ChatPhotoRefusal,
   chatSocketPath,
+  type DateRefusal,
   type GoodbyeLine,
   MessageId,
 } from "@tact/api"
@@ -25,22 +26,22 @@ import {
   lastSeq,
   leave,
   limitOver,
+  lostFiles,
   type PendingMessage,
   pendingTexts,
   receive,
+  type SaidCommand,
+  saidSent,
+  say,
   silence,
+  startAgain,
   type Thread,
   wantOlder,
   withoutWords,
   write,
 } from "./thread.ts"
 
-export type DateCommand = Extract<
-  ChatCommand,
-  {
-    _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" | "PickBadges"
-  }
->
+export type DateCommand = Exclude<SaidCommand, { _tag: "Keep" }>
 
 export interface LiveChat {
   readonly thread: SubscriptionRef.SubscriptionRef<Thread>
@@ -56,7 +57,7 @@ export interface LiveChat {
   /** Tells the server what is on the screen, for a chat that was connected before it was. */
   readonly seen: Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
-  /** Only goes out while connected. What came of it is in the thread. */
+  /** Like messages, it waits for a connection. What came of it is in the thread. */
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
   readonly leave: (line: GoodbyeLine) => Effect.Effect<void>
@@ -98,8 +99,12 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   readonly wordsIn: (file: LocalFile) => Promise<string | null>
   /** Deletes the file from the phone. */
   readonly forgetFile: (file: LocalFile) => void
+  /** The connection broke, or there was none. */
+  readonly onLost?: Effect.Effect<void>
+  /** The server didn't take a date that someone asked for without a connection. */
+  readonly onLateRefusal?: (reason: DateRefusal) => void
 }) {
-  const thread = yield* SubscriptionRef.make(options.start)
+  const thread = yield* SubscriptionRef.make(startAgain(options.start))
   const outgoing = yield* Queue.unbounded<ChatCommand>()
   /** What was said in the own voice messages, for as long as the server may not know it. */
   const words = new Map<MessageId, string>()
@@ -116,102 +121,21 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     }
   })
 
+  /** Everything that the server has not heard over this connection. */
+  const sendSaid = Effect.gen(function* () {
+    const before = yield* SubscriptionRef.getAndUpdate(thread, saidSent)
+    const missing = before.said.filter(({ sent }) => !sent)
+    yield* Queue.offerAll(
+      outgoing,
+      missing.map(({ command }) => command),
+    )
+  })
+
   const askForOlder = Effect.gen(function* () {
     const now = yield* SubscriptionRef.get(thread)
     if (now.phase !== "open" || now.older !== "loading") return
     yield* Queue.offer(outgoing, { _tag: "Older", before: firstSeq(now) })
   })
-
-  /** Runs one connection. Succeeds when the chat ended, fails when it was lost. */
-  const connection = Effect.fnUntraced(function* (connected: Effect.Effect<void>) {
-    yield* Queue.clear(outgoing)
-    const reader = yield* socket.reader
-    const writer = yield* socket.writer
-
-    const sendPending = Effect.gen(function* () {
-      const now = yield* SubscriptionRef.get(thread)
-      if (silence(now) === null) {
-        yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
-      }
-      const { leaving } = now
-      if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
-    })
-
-    const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent, before: Thread) {
-      if (event._tag === "SaidGoodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
-      const now = yield* SubscriptionRef.get(thread)
-      const isNews =
-        event._tag === "Opened" ||
-        (event._tag === "MessageAdded" && event.message.from !== now.me) ||
-        (event._tag === "StatusChanged" && isOtherDate(before.status?.date, event.status.date))
-      if (isNews) yield* Queue.offer(outgoing, { _tag: "Read", seq: lastSeq(now) })
-    })
-
-    const readUntilEnded = Effect.gen(function* () {
-      while (true) {
-        for (const data of yield* reader.pull) {
-          const event = yield* decodeEvent(data)
-          if (event === null) continue
-          const now = yield* Clock.currentTimeMillis
-          const before = yield* SubscriptionRef.getAndUpdate(thread, (thread) =>
-            receive(thread, event, now),
-          )
-          if (event._tag === "Ended") return
-          if (event._tag === "Opened") {
-            yield* connected
-            yield* sendPending
-            yield* sendWords
-            yield* askForOlder
-          }
-          if (event._tag === "SaidGoodbye") yield* connected
-          if (options.isVisible()) yield* confirmSeen(event, before)
-          if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
-          // Several messages can be refused at once. One wait covers them all.
-          if (event._tag === "SendRefused" && before.limitedUntil === null) {
-            yield* Effect.sleep(event.retryAfter).pipe(
-              Effect.andThen(SubscriptionRef.update(thread, limitOver)),
-              Effect.andThen(sendPending),
-              Effect.forkScoped,
-            )
-          }
-        }
-      }
-    })
-
-    const writeAll = Effect.gen(function* () {
-      const command = yield* Queue.take(outgoing)
-      yield* writer.write(yield* encodeCommand(command))
-    }).pipe(Effect.forever)
-
-    const unanswered = SubscriptionRef.get(thread).pipe(
-      Effect.map((now) => {
-        if (now.leaving !== null) return now.leaving
-        if (now.older === "loading") return firstSeq(now)
-        const waits = now.limitedUntil !== null || silence(now) !== null
-        return waits ? undefined : pendingTexts(now)[0]?.id
-      }),
-    )
-    const noticeSilence = Effect.gen(function* () {
-      const before = yield* unanswered
-      yield* Effect.sleep(ANSWER_WITHIN)
-      const after = yield* unanswered
-      if (before !== undefined && before === after) return yield* new ConnectionLost()
-    }).pipe(Effect.forever)
-
-    yield* Effect.raceFirst(
-      readUntilEnded,
-      Effect.all([writeAll, noticeSilence], { concurrency: "unbounded" }),
-    )
-  })
-  const { reconnect } = yield* keepConnected((connected) =>
-    connection(connected).pipe(Effect.onError(() => SubscriptionRef.update(thread, disconnected))),
-  )
-
-  const whenOpen = (command: ChatCommand) =>
-    Effect.gen(function* () {
-      const { phase } = yield* SubscriptionRef.get(thread)
-      if (phase === "open") yield* Queue.offer(outgoing, command)
-    })
 
   /** Writing it down can take longer than sending it, so the words follow the voice message. */
   const writeDown = Effect.fnUntraced(function* (id: MessageId, file: LocalFile) {
@@ -258,6 +182,123 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     yield* upload(id, message.file, message.asksPerson === true)
   })
 
+  /** They go on when this connection breaks. */
+  const scope = yield* Effect.scope
+  const retryLost = Effect.gen(function* () {
+    for (const { id } of lostFiles(yield* SubscriptionRef.get(thread))) {
+      yield* Effect.forkIn(retryFile(id), scope)
+    }
+  })
+
+  /** Runs one connection. Succeeds when the chat ended, fails when it was lost. */
+  const connection = Effect.fnUntraced(function* (connected: Effect.Effect<void>) {
+    yield* Queue.clear(outgoing)
+    const reader = yield* socket.reader
+    const writer = yield* socket.writer
+
+    const sendPending = Effect.gen(function* () {
+      const now = yield* SubscriptionRef.get(thread)
+      if (silence(now) === null) {
+        yield* Queue.offerAll(outgoing, pendingTexts(now).map(sendOf))
+      }
+      yield* sendSaid
+      const { leaving } = now
+      if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
+    })
+
+    const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent, before: Thread) {
+      if (event._tag === "SaidGoodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
+      const now = yield* SubscriptionRef.get(thread)
+      const isNews =
+        event._tag === "Opened" ||
+        (event._tag === "MessageAdded" && event.message.from !== now.me) ||
+        (event._tag === "StatusChanged" && isOtherDate(before.status?.date, event.status.date))
+      if (isNews) yield* Queue.offer(outgoing, { _tag: "Read", seq: lastSeq(now) })
+    })
+
+    const readUntilEnded = Effect.gen(function* () {
+      while (true) {
+        for (const data of yield* reader.pull) {
+          const event = yield* decodeEvent(data)
+          if (event === null) continue
+          const now = yield* Clock.currentTimeMillis
+          const before = yield* SubscriptionRef.getAndUpdate(thread, (thread) =>
+            receive(thread, event, now),
+          )
+          if (event._tag === "Ended") return
+          if (event._tag === "Opened") {
+            yield* connected
+            yield* sendPending
+            yield* sendWords
+            yield* askForOlder
+            yield* retryLost
+          }
+          if (event._tag === "DateRefused") {
+            const isLate = before.said.some(
+              ({ command, late }) =>
+                late && command._tag === "AskForDate" && command.id === event.id,
+            )
+            if (isLate) options.onLateRefusal?.(event.reason)
+          }
+          if (event._tag === "SaidGoodbye") yield* connected
+          if (options.isVisible()) yield* confirmSeen(event, before)
+          if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
+          // Several messages can be refused at once. One wait covers them all.
+          if (event._tag === "SendRefused" && before.limitedUntil === null) {
+            yield* Effect.sleep(event.retryAfter).pipe(
+              Effect.andThen(SubscriptionRef.update(thread, limitOver)),
+              Effect.andThen(sendPending),
+              Effect.forkScoped,
+            )
+          }
+        }
+      }
+    })
+
+    const writeAll = Effect.gen(function* () {
+      const command = yield* Queue.take(outgoing)
+      yield* writer.write(yield* encodeCommand(command))
+    }).pipe(Effect.forever)
+
+    const unanswered = SubscriptionRef.get(thread).pipe(
+      Effect.map((now) => {
+        if (now.leaving !== null) return now.leaving
+        if (now.older === "loading") return firstSeq(now)
+        const waits = now.limitedUntil !== null || silence(now) !== null
+        return waits ? undefined : pendingTexts(now)[0]?.id
+      }),
+    )
+    const noticeSilence = Effect.gen(function* () {
+      const before = yield* unanswered
+      yield* Effect.sleep(ANSWER_WITHIN)
+      const after = yield* unanswered
+      if (before !== undefined && before === after) return yield* new ConnectionLost()
+    }).pipe(Effect.forever)
+
+    yield* Effect.raceFirst(
+      readUntilEnded,
+      Effect.all([writeAll, noticeSilence], { concurrency: "unbounded" }),
+    )
+  })
+  const { reconnect } = yield* keepConnected(
+    (connected) =>
+      connection(connected).pipe(
+        Effect.onError(() => SubscriptionRef.update(thread, disconnected)),
+      ),
+    options.onLost,
+  )
+
+  const whenOpen = (command: ChatCommand) =>
+    Effect.gen(function* () {
+      const { phase } = yield* SubscriptionRef.get(thread)
+      if (phase === "open") yield* Queue.offer(outgoing, command)
+    })
+
+  const speak = Effect.fnUntraced(function* (command: SaidCommand) {
+    const { phase } = yield* SubscriptionRef.updateAndGet(thread, (now) => say(now, command))
+    if (phase === "open") yield* sendSaid
+  })
+
   const live: LiveChat = {
     thread,
     send: Effect.fnUntraced(function* (text) {
@@ -293,8 +334,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (now.phase === "goodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
       yield* whenOpen({ _tag: "Read", seq: lastSeq(now) })
     }),
-    setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
-    aboutDate: whenOpen,
+    setKeep: (keep) => speak({ _tag: "Keep", keep }),
+    aboutDate: speak,
     leave: Effect.fnUntraced(function* (line) {
       yield* SubscriptionRef.update(thread, (now) => leave(now, line))
       yield* whenOpen({ _tag: "Goodbye", line })

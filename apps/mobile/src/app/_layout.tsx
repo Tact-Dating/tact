@@ -1,4 +1,4 @@
-import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
 import { hasWithdrawn, isClosed, Unauthorized } from "@tact/api"
@@ -7,7 +7,7 @@ import { useFonts } from "expo-font"
 import { DarkTheme, Stack, ThemeProvider } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import * as WebBrowser from "expo-web-browser"
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useContext, useEffect, useRef } from "react"
 import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
@@ -16,6 +16,8 @@ import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepChats } from "../chat/KeepChats.tsx"
 import { copyAtom, useCopy } from "../chat/saved.ts"
 import { KeepLoaded } from "../KeepLoaded.tsx"
+import { KeepOutbox } from "../offline/KeepOutbox.tsx"
+import { outboxAtom } from "../offline/outbox.ts"
 import { ClosedAccount } from "../safety/ClosedAccount.tsx"
 import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
 import { askWhoIAmAtom, sessionAtom } from "../session.ts"
@@ -91,18 +93,26 @@ function KeepSession() {
   const session = useAtomValue(sessionAtom)
   const setSession = useAtomSet(sessionAtom)
   const getMe = useAtomSet(TactApi.mutation("GetMe"), { mode: "promiseExit" })
+  const registry = useContext(RegistryContext)
   const checkOnce = useRef(session !== null)
 
   const check = useCallback(async () => {
     if (session === null) return
     const exit = await getMe({ payload: undefined })
     const answer = () => {
-      if (exit._tag === "Success") return { ...session, me: exit.value }
+      if (exit._tag === "Success") {
+        const named = registry
+          .get(outboxAtom)
+          .findLast(({ action, savedAt }) => action._tag === "SetName" && savedAt === null)
+        // The server doesn't know the new name yet.
+        const name = named?.action._tag === "SetName" ? named.action.name : exit.value.name
+        return { ...session, me: { ...exit.value, name } }
+      }
       return Cause.squash(exit.cause) instanceof Unauthorized ? null : session
     }
     // Something newer can have happened while the server was asked.
     setSession((now) => (now === session ? answer() : now))
-  }, [session, getMe, setSession])
+  }, [session, getMe, setSession, registry])
 
   useEffect(() => {
     if (!checkOnce.current) return
@@ -145,6 +155,7 @@ export default function Layout() {
           <ClockOutsideScreens />
           <KeepSession />
           <KeepChats />
+          <KeepOutbox />
           <ThemeProvider value={theme}>
             <OverPlace>
               <Screens />

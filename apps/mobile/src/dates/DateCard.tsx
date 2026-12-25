@@ -24,12 +24,11 @@ export function DateCard({
   date,
   me,
   name,
-  connected,
   onAnswer,
   onTakeBack,
   onAsk,
   onDetails,
-}: DateActions & { date: ChatDate; me: UserId | null; name: string; connected: boolean }) {
+}: DateActions & { date: ChatDate; me: UserId | null; name: string }) {
   const texts = useTexts()
   const now = useNow()
   const { state, startsAt, idea, place } = date
@@ -101,7 +100,6 @@ export function DateCard({
           <>
             <LinkButton
               label={texts.dates.takeBack}
-              disabled={!connected}
               onPress={onTakeBack}
               style={{ flexGrow: 1, alignItems: "center" }}
             />
@@ -117,13 +115,11 @@ export function DateCard({
             <SmallButton
               main={false}
               label={texts.dates.no}
-              disabled={!connected}
               onPress={() => onAnswer(false)}
               style={{ flexGrow: 1 }}
             />
             <SmallButton
               label={texts.dates.yes}
-              disabled={!connected}
               onPress={() => onAnswer(true)}
               style={{ flexGrow: 1 }}
             />

@@ -43,6 +43,39 @@ export const de: Texts = {
     number: "Eine polnische Nummer hat neun Ziffern nach +48.",
     code: "Gib alle sechs Ziffern ein.",
   },
+  offline: {
+    title: "Gerade kein Internet",
+    people: "Neue Leute tauchen von selbst auf, wenn es wieder da ist. Deine Chats sind alle hier.",
+    openChats: "Chats öffnen",
+    other: "Das lädt von selbst, wenn es wieder da ist.",
+    down: "Tact ist nicht erreichbar",
+    downPeople:
+      "Es liegt an uns, nicht an deinem Internet. Wir versuchen es weiter, und die Leute tauchen auf, wenn es wieder geht.",
+    downOther: "Es liegt an uns, nicht an deinem Internet. Wir versuchen es weiter.",
+    photo: {
+      noInternet: "Lädt, wenn das Internet wieder da ist",
+      down: "Lädt, wenn Tact wieder geht",
+    },
+    sends: {
+      noInternet: "Wird gesendet, wenn das Internet wieder da ist",
+      down: "Wird gesendet, wenn Tact wieder geht",
+    },
+    starts: {
+      noInternet: "Gilt, sobald das Internet wieder da ist.",
+      down: "Gilt, sobald Tact wieder geht.",
+    },
+    stillSeen: "Bis dahin können andere dich noch sehen.",
+    endsAt: (time) => `Dieser Chat endet um ${time}`,
+    endsText: {
+      noInternet: (name) =>
+        `${name} bekommt deine Nachricht nur, wenn das Internet vorher wieder da ist.`,
+      down: (name) => `${name} bekommt deine Nachricht nur, wenn Tact vorher wieder geht.`,
+    },
+    missed: "Dieser Chat ist zu Ende",
+    missedText: "Deine letzte Nachricht kam nicht rechtzeitig an",
+    needs: "Dafür brauchst du Internet.",
+    needsForNote: "Zum Senden brauchst du Internet. Dein Text bleibt hier.",
+  },
   loading: {
     now: "Wird geladen",
     slow: "Deine Verbindung ist langsam",

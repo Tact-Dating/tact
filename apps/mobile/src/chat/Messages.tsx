@@ -5,6 +5,8 @@ import { useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
+import { WaitsNote } from "../offline/Notes.tsx"
+import { useAway } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useShapes } from "../ui/shapes.ts"
@@ -18,7 +20,14 @@ import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
 import { NotSent } from "./NotSent.tsx"
 import { PhotoBubble } from "./PhotoBubble.tsx"
-import type { FileTrouble, LocalFile, PendingMessage, Thread } from "./thread.ts"
+import { waitsAbout } from "./said.ts"
+import {
+  type FileTrouble,
+  type LocalFile,
+  lostFiles,
+  type PendingMessage,
+  type Thread,
+} from "./thread.ts"
 import { VoiceBubble } from "./VoiceBubble.tsx"
 
 type Viewable = Parameters<NonNullable<FlatListProps<unknown>["onViewableItemsChanged"]>>[0]
@@ -50,6 +59,8 @@ export function Messages({
   const shown = useShownName()
   const fades = useReducedMotion()
   const now = useNow()
+  const away = useAway()
+  const isLost = away !== null && isHeldUp(thread)
   const getsOlder = useShapes(thread.older === "loading")
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set())
   // A list never takes another function for this.
@@ -72,18 +83,23 @@ export function Messages({
   const rowOf = (item: Listed) => {
     if ("date" in item) {
       return (
-        <DateCard
-          date={item.date}
-          me={thread.me}
-          name={shown(thread.peer?.name ?? "")}
-          connected={thread.phase === "open"}
-          {...dates}
-        />
+        <View>
+          <DateCard
+            date={item.date}
+            me={thread.me}
+            name={shown(thread.peer?.name ?? "")}
+            {...dates}
+          />
+          {away !== null && waitsAbout(thread, "date") && (
+            <WaitsNote style={{ alignSelf: "center", marginBottom: 10 }} />
+          )}
+        </View>
       )
     }
     const shared = {
       visible: visible.has(item.id),
       playing: hearing.playing === item.id,
+      connected: thread.phase === "open" && away === null,
       onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
     }
     const mine = item.isPending || item.from === thread.me
@@ -101,6 +117,11 @@ export function Messages({
       keyExtractor={(message) => message.id}
       onEndReached={() => live && Effect.runFork(live.loadOlder)}
       onEndReachedThreshold={1.5}
+      ListHeaderComponent={
+        isLost ? (
+          <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
+        ) : undefined
+      }
       ListFooterComponent={getsOlder ? <OlderShapes /> : undefined}
       onViewableItemsChanged={onViewableItemsChanged}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
@@ -113,10 +134,16 @@ export function Messages({
   )
 }
 
+/** Something they sent is still here, and nothing gets through. */
+const isHeldUp = (thread: Thread) =>
+  thread.phase === "open" ? lostFiles(thread).length > 0 : thread.pending.length > 0
+
 type Sent = Extract<Listed, { isPending: boolean }>
 
 interface Shared {
   readonly live: LiveChat | null
+  /** Otherwise what didn't get through goes out by itself, and nobody has to do anything. */
+  readonly connected: boolean
   readonly visible: boolean
   readonly playing: boolean
   readonly onPlay: (play: boolean) => void
@@ -129,10 +156,17 @@ const isPicture = (item: Sent) => {
 }
 
 /** One component before and after sending, so that the picture stays on the screen. */
-function Picture({ message, mine, live, ...shared }: { message: Sent; mine: boolean } & Shared) {
+function Picture({
+  message,
+  mine,
+  live,
+  connected,
+  ...shared
+}: { message: Sent; mine: boolean } & Shared) {
   const part = useAtomValue(sentAtom(message.id))
   const trouble = message.isPending ? message.trouble : null
   const sent = !message.isPending ? 1 : trouble === null ? part : null
+  const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   const file = message.isPending ? message.file : null
   const photo = message.isPending ? null : message.photo
   const clip = message.isPending ? null : message.clip
@@ -151,7 +185,7 @@ function Picture({ message, mine, live, ...shared }: { message: Sent; mine: bool
       ) : (
         file !== null && <CircleBubble {...file} {...shared} blur={null} sent={sent} mine={mine} />
       )}
-      {trouble !== null && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
+      {isStuck && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
     </View>
   )
 }
@@ -160,8 +194,10 @@ function Picture({ message, mine, live, ...shared }: { message: Sent; mine: bool
 function Pending({
   message: { id, text, file, trouble },
   live,
+  connected,
   ...shared
 }: { message: PendingMessage } & Shared) {
+  const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   if (file?.kind !== "voice") {
     return (
       <Bubble mine sent={false}>
@@ -172,7 +208,7 @@ function Pending({
   return (
     <View>
       <VoiceBubble {...file} {...shared} mine sent={false} words={null} />
-      {trouble !== null && <Trouble id={id} file={file} trouble={trouble} live={live} />}
+      {isStuck && <Trouble id={id} file={file} trouble={trouble} live={live} />}
     </View>
   )
 }

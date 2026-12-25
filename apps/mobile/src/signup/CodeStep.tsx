@@ -1,6 +1,7 @@
 import { CODE_LENGTH } from "@tact/api"
 import { type ComponentType, useState } from "react"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
@@ -34,12 +35,13 @@ export function CodeStep({
   const [code, setCode] = useState("")
   const [sentAgain, setSentAgain] = useState(false)
   const { waiting, problem, ask, forget } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const [asksAgain, setAsksAgain] = useState(false)
   const { isReady, gapOf } = useMissing({
     code: code.length === CODE_LENGTH ? null : texts.missing.code,
   })
   const check = () => {
-    if (!waiting && isReady()) void ask(() => onDone(code))
+    if (!waiting && !blocked && isReady()) void ask(() => onDone(code))
   }
   return (
     <Screen onBack={onBack}>
@@ -72,7 +74,7 @@ export function CodeStep({
         </Missing>
         <LinkButton
           label={sentAgain ? texts.code.sentAgain : texts.code.again}
-          disabled={waiting}
+          disabled={waiting || blocked}
           onPress={() =>
             ask(async () => {
               setAsksAgain(true)
@@ -88,8 +90,10 @@ export function CodeStep({
       </View>
       <View style={{ gap: 12 }}>
         {FillInCode && <FillInCode ending={to.slice(-3)} onCode={setCode} />}
+        {needs}
         <MainButton
           label={texts.common.continue}
+          disabled={blocked}
           waiting={waiting && (asksAgain ? texts.loading.sendCode : texts.loading.code)}
           onPress={check}
         />

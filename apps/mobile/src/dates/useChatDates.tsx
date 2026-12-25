@@ -143,7 +143,6 @@ export const useChatDates = ({
           date={date}
           me={me}
           name={name}
-          connected={connected}
           onComing={() => tell({ _tag: "ConfirmDate", id: date.id })}
           onCancel={() => setOpen("cancel")}
           onClose={close}
@@ -155,7 +154,6 @@ export const useChatDates = ({
         <HowItWent
           name={name}
           photo={photo}
-          waiting={!connected}
           onSay={(outcome) => {
             setSaying(date.id)
             tell({ _tag: "SayHowItWent", id: date.id, outcome })
@@ -172,7 +170,6 @@ export const useChatDates = ({
       return (
         <PickBadges
           name={name}
-          connected={connected}
           onDone={(badges) => {
             if (badges.length > 0) tell({ _tag: "PickBadges", id: date.id, badges })
             // They learn it only after the badges, which are not a reward for it.
@@ -188,7 +185,6 @@ export const useChatDates = ({
         date={date}
         name={name}
         kept={status?.endsAt === null}
-        connected={connected}
         startsWithCancel={open === "cancel"}
         onCancel={(another) => {
           tell({ _tag: "CancelDate", id: date.id })

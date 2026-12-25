@@ -3,6 +3,7 @@ import type { Decision, FaceCheckResult, Me, FaceCheck as Standing } from "@tact
 import { type ReactNode, useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -51,6 +52,7 @@ export function FaceCheck({
     },
     [pass],
   )
+  const internet = useNeedsInternet()
   const goBack = useCallback(() => setStep({ at: "intro" }), [])
 
   return (
@@ -89,7 +91,14 @@ export function FaceCheck({
               step.at === "done" ? (
                 <MainButton label={texts.common.continue} onPress={() => onDone(step.me)} />
               ) : step.at === "notSaved" ? (
-                <MainButton label={texts.common.tryAgain} onPress={() => void save(step.result)} />
+                <View style={{ gap: 14 }}>
+                  {internet.note}
+                  <MainButton
+                    label={texts.common.tryAgain}
+                    disabled={internet.blocked}
+                    onPress={() => void save(step.result)}
+                  />
+                </View>
               ) : undefined
             }
           >

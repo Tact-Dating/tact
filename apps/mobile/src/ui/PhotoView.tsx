@@ -1,7 +1,11 @@
 import type { ChatPhoto, Photo } from "@tact/api"
 import { Image, type ImageProps } from "expo-image"
+import { type ReactNode, useCallback, useRef, useState } from "react"
 import { Platform, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
+import { WaitsNote } from "../offline/Notes.tsx"
+import { useAway, useOnBack } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
+import { useTexts } from "../texts/useTexts.ts"
 import { colors } from "./theme.ts"
 
 /** Not for one that was there already, so nothing flickers on the way back. */
@@ -32,6 +36,7 @@ export function PhotoView({
   inMemory = false,
   local,
   priority = "normal",
+  waits,
   label,
   style,
 }: {
@@ -49,9 +54,12 @@ export function PhotoView({
   /** The same picture on this phone, which is there at once. */
   local?: string | undefined
   priority?: NonNullable<ImageProps["priority"]>
+  /** Stands over the blurred colors while the photo can't be loaded, like `PhotoWaits`. */
+  waits?: ReactNode
   label?: string
   style?: StyleProp<ViewStyle>
 }) {
+  const { loaded, isMissing, image, onLoad, onError } = useLoads(photo?.path)
   const shared = {
     contentFit: fit,
     contentPosition: faceFirst ? { top: "20%", left: "50%" } : "center",
@@ -77,6 +85,9 @@ export function PhotoView({
         <Image
           {...shared}
           {...named}
+          ref={image}
+          onLoad={onLoad}
+          onError={onError}
           source={sourceOf(photo)}
           placeholder={
             local !== undefined || photo.blur === null ? null : { thumbhash: photo.blur }
@@ -85,6 +96,60 @@ export function PhotoView({
           transition={APPEAR}
         />
       )}
+      {isMissing && !loaded && !hidden && waits}
+    </View>
+  )
+}
+
+/** Tries again by itself once the app gets through. It has to stay the same view for that. */
+const useLoads = (path: string | undefined) => {
+  const image = useRef<Image>(null)
+  const failed = useRef(false)
+  const away = useAway()
+  const [loaded, setLoaded] = useState<string | null>(null)
+  const again = useCallback(() => {
+    if (!failed.current) return
+    failed.current = false
+    image.current?.reloadAsync().catch(() => undefined)
+  }, [])
+  useOnBack(again)
+  return {
+    image,
+    loaded: loaded !== null && loaded === path?.replace(/\?.*/, ""),
+    isMissing: away !== null && path !== undefined,
+    onLoad: () => {
+      failed.current = false
+      setLoaded(path?.replace(/\?.*/, "") ?? null)
+    },
+    onError: () => {
+      failed.current = true
+    },
+  }
+}
+
+/** Why a large photo isn't there, and when it comes. */
+export function PhotoWaits() {
+  const { offline } = useTexts()
+  const away = useAway()
+  if (away === null) return null
+  return (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        { alignItems: "center", justifyContent: "center", pointerEvents: "none" },
+      ]}
+    >
+      <View
+        style={{
+          maxWidth: "80%",
+          paddingVertical: 9,
+          paddingHorizontal: 16,
+          borderRadius: 18,
+          backgroundColor: colors.label,
+        }}
+      >
+        <WaitsNote strong text={offline.photo[away]} color={colors.white} />
+      </View>
     </View>
   )
 }

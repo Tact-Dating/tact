@@ -1,4 +1,4 @@
-import { useAtomMount, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ChatId, hasWithdrawn, type MessageId, type UserId } from "@tact/api"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -8,8 +8,15 @@ import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { notifyAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
-import { liveChatAtom, threadAtom, useRemember, useShown } from "../../chat/atoms.ts"
+import {
+  liveChatAtom,
+  rememberedAtom,
+  threadAtom,
+  useRemember,
+  useShown,
+} from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
+import { ChatNotice } from "../../chat/ChatNotice.tsx"
 import { ChatShapes } from "../../chat/ChatShapes.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
 import { Composer } from "../../chat/Composer.tsx"
@@ -18,19 +25,33 @@ import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
+import { withoutMissed } from "../../chat/remembered.ts"
+import { waitsAbout } from "../../chat/said.ts"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, isWaiting, keeping, silenceSoFar, type Thread } from "../../chat/thread.ts"
+import {
+  isLastCall,
+  isWaiting,
+  keeping,
+  LAST_CALL,
+  silenceSoFar,
+  type Thread,
+} from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
+import { keepFile } from "../../chat/unsentFiles.ts"
 import { useChats } from "../../chat/useChats.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
+import { timeText } from "../../dates/days.ts"
 import { isShown } from "../../dates/place.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
 import { AskNote } from "../../notifications/AskNote.tsx"
 import { NOTIFIES } from "../../notifications/phone.ts"
 import { usePermission } from "../../notifications/usePermission.ts"
+import { WaitsNote } from "../../offline/Notes.tsx"
+import { useSendBehind } from "../../offline/outbox.ts"
+import { useAway } from "../../offline/useReach.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
@@ -68,19 +89,18 @@ function Chat({ id }: { id: ChatId }) {
   const shown = useShownName()
   const insets = useSafeAreaInsets()
   const router = useRouter()
+  const away = useAway()
   const newest = useAtomValue(threadAtom(id))
-  useRemember(id, newest)
-  const [blocking, setBlocking] = useState<"no" | "asked" | "done">("no")
+  useRemember(id)
   // The list of chats knows who this is before the chat is open.
   const started = useAtomValue(startedChatsAtom)
   const { value: chats = [] } = useChats()
   const inList = [...chats, ...started].find((chat) => chat.id === id)
 
-  // After their own goodbye or a block the chat is over, and this screen slides away with
-  // everything that was on it.
-  const goes =
-    blocking === "done" ||
-    (newest.phase === "ended" && (newest.leaving !== null || blocking === "asked"))
+  // After their own goodbye, a block or a report the chat is over, and this screen slides away
+  // with everything that was on it.
+  const inbox = useAtomValue(inboxAtom)
+  const goes = inbox.left.has(id)
   const [last, setLast] = useState({ thread: newest, listed: inList })
   if (!goes && (last.thread !== newest || last.listed !== inList)) {
     setLast({ thread: newest, listed: inList })
@@ -101,19 +121,20 @@ function Chat({ id }: { id: ChatId }) {
   const question = useDeeper(thread, texts)
   const [leaving, setLeaving] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const { block, ...asking } = useLeaving()
+  const { block } = useLeaving()
+  const send = useSendBehind()
   const [taking, setTaking] = useState(false)
   const [adding, setAdding] = useState(false)
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
   const isNewRow = useNewRows(thread)
-  const news = useAtomValue(inboxAtom).news.get(id)
+  const news = inbox.news.get(id)
   const begun = started.find((chat) => chat.id === id)?.silence
   const quiet = silenceSoFar(thread, news, begun, now)
   const blocked = live === null || quiet !== null || thread.limitedUntil !== null
   const recorder = useRecorder({
     canSend: !blocked,
-    onClip: (clip) => live && Effect.runFork(live.sendFile(clip)),
+    onClip: (clip) => live && Effect.runFork(live.sendFile(keepFile(clip))),
   })
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
@@ -143,6 +164,13 @@ function Chat({ id }: { id: ChatId }) {
     onWrong: () => setChoosing(true),
   })
 
+  // The list told them that a message didn't arrive. After this it has nothing to add.
+  const setRemembered = useAtomSet(rememberedAtom)
+  const [wasMissed] = useState(newest.phase === "ended")
+  useEffect(() => {
+    if (wasMissed) return () => setRemembered((all) => withoutMissed(all, id))
+  }, [wasMissed, setRemembered, id])
+
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
 
   useEffect(() => {
@@ -163,7 +191,10 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
-  if (thread.phase === "ended") {
+  // Without a connection, nobody can say more than that its time is over.
+  const isTooLate =
+    thread.phase === "connecting" && away !== null && endsAt != null && endsAt <= now
+  if (thread.phase === "ended" || isTooLate) {
     return (
       <Screen surface="night" scene="night" topHeight={360}>
         <View style={{ gap: 14 }}>
@@ -184,12 +215,16 @@ function Chat({ id }: { id: ChatId }) {
 
   const messages: Loaded<Thread> = {
     value: opening ? undefined : thread,
-    failed: false,
+    failed: opening && away !== null,
     again: () => live && Effect.runFork(live.reconnect),
   }
   const lastCall = dates.notice === null && isLastCall(thread, now)
+  const isHeldUp = away !== null && thread.phase === "connecting" && thread.pending.length > 0
+  const end = thread.status?.endsAt ?? null
+  const mayMiss =
+    isHeldUp && !thread.status?.paused && end !== null && end - now <= LAST_CALL && !dates.ahead
   // Next to the keyboard there is no room for either of the two, and the round window needs it.
-  const hasRoom = !lastCall && dates.notice === null && !typing && filming === null
+  const hasRoom = !lastCall && !mayMiss && dates.notice === null && !typing && filming === null
   const asksToNotify =
     hasRoom && mayAskToNotify && quiet === null && name !== undefined && isWaiting(thread)
   return (
@@ -213,13 +248,19 @@ function Chat({ id }: { id: ChatId }) {
                 : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
             }
             line={
-              endsAt === undefined || lost
-                ? texts.chat.connecting
-                : thread.status?.paused && isOnHold(thread.status.endsAt, now)
-                  ? texts.chats.paused
-                  : dates.ahead && thread.status?.endsAt !== null
-                    ? texts.dates.openUntil
-                    : openUntil(endsAt, now, texts)
+              endsAt === undefined
+                ? away === null
+                  ? texts.chat.connecting
+                  : away === "down"
+                    ? texts.offline.down
+                    : texts.offline.title
+                : lost && away === null
+                  ? texts.chat.connecting
+                  : thread.status?.paused && isOnHold(thread.status.endsAt, now)
+                    ? texts.chats.paused
+                    : dates.ahead && thread.status?.endsAt !== null
+                      ? texts.dates.openUntil
+                      : openUntil(endsAt, now, texts)
             }
             end={
               thread.peer !== null && (
@@ -265,6 +306,13 @@ function Chat({ id }: { id: ChatId }) {
         </View>
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
           {filming === null && dates.notice}
+          {mayMiss && away !== null && !typing && filming === null && (
+            <ChatNotice
+              clock
+              title={texts.offline.endsAt(timeText(end))}
+              text={texts.offline.endsText[away](name ?? "")}
+            />
+          )}
           {lastCall && !answering && filming === null && (
             <LastCall
               left={(thread.status?.endsAt ?? now) - now}
@@ -300,7 +348,8 @@ function Chat({ id }: { id: ChatId }) {
           ) : (
             <Keep
               thread={thread}
-              lost={lost}
+              lost={lost && away === null}
+              waits={away !== null && waitsAbout(thread, "keep")}
               onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))}
             />
           )}
@@ -336,18 +385,12 @@ function Chat({ id }: { id: ChatId }) {
         )}
         {choosing && !goes && thread.peer !== null && (
           <SafetySheet
-            {...asking}
             chatWith={shown(thread.peer.name)}
             onGoodbye={() => {
               setChoosing(false)
               setLeaving(true)
             }}
-            onBlock={async () => {
-              if (thread.peer === null) return
-              // The chat can end a moment before the server says that they are blocked.
-              setBlocking("asked")
-              setBlocking((await block(thread.peer.id)) ? "done" : "no")
-            }}
+            onBlock={() => thread.peer !== null && block(thread.peer.id)}
             onReport={() => {
               setChoosing(false)
               router.push({ pathname: "/report/[id]", params: { id: thread.peer?.id ?? "" } })
@@ -357,15 +400,14 @@ function Chat({ id }: { id: ChatId }) {
         )}
         {taking && (
           <TakePhoto
-            onSend={(photo) => live && Effect.runFork(live.sendFile(photo))}
+            onSend={(photo) => live && Effect.runFork(live.sendFile(keepFile(photo)))}
             onClose={() => setTaking(false)}
           />
         )}
         {leaving && !goes && (
           <SayGoodbye
             name={name ?? ""}
-            sending={thread.leaving !== null}
-            onSend={(line) => live && Effect.runFork(live.leave(line))}
+            onSend={(line) => void send({ _tag: "Goodbye", chat: id, line })}
             onClose={() => setLeaving(false)}
           />
         )}
@@ -419,10 +461,13 @@ function Closed() {
 function Keep({
   thread,
   lost,
+  waits,
   onKeep,
 }: {
   thread: Thread
   lost: boolean
+  /** The server doesn't know about it yet. */
+  waits: boolean
   onKeep: (keep: boolean) => void
 }) {
   const texts = useTexts()
@@ -442,6 +487,7 @@ function Keep({
         onPress={() => onKeep(who !== "me")}
         style={{ alignSelf: "center" }}
       />
+      {waits && <WaitsNote style={{ alignSelf: "center", marginBottom: 8 }} />}
     </Appear>
   )
 }
