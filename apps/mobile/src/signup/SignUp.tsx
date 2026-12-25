@@ -131,11 +131,7 @@ function BeforeSignIn({
   const enter = async (proof: LoginProof) => {
     onProof(proof)
     const exit = await signIn({ payload: { proof } })
-    if (exit._tag === "Success") {
-      // An invitation is only for someone new.
-      if (exit.value.me.hasProfile) keepCode(null)
-      setSession(exit.value)
-    }
+    if (exit._tag === "Success") setSession(exit.value)
     const failure = failureOf(exit)
     if (failure !== null && failure !== "other" && failure.reason === "banned") {
       setStep({ at: "banned", rule: failure.rule ?? null })

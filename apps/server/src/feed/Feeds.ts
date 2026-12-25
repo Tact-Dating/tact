@@ -186,8 +186,9 @@ export class Feeds extends Context.Service<
           AND NOT EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = profiles.user_id)
           -- Who joined with someone's link meets them there or not at all, see Invites.
           AND NOT EXISTS (SELECT 1 FROM invited
-            WHERE (invited.user_id = ${id} AND inviter_id = profiles.user_id)
-              OR (invited.user_id = profiles.user_id AND inviter_id = ${id}))`
+            WHERE ((invited.user_id = ${id} AND inviter_id = profiles.user_id)
+              OR (invited.user_id = profiles.user_id AND inviter_id = ${id}))
+              AND (answer = 'hello' OR (was_here = 0 AND answer IS NOT 'dismissed')))`
       }
 
       /** What someone sees of others. */

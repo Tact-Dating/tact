@@ -298,7 +298,7 @@ export class DemoAccount extends Context.Service<
           yield* sql`
             INSERT INTO invited (user_id, inviter_id, joined_at, answer, answered_at)
             VALUES (${JOINED.id}, ${id}, ${now}, 'hello', ${now})
-            ON CONFLICT (user_id) DO UPDATE SET inviter_id = excluded.inviter_id,
+            ON CONFLICT (user_id, inviter_id) DO UPDATE SET
               answer = excluded.answer, answered_at = excluded.answered_at`
           yield* purse.startWith(id, FREE_DIAMONDS)
           yield* openChats(me, now)

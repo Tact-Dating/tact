@@ -163,14 +163,18 @@ export const en = {
   invite: {
     row: "Invite someone",
     rowText: "With a link you send yourself",
-    text: "They join with your link. If you both want to, you get a chat.",
+    text: "Someone opens your link. If you both want to, you get a chat.",
     /** Sent through other apps, with the link after it. */
     message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
     yourCode: "Your code",
     /** When someone opens an invitation who has an account. */
-    onlyForNew: "You're in Tact already. Invitations are for new people.",
+    own: "This is your own link. Send it to someone else.",
+    saidHello: "You've said hello to this person. If they like you back, you get a chat.",
+    /** Also when the two can't meet, which nobody is told. */
+    nobody: "This invitation doesn't work right now. Ask for a new link.",
+    faceFirst: "After the face check you'll see who invited you.",
     privacy:
-      "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",
+      "Your link shows no name and no photo. Only people who open it in Tact and passed the face check see your profile.",
     send: "Send my link",
     off: "Switch this link off",
     isOff: "Your link is off. People who still have it can join Tact, but they don't see you.",
@@ -185,14 +189,14 @@ export const en = {
     /** After signing up. */
     inviter: "This is who invited you",
     inviterText:
-      "Say hello, and they see your profile. Otherwise they never learn that you joined, and you two don't meet in Tact.",
+      "Say hello, and they see your profile. Otherwise they never learn that you opened their link.",
     hello: "Say hello",
     keep: "Keep it to myself",
     /** For whoever sent the link. */
-    joined: "Joined with your\u00a0link",
+    joined: "Here with your\u00a0link",
     joinedText: "They'd like to say hello. Like them back, and you have a day to talk.",
     notNow: "Not now",
-    joinedWith: (name: string) => `${name} joined with your link.`,
+    joinedWith: (name: string) => `${name} is here with your link.`,
     sayHello: (n: number) => `${n} ${oneOrMore(n, "person says", "people say")} hello`,
   },
   born: {
