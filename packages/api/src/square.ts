@@ -22,6 +22,12 @@ export const squareOf = (latitude: number, longitude: number): Square => ({
   east: Math.floor(longitude / EAST),
 })
 
+/** Its middle. */
+export const spotIn = ({ north, east }: Square) => ({
+  latitude: (north + 0.5) * NORTH,
+  longitude: (east + 0.5) * EAST,
+})
+
 /** How wide and high a square is around here, in kilometers. */
 export const squareSize = ({ north }: Square) => ({
   north: NORTH * DEGREE,

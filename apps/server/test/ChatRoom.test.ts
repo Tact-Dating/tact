@@ -65,6 +65,7 @@ const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
+  ...["date_spots", "date_here"],
   ...["ended", "to_copy"],
 ]
 
@@ -1173,8 +1174,11 @@ describe("a goodbye", () => {
 })
 
 const HOUR = Duration.toMillis("1 hour")
-const plan = { startsAt: 48 * HOUR, idea: "coffee", place: "By the river" } as const
-const askOut = (change: { readonly startsAt?: number; readonly place?: string } = {}) => {
+const spot = { latitude: 52.2297, longitude: 21.0122 }
+const plan = { startsAt: 48 * HOUR, idea: "coffee", place: "By the river", spot } as const
+const askOut = (
+  change: { readonly startsAt?: number; readonly place?: string; readonly spot?: null } = {},
+) => {
   const id = DateId.make(crypto.randomUUID())
   return { _tag: "AskForDate", id, ...plan, ...change } satisfies ChatAction
 }
@@ -1306,6 +1310,73 @@ describe("a date", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("knows who has arrived, only around its time", () =>
+    Effect.gen(function* () {
+      const { room, id, dateFor, inboxes } = yield* agreeOnDate
+      const here = { _tag: "ImHere", id } as const
+      const hereBy = Effect.map(dateFor(marek.id), (date) => date?.hereBy)
+      yield* TestClock.adjust("47 hours")
+      yield* room.handle(ania.id, here)
+      assert.deepStrictEqual(yield* hereBy, [])
+      yield* TestClock.adjust("30 minutes")
+      yield* room.handle(marek.id, read(0))
+      yield* room.handle(ania.id, here)
+      yield* room.handle(ania.id, here)
+      assert.deepStrictEqual(yield* hereBy, [ania.id])
+      assert.nestedPropertyVal(inboxes.get(ania.id), "date.asks", null)
+      assert.deepInclude(inboxes.get(ania.id), { unread: 0 })
+      assert.deepInclude(inboxes.get(marek.id), { unread: 1 })
+      yield* TestClock.adjust("119 minutes")
+      yield* room.handle(marek.id, here)
+      assert.deepStrictEqual(yield* hereBy, [ania.id, marek.id])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("doesn't count someone who comes much too late", () =>
+    Effect.gen(function* () {
+      const { room, id, dateFor } = yield* agreeOnDate
+      yield* TestClock.adjust("50 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      assert.deepStrictEqual((yield* dateFor(ania.id))?.hereBy, [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("without a place on the map has nothing to arrive at", () =>
+    Effect.gen(function* () {
+      const { room } = yield* startChat
+      const ask = askOut({ spot: null })
+      yield* room.handle(ania.id, ask)
+      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true })
+      yield* TestClock.adjust("48 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id: ask.id })
+      assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.hereBy.length", 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("forgets where it was a day later", () =>
+    Effect.gen(function* () {
+      const { room, id, dateFor, sql } = yield* agreeOnDate
+      const points = Effect.map(sql`SELECT 1 FROM date_spots`, (rows) => rows.length)
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      yield* TestClock.adjust("48 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      yield* TestClock.adjust("23 hours")
+      assert.strictEqual(yield* points, 1)
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual(yield* points, 0)
+      assert.deepInclude(yield* dateFor(ania.id), { spot: null, hereBy: [], place: plan.place })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("forgets where it was as soon as it is cancelled", () =>
+    Effect.gen(function* () {
+      const { room, id, sql } = yield* agreeOnDate
+      yield* room.handle(marek.id, { _tag: "CancelDate", id })
+      assert.strictEqual((yield* sql`SELECT 1 FROM date_spots`).length, 0)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("tells nobody how it went for the other, unless both liked it", () =>
     Effect.gen(function* () {
       const { room, id, inboxes, events, directory } = yield* agreeOnDate
@@ -1406,7 +1477,9 @@ describe("a date", () => {
       const { room, id } = yield* agreeOnDate
       yield* room.handle(marek.id, { _tag: "CancelDate", id })
       yield* room.handle(marek.id, askOut({ place: "At my place" }))
-      const asked = { ...plan, askedAt: 0, endedBy: null }
+      // Nor where on the map it was.
+      const { spot: _, ...said } = plan
+      const asked = { ...said, askedAt: 0, endedBy: null }
       assert.deepStrictEqual((yield* room.copyFor(ania.id)).dates, [
         { ...asked, askedBy: ania.id, state: "cancelled", endedBy: marek.id },
         { ...asked, askedBy: marek.id, state: "asked", place: "At my place" },

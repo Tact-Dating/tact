@@ -11,6 +11,8 @@ declare const process: {
     readonly EXPO_PUBLIC_TEST_TOOLS?: string
     /** "yes" once Apple and Google let the app notify. See the README. */
     readonly EXPO_PUBLIC_NOTIFICATIONS?: string
+    /** For the map on Android. Without it, people there write down where to meet. */
+    readonly EXPO_PUBLIC_GOOGLE_MAPS_KEY?: string
     readonly EXPO_PUBLIC_GOOGLE_CLIENT_ID?: string
     readonly EXPO_PUBLIC_APPLE_SERVICES_ID?: string
   }

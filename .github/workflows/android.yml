@@ -47,6 +47,8 @@ jobs:
       - name: Make the Android project
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
+        env:
+          EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.TACT_GOOGLE_MAPS_KEY }}
       # Signed with the key that every new Expo project has. A store needs a real one.
       - name: Build
         working-directory: apps/mobile/android
@@ -56,6 +58,7 @@ jobs:
           -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
         env:
           EXPO_PUBLIC_SERVER_URL: https://tact-eu-api-test-jlt4r52zh5d2i3yp.bv-shulha.workers.dev
+          EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.TACT_GOOGLE_MAPS_KEY }}
       - run: mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk tact.apk
       - uses: actions/upload-artifact@v7
         with:

@@ -1129,6 +1129,47 @@ export const en = {
     what: (idea: string | null, name: string, time: string) =>
       `${idea ?? "Your date"} with ${name} at ${time}`,
     enjoy: "Put the phone away and enjoy it.",
+    /** In the sheet, and then on the map. */
+    pickPlace: "Pick a place on the map",
+    changePlace: "Change",
+    removePlace: "Remove the place",
+    whereToMeet: "Where do you want to meet?",
+    searchPlace: "Search or type a place",
+    findPlace: "Search, or move the map until the pin is at the right place.",
+    bothShow: "With a place on the map, you can both show that you came.",
+    meetHere: "Meet here",
+    withoutPlace: "Go without a place",
+    /** What they typed, when they don't want any of the places that were found. */
+    onlyName: (place: string) => `Use “${place}” without the map`,
+    /** When nobody knows what the place is called. */
+    pinned: "The place on the map",
+    openMaps: "Open in maps",
+    /** Under the card, before the day. */
+    tapHere: "Tap “I'm here” when you arrive.",
+    cancelInTime: "If you can't come, cancel before it starts.",
+    /** On the card, around the time of the date. */
+    imHere: "I'm here",
+    looking: "Looking where you are",
+    hereChecks: (name: string) =>
+      `Your phone checks that you're at the place. ${name} sees that you're here. We only learn a yes, never where you are.`,
+    /** Instead of being counted as there. */
+    notThere: { title: "You're not there yet", text: "Tap again when you're at the place." },
+    writeIfLate: (name: string) => `Late? Write to ${name}, so nobody has to wonder.`,
+    notAllowed: {
+      title: "Tact can't check where you are",
+      text: "Allow your exact location, then tap again.",
+    },
+    notSure: {
+      title: "Your phone isn't sure where it is",
+      text: "Wait a moment or go outside, then tap again.",
+    },
+    youAreHere: "You're here",
+    theyAreHere: (name: string) => `${name} is here`,
+    notHereYet: (name: string) => `${name} isn't here yet`,
+    seesYou: (name: string) =>
+      `${name} can see that you're here. We'll show you when ${name} arrives.`,
+    bothHere: "You're both here",
+    willDo: "Will do",
   },
   /** Behind the "+" in a chat. */
   badges: {

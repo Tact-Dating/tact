@@ -1,5 +1,6 @@
-import { Duration, Schema } from "effect"
+import { Duration, Effect, Schema } from "effect"
 import { UserId } from "./ids.ts"
+import { Spot } from "./places.ts"
 
 /** Made by the phone, so that asking twice after a lost connection asks once. */
 export const DateId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("DateId"))
@@ -31,10 +32,19 @@ export const DatePlan = Schema.Struct({
 })
 export type DatePlan = typeof DatePlan.Type
 
+/**
+ * Where on the map that place is. Null when they only wrote it or left it out. It is not in
+ * `DatePlan`, because copies for reports and of ended chats have to do without it.
+ */
+export const DateSpot = Schema.NullOr(Spot).pipe(
+  Schema.withDecodingDefaultKey(Effect.succeed(null)),
+)
+
 /** The last date that someone asked for in a chat. Both people see all of it. */
 export const ChatDate = Schema.Struct({
   id: DateId,
   ...DatePlan.fields,
+  spot: DateSpot,
   askedBy: UserId,
   state: Schema.Literals(["asked", "agreed", "declined", "cancelled"]),
   /** Who said no or cancelled. */
@@ -45,6 +55,8 @@ export const ChatDate = Schema.Struct({
   stillOnFrom: Schema.NullOr(Schema.Int),
   /** Who said that they will be there. */
   coming: Schema.Array(UserId),
+  /** Whose phone was at the place around the time of the date. */
+  hereBy: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /** From when on both are asked how it went. */
   howFrom: Schema.NullOr(Schema.Int),
   /** Both said so. If only one did, nobody learns it. */
@@ -85,12 +97,23 @@ export const dateQuestion = (
     return outcome === null && !isOver ? "howItWent" : null
   }
   if (stillOnFrom === null || now < stillOnFrom || now >= startsAt) return null
-  return date.coming.includes(me) ? null : "stillOn"
+  return date.coming.includes(me) || date.hereBy.includes(me) ? null : "stillOn"
 }
 
 /** They agreed on it, and it has not begun. */
 export const isAhead = (date: ChatDate | null, now: number): date is ChatDate =>
   date !== null && date.state === "agreed" && now < date.startsAt
+
+/** So long before and after its beginning, someone can say "I'm here". */
+export const HERE_BEFORE = Duration.minutes(30)
+export const HERE_AFTER = Duration.minutes(90)
+
+/** They agreed to meet at a place on the map, and it is about time. */
+export const canSayHere = ({ state, spot, startsAt }: ChatDate, now: number) =>
+  state === "agreed" &&
+  spot !== null &&
+  now >= startsAt - Duration.toMillis(HERE_BEFORE) &&
+  now < startsAt + Duration.toMillis(HERE_AFTER)
 
 /** The server didn't take a date. */
 export const DateRefusal = Schema.Literals([

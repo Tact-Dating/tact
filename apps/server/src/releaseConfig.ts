@@ -50,6 +50,10 @@ export const releaseConfig = Config.all({
   moderatorKeys: Config.Redacted("TACT_MODERATOR_KEYS").pipe(Config.withDefault(Redacted.make(""))),
   /** It gives diamonds away, so this must stay off where real people are. */
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
+  /** Google's search for places, for Android. Without the key, those phones search alone. */
+  googlePlacesKey: Config.Redacted("TACT_GOOGLE_PLACES_KEY").pipe(
+    Config.withDefault(Redacted.make("")),
+  ),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

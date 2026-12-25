@@ -43,6 +43,7 @@ export type SaidCommand = Extract<
       | "AnswerDate"
       | "CancelDate"
       | "ConfirmDate"
+      | "ImHere"
       | "SayHowItWent"
       | "PickBadges"
   }

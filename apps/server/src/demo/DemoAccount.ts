@@ -116,6 +116,7 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
               startsAt: inDays(asksOut.inDays, now),
               idea: asksOut.idea,
               place: asksOut.place,
+              spot: null,
             },
           ] satisfies ChatStep,
         ]

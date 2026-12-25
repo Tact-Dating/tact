@@ -1,12 +1,13 @@
-import { type ChatDate, DateId, DateIdea, MAX_PLACE_LENGTH } from "@tact/api"
+import { type ChatDate, DateId, DateIdea } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ReactNode, useEffect, useState } from "react"
 import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
+import { PlaceRow } from "../places/PlaceRow.tsx"
+import type { PickedPlace } from "../places/pickedPlace.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
-import { PlainField } from "../ui/Field.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker, type StickerName } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
@@ -32,8 +33,12 @@ export interface Draft {
   readonly of: DateId | null
   readonly startsAt: number
   readonly idea: DateIdea | null
-  readonly place: string
+  readonly place: PickedPlace | null
 }
+
+/** The place of a date that was asked for already. */
+const placeIn = ({ place, spot }: ChatDate): PickedPlace | null =>
+  place === "" ? null : { name: place, spot }
 
 /** Until they pick something else. Today it can be too late for that. */
 const FIRST = { part: "evening", time: "19:00" } as const
@@ -78,7 +83,9 @@ export function AskDateSheet({
   const of = before?.id ?? null
   // An idea picked right after a date begins a new question.
   const [from] = useState(() =>
-    first === null && draft?.of === of && draft.startsAt > now ? draft : before,
+    first === null && draft?.of === of && draft.startsAt > now
+      ? draft
+      : before && { ...before, place: placeIn(before) },
   )
   // A day they just agreed on is newer than the one in the draft.
   const wanted = (before === null ? agreed : null) ?? (from && new Date(from.startsAt))
@@ -91,7 +98,7 @@ export function AskDateSheet({
   const [part, setPart] = useState(start.part)
   const [time, setTime] = useState<string>(start.time)
   const [idea, setIdea] = useState(from?.idea ?? first)
-  const [place, setPlace] = useState(from?.place ?? "")
+  const [place, setPlace] = useState(from?.place ?? null)
   /** The server knows it by its id, so it can go out again after a lost connection. */
   const [sent, setSent] = useState<DateId | null>(null)
 
@@ -191,13 +198,7 @@ export function AskDateSheet({
       <Text look="label" style={{ fontSize: 15, marginTop: 4 }}>
         {texts.dates.place}
       </Text>
-      <PlainField
-        accessibilityLabel={texts.dates.place}
-        value={place}
-        onChangeText={setPlace}
-        maxLength={MAX_PLACE_LENGTH}
-        returnKeyType="done"
-      />
+      <PlaceRow place={place} onChange={setPlace} />
       <Problem text={reason === null || reason === "taken" ? null : texts.dates.problems[reason]} />
       <MainButton
         label={texts.dates.ask(shown(thread.peer?.name ?? ""))}
@@ -206,7 +207,14 @@ export function AskDateSheet({
         onPress={() => {
           const id = DateId.make(Crypto.randomUUID())
           setSent(id)
-          onAsk({ _tag: "AskForDate", id, startsAt, idea, place: place.trim() })
+          onAsk({
+            _tag: "AskForDate",
+            id,
+            startsAt,
+            idea,
+            place: place?.name.trim() ?? "",
+            spot: place?.spot ?? null,
+          })
         }}
         style={{ marginTop: 8 }}
       />

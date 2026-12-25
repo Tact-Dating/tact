@@ -1,15 +1,19 @@
-import type { ChatDate, UserId } from "@tact/api"
+import { type ChatDate, canSayHere, type Photo, type Spot, type UserId } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import { profileAtom } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { Tick } from "../ui/icons.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Scene, type SceneName } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
+import { useLoaded } from "../useLoaded.ts"
 import { useNow } from "../useNow.ts"
+import { Faces, ImHere } from "./Arriving.tsx"
 import { agreedWhen, longWhen, weAskText } from "./days.ts"
 import { ideaScenes } from "./stickers.ts"
+import { useImHere } from "./useImHere.ts"
 
 export interface DateActions {
   readonly onAnswer: (yes: boolean) => void
@@ -17,6 +21,9 @@ export interface DateActions {
   /** Opens the sheet, with what they asked before or for another date. */
   readonly onAsk: () => void
   readonly onDetails: () => void
+  /** Their phone has seen that they are at the place. */
+  readonly onHere: () => void
+  readonly photo: Photo | null | undefined
 }
 
 /** Where a date stands between the messages. */
@@ -28,6 +35,8 @@ export function DateCard({
   onTakeBack,
   onAsk,
   onDetails,
+  onHere,
+  photo,
 }: DateActions & { date: ChatDate; me: UserId | null; name: string }) {
   const texts = useTexts()
   const now = useNow()
@@ -68,6 +77,36 @@ export function DateCard({
     </Text>
   )
 
+  if (state === "agreed" && canSayHere(date, now) && date.spot !== null) {
+    return (
+      <AboutToBegin
+        spot={date.spot}
+        iAm={date.hereBy.some((id) => id === me)}
+        theyAre={date.hereBy.some((id) => id !== me)}
+        name={name}
+        photo={photo ?? null}
+        onHere={onHere}
+        card={(below) => (
+          <Card scene={scene} seed={seed} low>
+            <Label>{texts.dates.itsADate}</Label>
+            <Title>{title}</Title>
+            {about}
+            {below}
+          </Card>
+        )}
+      >
+        {/* Until it begins they can still cancel. */}
+        {startsAt > now && (
+          <LinkButton
+            label={texts.dates.details}
+            onPress={onDetails}
+            style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
+          />
+        )}
+      </AboutToBegin>
+    )
+  }
+
   if (state === "agreed") {
     return (
       <View>
@@ -82,6 +121,8 @@ export function DateCard({
             {date.stillOnFrom !== null && now < date.stillOnFrom && (
               <Next text={weAskText(date.stillOnFrom, texts)} />
             )}
+            {date.spot !== null && <Next text={texts.dates.tapHere} />}
+            <Next text={texts.dates.cancelInTime} />
             <Next text={texts.dates.tellFriend} />
           </View>
         )}
@@ -130,6 +171,55 @@ export function DateCard({
   )
 }
 
+/** Around the time of the date, when both can show that they came. */
+function AboutToBegin({
+  spot,
+  iAm,
+  theyAre,
+  name,
+  photo,
+  onHere,
+  card,
+  children,
+}: {
+  spot: Spot
+  iAm: boolean
+  theyAre: boolean
+  name: string
+  photo: Photo | null
+  onHere: () => void
+  card: (below: ReactNode) => ReactNode
+  children: ReactNode
+}) {
+  const { dates } = useTexts()
+  const { value: profile } = useLoaded(profileAtom)
+  const here = useImHere(spot, onHere)
+  const note = !iAm
+    ? here.problem === "far"
+      ? dates.writeIfLate(name)
+      : dates.hereChecks(name)
+    : theyAre
+      ? dates.enjoy
+      : dates.seesYou(name)
+  return (
+    <View style={{ paddingBottom: 10 }}>
+      {card(
+        iAm ? (
+          <Faces mine={profile?.photos[0] ?? null} theirs={photo} name={name} theyAre={theyAre} />
+        ) : (
+          <ImHere here={here} theyAre={theyAre ? dates.theyAreHere(name) : null} />
+        ),
+      )}
+      <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
+        <Text color="soft" style={{ fontSize: 15, lineHeight: 22 }}>
+          {note}
+        </Text>
+        {children}
+      </View>
+    </View>
+  )
+}
+
 /** What comes next, under the card. */
 const Next = ({ text }: { text: string }) => (
   <View style={{ flexDirection: "row", gap: 12 }}>
@@ -155,11 +245,14 @@ const Card = ({
   scene,
   seed,
   quiet = false,
+  low = false,
   children,
 }: {
   scene: SceneName
   seed: number
   quiet?: boolean
+  /** With less of the picture, because more stands below. */
+  low?: boolean
   children: ReactNode
 }) => (
   <Paper
@@ -168,7 +261,7 @@ const Card = ({
     tilt={quiet ? 0.6 : -0.8}
     style={{ marginVertical: 10, padding: 7 }}
   >
-    <View style={{ aspectRatio: 370 / 172, overflow: "hidden" }}>
+    <View style={{ aspectRatio: 370 / (low ? 118 : 172), overflow: "hidden" }}>
       <Scene name={scene} />
     </View>
     <View style={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>

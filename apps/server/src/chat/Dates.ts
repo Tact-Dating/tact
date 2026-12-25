@@ -2,6 +2,7 @@ import {
   type ChatCommand,
   ChatDate,
   type ChatNews,
+  canSayHere,
   DATE_DAYS,
   DATES_A_DAY,
   DateId,
@@ -10,6 +11,7 @@ import {
   dateQuestion,
   isAhead,
   OPEN_AFTER_DATE,
+  Spot,
   UserId,
 } from "@tact/api"
 import { CopiedDate } from "@tact/api/moderation"
@@ -49,6 +51,8 @@ const PersonRow = Schema.Struct({
   outcome: Schema.NullOr(DateOutcome),
   seen: Schema.Int,
 })
+const decodeSpots = Schema.decodeUnknownEffect(Schema.Array(Spot))
+const decodeHere = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
 const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
 const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
@@ -87,6 +91,11 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     // Who has picked badges. Which ones is not kept in the chat.
     yield* sql`CREATE TABLE IF NOT EXISTS date_badges (
       date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
+    // Apart from the dates, because these two go as soon as nobody needs them.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_spots (
+      date TEXT PRIMARY KEY, latitude REAL NOT NULL, longitude REAL NOT NULL)`
+    yield* sql`CREATE TABLE IF NOT EXISTS date_here (
+      date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
   })
 
   const last = Effect.gen(function* () {
@@ -102,6 +111,14 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     const people = yield* sql`
       SELECT person, coming, outcome, seen FROM date_people
       WHERE date = ${row.id} ORDER BY person`.pipe(Effect.flatMap(decodePeople))
+    const [spot] = yield* sql`
+      SELECT latitude, longitude FROM date_spots WHERE date = ${row.id}`.pipe(
+      Effect.flatMap(decodeSpots),
+    )
+    const here =
+      yield* sql`SELECT person FROM date_here WHERE date = ${row.id} ORDER BY person`.pipe(
+        Effect.flatMap(decodeHere),
+      )
     const rowOf = (userId: UserId) => people.find(({ person }) => person === userId)
     return {
       date: {
@@ -112,10 +129,12 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
         startsAt: row.starts_at,
         idea: row.idea,
         place: row.place,
+        spot: spot ?? null,
         after: row.after_seq,
         stillOnFrom: row.still_on_from,
         howFrom: row.how_from,
         coming: people.filter(({ coming }) => coming).map(({ person }) => person),
+        hereBy: here.map(({ person }) => person),
         bothLiked: row.both_liked,
       },
       changedAt: row.changed_at,
@@ -143,7 +162,7 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
 
   const ask = Effect.fnUntraced(function* (
     userId: UserId,
-    { id, startsAt, idea, place }: Command<"AskForDate">,
+    { id, startsAt, idea, place, spot }: Command<"AskForDate">,
     now: number,
   ) {
     const refuse = (reason: DateRefusal) => Effect.succeed(reason)
@@ -166,6 +185,10 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     yield* sql`
       INSERT INTO dates (id, asked_by, asked_at, state, starts_at, idea, place, after_seq, changed_at)
       VALUES (${id}, ${userId}, ${now}, 'asked', ${startsAt}, ${idea}, ${place}, ${lastSeq}, ${now})`
+    if (spot !== null) {
+      yield* sql`INSERT INTO date_spots (date, latitude, longitude)
+        VALUES (${id}, ${spot.latitude}, ${spot.longitude})`
+    }
     yield* markSeen(userId)
     return null
   })
@@ -234,6 +257,27 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     yield* sql`UPDATE date_people SET coming = 1 WHERE date = ${id} AND person = ${userId}`
   })
 
+  /** The phone says that they are at the place. Saying it twice changes nothing. */
+  const arrive = Effect.fnUntraced(function* (userId: UserId, id: DateId, now: number) {
+    const date = (yield* current)?.date
+    if (date?.id !== id || !canSayHere(date, now) || date.hereBy.includes(userId)) return
+    yield* sql`INSERT INTO date_here (date, person) VALUES (${id}, ${userId})`
+    // It is news for the other one. The card stays where it is among the messages.
+    yield* sql`UPDATE dates SET changed_at = ${now}, version = version + 1 WHERE id = ${id}`
+    yield* markSeen(userId)
+  })
+
+  /** Forgets where dates were, once they are over or don't take place. */
+  const tidy = (now: number) => {
+    const needed = sql`SELECT id FROM dates WHERE state IN ('asked', 'agreed')
+      AND nth = (SELECT MAX(nth) FROM dates)
+      AND starts_at > ${now - Duration.toMillis(OPEN_AFTER_DATE)}`
+    return Effect.andThen(
+      sql`DELETE FROM date_spots WHERE date NOT IN (${needed})`,
+      sql`DELETE FROM date_here WHERE date NOT IN (${needed})`,
+    )
+  }
+
   /** Says whether both have liked it now. What someone said once stays. */
   const sayHowItWent = Effect.fnUntraced(function* (
     userId: UserId,
@@ -299,6 +343,8 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     answer,
     cancel,
     confirm,
+    arrive,
+    tidy,
     sayHowItWent,
     mayPick,
     hasPicked,
@@ -308,6 +354,8 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       sql`DELETE FROM dates`,
       sql`DELETE FROM date_people`,
       sql`DELETE FROM date_badges`,
+      sql`DELETE FROM date_spots`,
+      sql`DELETE FROM date_here`,
     ]),
   }
 }

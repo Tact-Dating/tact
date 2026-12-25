@@ -1,5 +1,6 @@
 import {
   type ChatId,
+  canSayHere,
   type DateId,
   type DateIdea,
   type DateQuestion,
@@ -16,6 +17,7 @@ import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
+import { BothHere } from "./BothHere.tsx"
 import type { DateActions } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
@@ -84,6 +86,11 @@ export const useChatDates = ({
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
+  /** The date for which they have seen that both have come. */
+  const [met, setMet] = useState<DateId | null>(null)
+  const bothHere =
+    date !== null && date.id !== met && date.hereBy.length === 2 && canSayHere(date, now)
+
   const close = () => {
     setIdea(null)
     setDay(null)
@@ -106,9 +113,12 @@ export const useChatDates = ({
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
     onAsk: () => setOpen("ask"),
     onDetails: () => setOpen("details"),
+    onHere: () => date && tell({ _tag: "ImHere", id: date.id }),
+    photo,
   }
 
   const over = () => {
+    if (bothHere) return <BothHere onClose={() => setMet(date.id)} />
     if (open === "ask") {
       const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (
