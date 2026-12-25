@@ -1,28 +1,23 @@
 import { Schema } from "effect"
 
 /**
- * User and chat ids start with the region that holds them, like "eu_0b0e7a52-…",
- * so it is always clear where someone's data lives.
+ * An id says which region holds the data and what it stands for, like "eu_user_0b0e7a52-…",
+ * so nobody mixes them up.
  */
-const REGIONAL_ID = /^[a-z]{2}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const idOf = (type: string) =>
+  Schema.String.check(
+    Schema.isPattern(new RegExp(`^[a-z]{2}_${type}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)),
+  )
 
-export const UserId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
-  Schema.brand("UserId"),
-)
+export const UserId = idOf("user").pipe(Schema.brand("UserId"))
 export type UserId = typeof UserId.Type
 
-export const ChatId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
-  Schema.brand("ChatId"),
-)
+export const ChatId = idOf("chat").pipe(Schema.brand("ChatId"))
 export type ChatId = typeof ChatId.Type
 
-export const ReportId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
-  Schema.brand("ReportId"),
-)
+export const ReportId = idOf("report").pipe(Schema.brand("ReportId"))
 export type ReportId = typeof ReportId.Type
 
 /** A decision of a moderator. */
-export const DecisionId = Schema.String.check(Schema.isPattern(REGIONAL_ID)).pipe(
-  Schema.brand("DecisionId"),
-)
+export const DecisionId = idOf("decision").pipe(Schema.brand("DecisionId"))
 export type DecisionId = typeof DecisionId.Type

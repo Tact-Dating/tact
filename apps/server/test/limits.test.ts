@@ -75,7 +75,7 @@ it.effect("notices a flood of requests that store nothing", () =>
   Effect.gen(function* () {
     const isTooFast = makeRequestLimit()
     const [ania, marek] = [1, 2].map((n) =>
-      UserId.make(`eu_a0000000-0000-4000-8000-00000000000${n}`),
+      UserId.make(`eu_user_a0000000-0000-4000-8000-00000000000${n}`),
     )
     for (let n = 1; n <= REQUESTS_A_MINUTE; n++) assert.isFalse(yield* isTooFast(ania as UserId))
     assert.isTrue(yield* isTooFast(ania as UserId))

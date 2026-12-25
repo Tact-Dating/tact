@@ -36,7 +36,8 @@ export const tornEdge = (width: number, height: number, seed: number, depth: num
 /** Far hills: slow waves with a slightly torn edge. */
 export const hill = (width: number, height: number, top: number, swing: number, from: number) => {
   const points: Array<string> = []
-  for (let x = 0; x <= width; x += 8) {
+  // One step past the edge, or the last bit of a width that 8 doesn't divide stays open.
+  for (let x = 0; x < width + 8; x += 8) {
     const wave = Math.sin(((x - from) / 460) * 2 * Math.PI) * swing
     points.push(`${x} ${round(top + wave + random(from, x) * 3)}`)
   }

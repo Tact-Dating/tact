@@ -12,7 +12,7 @@ export class TactPerson extends Cloudflare.DurableObject<
     /** Deletes everything stored here, for when the account is deleted. */
     readonly forget: () => Effect.Effect<void>
   }
->()("TactPerson") {}
+>()("TactEuPerson") {}
 
 export const tactPerson = TactPerson.make(
   Effect.gen(function* () {

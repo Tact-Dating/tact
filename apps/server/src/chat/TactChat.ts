@@ -74,7 +74,7 @@ export class TactChat extends Cloudflare.DurableObject<
       part: number,
     ) => Effect.Effect<Uint8Array | null>
   }
->()("TactChat") {}
+>()("TactEuChat") {}
 
 export const tactChat = (
   lifetime: Duration.Duration,

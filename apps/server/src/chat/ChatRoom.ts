@@ -22,6 +22,7 @@ import {
 import type { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
+import type { Part } from "../Files.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
@@ -227,9 +228,6 @@ const toCopy = (chat: ChatId, row: MessageRow): CopiedMessage => {
   return { ...toMessage(chat, row), clip: clip && { ...clip, length: row.clip?.length ?? 0 } }
 }
 
-const Bytes = Schema.Union([Schema.instanceOf(ArrayBuffer), Schema.Uint8Array])
-const decodeFiles = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ jpeg: Bytes })))
-const decodeParts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ bytes: Bytes })))
 const decodeLengths = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ length: Schema.Int, kind: ClipKind })),
 )
@@ -330,16 +328,14 @@ export class ChatRoom extends Context.Service<
             sender TEXT NOT NULL, nth INTEGER NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, UNIQUE (sender, nth))`
           // Whoever knows the key of a photo can load it. Only the two in this chat get to know it.
-          // The files are in R2. Only chats from before that have them in `jpeg` and `clip_parts`.
+          // The files are in R2, see ChatFiles.ts.
           yield* sql`CREATE TABLE IF NOT EXISTS photos (
             id TEXT PRIMARY KEY, key TEXT NOT NULL, state TEXT NOT NULL,
-            width INTEGER NOT NULL, height INTEGER NOT NULL, jpeg BLOB NOT NULL)`
+            width INTEGER NOT NULL, height INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS clips (
             id TEXT PRIMARY KEY, key TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL,
             seconds INTEGER NOT NULL, bars TEXT NOT NULL, words TEXT, length INTEGER NOT NULL)`
-          yield* sql`CREATE TABLE IF NOT EXISTS clip_parts (
-            id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part))`
-          // Of photos and clips. A table of its own, because older chats have the other two.
+          // Of photos and clips.
           yield* sql`CREATE TABLE IF NOT EXISTS blurs (id TEXT PRIMARY KEY, blur TEXT NOT NULL)`
           // Those that wait for a moderator, who gets a key of their own. The two in the chat
           // know the other one, and must not see anything with it yet.
@@ -615,8 +611,8 @@ export class ChatRoom extends Context.Service<
         })
 
         const storePhoto = ({ id, width, height, state }: NewChatPhoto) =>
-          sql`INSERT INTO photos (id, key, state, width, height, jpeg) VALUES
-            (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, x'')`
+          sql`INSERT INTO photos (id, key, state, width, height) VALUES
+            (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height})`
 
         const storeClip = ({ id, kind, state, seconds, bars, bytes }: NewChatClip) =>
           sql`INSERT INTO clips (id, key, kind, state, seconds, bars, length) VALUES
@@ -741,31 +737,18 @@ export class ChatRoom extends Context.Service<
               Effect.orDie,
             ),
           )
+        const fileIn = (table: "photos" | "clips", id: MessageId, key: string, part?: Part) =>
+          whileOpen((chat) =>
+            sql`SELECT 1 FROM ${sql(table)} WHERE ${opensWith(id, key)}`.pipe(
+              Effect.orDie,
+              Effect.flatMap((found) =>
+                found.length > 0 ? files.get(chat, id, part) : Effect.succeed(null),
+              ),
+            ),
+          )
         const clipPart = (id: MessageId, key: string, part: number) =>
-          whileOpen((chat) =>
-            Effect.gen(function* () {
-              const [clip] = yield* sql`SELECT 1 FROM clips WHERE ${opensWith(id, key)}`
-              if (clip === undefined) return null
-              const [old] = yield* sql`
-                SELECT bytes FROM clip_parts WHERE id = ${id} AND part = ${part}`.pipe(
-                Effect.flatMap(decodeParts),
-              )
-              if (old !== undefined) return new Uint8Array(old.bytes)
-              return yield* files.get(chat, id, { at: part, size: CLIP_PART })
-            }).pipe(Effect.orDie),
-          )
-
-        const openPhoto = (id: MessageId, key: string) =>
-          whileOpen((chat) =>
-            Effect.gen(function* () {
-              const [photo] = yield* sql`SELECT jpeg FROM photos WHERE ${opensWith(id, key)}`.pipe(
-                Effect.flatMap(decodeFiles),
-              )
-              if (photo === undefined) return null
-              const old = new Uint8Array(photo.jpeg)
-              return old.length > 0 ? old : yield* files.get(chat, id)
-            }).pipe(Effect.orDie),
-          )
+          fileIn("clips", id, key, { at: part, size: CLIP_PART })
+        const openPhoto = (id: MessageId, key: string) => fileIn("photos", id, key)
 
         const decideFile = Effect.fn("ChatRoom.decideFile")(function* (
           id: MessageId,
@@ -781,8 +764,6 @@ export class ChatRoom extends Context.Service<
             .withTransaction(
               Effect.gen(function* () {
                 if (state === "refused") {
-                  yield* sql`UPDATE photos SET jpeg = x'' WHERE id = ${id}`
-                  yield* sql`DELETE FROM clip_parts WHERE id = ${id}`
                   yield* sql`DELETE FROM blurs WHERE id = ${id}`
                 }
                 yield* sql`UPDATE photos SET state = ${state} WHERE id = ${id}`
@@ -936,7 +917,6 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM messages`
                 yield* sql`DELETE FROM photos`
                 yield* sql`DELETE FROM clips`
-                yield* sql`DELETE FROM clip_parts`
                 yield* sql`DELETE FROM blurs`
                 yield* sql`DELETE FROM reviews`
                 yield* sql`DELETE FROM keeps`

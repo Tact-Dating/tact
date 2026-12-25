@@ -34,7 +34,7 @@ import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { Appear } from "../../ui/Appear.tsx"
 import { BottomLink, LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
@@ -64,6 +64,7 @@ export default function ChatRoute() {
 
 function Chat({ id }: { id: ChatId }) {
   const texts = useTexts()
+  const shown = useShownName()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const newest = useAtomValue(threadAtom(id))
@@ -117,7 +118,8 @@ function Chat({ id }: { id: ChatId }) {
   const { ask: askToNotify, may: mayAskToNotify } = useAskToNotify()
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo
-  const name = thread.peer?.name ?? listed?.peer.name
+  const peer = thread.peer ?? listed?.peer
+  const name = peer && shown(peer.name)
   const peerId = thread.peer?.id ?? listed?.peer.id
   const endsAt = [thread.status, news, listed].find((each) => each != null)?.endsAt
   /** The list knows before the chat is open that nobody has written anything. */
@@ -333,7 +335,7 @@ function Chat({ id }: { id: ChatId }) {
         {choosing && !goes && thread.peer !== null && (
           <SafetySheet
             {...asking}
-            chatWith={thread.peer.name}
+            chatWith={shown(thread.peer.name)}
             onGoodbye={() => {
               setChoosing(false)
               setLeaving(true)
@@ -359,7 +361,7 @@ function Chat({ id }: { id: ChatId }) {
         )}
         {leaving && !goes && (
           <SayGoodbye
-            name={thread.peer?.name ?? ""}
+            name={name ?? ""}
             sending={thread.leaving !== null}
             onSend={(line) => live && Effect.runFork(live.leave(line))}
             onClose={() => setLeaving(false)}
@@ -422,13 +424,14 @@ function Keep({
   onKeep: (keep: boolean) => void
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   if (thread.status === null || lost) return <View style={{ minHeight: 44 }} />
   const who = keeping(thread)
   if (who === "both") return <View style={{ minHeight: 44 }} />
   const label = {
     nobody: texts.chat.keep,
     me: texts.chat.undoKeep,
-    them: texts.chat.theyKeep(thread.peer?.name ?? ""),
+    them: texts.chat.theyKeep(shown(thread.peer?.name ?? "")),
   }[who]
   return (
     <Appear>

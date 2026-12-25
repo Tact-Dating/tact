@@ -99,7 +99,7 @@ describe("the video on a profile", () => {
       yield* photos.addVideo(me.id, first, "aboutMe", testVideo())
       assert.deepStrictEqual((yield* photos.videoFor(me.id, "owner"))?.captions, [])
       const captions = [{ text: "Hi, I'm Ola.", from: 0.4, to: 2 }]
-      yield* photos.caption(UserId.make(`eu_${crypto.randomUUID()}`), first, captions)
+      yield* photos.caption(UserId.make(`eu_user_${crypto.randomUUID()}`), first, captions)
       assert.deepStrictEqual((yield* photos.videoFor(me.id, "owner"))?.captions, [])
       yield* photos.caption(me.id, first, captions)
       assert.deepStrictEqual((yield* photos.videoFor(me.id, "others"))?.captions, captions)
