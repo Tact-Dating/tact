@@ -1,6 +1,7 @@
-import { ageOn, Caption, LoginKind, PhotoId, UserId } from "@tact/api"
+import { ageOn, Caption, LoginKind, PhotoId, type UserId } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema, Struct } from "effect"
 import { SqlClient } from "effect/sql"
+import { loginKeys } from "../accounts/loginKeys.ts"
 import { Scrambler } from "../accounts/Scrambler.ts"
 import { COPIES_SINCE_CONSENT, COPIES_STAY } from "../chat/ChatCopies.ts"
 import type { CopyKey } from "../chat/copyKeys.ts"
@@ -52,7 +53,9 @@ const decodeProfiles = Schema.decodeUnknownEffect(
     }),
   ),
 )
-const decodeLogins = Schema.decodeUnknownEffect(Schema.Array(KeptLogin))
+const decodeLogins = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ ...KeptLogin.fields, emailHash: Schema.NullOr(Schema.String) })),
+)
 const decodeFiles = Schema.decodeUnknownEffect(
   Schema.Array(
     Schema.Struct({
@@ -61,7 +64,6 @@ const decodeFiles = Schema.decodeUnknownEffect(
     }),
   ),
 )
-const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 
 const aboutIn = (folder: string) => `${folder}about`
 /** A photo is one part, and a video is as many as it has in PhotoFiles. */
@@ -86,8 +88,6 @@ export class ProfileCopies extends Context.Service<
     /** Only for an order of an authority, never for a report. */
     readonly loginsOf: (id: UserId) => Effect.Effect<KeptProfile["logins"] | null>
     readonly file: (id: UserId, file: PhotoId) => Effect.Effect<Uint8Array | null>
-    /** The deleted accounts that had this login, like a phone number. */
-    readonly withLogin: (kind: LoginKind, login: string) => Effect.Effect<ReadonlyArray<UserId>>
     /** Keeps a copy for as long as a case needs it. False when there is none. */
     readonly hold: (id: UserId, by: string, because: string) => Effect.Effect<boolean>
     /** From then on its normal time counts again, also when that is over already. */
@@ -101,15 +101,13 @@ export class ProfileCopies extends Context.Service<
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const pictures = yield* PhotoFiles
-        const { scramble } = yield* Scrambler
+        const scrambler = yield* Scrambler
         const shelf = yield* copyShelf({
           keys,
           table: "profile_copies",
           of: "user_id",
           within: "profiles/",
         })
-
-        const keyOf = (kind: LoginKind, id: string) => scramble("copied login", `${kind}:${id}`)
 
         const keep = Effect.fnUntraced(function* (id: UserId) {
           const now = yield* Clock.currentTimeMillis
@@ -125,7 +123,7 @@ export class ProfileCopies extends Context.Service<
           if (deleteAt <= now) return
 
           const logins = yield* sql`
-            SELECT "providerId" AS kind, "accountId" AS id, "label" FROM "account"
+            SELECT "providerId" AS kind, "accountId" AS id, "label", "emailHash" FROM "account"
             WHERE "userId" = ${id}`.pipe(Effect.flatMap(decodeLogins))
           // The video comes last. While a new one is on its way, there are two.
           const files = yield* sql`
@@ -135,10 +133,11 @@ export class ProfileCopies extends Context.Service<
 
           // The row first. Files without one would stay until that day has passed.
           const folder = shelf.folderFor(id, deleteAt)
-          const keys = yield* Effect.forEach(logins, (login) => keyOf(login.kind, login.id))
+          // Not to be read, but enough to find this person and to ban the logins. See Logins.
+          const keys = yield* Effect.forEach(logins, (login) => loginKeys(scrambler, login))
           yield* sql`
             INSERT INTO profile_copies (user_id, logins, folder, delete_at)
-            VALUES (${id}, ${JSON.stringify(keys)}, ${folder}, ${deleteAt})
+            VALUES (${id}, ${JSON.stringify(keys.flat())}, ${folder}, ${deleteAt})
             ON CONFLICT (user_id) DO UPDATE SET logins = excluded.logins,
               folder = excluded.folder, delete_at = excluded.delete_at`
           const { name, line, birth_date: birthDate } = profile
@@ -198,13 +197,6 @@ export class ProfileCopies extends Context.Service<
             }
             return new Uint8Array(yield* Effect.promise(() => new Blob(parts).arrayBuffer()))
           }),
-          withLogin: Effect.fn("ProfileCopies.withLogin")(function* (kind, login) {
-            const rows = yield* sql`
-              SELECT user_id FROM profile_copies
-              WHERE ${yield* keyOf(kind, login)} IN (SELECT value FROM json_each(logins))
-              ORDER BY delete_at DESC`.pipe(Effect.flatMap(decodeIds))
-            return rows.map((row) => row.user_id)
-          }, Effect.orDie),
           hold: shelf.hold,
           release: shelf.release,
           // Also without a key, because what was kept has to go on time.

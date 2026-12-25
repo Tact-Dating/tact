@@ -4,7 +4,7 @@ import { UserId } from "./ids.ts"
 import { Language } from "./language.ts"
 import { nameProblem } from "./name.ts"
 import { PhoneCode, PhoneNumber } from "./phone.ts"
-import { Decision } from "./safety.ts"
+import { Decision, ReportReason } from "./safety.ts"
 
 export const Provider = Schema.Literals(["google", "apple"])
 export type Provider = typeof Provider.Type
@@ -177,6 +177,8 @@ export class AccountError extends Schema.TaggedError<AccountError>()("AccountErr
   ]),
   /** In milliseconds from now, because a phone's clock can be wrong. */
   retryAfter: Schema.NullOr(Schema.Int),
+  /** With "banned", what the account was closed for. */
+  rule: Schema.optionalKey(ReportReason),
 }) {}
 
 export type AccountProblem = AccountError["reason"]

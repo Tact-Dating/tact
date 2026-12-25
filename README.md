@@ -186,7 +186,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the line, the photos and the video, and how the person signed in. Left out are what they like, who they want to
   meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
   account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
-  anyone from leaving. `withLogin` finds the copy of a phone number. The
+  anyone from leaving. Its row has the logins scrambled, to find the person by a phone number
+  or an email address and to ban them after a late decision. The
   moderators' page shows it next to the person's ended chats. Moderators never see logins: `open` leaves them out, and
   `loginsOf` is only for an order of an authority.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
@@ -210,7 +211,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
   is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
-  somebody who has deleted the account bans the logins that still rest (`released_logins`). Whatever shows someone to
+  somebody who has deleted the account bans the logins that still rest (`released_logins`) and those with the copy of the profile. If they opened a
+  new account in the meantime, that one stays. When a banned login tries to sign in, the app says which rule it was
+  about, and the six months for an appeal by email start. A moderator finds the decision by the login ("An appeal
+  came by email?") and writes the appeal down. Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.
