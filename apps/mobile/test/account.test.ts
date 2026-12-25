@@ -1,4 +1,12 @@
-import { Language, type Login, makeState, nameProblem } from "@tact/api"
+import {
+  Language,
+  type Login,
+  madeUpName,
+  madeUpNames,
+  makeState,
+  nameIn,
+  nameProblem,
+} from "@tact/api"
 import { assert, describe, it } from "vitest"
 import {
   confirmingLogin,
@@ -8,7 +16,6 @@ import {
   questionFor,
 } from "../src/account/changes.ts"
 import { readReturn, signInPage } from "../src/account/signInPage.ts"
-import { madeUpName } from "../src/signup/madeUpName.ts"
 import { en } from "../src/texts/en.ts"
 
 const google: Login = { kind: "google", label: "p•••@gmail.com" }
@@ -78,12 +85,81 @@ describe("the page of Google or Apple", () => {
   })
 })
 
-it.each(Language.literals)("made-up names in %s are always allowed", (language) => {
-  let name = ""
-  for (let n = 0; n < 2000; n++) {
-    const next = madeUpName(language, name)
-    assert.notStrictEqual(next, name)
-    assert.strictEqual(nameProblem(next), null, next)
-    name = next
-  }
+describe("made-up names", () => {
+  const all = madeUpNames()
+
+  it("are allowed in every language", () => {
+    assert.isAbove(all.length, 1000)
+    for (const name of all.flatMap((each) => Object.values(each))) {
+      assert.strictEqual(nameProblem(name), null, name)
+    }
+  })
+
+  it("mean the same whatever language they were made in", () => {
+    for (const each of all) {
+      for (const from of Language.literals) {
+        for (const to of Language.literals) {
+          assert.strictEqual(nameIn(to, each[from]), each[to])
+        }
+      }
+    }
+  })
+
+  it("follow the grammar", () => {
+    const [ru, uk, pl, de, es] = (["ru", "uk", "pl", "de", "es"] as const).map((language) =>
+      ["Summer Moon", "Distant Window", "Friday Cushion", "Quiet Key", "Sunday Apple"].map((name) =>
+        nameIn(language, name),
+      ),
+    )
+    assert.deepStrictEqual(ru, [
+      "Летняя Луна",
+      "Далёкое Окно",
+      "Пятничная Подушка",
+      "Тихий Ключ",
+      "Воскресное Яблоко",
+    ])
+    assert.deepStrictEqual(uk, [
+      "Літній Місяць",
+      "Далеке Вікно",
+      "П’ятнична Подушка",
+      "Тихий Ключ",
+      "Недільне Яблуко",
+    ])
+    assert.deepStrictEqual(pl, [
+      "Letni Księżyc",
+      "Dalekie Okno",
+      "Piątkowa Poduszka",
+      "Cichy Klucz",
+      "Niedzielne Jabłko",
+    ])
+    assert.deepStrictEqual(de, [
+      "Sommerlicher Mond",
+      "Fernes Fenster",
+      "Freitägliches Kissen",
+      "Stiller Schlüssel",
+      "Sonntäglicher Apfel",
+    ])
+    assert.deepStrictEqual(es, [
+      "Luna de Verano",
+      "Ventana Lejana",
+      "Cojín del Viernes",
+      "Llave Silenciosa",
+      "Manzana de Domingo",
+    ])
+  })
+
+  it("are never the same twice in a row", () => {
+    let name = ""
+    for (let n = 0; n < 5000; n++) {
+      const next = madeUpName("en", name)
+      assert.notStrictEqual(next, name)
+      name = next
+    }
+  })
+
+  it("leave names alone that people typed", () => {
+    for (const name of ["Marek", "Friday", "friday cushion", ""]) {
+      assert.strictEqual(nameIn("ru", name), name)
+    }
+  })
 })

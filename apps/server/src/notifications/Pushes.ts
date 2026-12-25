@@ -1,4 +1,12 @@
-import { type ChatId, Language, messageLines, Notify, PushAddress, type UserId } from "@tact/api"
+import {
+  type ChatId,
+  Language,
+  messageLines,
+  Notify,
+  nameIn,
+  PushAddress,
+  type UserId,
+} from "@tact/api"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PushService } from "./PushService.ts"
@@ -53,7 +61,8 @@ export class Pushes extends Context.Service<
               ({ notify, name, language, ...phone }) =>
                 Effect.gen(function* () {
                   const lines = messageLines[language]
-                  const line = notify === "withName" ? lines.withName(name) : lines.onlyNew
+                  const line =
+                    notify === "withName" ? lines.withName(nameIn(language, name)) : lines.onlyNew
                   if ((yield* service.send(phone, line)) !== "gone") return
                   yield* sql`DELETE FROM push_addresses WHERE token = ${phone.token}`
                 }),

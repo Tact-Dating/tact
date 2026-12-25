@@ -12,7 +12,7 @@ import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
 import { countOf, endOf, type ListedChat, lineOf, listChats, notListed } from "../../inbox/news.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { LinkButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { TextBar } from "../../ui/Loading.tsx"
@@ -44,6 +44,7 @@ export default function ChatsTab() {
 
 function Chats() {
   const texts = useTexts()
+  const shown = useShownName()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const result = useAtomValue(chatsAtom)
@@ -92,7 +93,7 @@ function Chats() {
             return (
               <ChatRow
                 picture={<PersonPhoto {...PHOTO} at={index} photo={item.chat.photo} />}
-                name={item.chat.peer.name}
+                name={shown(item.chat.peer.name)}
                 line={lineOf(item, now, texts)}
                 below={endOf(item, now, texts)}
                 count={countOf(item.news)}

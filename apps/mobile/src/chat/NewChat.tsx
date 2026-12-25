@@ -1,7 +1,7 @@
 import type { ChatSummary } from "@tact/api"
 import { ScrollView, View } from "react-native"
 import { type InCommon, inCommonText, nothing } from "../profile/shared.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { PersonPhoto } from "../ui/Person.tsx"
 import { Text } from "../ui/Text.tsx"
 
@@ -14,6 +14,7 @@ export function NewChat({
   own: InCommon
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   const shared = inCommonText(own, about ?? nothing, texts)
   return (
     <ScrollView
@@ -28,7 +29,7 @@ export function NewChat({
         paddingVertical: 20,
       }}
     >
-      <View accessible accessibilityRole="image" accessibilityLabel={peer.name}>
+      <View accessible accessibilityRole="image" accessibilityLabel={shown(peer.name)}>
         <PersonPhoto width={196} height={246} photo={photo} />
       </View>
       {about !== null && about.line !== "" && (

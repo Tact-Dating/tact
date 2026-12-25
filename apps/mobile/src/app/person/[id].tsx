@@ -14,7 +14,7 @@ import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { sessionAtom } from "../../session.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { Screen } from "../../ui/Screen.tsx"
@@ -34,6 +34,7 @@ export default function PersonRoute() {
 
 function Person({ id }: { id: UserId }) {
   const texts = useTexts()
+  const shown = useShownName()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
@@ -43,7 +44,7 @@ function Person({ id }: { id: UserId }) {
   const started = useAtomValue(startedChatsAtom)
   const { value: chats = [] } = useLoaded(chatsAtom)
   const shared = [...chats, ...started].filter(({ peer }) => peer.id === id)
-  const listed = shared[0]?.peer.name
+  const listed = shared[0] && shown(shared[0].peer.name)
   // The other person can say goodbye or block while this is open.
   const { gone } = useAtomValue(inboxAtom)
   const isOver = shared.length > 0 && shared.every((chat) => gone.has(chat.id))
