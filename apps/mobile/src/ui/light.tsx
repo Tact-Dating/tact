@@ -1,49 +1,78 @@
 import * as Brightness from "expo-brightness"
-import { useEffect } from "react"
-import { AppState, Platform, Pressable } from "react-native"
+import { type ReactNode, useEffect, useState } from "react"
+import { AppState, Platform, Pressable, StyleSheet } from "react-native"
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
 import { useTexts } from "../texts/useTexts.ts"
 import { Bulb } from "./icons.tsx"
+import { easeShine, makeShine, SHINES_FOR } from "./shine.ts"
 import { Text } from "./Text.tsx"
-import { colors } from "./theme.ts"
+import { colors, litColors } from "./theme.ts"
 
-// One after the other, so that going back can't overtake making it bright.
-let queue: Promise<void> = Promise.resolve()
-const then = (work: () => Promise<void>) => {
-  queue = queue.then(work).catch((error: unknown) => console.warn("No brightness", error))
+const shine = makeShine({
+  read: Brightness.getBrightnessAsync,
+  set: Brightness.setBrightnessAsync,
+  // Only Android has a brightness of its own for each app.
+  restore:
+    Platform.OS === "android"
+      ? Brightness.restoreSystemBrightnessAsync
+      : Brightness.setBrightnessAsync,
+})
+// Not only while a screen needs it: the way back goes on after the screen is closed.
+if (Platform.OS !== "web") {
+  AppState.addEventListener("change", (state) =>
+    state === "active" ? shine.comeBack() : shine.leave(),
+  )
 }
 
 /**
- * For the front camera in a dark room: the screen lights up the face. This makes it
- * as bright as it can be while `on`, and puts it back afterwards and whenever the
- * app is not in front. The screen itself has to be mostly `litColors.ground`.
+ * For the front camera in a dark room: the screen lights up the face. This makes it as
+ * bright as it can be while `on`. The screen itself has to be white then, see `Glow`.
  */
 export const useBrightScreen = (on: boolean) => {
+  useEffect(() => (on && Platform.OS !== "web" ? shine.need() : undefined), [on])
+}
+
+/** Lies over what is around the camera, and gets white together with the brightness. */
+export function Glow({ on, children }: { on: boolean; children?: ReactNode }) {
+  const glow = useSharedValue(on ? 1 : 0)
   useEffect(() => {
-    if (!on || Platform.OS === "web") return
-    let before: number | null = null
-    const shine = () =>
-      then(async () => {
-        before ??= await Brightness.getBrightnessAsync()
-        await Brightness.setBrightnessAsync(1)
-      })
-    const goBack = () =>
-      then(async () => {
-        if (before === null) return
-        const was = before
-        before = null
-        // Only Android has a brightness of its own for each app.
-        if (Platform.OS === "android") await Brightness.restoreSystemBrightnessAsync()
-        else await Brightness.setBrightnessAsync(was)
-      })
-    shine()
-    const subscription = AppState.addEventListener("change", (state) =>
-      state === "active" ? shine() : goBack(),
+    // Only a color, so it is fine for people who turned movement off.
+    glow.set(
+      withTiming(on ? 1 : 0, {
+        duration: SHINES_FOR,
+        easing: easeShine,
+        reduceMotion: ReduceMotion.Never,
+      }),
     )
-    return () => {
-      subscription.remove()
-      goBack()
-    }
+  }, [on, glow])
+  const style = useAnimatedStyle(() => ({ opacity: glow.get() }))
+  return (
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        { pointerEvents: "none" },
+        children === undefined && { backgroundColor: litColors.ground },
+        style,
+      ]}
+    >
+      {children}
+    </Animated.View>
+  )
+}
+
+/** Whether words have to be dark already. They change when the screen is halfway there. */
+export const useLit = (on: boolean) => {
+  const [lit, setLit] = useState(on)
+  useEffect(() => {
+    const timer = setTimeout(() => setLit(on), SHINES_FOR / 2)
+    return () => clearTimeout(timer)
   }, [on])
+  return lit
 }
 
 /** Stands on the camera picture, or in the corner of a screen. */

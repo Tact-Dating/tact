@@ -1,6 +1,6 @@
 import type { FeedPerson } from "@tact/api"
 import type { ReactNode } from "react"
-import { View } from "react-native"
+import { useWindowDimensions, View } from "react-native"
 import { type InCommon, inCommon } from "../profile/shared.ts"
 import {
   badgeStickers,
@@ -9,6 +9,8 @@ import {
   tasteStickers,
 } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { Caption } from "../ui/Caption.tsx"
+import { BESIDE, cellWidths, linesOf, WORDS } from "../ui/cellWidth.ts"
 import { Hills, Paper } from "../ui/Paper.tsx"
 import { Sticker, type StickerName, signSticker } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
@@ -17,6 +19,9 @@ import { Text } from "../ui/Text.tsx"
 /** For the diamond and the heart. */
 const BUTTONS = 100
 
+/** Left and right of the papers, and of what is on them. */
+const MARGINS = 2 * (18 + 12)
+
 type Item = readonly [sticker: StickerName, words: string]
 
 /** The last page of a person: everything they told about themselves, on three pieces of paper. */
@@ -24,12 +29,14 @@ export function Details({
   person,
   own,
   top,
+  width,
   height,
 }: {
   person: FeedPerson
   own: InCommon
   /** The room that the buttons at the top take. */
   top: number
+  width: number
   height: number
 }) {
   const texts = useTexts()
@@ -53,15 +60,14 @@ export function Details({
   const said = badges.map((each) => [badgeStickers[each], texts.badges.names[each]] as const)
 
   // All of it has to fit, because a finger that moves up goes on to the next person.
-  const rows = [facts, liked, said].reduce(
-    (sum, each) => sum + Math.ceil(each.length / inRow(each)),
-    0,
-  )
+  const { fontScale } = useWindowDimensions()
+  const inside = width - MARGINS
+  const rows = [facts, liked, said].flatMap(rowsOf)
+  const lines = rows.reduce((sum, row) => sum + linesOf(row.map(wordsOf), inside, fontScale), 0)
   const papers = 80 + 60 + (tastes.length > 0 ? 50 : 0) + (badges.length > 0 ? 80 : 0)
-  const room = (height - top - BUTTONS - papers) / Math.max(1, rows)
-  const wordLines = room > 84 ? 2 : 1
-  const size = Math.max(24, Math.min(62, room - 14 - 18 * wordLines))
-  const grid = { size, wordLines }
+  const room = height - top - BUTTONS - papers - 18 * fontScale * lines
+  const size = Math.max(24, Math.min(62, room / Math.max(1, rows.length) - 14))
+  const grid = { width: inside, size }
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
       <Hills />
@@ -137,37 +143,49 @@ const Heading = ({ children }: { children: ReactNode }) => (
 /** Four stand in one row rather than one alone in a second. */
 const inRow = (items: ReadonlyArray<Item>) => (items.length === 4 ? 4 : 3)
 
+const rowsOf = (items: ReadonlyArray<Item>) => {
+  const count = inRow(items)
+  return Array.from({ length: Math.ceil(items.length / count) }, (_, at) =>
+    items.slice(at * count, (at + 1) * count),
+  )
+}
+
+const wordsOf = ([, words]: Item) => words
+
 const Grid = ({
   items,
+  width,
   size,
-  wordLines,
 }: {
   items: ReadonlyArray<Item>
+  width: number
   size: number
-  wordLines: number
-}) => (
-  <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
-    {items.map(([sticker, words]) => (
-      <View
-        key={words}
-        style={{
-          width: `${Math.floor(100 / inRow(items))}%`,
-          alignItems: "center",
-          gap: 4,
-          paddingVertical: 4,
-          paddingHorizontal: 2,
-        }}
-      >
-        <Sticker name={sticker} height={size} />
-        <Text
-          look="label"
-          numberOfLines={wordLines}
-          adjustsFontSizeToFit
-          style={{ fontSize: 14, lineHeight: 18, textAlign: "center" }}
-        >
-          {words}
-        </Text>
+}) => {
+  const { fontScale } = useWindowDimensions()
+  return rowsOf(items).map((row) => {
+    const words = row.map(wordsOf)
+    const lines = linesOf(words, width, fontScale)
+    const widths = cellWidths(words, width, inRow(items), lines, fontScale)
+    return (
+      <View key={row[0]?.[1]} style={{ flexDirection: "row", justifyContent: "center" }}>
+        {row.map(([sticker, words], at) => (
+          <View
+            key={words}
+            style={{
+              width: widths[at],
+              alignItems: "center",
+              gap: 4,
+              paddingVertical: 4,
+              paddingHorizontal: BESIDE,
+            }}
+          >
+            <Sticker name={sticker} height={size} />
+            <Caption room={(widths[at] ?? 0) - 2 * BESIDE} size={WORDS} lines={lines}>
+              {words}
+            </Caption>
+          </View>
+        ))}
       </View>
-    ))}
-  </View>
-)
+    )
+  })
+}

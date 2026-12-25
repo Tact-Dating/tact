@@ -2,7 +2,6 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, PhotoId, type VideoTopic } from "@tact/api"
 import { Exit } from "effect"
 import * as Crypto from "expo-crypto"
-import { StatusBar } from "expo-status-bar"
 import { useCallback, useState } from "react"
 import { Modal, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -10,10 +9,11 @@ import { problemOf } from "../account/problems.ts"
 import { profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { useBrightScreen } from "../ui/light.tsx"
+import { Clock } from "../ui/Clock.tsx"
+import { Glow, useBrightScreen, useLit } from "../ui/light.tsx"
 import { Hills } from "../ui/Paper.tsx"
 import { On } from "../ui/surface.tsx"
-import { colors, litColors } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
 import { CaptionScreen } from "./CaptionScreen.tsx"
 import { CutScreen } from "./CutScreen.tsx"
@@ -113,7 +113,7 @@ export function MakeVideo({
             onBack={back}
           />
         ) : (
-          <Room lit={light && film === null}>
+          <Room light={light && film === null}>
             {film === null ? (
               <Film
                 topic={topic}
@@ -142,14 +142,16 @@ export function MakeVideo({
   )
 }
 
-function Room({ lit, children }: { lit: boolean; children: React.ReactNode }) {
+function Room({ light, children }: { light: boolean; children: React.ReactNode }) {
   const insets = useSafeAreaInsets()
-  useBrightScreen(lit)
+  useBrightScreen(light)
+  const lit = useLit(light)
   return (
-    <On surface={lit ? "white" : "pine"}>
-      <View style={{ flex: 1, backgroundColor: lit ? litColors.ground : colors.pine }}>
-        <Hills />
-        <StatusBar style={lit ? "dark" : "light"} />
+    <View style={{ flex: 1, backgroundColor: colors.pine }}>
+      <Hills />
+      <Glow on={light} />
+      <On surface={lit ? "white" : "pine"}>
+        <Clock color={lit ? "dark" : "light"} />
         <View
           style={{
             flex: 1,
@@ -163,7 +165,7 @@ function Room({ lit, children }: { lit: boolean; children: React.ReactNode }) {
         >
           {children}
         </View>
-      </View>
-    </On>
+      </On>
+    </View>
   )
 }
