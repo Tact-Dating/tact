@@ -153,7 +153,7 @@ describe("a date in the chat", () => {
     if (!today || !tomorrow) throw new Error("No days")
     const morning = startOf(tomorrow, "11:00")
     expect(stillOnTitle(morning, startOf(today, "20:00"), en)).toBe("Still on for tomorrow?")
-    expect(stillOnTitle(morning, startOf(tomorrow, "7:00"), en)).toBe("Still on for this morning?")
+    expect(stillOnTitle(morning, startOf(tomorrow, "7:00"), en)).toBe(en.dates.stillOnFor.morning)
   })
 
   it("is suggested once both have written enough", () => {
