@@ -288,6 +288,12 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+- **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
+  `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
+  `Modal` that fades. Fading is only for people who turned movement off.
+- **The way back:** the arrow is always in the same place, from `apps/mobile/src/ui/space.ts`. `Screen`,
+  `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
+  on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what

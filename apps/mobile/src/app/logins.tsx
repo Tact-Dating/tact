@@ -23,7 +23,7 @@ import { LOGINS_KEY, loginsAtom, TactApi } from "../api.ts"
 import { CodeStep } from "../signup/CodeStep.tsx"
 import { NumberStep } from "../signup/NumberStep.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { Paper } from "../ui/Paper.tsx"
@@ -334,13 +334,9 @@ function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void 
           {texts.logins.takenText}
         </Text>
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <MainButton label={texts.logins.otherNumber} onPress={onOther} />
-        <LinkButton
-          label={texts.logins.leaveIt}
-          onPress={onLeave}
-          style={{ alignSelf: "center" }}
-        />
+        <BottomLink label={texts.logins.leaveIt} onPress={onLeave} />
       </View>
     </Screen>
   )

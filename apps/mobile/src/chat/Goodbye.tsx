@@ -3,7 +3,7 @@ import { useState } from "react"
 import { View } from "react-native"
 import { QuestionScreen } from "../dates/QuestionScreen.tsx"
 import { useTexts } from "../texts/useTexts.ts"
-import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, Choice, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -45,17 +45,13 @@ export function SayGoodbye({
           ))}
         </View>
       </View>
-      <View>
+      <View style={{ gap: 8 }}>
         <MainButton
           label={texts.goodbye.send}
           waiting={sending && texts.loading.sending}
           onPress={() => onSend(picked)}
         />
-        <LinkButton
-          label={texts.goodbye.back}
-          onPress={onClose}
-          style={{ alignSelf: "center", marginTop: 4 }}
-        />
+        <BottomLink label={texts.goodbye.back} onPress={onClose} />
       </View>
     </QuestionScreen>
   )

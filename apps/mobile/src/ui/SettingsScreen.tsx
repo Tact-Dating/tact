@@ -6,9 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "./icons.tsx"
 import { Hills } from "./Paper.tsx"
+import { BACK_LEFT, BACK_TOP, bottomSpace } from "./space.ts"
 import { On, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
 import { surfaces } from "./theme.ts"
+
+/** What stays free next to the words. */
+const SIDE = 24
 
 /** White like the chats, or `pine` for what is more than a list. */
 export function SettingsScreen({
@@ -50,15 +54,17 @@ function Page({
           width: "100%",
           maxWidth: 480,
           alignSelf: "center",
-          paddingTop: insets.top + 8,
-          paddingBottom: insets.bottom + 20,
-          paddingHorizontal: 24,
+          paddingTop: insets.top + BACK_TOP,
+          paddingBottom: bottomSpace(insets),
+          paddingHorizontal: SIDE,
         }}
       >
-        <BackButton
-          label={texts.common.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-        />
+        <View style={{ marginLeft: BACK_LEFT - SIDE }}>
+          <BackButton
+            label={texts.common.back}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          />
+        </View>
         <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>
           {title}
         </Text>

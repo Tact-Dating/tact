@@ -20,7 +20,7 @@ import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
 import { NotSaved } from "../ui/NotSaved.tsx"
 import { forgetPictures } from "../ui/PhotoView.tsx"
-import { SheetPlace } from "../ui/Sheet.tsx"
+import { OverPlace } from "../ui/Place.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { colors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
@@ -129,9 +129,9 @@ export default function Layout() {
           <StatusBar style="light" />
           <KeepSession />
           <ThemeProvider value={theme}>
-            <SheetPlace>
+            <OverPlace>
               <Screens />
-            </SheetPlace>
+            </OverPlace>
             <NotSaved />
             <CoverProfiles />
           </ThemeProvider>

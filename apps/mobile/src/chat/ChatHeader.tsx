@@ -5,8 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BackButton } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { BACK_LEFT, BACK_TOP } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
+
+/** How much the arrow is lower than the larger picture next to it. */
+const LOWER = 3
 
 /** Who someone is talking to, at the top of a chat. */
 export function ChatHeader(props: Parameters<typeof Header>[0]) {
@@ -43,15 +47,18 @@ function Header({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingTop: insets.top + 6,
-        paddingBottom: 14,
-        paddingLeft: 24,
+        paddingTop: insets.top + BACK_TOP - LOWER,
+        paddingBottom: 15,
+        paddingLeft: BACK_LEFT,
         paddingRight: 16,
         gap: 4,
         backgroundColor: ground,
       }}
     >
-      <BackButton label={texts.chat.back} onPress={onBack} />
+      {/* It keeps its place when the words next to it need more lines. */}
+      <View style={{ alignSelf: "flex-start", marginTop: LOWER }}>
+        <BackButton label={texts.chat.back} onPress={onBack} />
+      </View>
       <Pressable
         disabled={onPerson === undefined}
         accessible={onPerson !== undefined}

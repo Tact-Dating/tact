@@ -5,6 +5,7 @@ import { PictureButton } from "../ui/icons.tsx"
 import { Breathing, SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
 import { Nobody } from "../ui/Person.tsx"
 import { Scene } from "../ui/Scene.tsx"
+import { BACK_LEFT, BACK_TOP } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { FirstPage } from "./FirstPage.tsx"
 
@@ -91,7 +92,7 @@ export function LoadingFeed({
           </View>
         )}
       </View>
-      <View style={{ position: "absolute", top: insets.top + 8, left: 16 }}>
+      <View style={{ position: "absolute", top: insets.top + BACK_TOP, left: BACK_LEFT }}>
         {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
         {onFilters && (
           <PictureButton icon="filter" label={texts.filters.open} onPress={onFilters} />
