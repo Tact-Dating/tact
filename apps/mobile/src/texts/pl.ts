@@ -997,7 +997,8 @@ export const pl: Texts = {
     },
     bothLiked: "Chcecie się znów spotkać",
     bothLikedText: "Ten czat nie ma już limitu czasu. Bez pośpiechu.",
-    nextTime: "Następnym razem",
+    bothLikedScreen:
+      "Ten czat nie ma już limitu czasu. Bez pośpiechu, następną randkę zaplanujecie, kiedy zechcecie.",
     planNext: "Zaplanuj następną",
     agreedOn: (on) => `Spotykacie się ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
     setItUp: "Zaplanujcie to, a czat zostanie otwarty.",
@@ -1008,12 +1009,6 @@ export const pl: Texts = {
     problems: {
       time: "Ta godzina już minęła. Wybierz inną.",
       tooMany: "Dużo zaproszeń jak na jeden dzień. Spróbuj jutro.",
-    },
-    suggest: {
-      coffee: "Zaproponuj kawę",
-      records: "Zaproponuj płyty",
-      walk: "Zaproponuj spacer",
-      dessert: "Zaproponuj deser",
     },
     inParts: { morning: "rano", noon: "po południu", evening: "wieczorem", night: "w nocy" },
     dayPart: (weekday, part) => `${weekday} ${part}`,

@@ -1,4 +1,4 @@
-import type { DateIdea, DateOutcome, Photo } from "@tact/api"
+import type { DateOutcome, Photo } from "@tact/api"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
@@ -10,8 +10,6 @@ import { Scene } from "../ui/Scene.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
-import { Ideas } from "./AskDateSheet.tsx"
-import { QuestionScreen } from "./QuestionScreen.tsx"
 
 const ORDER = ["how", "why"] as const
 const REASONS = ["moved", "cancelledTogether", "iCouldNot", "theyDidNotCome"] as const
@@ -122,31 +120,14 @@ const Answer = ({
 )
 
 /** Both said that they liked it. The only way to learn anything about the other's answer. */
-export function BothLiked({
-  onPlan,
-  onClose,
-}: {
-  onPlan: (idea: DateIdea | null) => void
-  onClose: () => void
-}) {
+export function BothLiked({ onClose }: { onClose: () => void }) {
   const texts = useTexts()
-  const [idea, setIdea] = useState<DateIdea | null>(null)
   return (
-    <QuestionScreen surface="butter" scene="couple" topHeight={350} onClose={onClose}>
-      <View>
-        <Question title={texts.dates.bothLiked} text={texts.dates.bothLikedText} />
-        <Text look="item" style={{ marginTop: 18, marginBottom: 8 }}>
-          {texts.dates.nextTime}
-        </Text>
-        <Ideas picked={idea} onPick={setIdea} />
-      </View>
-      <View style={{ gap: 8 }}>
-        <MainButton
-          label={idea === null ? texts.dates.planNext : texts.dates.suggest[idea]}
-          onPress={() => onPlan(idea)}
-        />
-        <BottomLink label={texts.dates.back} onPress={onClose} />
-      </View>
-    </QuestionScreen>
+    <CoverScreen onBack={onClose}>
+      <Screen surface="butter" scene="couple" topHeight={470}>
+        <Question title={texts.dates.bothLiked} text={texts.dates.bothLikedScreen} />
+        <MainButton label={texts.dates.back} onPress={onClose} />
+      </Screen>
+    </CoverScreen>
   )
 }
