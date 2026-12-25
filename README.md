@@ -172,8 +172,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
-- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
-  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
+- **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
+  asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
+  understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
