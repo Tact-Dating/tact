@@ -249,7 +249,7 @@ function Picker({
         )}
       </View>
       <CornerPlace>
-        <PictureButton light icon="back" label={texts.common.back} onPress={onBack} />
+        <PictureButton strong icon="back" label={texts.common.back} onPress={onBack} />
       </CornerPlace>
     </View>
   )
