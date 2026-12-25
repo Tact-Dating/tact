@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from "react-native"
 import { EdgeLine } from "./EdgeLine.tsx"
+import { ArrowDown } from "./icons.tsx"
 import { type Color, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
 
@@ -210,6 +211,44 @@ export function Choice({
       <Text look="label" color={ink} style={{ fontSize: 15 }}>
         {label}
       </Text>
+    </Pressable>
+  )
+}
+
+/** The last one among choices, for a sheet with all of them. */
+export function MoreChoices({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string
+  accessibilityLabel: string
+  onPress: () => void
+}) {
+  const surface = useSurface()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        paddingLeft: 16,
+        paddingRight: 12,
+        paddingVertical: 6,
+        borderWidth: 1,
+        borderColor: surface.choiceLine,
+        borderRadius: 22,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Text look="label" style={{ fontSize: 15 }}>
+        {label}
+      </Text>
+      <ArrowDown />
     </Pressable>
   )
 }

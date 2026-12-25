@@ -302,7 +302,8 @@ export const en = {
   basics: {
     title: "A few basics",
     speak: "I speak",
-    more: "More languages",
+    more: "More",
+    languagesDone: "Done",
     drinking: "Drinking",
     drinkingOptions: { never: "Never", sometimes: "Sometimes", often: "Often" },
     height: "Height",
