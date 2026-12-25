@@ -4,7 +4,13 @@ import type { WhoLooks } from "@tact/api/moderation"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
-import { type AiTools, aiLook, type Question, readSaid, stillsOf } from "../src/profiles/aiLook.ts"
+import {
+  type AiTools,
+  aiLook,
+  type Question,
+  readAnswer,
+  stillsOf,
+} from "../src/profiles/aiLook.ts"
 import { orUnsure, PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 
 const picture = Uint8Array.of(1)
@@ -25,7 +31,7 @@ it.effect("moderators of a test server choose who looks", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     yield* sql`CREATE TABLE test_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)`
-    const check = yield* build(PhotoCheck.standIn(saying("REVEALING")))
+    const check = yield* build(PhotoCheck.standIn(saying("ADULT REVEALING")))
     const withoutAi = yield* build(PhotoCheck.standIn(null))
     const both = (from: typeof check) => Effect.all([from.look(picture), from.watch(picture, 8)])
     const choose = (who: WhoLooks) => check.standIn?.set(who) ?? Effect.void
@@ -49,24 +55,25 @@ it.effect("the AI decides clear cases, and moderators get the rest", () =>
   Effect.gen(function* () {
     const verdictOn = (said: string) =>
       Effect.flatMap(build(PhotoCheck.withAi(saying(said))), (check) => check.look(picture))
-    assert.strictEqual(yield* verdictOn("FINE"), "shown")
-    assert.strictEqual(yield* verdictOn(" revealing.\n"), "blurred")
-    assert.strictEqual(yield* verdictOn("NUDE"), "refused")
-    assert.strictEqual(yield* verdictOn("YOUNG"), "checking")
-    assert.strictEqual(yield* verdictOn("UNSURE"), "checking")
+    assert.strictEqual(yield* verdictOn("ADULT FINE"), "shown")
+    assert.strictEqual(yield* verdictOn(" adult revealing.\n"), "blurred")
+    assert.strictEqual(yield* verdictOn("ADULT NUDE"), "refused")
+    assert.strictEqual(yield* verdictOn("YOUNG NUDE"), "checking")
+    assert.strictEqual(yield* verdictOn("YOUNG FINE"), "checking")
+    assert.strictEqual(yield* verdictOn("ADULT UNSURE"), "checking")
   }).pipe(Effect.scoped, Effect.provideContext(noRuntime)),
 )
 
 it("an answer with anything else in it counts as unsure", () => {
-  for (const text of ["", "FINE, but it could be NUDE", "toString", "I can't help with that"]) {
-    assert.strictEqual(readSaid(text), "UNSURE")
+  for (const text of ["", "FINE", "ADULT", "ADULT FINE or NUDE", "ADULT toString", "FINE ADULT"]) {
+    assert.strictEqual(readAnswer(text).verdict, "checking", text)
   }
 })
 
 it.effect("the AI sees moments from the whole video in one question", () =>
   Effect.gen(function* () {
     const asked: Array<Question> = []
-    yield* saying("FINE", asked).watch(picture, 30)
+    yield* saying("ADULT FINE", asked).watch(picture, 30)
     assert.deepStrictEqual(
       asked.map(({ jpegs }) => jpegs.map(([second]) => second)),
       [[2, 7, 12, 17, 22, 27]],
