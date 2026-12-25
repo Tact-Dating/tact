@@ -20,6 +20,7 @@ import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
 import { TextMessages, TextNotSent } from "../src/accounts/TextMessages.ts"
+import { CleanUp } from "../src/CleanUp.ts"
 import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
@@ -98,7 +99,10 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const services = yield* Layer.build(
-      Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
+      CleanUp.layer.pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer),
+        ),
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
           Store.standIn,
@@ -184,6 +188,7 @@ export const startAccounts = (
     return {
       accounts,
       chatsDown,
+      cleanUp: Context.get(services, CleanUp),
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,

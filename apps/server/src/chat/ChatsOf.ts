@@ -1,6 +1,7 @@
 import { ChatId, MessageId, type UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { type Cause, Context, Effect, Layer, Schema } from "effect"
+import { runAll } from "../runAll.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { type ChatCopy, CLIP_PART, type CopiedMessage } from "./ChatRoom.ts"
 
@@ -164,11 +165,12 @@ export class ChatsOf extends Context.Service<
             const ids = yield* directory.leftBehind
             const end = (id: ChatId) =>
               Effect.gen(function* () {
+                if (!(yield* tell(objects.lookAgain(id))))
+                  return yield* Effect.die("A chat is left")
                 // A chat takes itself off the list. This is for one that never opened.
-                if (yield* tell(objects.lookAgain(id))) yield* directory.remove(id)
+                yield* directory.remove(id)
               })
-            yield* Effect.forEach(ids, end, AT_ONCE)
-            yield* directory.forgetOld
+            yield* runAll([runAll(ids.map(end), AT_ONCE), directory.forgetOld])
           }).pipe(Effect.withSpan("ChatsOf.endLeftBehind")),
         })
       }),

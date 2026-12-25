@@ -397,6 +397,23 @@ describe("copies of reported content", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("are locked at the second try, and nothing of the first one stays", () =>
+    Effect.gen(function* () {
+      const { ania, moderation, pictures, picturesDown, sql } = yield* start
+      const before = new Set(pictures.keys())
+      yield* Ref.set(picturesDown, true)
+      yield* Effect.exit(moderation.lockMaterial("Ola", newDecisionId(), ania.id))
+      yield* Ref.set(picturesDown, false)
+      yield* moderation.lockMaterial("Ola", newDecisionId(), ania.id)
+      const kept = sql`SELECT id FROM reports WHERE from_id = 'moderator'`
+      assert.lengthOf(yield* kept, 2)
+      const copies = [...pictures.keys()].filter((key) => !before.has(key))
+      yield* moderation.cleanUp
+      assert.lengthOf(yield* kept, 1)
+      assert.includeMembers([...pictures.keys()], copies)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("are locked away for the authorities, and nothing deletes them", () =>
     Effect.gen(function* () {
       const { ania, count, load, me, moderation, openCase, sql, did } = yield* start

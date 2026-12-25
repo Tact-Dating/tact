@@ -1,0 +1,22 @@
+name: Watch the test server
+
+# GitHub mails whoever last changed this schedule when a run fails. It only runs from the default
+# branch, and GitHub turns it off after 60 days without a commit.
+on:
+  schedule:
+    - cron: "43 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SERVER: https://tact-eu-api-test-jlt4r52zh5d2i3yp.bv-shulha.workers.dev
+    steps:
+      - name: The server answers
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 20 "$SERVER/health"
+      - name: The hourly clean-up works
+        run: curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 20 "$SERVER/health/clean-up"
