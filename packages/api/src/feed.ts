@@ -26,10 +26,10 @@ export const LIKES_STAY = Duration.days(30)
 export const SKIPS_STAY = Duration.days(30)
 
 /**
- * Whoever is in the fewest feeds today comes first. Someone who joined within `ACTIVE_FOR`
- * counts as if they were in so many fewer, so that their first days are not empty.
+ * People whom someone has not seen come in a random order, so that not everyone gets the
+ * same ten. Someone who joined within `ACTIVE_FOR` is so many times closer to the top.
  */
-export const NEW_AHEAD = 5
+export const NEW_AHEAD = 3
 
 /** Someone in the feed, or behind a chat. Their name is not here: only a chat shows it. */
 export const FeedPerson = Schema.Struct({

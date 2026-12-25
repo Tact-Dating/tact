@@ -230,29 +230,29 @@ export class Feeds extends Context.Service<
         const free = FEED_SIZE - (row?.taken ?? 0)
         if (free > 0) {
           // First whoever liked them, which the app never says, unless they went past them
-          // since. Then those they have not skipped: the ones who were never in their feed, and
-          // of these whoever is in the fewest feeds today. Those they skipped come last, so
-          // they are only here again when nobody else is left.
+          // since. Then those they have not skipped, first the ones who were never in their
+          // feed. Chance decides among these, because an order by the last visit gave everyone
+          // the same ten, and counting how often someone was shown reads too many rows. Those
+          // they skipped come last, so they are only here again when nobody else is left.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
             SELECT ${id}, person, ${now}, ROW_NUMBER() OVER (
-              ORDER BY likes_them DESC, skipped, seen_at, turns, last_active_at DESC, person)
+              ORDER BY likes_them DESC, skipped, seen_at, turn, person)
             FROM (
-              SELECT profiles.user_id AS person, last_active_at,
+              SELECT profiles.user_id AS person,
                 EXISTS (SELECT 1 FROM likes
                   WHERE from_id = profiles.user_id AND to_id = ${id}
                     AND liked_at > COALESCE(earlier.skipped_at, 0)) AS likes_them,
                 COALESCE(earlier.skipped_at, 0) AS skipped,
                 COALESCE(earlier.added_at, 0) AS seen_at,
-                (SELECT COUNT(*) FROM feed
-                  WHERE shown_id = profiles.user_id AND added_at > ${today})
-                  - IIF(set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)}, ${NEW_AHEAD}, 0) AS turns
+                ABS(RANDOM() % 1000000)
+                  / IIF(set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)}, ${NEW_AHEAD}, 1) AS turn
               FROM profiles LEFT JOIN feed AS earlier
                 ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
               WHERE (${shown})
             )
             WHERE seen_at <= ${today}
-            ORDER BY likes_them DESC, skipped, seen_at, turns, last_active_at DESC, person
+            ORDER BY likes_them DESC, skipped, seen_at, turn, person
             LIMIT ${free}
             ON CONFLICT (user_id, shown_id)
               DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
