@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { UserId } from "@tact/api"
 import type { KeptChat, OpenedKeptChat, WhyKeptChat } from "@tact/api/moderation"
 import type { Exit } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useId, useState } from "react"
 import { HELD, LOG, Moderation, problemIn } from "./api.ts"
 import { Bubble, Dates } from "./CasePage.tsx"
@@ -17,6 +18,8 @@ const SHORTEST_REASON = 5
 const DAY = 24 * 60 * 60 * 1000
 /** Agreed: somebody looks at every hold again after so long. */
 const LOOK_AGAIN = 90 * DAY
+
+const heldAtom = Moderation.query("ListHeldChats", undefined, { reactivityKeys: [HELD] })
 
 interface Reason {
   readonly why: WhyKeptChat
@@ -143,9 +146,13 @@ const box = "flex flex-col gap-3 rounded-lg border border-border p-4"
 function Chat({ chat, about, reason }: { chat: KeptChat; about: UserId; reason: Reason }) {
   const open = useAtomSet(Moderation.mutation("OpenKeptChat"), { mode: "promiseExit" })
   const [opened, setOpened] = useState<OpenedKeptChat | null>(null)
-  const [isHeld, setIsHeld] = useState(chat.held !== null)
   const { waiting, problem, run } = useCall()
   const { id } = chat
+  // The list below knows it better, once somebody has changed a hold here.
+  const held = useAtomValue(heldAtom)
+  const isHeld = AsyncResult.isSuccess(held)
+    ? held.value.some((each) => each.id === id)
+    : chat.held !== null
   return (
     <section className={box}>
       <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +189,6 @@ function Chat({ chat, about, reason }: { chat: KeptChat; about: UserId; reason: 
               does="hold"
               label="Keep it longer"
               hint="It isn't deleted until someone ends the hold."
-              onDone={() => setIsHeld(true)}
             />
           )}
         </>
@@ -265,14 +271,12 @@ function HoldOrRelease({
   does,
   label,
   hint,
-  onDone,
 }: {
   chat: KeptChat
   about: UserId
   does: "hold" | "release"
   label: string
   hint: string
-  onDone?: () => void
 }) {
   const hold = useAtomSet(Moderation.mutation("HoldKeptChat"), { mode: "promiseExit" })
   const release = useAtomSet(Moderation.mutation("ReleaseKeptChat"), { mode: "promiseExit" })
@@ -302,7 +306,6 @@ function HoldOrRelease({
         if (exit === null) return
         setIsOpen(false)
         setBecause("")
-        onDone?.()
       }}
     >
       <label htmlFor={field}>{hint} Why?</label>
@@ -324,8 +327,6 @@ function HoldOrRelease({
     </form>
   )
 }
-
-const heldAtom = Moderation.query("ListHeldChats", undefined, { reactivityKeys: [HELD] })
 
 /** So that no hold is forgotten. */
 function Held() {
