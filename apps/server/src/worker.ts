@@ -47,7 +47,7 @@ export default Cloudflare.Worker(
     } = yield* releaseConfig
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
-    const { chatCopies, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
+    const { copies, chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
       copyKeys,
@@ -78,11 +78,12 @@ export default Cloudflare.Worker(
       RpcSerialization.layerJson,
     ).pipe(
       Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
-      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer, Notifications.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(profilesLayer, chatsOf, copies, Purse.layer, Notifications.layer),
+      ),
       Layer.provideMerge(accountsLayer),
       Layer.provide([
         ChatDirectory.layer,
-        chatCopies,
         photoFiles,
         purchaseStandIn ? Store.standIn : Store.none,
         settings,

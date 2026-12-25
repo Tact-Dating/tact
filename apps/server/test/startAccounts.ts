@@ -39,6 +39,7 @@ import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
+import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
@@ -98,6 +99,7 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const copyFiles = copyFilesInMemory()
     const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
@@ -105,22 +107,23 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
-    const copyFiles = copyFilesInMemory()
     const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
         Layer.provideMerge(
           Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer),
         ),
-        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
-        Layer.provide([
-          Store.standIn,
-          ChatCopies.layer(copyKeys).pipe(
-            Layer.provide([
-              Layer.succeed(CopyFiles, copyFiles.service),
-              SqliteClient.layer({ filename }),
-            ]),
+        Layer.provideMerge(
+          Layer.mergeAll(
+            profilesLayer,
+            Purse.layer,
+            ChatCopies.layer(copyKeys),
+            ProfileCopies.layer(copyKeys),
           ),
+        ),
+        Layer.provide([
+          Layer.succeed(CopyFiles, copyFiles.service),
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
@@ -186,15 +189,6 @@ export const startAccounts = (
         Layer.provideMerge(SqliteClient.layer({ filename })),
       ),
     )
-    // The same bucket and database, for tests that need a chat to have ended.
-    const copyServices = yield* Layer.build(
-      ChatCopies.layer(copyKeys).pipe(
-        Layer.provide([
-          Layer.succeed(CopyFiles, copyFiles.service),
-          SqliteClient.layer({ filename }),
-        ]),
-      ),
-    )
     const sql = Context.get(services, SqlClient.SqlClient)
     const accounts = Context.get(services, Accounts)
     const logins = Context.get(services, Logins)
@@ -223,7 +217,7 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
-      copies: Context.get(copyServices, ChatCopies),
+      copies: Context.get(services, ChatCopies),
       copyFiles,
       kept: Context.get(services, KeptChats),
       count,
@@ -239,6 +233,7 @@ export const startAccounts = (
       played,
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),
+      profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,

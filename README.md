@@ -130,8 +130,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Three things stay, and copies of its ended chats once those are on: its logins, scrambled, for 30 days so they can't open another account, proof of
-  what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
+  Three things stay, and once they are on, locked copies of its profile and ended chats: its logins,
+  scrambled, for 30 days so they can't open another account, proof of what the person agreed to, for 3
+  years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
@@ -169,6 +170,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
   load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
   don't open there. Reviewers' demo chats have none.
+- **Copies of deleted profiles** (`apps/server/src/profiles/ProfileCopies.ts`) follow the same rules, with the same key
+  and switch, in the same bucket. Deleting an account first copies what others could see, which is the name, the age,
+  the line, the photos and the video, and how the person signed in. Left out are what they like, who they want to
+  meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
+  account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
+  anyone from leaving. `withLogin` finds the copy of a phone number.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.
