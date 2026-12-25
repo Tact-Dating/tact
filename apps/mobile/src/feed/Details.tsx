@@ -1,7 +1,7 @@
 import type { FeedPerson } from "@tact/api"
 import type { ReactNode } from "react"
 import { useWindowDimensions, View } from "react-native"
-import { type InCommon, inCommon } from "../profile/shared.ts"
+import { type InCommon, inCommon, tastesToShow } from "../profile/shared.ts"
 import {
   badgeStickers,
   drinkingStickers,
@@ -56,7 +56,9 @@ export function Details({
       : [[drinkingStickers[drinking], texts.feed.drinking[drinking]] as const]),
     ...(sign === null ? [] : [[signSticker(sign), texts.basics.signs[sign]] as const]),
   ]
-  const liked = tastes.map((each) => [tasteStickers[each], texts.attracts.tastes[each]] as const)
+  const liked = tastesToShow(own, details).map(
+    (each) => [tasteStickers[each], texts.attracts.tastes[each]] as const,
+  )
   const said = badges.map((each) => [badgeStickers[each], texts.badges.names[each]] as const)
 
   // All of it has to fit, because a finger that moves up goes on to the next person.

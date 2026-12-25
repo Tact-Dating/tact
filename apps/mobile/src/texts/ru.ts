@@ -6,8 +6,8 @@ import { providerNames } from "./providerNames.ts"
 const tastes = {
   conversation: "Хороший разговор",
   humor: "Чувство юмора",
-  curiosity: "Любознательность",
-  music: "Хороший вкус в музыке",
+  curiosity: "Любопытство",
+  music: "Хорошая музыка",
   voice: "Приятный голос",
   dancing: "Танцы",
   singing: "Любовь к пению",
@@ -270,9 +270,9 @@ export const ru: Texts = {
   },
   attracts: {
     title: "Что тебя привлекает?",
-    text: "Выбери несколько. Их видят все.",
-    showHot: "Показать горячие",
-    showCalm: "Назад к первым",
+    text: "Выбирай всё, что нравится. Это видят все.",
+    byDay: "Днём",
+    afterDark: "Когда стемнеет",
     tastes,
   },
   hereFor: {
