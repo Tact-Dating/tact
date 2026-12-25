@@ -28,6 +28,8 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       OpenCase: ({ about }) => as((by) => moderation.openCase(by, about)),
       DecideCase: (decision) => as((by) => moderation.decideCase(by, decision)),
       DecideAppeal: ({ id, reversed }) => as((by) => moderation.decideAppeal(by, id, reversed)),
+      FindDecided: ({ login }) => as((by) => moderation.findDecided(by, login)),
+      WriteDownAppeal: ({ id, note }) => as((by) => moderation.writeDownAppeal(by, id, note)),
       OpenPhoto: ({ id }) => as((by) => moderation.openPhoto(by, id)),
       DecidePhoto: (decision) => as((by) => moderation.decidePhoto(by, decision)),
       LockMaterial: ({ id, about }) => as((by) => moderation.lockMaterial(by, id, about)),

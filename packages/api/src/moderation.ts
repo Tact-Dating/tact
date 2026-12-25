@@ -8,7 +8,14 @@ import { FaceCheck } from "./faceCheck.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
-import { AppealReason, DecisionNote, Measure, ReportedPage, ReportReason } from "./safety.ts"
+import {
+  AppealNote,
+  AppealReason,
+  DecisionNote,
+  Measure,
+  ReportedPage,
+  ReportReason,
+} from "./safety.ts"
 
 /** Who is working on the page. Written into every entry of the log. */
 export class CurrentModerator extends Context.Service<
@@ -142,6 +149,8 @@ export const PastDecision = Schema.Struct({
   note: Schema.String,
   decidedAt: Schema.Int,
   decidedBy: Schema.String,
+  /** Whether an appeal that came by email can still be written down. */
+  canAppeal: Schema.Boolean,
   appeal: Schema.NullOr(
     Schema.Struct({
       reason: AppealReason,
@@ -184,6 +193,8 @@ export const LogEntry = Schema.Struct({
     "decidedCase",
     "decidedPhoto",
     "decidedAppeal",
+    "searchedDecisions",
+    "wroteDownAppeal",
     "lockedMaterial",
     "searchedCopies",
     "openedChat",
@@ -310,6 +321,19 @@ export class ModerationRpcs extends RpcGroup.make(
   }),
   Rpc.make("DecideAppeal", {
     payload: { id: DecisionId, reversed: Schema.Boolean },
+    error: NothingToDecide,
+  }),
+  /**
+   * Whom an appeal by email is from, by the phone number or email address they sign in with. Only
+   * people about whom something was decided.
+   */
+  Rpc.make("FindDecided", {
+    payload: { login: Schema.String.check(Schema.isMinLength(5), Schema.isMaxLength(200)) },
+    success: Schema.Array(UserId),
+  }),
+  /** For whoever can't appeal in the app, like after deleting the account. */
+  Rpc.make("WriteDownAppeal", {
+    payload: { id: DecisionId, note: AppealNote },
     error: NothingToDecide,
   }),
   /** Only one that waits. Opening it is written into the log. */
