@@ -33,7 +33,7 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Appear } from "../../ui/Appear.tsx"
-import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
 import { Loads } from "../../ui/Loads.tsx"
 import { RoundPhoto } from "../../ui/Person.tsx"
@@ -166,15 +166,9 @@ function Chat({ id }: { id: ChatId }) {
             {texts.chat.goneText}
           </Text>
         </View>
-        <View>
+        <View style={{ gap: 8 }}>
           <MainButton label={texts.chat.back} onPress={goBack} />
-          {peerId !== undefined && (
-            <LinkButton
-              label={texts.report.open}
-              onPress={reportIt}
-              style={{ alignSelf: "center", marginTop: 4 }}
-            />
-          )}
+          {peerId !== undefined && <BottomLink label={texts.report.open} onPress={reportIt} />}
         </View>
       </Screen>
     )
@@ -387,12 +381,11 @@ function Closed() {
           {texts.face.closed.hint}
         </Text>
       </View>
-      <View>
+      <View style={{ gap: 8 }}>
         <MainButton label={texts.face.startShort} onPress={() => router.push("/face-check")} />
-        <LinkButton
+        <BottomLink
           label={texts.chat.back}
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
-          style={{ alignSelf: "center", marginTop: 4 }}
         />
       </View>
     </Screen>

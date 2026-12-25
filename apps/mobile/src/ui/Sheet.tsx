@@ -1,15 +1,4 @@
-import {
-  createContext,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useState,
-} from "react"
+import { type ReactNode, useCallback, useEffect, useState } from "react"
 import {
   Animated,
   Easing,
@@ -24,12 +13,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
-import { LinkButton, MainButton } from "./Button.tsx"
+import { BottomLink, MainButton } from "./Button.tsx"
 import { EDGE, TornEdge } from "./Paper.tsx"
+import { type Standing, usePlaced } from "./Place.tsx"
+import { bottomSpace } from "./space.ts"
 import { On, useSurface } from "./surface.tsx"
 import { Problem, Text } from "./Text.tsx"
 import { colors } from "./theme.ts"
-import { useReducedMotion } from "./useReducedMotion.ts"
 import { useSecondsLeft } from "./useSecondsLeft.ts"
 
 /** How long the last question makes people wait. */
@@ -44,32 +34,6 @@ interface SheetProps {
   readonly onClose: () => void
   readonly children: ReactNode
 }
-interface Placed extends SheetProps {
-  readonly id: string
-  readonly leaving: boolean
-}
-
-const Place = createContext<Dispatch<SetStateAction<ReadonlyArray<Placed>>>>(() => undefined)
-
-/**
- * Draws the sheets over the whole app. A sheet can slide down here although the
- * screen that opened it has already taken it away, or is gone itself.
- */
-export function SheetPlace({ children }: { children: ReactNode }) {
-  const [sheets, setSheets] = useState<ReadonlyArray<Placed>>([])
-  const takeAway = useCallback(
-    (gone: string) => setSheets((all) => all.filter(({ id }) => id !== gone)),
-    [],
-  )
-  return (
-    <Place.Provider value={setSheets}>
-      {children}
-      {sheets.map((sheet) => (
-        <SlidingSheet key={sheet.id} {...sheet} onGone={takeAway} />
-      ))}
-    </Place.Provider>
-  )
-}
 
 /**
  * What comes up from the bottom of the screen. Everything that does so stands on
@@ -79,35 +43,21 @@ export function SheetPlace({ children }: { children: ReactNode }) {
  * It lies under a `Modal`, so don't open one from inside a `Modal`.
  */
 export function BottomSheet({ close, onClose, children }: SheetProps) {
-  const id = useId()
-  const setSheets = useContext(Place)
-  useLayoutEffect(() => {
-    const sheet = { id, close, onClose, children, leaving: false }
-    setSheets((all) =>
-      all.some((each) => each.id === id)
-        ? all.map((each) => (each.id === id ? sheet : each))
-        : [...all, sheet],
-    )
-  }, [setSheets, id, close, onClose, children])
-  useLayoutEffect(
-    () => () =>
-      setSheets((all) => all.map((each) => (each.id === id ? { ...each, leaving: true } : each))),
-    [setSheets, id],
+  const draw = useCallback(
+    (standing: Standing) => (
+      <SlidingSheet {...standing} close={close} onClose={onClose}>
+        {children}
+      </SlidingSheet>
+    ),
+    [close, onClose, children],
   )
+  usePlaced("sheet", draw)
   return null
 }
 
-function SlidingSheet({
-  id,
-  close,
-  onClose,
-  leaving,
-  onGone,
-  children,
-}: Placed & { onGone: (id: string) => void }) {
+function SlidingSheet({ close, onClose, leaving, fades, onGone, children }: SheetProps & Standing) {
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
-  const fades = useReducedMotion()
   const [progress] = useState(() => new Animated.Value(0))
   // It starts below the screen, and moves once it is known how high it is.
   const [height, setHeight] = useState<number | null>(null)
@@ -123,8 +73,8 @@ function SlidingSheet({
   }, [ready, leaving, progress])
   useEffect(() => {
     if (!leaving) return
-    Animated.timing(progress, { toValue: 0, ...DOWN }).start(() => onGone(id))
-  }, [leaving, progress, onGone, id])
+    Animated.timing(progress, { toValue: 0, ...DOWN }).start(onGone)
+  }, [leaving, progress, onGone])
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
@@ -166,7 +116,7 @@ function SlidingSheet({
             gap: 8,
             paddingTop: 26,
             paddingHorizontal: 24,
-            paddingBottom: insets.bottom + 16,
+            paddingBottom: bottomSpace(insets),
           }}
         >
           <On surface="paper">{children}</On>
@@ -229,7 +179,7 @@ export function Sheet({
       ) : (
         <>
           <MainButton label={action} waiting={waiting && texts.loading.moment} onPress={onAction} />
-          <LinkButton label={keep} onPress={onClose} style={{ alignSelf: "center" }} />
+          <BottomLink label={keep} onPress={onClose} />
         </>
       )}
     </BottomSheet>
@@ -251,12 +201,11 @@ function DangerousAction({
   const seconds = useSecondsLeft(blocked ? BLOCKED_SECONDS : 0)
   if (!blocked) {
     return (
-      <LinkButton
+      <BottomLink
         danger
         label={waiting ? texts.loading.moment : label}
         disabled={waiting}
         onPress={onPress}
-        style={{ alignSelf: "center" }}
       />
     )
   }

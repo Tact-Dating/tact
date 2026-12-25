@@ -9,7 +9,7 @@ import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
-import { LinkButton, MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
 import { Frame, Paper } from "../ui/Paper.tsx"
@@ -322,7 +322,7 @@ function PhotoSheet({
         }}
       />
       {DecidePhoto && <DecidePhoto id={photo.id} />}
-      <LinkButton label={texts.photos.keep} onPress={onClose} style={{ alignSelf: "center" }} />
+      <BottomLink label={texts.photos.keep} onPress={onClose} />
     </BottomSheet>
   )
 }
@@ -352,7 +352,7 @@ function VideoSheet({
         }}
       />
       {DecidePhoto && <DecidePhoto id={id} />}
-      <LinkButton label={texts.video.keep} onPress={onClose} style={{ alignSelf: "center" }} />
+      <BottomLink label={texts.video.keep} onPress={onClose} />
     </BottomSheet>
   )
 }

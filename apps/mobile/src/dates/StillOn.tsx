@@ -1,7 +1,7 @@
 import type { ChatDate, UserId } from "@tact/api"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Text } from "../ui/Text.tsx"
 import { partOf, timeText } from "./days.ts"
 import { QuestionScreen } from "./QuestionScreen.tsx"
@@ -51,13 +51,9 @@ export function StillOn({
       {iAm ? (
         <MainButton label={texts.dates.back} onPress={onClose} />
       ) : (
-        <View>
+        <View style={{ gap: 8 }}>
           <MainButton label={texts.dates.coming} disabled={!connected} onPress={onComing} />
-          <LinkButton
-            label={texts.dates.notComing}
-            onPress={onCancel}
-            style={{ alignSelf: "center", marginTop: 4 }}
-          />
+          <BottomLink label={texts.dates.notComing} onPress={onCancel} />
         </View>
       )}
     </QuestionScreen>

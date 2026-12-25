@@ -10,6 +10,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { Clock } from "../ui/Clock.tsx"
 import { Glow, useBrightScreen, useLit } from "../ui/light.tsx"
 import { Hills } from "../ui/Paper.tsx"
+import { bottomSpace } from "../ui/space.ts"
 import { On } from "../ui/surface.tsx"
 import { colors } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
@@ -144,7 +145,7 @@ function Room({ light, children }: { light: boolean; children: React.ReactNode }
             maxWidth: 480,
             alignSelf: "center",
             paddingTop: insets.top + 24,
-            paddingBottom: Math.max(insets.bottom, 12),
+            paddingBottom: bottomSpace(insets),
             paddingHorizontal: 24,
           }}
         >

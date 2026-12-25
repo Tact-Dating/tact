@@ -17,6 +17,7 @@ import { EDGE, Paper, TornEdge, TornSide } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
+import { BACK_LEFT, BACK_SIZE } from "../ui/space.ts"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookSurfaces, surfaces } from "../ui/theme.ts"
@@ -266,9 +267,9 @@ export const PersonPages = memo(function PersonPages({
           style={{
             position: "absolute",
             top,
-            left: 16,
+            left: BACK_LEFT,
             right: 16,
-            height: 44,
+            height: BACK_SIZE,
             flexDirection: "row",
             justifyContent: "space-between",
             pointerEvents: "box-none",
