@@ -20,8 +20,8 @@ import { type InCommon, inCommonText, nothing } from "../src/profile/shared.ts"
 import { en } from "../src/texts/en.ts"
 import { textsOf } from "../src/texts/languages.ts"
 
-const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
-const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
+const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
+const them = UserId.make("eu_user_a0000000-0000-4000-8000-000000000002")
 const receive = (thread: Thread, event: ChatEvent) => receiveAt(thread, event, 0)
 const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`)
 const message = (seq: number, from = them) => ({

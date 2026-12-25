@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
+  APP_LEVEL,
   APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
   ChatClose,
@@ -70,7 +71,12 @@ afterAll(destroy(Stack))
 const protocolFor = (url: string, token: string) =>
   RpcClient.layerProtocolHttp({
     url,
-    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+    transformClient: HttpClient.mapRequest((request) =>
+      request.pipe(
+        HttpClientRequest.bearerToken(token),
+        HttpClientRequest.setHeader(APP_LEVEL_HEADER, `${APP_LEVEL}`),
+      ),
+    ),
   }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
 const clientFor = (url: string, token: string) =>
   RpcClient.make(DevRpcs).pipe(Effect.provide(protocolFor(`${url}/rpc`, token)))
@@ -245,7 +251,7 @@ test(
       const real = names.filter(([, name]) => !String(name).startsWith("dev:"))
       for (const [, name] of real) expect(name, file).toMatch(/^tact-eu-/)
       for (const className of Object.keys(attr.durableObjectNamespaces ?? {})) {
-        expect(className).toMatch(/^Tact/)
+        expect(className).toMatch(/^TactEu/)
       }
     }
   }),
@@ -260,6 +266,7 @@ test(
         const cancel = new AbortController()
         const first = fetch(`${url}${path}`, {
           method: path === "/rpc" ? "POST" : "GET",
+          headers: { [APP_LEVEL_HEADER]: `${APP_LEVEL}` },
           signal: cancel.signal,
         }).catch(() => undefined)
         cancel.abort()

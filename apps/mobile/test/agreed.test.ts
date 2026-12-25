@@ -3,8 +3,8 @@ import { assert, describe, it } from "vitest"
 import { emptyThread, type Thread } from "../src/chat/thread.ts"
 import { agreedDay } from "../src/dates/agreed.ts"
 
-const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
-const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
+const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
+const them = UserId.make("eu_user_a0000000-0000-4000-8000-000000000002")
 
 /** A Wednesday at noon. */
 const NOW = new Date(2027, 0, 6, 12).getTime()

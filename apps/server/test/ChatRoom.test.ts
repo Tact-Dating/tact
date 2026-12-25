@@ -37,11 +37,17 @@ import {
 import { Badges } from "../src/profiles/Badges.ts"
 import { TEST_BLUR } from "./testJpeg.ts"
 
-const ania: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000001"), name: "Ania" }
-const marek: Person = { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
-const stranger = UserId.make("eu_a0000000-0000-4000-8000-000000000003")
+const ania: Person = {
+  id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
+  name: "Ania",
+}
+const marek: Person = {
+  id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"),
+  name: "Marek",
+}
+const stranger = UserId.make("eu_user_a0000000-0000-4000-8000-000000000003")
 const chat = {
-  id: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
+  id: ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
   people: [ania, marek],
 } as const
 
@@ -53,7 +59,7 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatAction => ({
 const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
-  ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
+  ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
 ]
 
@@ -537,24 +543,6 @@ describe("a photo in a chat", () => {
       // Nothing is shown before the check has seen it.
       yield* sql`UPDATE photos SET state = 'checking'`
       assert.isNull(yield* open)
-    }).pipe(Effect.scoped),
-  )
-
-  it.effect("is in the chat itself when it is from before R2", () =>
-    Effect.gen(function* () {
-      const { room, sql, files } = yield* startChat
-      const [picture, sound] = [photo(), clip()]
-      yield* room.addPhoto(ania.id, picture)
-      yield* room.addClip(ania.id, sound)
-      files.clear()
-      yield* sql`UPDATE photos SET jpeg = ${picture.jpeg}`
-      yield* sql`INSERT INTO clip_parts (id, part, bytes) VALUES (${sound.id}, 0, ${sound.bytes})`
-      const keys = yield* sql<{
-        key: string
-      }>`SELECT key FROM photos UNION ALL SELECT key FROM clips`
-      const [photoKey = "", clipKey = ""] = keys.map(({ key }) => key)
-      assert.deepStrictEqual(yield* room.openPhoto(picture.id, photoKey), picture.jpeg)
-      assert.deepStrictEqual(yield* room.clipPart(sound.id, clipKey, 0), sound.bytes)
     }).pipe(Effect.scoped),
   )
 
