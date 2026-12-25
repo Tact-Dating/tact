@@ -1,7 +1,8 @@
-import { MESSAGES_CHANNEL, type PushAddress } from "@tact/api"
+import { MESSAGES_CHANNEL, type PushAddress, REMINDER } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
+import type { DateNews } from "./dateNews.ts"
 
 /**
  * "gone" means that this phone will never be reached at this address again, and "off" that we
@@ -16,6 +17,8 @@ export class PushService extends Context.Service<
     readonly send: (
       to: Pick<PushAddress, "platform" | "token">,
       line: string,
+      /** What the line is about, if it isn't a message. */
+      date?: DateNews,
     ) => Effect.Effect<PushResult>
   }
 >()("@tact/server/PushService") {
@@ -41,8 +44,8 @@ export class PushService extends Context.Service<
           }),
         }
         return PushService.of({
-          send: ({ platform, token }, line) =>
-            senders[platform](token, line).pipe(
+          send: ({ platform, token }, line, date) =>
+            senders[platform](token, line, date).pipe(
               Effect.timeout("10 seconds"),
               Effect.catchCause((cause) =>
                 Effect.as(Effect.logError("A phone was not told", cause), "failed" as const),
@@ -123,6 +126,12 @@ const signed = (alg: keyof typeof signings, pem: string, header: object, claims:
     return `${body}.${base64url(new Uint8Array(signature))}`
   })
 
+/**
+ * Lets the app open the right chat after a tap. It says nothing about which one: both people
+ * get a reminder, and Apple and Google could tell from it who meets whom.
+ */
+const forTheApp = (date?: DateNews) => (date?.kind === "reminder" ? { about: REMINDER } : {})
+
 const APPLE = "https://api.push.apple.com"
 /** For apps that Xcode put on a phone. */
 const APPLE_SANDBOX = "https://api.sandbox.push.apple.com"
@@ -137,7 +146,12 @@ const toApple = (key: AppleKey, http: HttpClient.HttpClient, passes: Passes) => 
       { kid: key.keyId },
       { iss: key.teamId, iat: Math.floor(now / 1000) },
     )
-  const post = Effect.fnUntraced(function* (server: string, token: string, line: string) {
+  const post = Effect.fnUntraced(function* (
+    server: string,
+    token: string,
+    line: string,
+    date?: DateNews,
+  ) {
     const response = yield* HttpClientRequest.post(
       `${server}/3/device/${encodeURIComponent(token)}`,
     ).pipe(
@@ -146,17 +160,22 @@ const toApple = (key: AppleKey, http: HttpClient.HttpClient, passes: Passes) => 
         "apns-topic": key.topic,
         "apns-push-type": "alert",
         "apns-priority": "10",
+        // A phone that was off until after the date shows nothing.
+        ...(date && { "apns-expiration": String(Math.floor(date.startsAt / 1000)) }),
       }),
-      HttpClientRequest.bodyJsonUnsafe({ aps: { alert: { body: line }, sound: "default" } }),
+      HttpClientRequest.bodyJsonUnsafe({
+        aps: { alert: { body: line }, sound: "default" },
+        ...forTheApp(date),
+      }),
       http.execute,
     )
     if (response.status === 200) return null
     return (yield* readAppleProblem(response)).reason
   })
-  return Effect.fnUntraced(function* (token: string, line: string) {
-    let problem = yield* post(APPLE, token, line)
+  return Effect.fnUntraced(function* (token: string, line: string, date?: DateNews) {
+    let problem = yield* post(APPLE, token, line, date)
     // Nothing in a token says which of the two it is from.
-    if (problem === "BadDeviceToken") problem = yield* post(APPLE_SANDBOX, token, line)
+    if (problem === "BadDeviceToken") problem = yield* post(APPLE_SANDBOX, token, line, date)
     if (problem === null) return "sent" as const
     if (["BadDeviceToken", "Unregistered", "ExpiredToken"].includes(problem)) return "gone" as const
     if (problem === "ExpiredProviderToken") yield* passes.drop("apple")
@@ -194,7 +213,9 @@ const toGoogle = (key: GoogleKey, http: HttpClient.HttpClient, passes: Passes) =
     )
     return (yield* readAccess(response)).access_token
   })
-  return Effect.fnUntraced(function* (token: string, line: string) {
+  return Effect.fnUntraced(function* (token: string, line: string, date?: DateNews) {
+    const secondsLeft =
+      date && Math.max(0, Math.floor((date.startsAt - (yield* Clock.currentTimeMillis)) / 1000))
     const response = yield* HttpClientRequest.post(
       `https://fcm.googleapis.com/v1/projects/${key.project_id}/messages:send`,
     ).pipe(
@@ -203,7 +224,12 @@ const toGoogle = (key: GoogleKey, http: HttpClient.HttpClient, passes: Passes) =
         message: {
           token,
           notification: { title: line },
-          android: { priority: "HIGH", notification: { channel_id: MESSAGES_CHANNEL } },
+          android: {
+            priority: "HIGH",
+            notification: { channel_id: MESSAGES_CHANNEL },
+            ...(secondsLeft !== undefined && { ttl: `${secondsLeft}s` }),
+          },
+          ...(date && { data: forTheApp(date) }),
         },
       }),
       http.execute,

@@ -1,7 +1,15 @@
 import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
-import { DAY_PARTS, longWhen, nextDays, partOf, startOf, TIMES } from "../src/dates/days.ts"
+import {
+  DAY_PARTS,
+  longWhen,
+  nextDays,
+  partOf,
+  startOf,
+  stillOnTitle,
+  TIMES,
+} from "../src/dates/days.ts"
 import { isLoadedAt, isOpen, isShown, placeOf, waitsFor } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
 import { en } from "../src/texts/en.ts"
@@ -138,6 +146,14 @@ describe("a date in the chat", () => {
     expect(
       receive(agreed, { _tag: "OutcomeSaved", id: idOf(2), outcome: "liked" }, 0).outcome,
     ).toBeNull()
+  })
+
+  it("asks about tomorrow on the evening before", () => {
+    const [today, tomorrow] = nextDays(Date.now())
+    if (!today || !tomorrow) throw new Error("No days")
+    const morning = startOf(tomorrow, "11:00")
+    expect(stillOnTitle(morning, startOf(today, "20:00"), en)).toBe("Still on for tomorrow?")
+    expect(stillOnTitle(morning, startOf(tomorrow, "7:00"), en)).toBe(en.dates.stillOnFor.morning)
   })
 
   it("is suggested once both have written enough", () => {

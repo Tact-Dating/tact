@@ -69,6 +69,11 @@ function Choose() {
           })}
         </View>
       )}
+      {wantsSome && (
+        <Text color="soft" style={{ marginTop: 18, fontSize: 15, lineHeight: 21 }}>
+          {texts.dates}
+        </Text>
+      )}
       {notify.value === undefined && <WhileLoading loaded={notify} />}
       {wantsSome && (permission === "undecided" || permission === "denied") && (
         <View style={{ gap: 14, marginTop: 24 }}>
