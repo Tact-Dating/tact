@@ -17,10 +17,13 @@ import { useLoaded } from "../useLoaded.ts"
 /** Two people like each other. Here someone learns the other's name for the first time. */
 export function Match({
   chat,
+  line,
   onTalk,
   onClose,
 }: {
   chat: ChatSummary
+  /** How they met, instead of what they have in common. */
+  line?: string
   onTalk: () => void
   onClose: () => void
 }) {
@@ -29,7 +32,7 @@ export function Match({
   const window = useWindowDimensions()
   const onward = useRef(false)
   const { value: profile } = useLoaded(profileAtom)
-  const shared = inCommonText(profile?.details ?? nothing, chat.about ?? nothing, texts)
+  const shared = line ?? inCommonText(profile?.details ?? nothing, chat.about ?? nothing, texts)
   const { top, bottom } = useSafeAreaInsets()
   const size = Math.min(1, (window.height - top - bottom) / 800)
   return (

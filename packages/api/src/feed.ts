@@ -22,6 +22,15 @@ export const ONLINE_FOR = Duration.minutes(10)
 /** A like is forgotten after this, and two people who met here can see each other again. */
 export const LIKES_STAY = Duration.days(30)
 
+/** So long someone who was skipped comes after everyone else. Then it is forgotten. */
+export const SKIPS_STAY = Duration.days(30)
+
+/**
+ * People whom someone has not seen come in a random order, so that not everyone gets the
+ * same ten. Someone who joined within `ACTIVE_FOR` is so many times closer to the top.
+ */
+export const NEW_AHEAD = 3
+
 /** Someone in the feed, or behind a chat. Their name is not here: only a chat shows it. */
 export const FeedPerson = Schema.Struct({
   id: UserId,

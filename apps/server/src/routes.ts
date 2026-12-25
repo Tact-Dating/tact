@@ -10,12 +10,15 @@ import {
   hasWithdrawn,
   INBOX_PATH,
   isClosed,
+  type LoginProof,
   OLDEST_LEVEL,
   type PhotoId,
   PROVIDER_RETURN_PATH,
+  type SignedIn,
   TactRpcs,
   UPDATE_NEEDED,
   type UserId,
+  WORD_LISTS,
 } from "@tact/api"
 import { MODERATION_HOST, MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { Effect, Layer, Schema } from "effect"
@@ -41,10 +44,12 @@ import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
+import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
+import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { Profiles } from "./profiles/Profiles.ts"
 import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TRY_AI_PATH, tryAi } from "./profiles/tryAi.ts"
@@ -52,6 +57,7 @@ import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
+import { keptFileRoute } from "./safety/keptFileRoute.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
@@ -73,8 +79,10 @@ export const TactHandlers = TactRpcs.toLayer(
     const chatsOf = yield* ChatsOf
     const profiles = yield* Profiles
     const photos = yield* Photos
+    const profileCopies = yield* ProfileCopies
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const invites = yield* Invites
     const demo = yield* DemoAccount
     const purse = yield* Purse
     const blocks = yield* Blocks
@@ -109,22 +117,35 @@ export const TactHandlers = TactRpcs.toLayer(
       }))
     })
 
+    /** The reviewers find their account as it should be, whichever way they get to it. */
+    const enter = (
+      proof: LoginProof,
+      signIn: Effect.Effect<SignedIn, AccountError>,
+    ): Effect.Effect<SignedIn, AccountError> =>
+      Effect.flatMap(signIn, (signedIn) =>
+        demo.isReviewer(proof)
+          ? Effect.andThen(
+              demo.prepare(signedIn.me.id),
+              Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
+            )
+          : Effect.succeed(signedIn),
+      )
+
     return {
       SendCode: ({ phone, language }, { headers }) =>
         codes.send(phone, language, addressOf(headers)),
-      SignIn: ({ proof }) =>
-        Effect.flatMap(accounts.signIn(proof), (signedIn) =>
-          demo.isReviewer(proof)
-            ? Effect.andThen(
-                demo.prepare(signedIn.me.id),
-                Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
-              )
-            : Effect.succeed(signedIn),
-        ),
+      SignIn: ({ proof }) => enter(proof, accounts.signIn(proof)),
 
       GetMe: () => Effect.map(CurrentAccount, ({ me }) => me),
       SetBirthDate: ({ birthDate }) =>
         Effect.flatMap(CurrentAccount, ({ me }) => accounts.setBirthDate(me, birthDate)),
+      SetPhone: ({ proof }) =>
+        Effect.andThen(
+          openCaller,
+          Effect.flatMap(CurrentAccount, ({ me }) => accounts.setPhone(me, proof)),
+        ),
+      SwitchAccount: ({ proof }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) => enter(proof, accounts.switchAccount(me, proof))),
       SetName: ({ name }) => Effect.flatMap(CurrentAccount, ({ me }) => accounts.setName(me, name)),
       SetMatching: ({ matching }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -147,6 +168,8 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentAccount, ({ sessionId }) =>
           notifications.setAddress(sessionId, address),
         ),
+      UseInvite: ({ code }) => Effect.flatMap(CurrentAccount, ({ me }) => invites.use(me.id, code)),
+      GetWordLists: () => Effect.succeed(WORD_LISTS),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
       SignOutOthers: () =>
         Effect.flatMap(CurrentAccount, (account) =>
@@ -164,9 +187,13 @@ export const TactHandlers = TactRpcs.toLayer(
         ),
       DeleteAccount: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          accounts
-            .deleteAccount(me.id)
-            .pipe(Effect.andThen(photos.deleteFiles(me.id)), Effect.andThen(chatsOf.leave(me.id))),
+          profileCopies
+            .keep(me.id)
+            .pipe(
+              Effect.andThen(accounts.deleteAccount(me.id)),
+              Effect.andThen(photos.deleteFiles(me.id)),
+              Effect.andThen(chatsOf.leave(me.id)),
+            ),
         ),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
@@ -223,9 +250,12 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.gen(function* () {
           const me = yield* CurrentUser
           const chat = yield* directory.openWith(me.id, id)
-          return chat === null ? null : yield* feeds.person(me.id, id, chat)
+          return chat === null
+            ? yield* invites.person(me.id, id)
+            : yield* feeds.person(me.id, id, chat)
         }),
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
+      Skip: ({ ids }) => Effect.flatMap(CurrentUser, (me) => feeds.skip(me.id, ids)),
       SetFilters: ({ filters }) =>
         Effect.flatMap(CurrentUser, (me) => feeds.setFilters(me.id, filters)),
       SetSquare: ({ square }) =>
@@ -249,6 +279,14 @@ export const TactHandlers = TactRpcs.toLayer(
           const [chat = null] = yield* summariesFor(chats.filter((chat) => chat.id === chatId))
           return { chatId, chat }
         }),
+
+      GetInvite: () => Effect.flatMap(CurrentUser, (me) => invites.mine(me.id)),
+      SetInvite: ({ on }) => Effect.flatMap(CurrentUser, (me) => invites.set(me.id, on)),
+      GetInviter: () => Effect.flatMap(CurrentUser, (me) => invites.inviter(me.id)),
+      AnswerInviter: ({ hello }) =>
+        Effect.flatMap(CurrentUser, (me) => invites.answer(me.id, hello)),
+      ListInvited: () => Effect.flatMap(CurrentUser, (me) => invites.waiting(me.id)),
+      DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>
@@ -368,6 +406,8 @@ export const makeFetch = (options: {
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
+        const keptFile = keptFileRoute(request.method, url)
+        if (keptFile !== undefined) return yield* keptFile
         const chatFile = chatFileRoute(request.method, url, (id) =>
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
@@ -405,10 +445,11 @@ export const makeFetch = (options: {
         ),
     })
     const photoFiles = PhotoFiles.layer(files)
-    const chatCopies = ChatCopies.layer(options.copyKeys).pipe(
-      Layer.provide(CopyFiles.layer(copyBucket)),
-    )
-    return { chatCopies, chats: here, chatsOf, database, fetch, photoFiles }
+    const copies = Layer.merge(
+      ChatCopies.layer(options.copyKeys),
+      ProfileCopies.layer(options.copyKeys).pipe(Layer.provide(photoFiles)),
+    ).pipe(Layer.provide(CopyFiles.layer(copyBucket)))
+    return { copies, chats: here, chatsOf, database, fetch, photoFiles }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */

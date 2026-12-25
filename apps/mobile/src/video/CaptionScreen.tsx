@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import { type Caption, captionAt, captionsHideContact, MAX_CAPTION_LENGTH } from "@tact/api"
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
@@ -11,6 +12,7 @@ import { PlainField } from "../ui/Field.tsx"
 import { Frame } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
+import { wordListsAtom } from "../wordLists.ts"
 import { CaptionText } from "./CaptionText.tsx"
 import { cleanCaptions } from "./captions.ts"
 import { clock } from "./cut.ts"
@@ -43,7 +45,8 @@ export function CaptionScreen({
 
   const lines = words === "typing" ? null : words
   const result = cleanCaptions(lines ?? phrasesOfText(typed, seconds))
-  const refused = captionsHideContact(result)
+  const lists = useAtomValue(wordListsAtom)
+  const refused = captionsHideContact(result, lists)
   useEventListener(player, "timeUpdate", ({ currentTime }) =>
     setCaption(captionAt(result, currentTime)?.text ?? null),
   )

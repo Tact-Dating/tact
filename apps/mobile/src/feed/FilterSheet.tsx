@@ -1,6 +1,7 @@
 import { FILTER_AGE, type Filters } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
@@ -26,6 +27,7 @@ export function FilterSheet({
 }) {
   const texts = useTexts()
   const [picked, setPicked] = useState(filters)
+  const { blocked, note } = useNeedsInternet()
   const { minAge, maxAge, maxDistance, wantsToMeet } = picked
   const ageWords = (age: number) => (age === FILTER_AGE.max ? `${age}+` : String(age))
 
@@ -75,9 +77,10 @@ export function FilterSheet({
           }
         />
       </View>
+      {note}
       <MainButton
         label={texts.filters.show}
-        disabled={wantsToMeet.length === 0}
+        disabled={wantsToMeet.length === 0 || blocked}
         onPress={() => onShow(picked)}
       />
     </BottomSheet>

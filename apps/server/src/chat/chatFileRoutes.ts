@@ -48,7 +48,10 @@ interface ChatWithFiles<E, R> {
 }
 
 // The chat disappears, so no copy may stay anywhere.
-const NO_COPIES = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
+export const NO_COPIES = {
+  "cache-control": "private, no-store",
+  "x-content-type-options": "nosniff",
+}
 
 /** Reads what someone sends, and answers with why `add` did not take it. */
 const upload = Effect.fn("addChatFile")(function* <E, R>(

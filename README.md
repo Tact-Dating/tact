@@ -127,11 +127,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `packages/api/src/dev.ts`. The released server and app must not contain it. Tests and CI check that.
 - **Region and country** are two things. The region (`eu`) says where data lives and starts every user
   and chat id. The country (`PL`) is stored with each account and decides which rules apply.
-- **One person, one account:** a disconnected login can't open another account for 30 days, the last
-  login can't be disconnected, and every change needs a fresh confirmation.
+- **One person, one account:** a disconnected login can't open another account for 30 days, and every change
+  needs a fresh confirmation.
+- **A phone number for everyone:** whoever comes with Google or Apple confirms one too, right after the date of
+  birth. Until then `next` is "phone" and the server refuses the feed and chats. The number can be replaced, not
+  disconnected. If it has an account already, `SwitchAccount` opens that one, moves the new login there and drops
+  the one just begun. Bans and rests count for each login of an account, so also for the number.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Three things stay, and copies of its ended chats once those are on: its logins, scrambled, for 30 days so they can't open another account, proof of
-  what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
+  Three things stay, and once they are on, locked copies of its profile and ended chats: its logins,
+  scrambled, for 30 days so they can't open another account, proof of what the person agreed to, for 3
+  years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
@@ -157,6 +162,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   name, no login. Never show anyone who reported them.
 - **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+- **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
+  (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
+  app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
 - **Copies of ended chats** (`apps/server/src/chat/ChatCopies.ts`) are there so that a report can still be checked
   when the chat is gone. They are **off** until the app and the privacy policy say so: without `TACT_CHAT_COPY_KEYS`
   nothing is kept, and the deploy doesn't pass that secret on yet. Development has them on, with a key that protects
@@ -164,13 +172,23 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
-  for a case. Nobody can look through copies: whatever opens or holds one needs a report or a case, and writes it into
-  `moderation_log`. Reviewers' demo chats have none.
+  for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
+  copies: "Kept copies" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
+  number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
+  load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
+  don't open there. Reviewers' demo chats have none.
+- **Copies of deleted profiles** (`apps/server/src/profiles/ProfileCopies.ts`) follow the same rules, with the same key
+  and switch, in the same bucket. Deleting an account first copies what others could see, which is the name, the age,
+  the line, the photos and the video, and how the person signed in. Left out are what they like, who they want to
+  meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
+  account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
+  anyone from leaving. `withLogin` finds the copy of a phone number. The
+  moderators' page shows it next to the person's ended chats, but never how they signed in.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.
 - **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
-  moderators see. It is checked only when something new is saved, so what is stored can always be read.
+  moderators see. Both are checked only when something new is saved, so what is stored can always be read.
 - **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
 - **Moderators** work on a page of their own (`apps/moderation`), with a Worker of its own that passes calls and
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
@@ -196,8 +214,20 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   deletes it, because the police may need it.
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
-  liked someone comes first in that person's feed. The app never says so, never says how many people fit
-  the filters, and never says how long someone has been away.
+  liked someone comes first in that person's feed, until they are skipped. Then come people who were not in it
+  yet, in a random order with a head start for new ones (`NEW_AHEAD`). The app tells the server whom someone went
+  past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
+  who liked them, never says how many people fit the filters, and never says how long someone has been away.
+- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever joins with
+  it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
+  themselves. The sender hears only of a hello, never of how many joined. Until then, and for good without a hello,
+  the two don't meet in the feed (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
+  chose each other, so filters don't count here. Blocks, closed accounts, consent and the demo account do. There is
+  no reward for inviting, because that would bring made-up accounts.
+- **The code of an invitation** ends after 30 days, after 50 people, or when it is switched off
+  (`packages/api/src/invites.ts`). The stores forget which link someone came from, so the page behind it copies the
+  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. The server never says
+  whether a code is right, and takes ten of them per account. The link has the code after a `#`, so web servers don't see it.
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
@@ -208,9 +238,19 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
-- **Choices don't wait for the server.** `useAhead` (`apps/mobile/src/ahead.ts`) shows a change at once, saves it
-  behind that, and takes it back with a note if saving fails. Consent, logins and deleting still wait, because
-  there the app must not say something is done before it is.
+- **Choices don't wait for the server.** `useSendBehind` (`apps/mobile/src/offline/outbox.ts`) shows a change at once,
+  sends it behind that, and takes it back with a note if the server refuses it. Consent, logins and deleting still
+  wait, because there the app must not say something is done before it is.
+- **Without internet** the app goes on, and there is no badge for it. `watch` (`apps/mobile/src/offline/watch.ts`) finds
+  out whether the internet or only our server is gone. People hear about it after three seconds, in the place where it
+  matters, and everything loads and goes out by itself afterwards. For a new piece, pick one of these:
+  - _Nobody has to know_, like a like, a change of the profile, a goodbye, a block or a report: an `Action` in
+    `offline/actions.ts`. These wait on the phone, also while the app is closed, and go out one by one in their order.
+    They can arrive twice, so the server has to count them once.
+  - _It waits, and people should know_, like a message or an answer to a date: `WaitsNote`, a small clock right where
+    it was done.
+  - _It can't wait_, like paying, signing in, deleting or the consent: `useNeedsInternet` blocks the button and says why.
+  - What only shows something uses `useLoaded`, which says "No internet right now" and tries again by itself.
 - **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
   (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
   can't be saved is dropped with a note. Buttons stay where they do more than save: the steps of sign-up, putting
@@ -293,16 +333,27 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   with it.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
-- **Before a phone number is sent,** the app asks, in chats and in notes with a diamond (`apps/mobile/src/chat/phoneNumber.ts`).
-  The phone finds it alone, also in words or in several messages, and the server never learns it. It only asks and never
-  forbids, once for each number in a chat. Without internet it asks when the message is written, not when it goes out.
+- **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond
+  (`contact.ts` in `apps/mobile/src/chat`, most of the rules in `packages/api`). The phone finds it alone, with rules for all six languages: numbers also
+  in words, in several messages or with letters in place of digits, names by a link, an "@", or the app that was just
+  talked about. The server never learns it. It only asks and never forbids, once for each in a chat. Without internet
+  it asks when the message is written, not when it goes out.
+- **New words** for all this, like another nickname of an app or another way to ask for money, belong into
+  `packages/api/src/wordLists.ts`. The app has a copy, asks the server for a newer one once a day, and keeps it for
+  when there is no internet, so a new word needs only a deploy. The rules around the words are code, and need a new
+  app. To take a word away for profiles does too, because the app checks a line before it sends it.
+- **A message with a link** is hidden from the one who gets it (`TheirWords.tsx`). A tap tells first where it leads
+  (`packages/api/src/link.ts`), and offers to block or report. Links that Tact itself writes would stay visible.
+- **Under a message that seems to ask for money** (`money.ts`), the one who is asked gets a warning, for a day or until
+  they say it's fine. The one who wrote it never learns that. What people opened or found fine is forgotten when the
+  app is closed.
 - **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Requests:** what screens ask for at the same moment goes in one request (`batch` in `apps/mobile/src/api.ts`).
   A tab asks again when someone opens it or comes back to it, but not within a minute (`useKeepFresh`), and
   the inbox tells what changes in chats. When a call answers with what it changed, show that answer
-  (`useAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
+  (`makeAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
   stays (`sourceOf` in `PhotoView.tsx`), because the rest changes every day.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. Every job runs, also when another one fails. One that takes only so many at once answers `MORE` and is
@@ -380,8 +431,10 @@ what people add, so they stay real pictures and never get a paper look of their 
   is missing. Never switch between a shape and the real thing directly.
 - **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
   was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
-  that was opened there, and texts that the server doesn't have yet. Those go out by themselves once there is a
-  connection. Photos, videos and recordings are not in the copy, only their colors and where to load them.
+  that was opened there, and what the server doesn't have yet: texts, decisions about the chat or a date, where an unsent
+  file is, and the waiting actions. Those go out by themselves once there is a connection. When a chat ends before a
+  message got out, only the name stays for a day, so that the list can say so. Photos, videos and recordings are not in
+  the copy, only their colors and where to load them.
 - **The copy of the chats** is encrypted (`copyOnPhone.ts`). Its key is in the keychain of this phone alone, and the file is
   in the cache folder, which phones leave out of backups and may empty when they run out of space. A chat leaves the
   copy when it ends, after a goodbye or a block, and when its time runs out, even without a connection. All of it goes
@@ -423,7 +476,8 @@ It is signed with the key every new Expo project has, which anyone can use. A st
 ## The landing page
 
 `pnpm --filter @tact/site build` writes the pages to `apps/site/dist`. Polish is at `/`, every other language in
-its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
+its own folder, like `/en/`. Every deploy of the test server puts it online too, at `SITE_ADDRESS` in
+`packages/api/src/site.ts`. The app sends people there with invitations.
 
 - **Texts:** `apps/site/src/texts`, one file per language, with the same rules as in the app. Words on the drawn
   phones are the app's own where it has them, so change both.
@@ -433,8 +487,11 @@ its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
   pieces of paper, and no picture has other words in it, because it can't be translated.
 - **Headings:** Newsreader has no Cyrillic letters, so Ukrainian and Russian use Source Serif 4.
 - **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
-- **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
-  languages, and shared links get a picture.
+- **Invitations** lead to `/i/` in each language, the only pages with a script (`src/invitation.js`). Once the app is
+  in the stores, build with `TACT_APP_STORE` and `TACT_GOOGLE_PLAY`, or the page says that it comes and to
+  ask for a new link then, because a code ends after 30 days.
+- **Address:** it is a free one from Cloudflare so far, and search engines are asked to leave that out. For our own,
+  change `SITE_ADDRESS`, and keep the old address working, because apps and messages have it.
 
 ## The test server
 
@@ -503,9 +560,12 @@ fine, the next sign-in makes a new one.
   drawings of ours. Never use photos of real people there.
 - **Badges** of demo people are set there too, and "Demo Adam" asks for a date. The account has five free
   diamonds, also while the shop is closed.
+- **"Demo Jan"** joined with the link of the account and says hello, so the invitations can be tried too.
 - **The photo and the voice message** in the chats are in `demoChatFiles.ts`: a drawing and a computer voice.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.
+- **With Google or Apple** a reviewer is asked for a number like everyone else. The one above opens the account
+  for reviewers there too, and their own login isn't added to it.
 - **In development** the number is +48 101 234 567 and the code 123456.
 
 ## Before a release

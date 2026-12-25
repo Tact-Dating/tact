@@ -8,10 +8,11 @@ const waitBefore = (attempt: number) => Duration.millis(Math.min(500 * 2 ** atte
 /**
  * Runs a connection again whenever it is lost, until it succeeds, which means that
  * nothing more will come, or the scope closes. The connection runs `connected` once
- * the server answered.
+ * the server answered, and `onLost` runs each time that a connection breaks or doesn't come.
  */
 export const keepConnected = Effect.fnUntraced(function* <E, R>(
   connection: (connected: Effect.Effect<void>) => Effect.Effect<void, E, R | Scope.Scope>,
+  onLost: Effect.Effect<void> = Effect.void,
 ) {
   const restarts = yield* Queue.sliding<void>(1)
   const failedAttempts = yield* Ref.make(0)
@@ -22,6 +23,7 @@ export const keepConnected = Effect.fnUntraced(function* <E, R>(
   const untilOver: Effect.Effect<void, never, Exclude<R, Scope.Scope>> = once.pipe(
     Effect.catchCause(() =>
       Effect.gen(function* () {
+        yield* onLost
         const attempt = yield* Ref.getAndUpdate(failedAttempts, (count) => count + 1)
         // Waking the phone skips the rest of the wait.
         yield* Effect.raceFirst(Effect.sleep(waitBefore(attempt)), Queue.take(restarts))

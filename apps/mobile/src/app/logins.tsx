@@ -22,11 +22,11 @@ import { failureOf, problemOf } from "../account/problems.ts"
 import { LOGINS_KEY, loginsAtom, TactApi } from "../api.ts"
 import { CodeStep } from "../signup/CodeStep.tsx"
 import { NumberStep } from "../signup/NumberStep.tsx"
+import { TakenNumber } from "../signup/TakenNumber.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
+import { LinkButton } from "../ui/Button.tsx"
 import { LoginIcon, Tick } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
-import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
@@ -144,7 +144,14 @@ export default function Logins() {
     }
     if (step.at === "taken") {
       return (
-        <Taken onOther={() => setStep({ at: "newNumber", change: step.change })} onLeave={stop} />
+        <TakenNumber
+          text={texts.logins.takenText}
+          best={{
+            label: texts.logins.otherNumber,
+            onPress: () => setStep({ at: "newNumber", change: step.change }),
+          }}
+          other={{ label: texts.logins.leaveIt, onPress: stop }}
+        />
       )
     }
 
@@ -188,6 +195,7 @@ export default function Logins() {
       </Slides>
       {step.at === "others" && (
         <Sheet
+          needsInternet
           title={texts.logins.askOthers}
           action={texts.logins.others}
           keep={texts.logins.notNow}
@@ -209,6 +217,7 @@ export default function Logins() {
       )}
       {step.at === "ask" && change && confirming && (
         <Sheet
+          needsInternet
           title={questionFor(change, texts)}
           action={
             confirming.kind === "phone"
@@ -266,6 +275,7 @@ function NewProvider({
   const texts = useTexts()
   return (
     <Sheet
+      needsInternet
       title={texts.logins.itsYou}
       action={texts.signIn.with(provider)}
       keep={texts.logins.notNow}
@@ -334,7 +344,7 @@ function LoginRow({
               onPress={() => onChange({ kind, what: "replace" })}
             />
           )}
-          {logins.length > 1 && (
+          {kind !== "phone" && logins.length > 1 && (
             <LinkButton
               label={texts.logins.disconnect}
               accessibilityLabel={`${texts.logins.disconnect}: ${name}`}
@@ -357,25 +367,5 @@ function Done({ text }: { text: string }) {
       <Tick />
       <Text style={{ flexShrink: 1 }}>{text}</Text>
     </View>
-  )
-}
-
-function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void }) {
-  const texts = useTexts()
-  return (
-    <Screen>
-      <View style={{ gap: 14, marginTop: 14 }}>
-        <Text look="title" accessibilityRole="header">
-          {texts.logins.takenTitle}
-        </Text>
-        <Text look="lead" color="soft">
-          {texts.logins.takenText}
-        </Text>
-      </View>
-      <View style={{ gap: 8 }}>
-        <MainButton label={texts.logins.otherNumber} onPress={onOther} />
-        <BottomLink label={texts.logins.leaveIt} onPress={onLeave} />
-      </View>
-    </Screen>
   )
 }

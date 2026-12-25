@@ -1,6 +1,7 @@
 import { type PhoneNumber, readPhoneNumber } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
@@ -12,23 +13,26 @@ import { formatPhone, retypePhone } from "./phoneFormat.ts"
 
 export function NumberStep({
   title,
+  text,
   onBack,
   onDone,
 }: {
   title?: string
+  text?: string
   onBack: () => void
   onDone: (phone: PhoneNumber) => Promise<string | null>
 }) {
   const texts = useTexts()
   const [typed, setTyped] = useState("+48 ")
   const { waiting, problem, ask, forget } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const number = readPhoneNumber(typed)
   const isNumber = number !== "foreign" && number !== "unfinished"
   const { isReady, gapOf } = useMissing({
     number: isNumber ? null : number === "foreign" ? texts.number.onlyPolish : texts.missing.number,
   })
   const send = () => {
-    if (isReady() && isNumber) void ask(() => onDone(number))
+    if (!blocked && isReady() && isNumber) void ask(() => onDone(number))
   }
   return (
     <Screen onBack={onBack}>
@@ -37,7 +41,7 @@ export function NumberStep({
           {title ?? texts.number.title}
         </Text>
         <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
-          {texts.number.text}
+          {text ?? texts.number.text}
         </Text>
         <Missing
           gap={gapOf("number")}
@@ -59,11 +63,15 @@ export function NumberStep({
           />
         </Missing>
       </View>
-      <MainButton
-        label={texts.number.send}
-        waiting={waiting && texts.loading.sendCode}
-        onPress={send}
-      />
+      <View style={{ gap: 14 }}>
+        {needs}
+        <MainButton
+          label={texts.number.send}
+          disabled={blocked}
+          waiting={waiting && texts.loading.sendCode}
+          onPress={send}
+        />
+      </View>
     </Screen>
   )
 }

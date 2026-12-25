@@ -2,6 +2,7 @@ import type { LoginProof, Provider } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import { askProvider, providers } from "../account/askProvider.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { SecondButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
@@ -21,6 +22,7 @@ export function SignIn({
 }) {
   const texts = useTexts()
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const [asked, setAsked] = useState<Provider | null>(null)
   const ink = waiting ? colors.white : colors.ink
   return (
@@ -35,13 +37,13 @@ export function SignIn({
       </View>
       <View>
         <View style={{ gap: 10 }}>
-          <Problem text={problem} />
+          {needs ?? <Problem text={problem} />}
           {providers.map((provider) => (
             <SecondButton
               key={provider}
               label={texts.signIn.with(provider)}
               icon={<LoginIcon kind={provider} color={ink} />}
-              disabled={waiting}
+              disabled={waiting || blocked}
               waiting={waiting && asked === provider && texts.loading.signIn}
               onPress={() =>
                 ask(async () => {
@@ -55,7 +57,7 @@ export function SignIn({
           <SecondButton
             label={texts.signIn.withPhone}
             icon={<LoginIcon kind="phone" color={ink} />}
-            disabled={waiting}
+            disabled={waiting || blocked}
             onPress={onPhone}
           />
         </View>

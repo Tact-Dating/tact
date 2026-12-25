@@ -1,4 +1,15 @@
-import { ageOn, isRealDate, lineProblem, nameProblem, readPhoneNumber, signOf } from "@tact/api"
+import {
+  ageOn,
+  hidesContact,
+  isRealDate,
+  Line,
+  lineProblem,
+  nameProblem,
+  ProfileChange,
+  readPhoneNumber,
+  signOf,
+} from "@tact/api"
+import { Schema } from "effect"
 import { expect, it } from "vitest"
 
 it("reads Polish numbers however they are typed", () => {
@@ -50,6 +61,77 @@ it("keeps contacts out of the line on a profile, but not ordinary sentences", ()
   }
   expect(lineProblem("a".repeat(121))).toBe("length")
   expect(lineProblem("a\nb\nc\nd\ne\nf")).toBe("length")
+})
+
+it("finds contacts on a profile however they are written, and little else", () => {
+  const contacts = [
+    "+48 512 345 678",
+    "512-345-678",
+    "5I2 34S 678",
+    "five one two three four five six seven eight",
+    "pięć jeden dwa trzy cztery pięć sześć siedem osiem",
+    "347 123 4567",
+    "https://t.me/anna",
+    "www.anna.blog",
+    "anna.com",
+    "bit.ly/anna",
+    "anna kropka pl",
+    "write to anna@mail.example",
+    "anna.k at gmail",
+    "@anna",
+    "insta: anna_k",
+    "insta annakow",
+    "anna_k",
+    "Dog person\nig: annakow\nWarsaw",
+    "мій телеграм annakow",
+    "інста: annakow",
+    "Пиши у вотсап",
+    "snap = annak",
+    "Dog person, insta annakow",
+    "Hiking. ig annakow. Coffee",
+  ]
+  for (const text of contacts) expect(hidesContact(text), text).toBe(true)
+  const fine = [
+    "1,80 m",
+    "1.80m, 75 kg, 1995",
+    "Born in 1995, in Warsaw since 2019",
+    "2019-2024 in Berlin",
+    "Rok 2019, 2020 i 2021 w Berlinie",
+    "10 000 km by bike",
+    "Concert on 25.12.2026 at 19:40",
+    "Something I dream of. Always",
+    "Oh snap. That was good",
+    "Tea.Really",
+    "Work 9-17, sleep 23-7",
+    "3 cats, 2 dogs, 1 me",
+    "24/7 coffee",
+    "Rock'n'roll & jazz",
+    "Do 100 punktów za humor",
+    "El punto es reír",
+    "I/O nerd, C++ and TypeScript",
+    "Looking for a good signal",
+    "Dog person, no insta, no drama",
+    "Not an insta girl, sorry",
+    "Шукаю людину на 100%",
+    "90s kid, 80s music, 00s films",
+    "St. Petersburg, os. Kolorowe 12",
+    "Zodiac: Leo. Height: 182",
+    "5 minutes away... or 10",
+    "SOS! LOL. 1000000 ideas",
+  ]
+  for (const text of fine) expect(hidesContact(text), text).toBe(false)
+  for (const name of ["Anna_k", "Anna@", "insta anna"])
+    expect(nameProblem(name), name).toBe("contact")
+  for (const name of ["Anna K", "Anna91", "Ola 1995", "J.R.", "Mary-Jane"]) {
+    expect(nameProblem(name), name).toBeNull()
+  }
+})
+
+it("still reads lines from before a rule grew, but takes no new ones", () => {
+  const line = "insta annakow"
+  expect(Schema.is(Line)(line)).toBe(true)
+  expect(Schema.is(ProfileChange)({ line })).toBe(false)
+  expect(Schema.is(ProfileChange)({ line: "Dog person" })).toBe(true)
 })
 
 it("keeps insults out of names and lines, however they are spelled", () => {

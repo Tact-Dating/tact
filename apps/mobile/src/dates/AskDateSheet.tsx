@@ -92,21 +92,19 @@ export function AskDateSheet({
   const [time, setTime] = useState<string>(start.time)
   const [idea, setIdea] = useState(from?.idea ?? first)
   const [place, setPlace] = useState(from?.place ?? "")
-  const [sent, setSent] = useState<Ask | null>(null)
+  /** The server knows it by its id, so it can go out again after a lost connection. */
+  const [sent, setSent] = useState<DateId | null>(null)
 
   const startsAt = startOf(day, time)
   const isGone = (each: string) => startOf(day, each) <= now
 
-  const { phase, refused, status } = thread
-  // Goes out again after a lost connection. The server knows it by its id.
-  const send = sent !== null && phase === "open"
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each connection
-  useEffect(() => {
-    if (sent !== null && send) onAsk(sent)
-  }, [send, sent])
-
-  const asked = sent !== null && status?.date?.id === sent.id
-  const reason = sent !== null && refused?.id === sent.id ? refused.reason : null
+  const { refused, said, status } = thread
+  // Without a connection it goes out later, and the chat says so.
+  const isLate = said.some(
+    ({ command, late }) => late && command._tag === "AskForDate" && command.id === sent,
+  )
+  const asked = sent !== null && (status?.date?.id === sent || isLate)
+  const reason = sent !== null && refused?.id === sent ? refused.reason : null
   // The other person was faster. Their question is in the chat now.
   const done = asked || reason === "taken"
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it is done
@@ -205,15 +203,11 @@ export function AskDateSheet({
         label={texts.dates.ask(shown(thread.peer?.name ?? ""))}
         disabled={startsAt <= now}
         waiting={waiting && texts.loading.sending}
-        onPress={() =>
-          setSent({
-            _tag: "AskForDate",
-            id: DateId.make(Crypto.randomUUID()),
-            startsAt,
-            idea,
-            place: place.trim(),
-          })
-        }
+        onPress={() => {
+          const id = DateId.make(Crypto.randomUUID())
+          setSent(id)
+          onAsk({ _tag: "AskForDate", id, startsAt, idea, place: place.trim() })
+        }}
         style={{ marginTop: 8 }}
       />
     </BottomSheet>

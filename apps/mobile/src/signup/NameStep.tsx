@@ -1,6 +1,8 @@
+import { useAtomValue } from "@effect/atom-react"
 import { madeUpName, NAME_LENGTH, type NameProblem, nameProblem } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import type { Texts } from "../texts/languages.ts"
 import { useLanguage, useShownName, useTexts } from "../texts/useTexts.ts"
 import { Choice, MainButton } from "../ui/Button.tsx"
@@ -9,6 +11,7 @@ import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
+import { wordListsAtom } from "../wordLists.ts"
 
 const words = (wrong: NameProblem, { name }: Texts) =>
   wrong === "length" ? name.length(NAME_LENGTH.min, NAME_LENGTH.max) : name[wrong]
@@ -25,13 +28,15 @@ export function NameStep({
   const language = useLanguage()
   const [typed, setTyped] = useState(shown(known ?? ""))
   const { waiting, problem, ask, forget } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const name = typed.trim().replace(/\s+/g, " ")
-  const wrong = nameProblem(name)
+  const lists = useAtomValue(wordListsAtom)
+  const wrong = nameProblem(name, lists)
   // Nobody needs to hear that a name is too short while they start typing it.
   const note = wrong === null || wrong === "length" ? null : words(wrong, texts)
   const { isReady, gapOf } = useMissing({ name: wrong && words(wrong, texts) })
   const save = () => {
-    if (isReady()) void ask(() => onDone(name))
+    if (!blocked && isReady()) void ask(() => onDone(name))
   }
   return (
     <Screen surface="hill" scene="lantern" topHeight={300}>
@@ -70,11 +75,15 @@ export function NameStep({
           />
         </View>
       </View>
-      <MainButton
-        label={texts.common.continue}
-        waiting={waiting && texts.loading.saving}
-        onPress={save}
-      />
+      <View style={{ gap: 14 }}>
+        {needs}
+        <MainButton
+          label={texts.common.continue}
+          disabled={blocked}
+          waiting={waiting && texts.loading.saving}
+          onPress={save}
+        />
+      </View>
     </Screen>
   )
 }

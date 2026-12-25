@@ -2,7 +2,7 @@ import { useAtom } from "@effect/atom-react"
 import { useEffect } from "react"
 import { Pressable } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { notSavedAtom } from "../ahead.ts"
+import { notSavedAtom } from "../offline/outbox.ts"
 import { Paper } from "./Paper.tsx"
 import { Problem } from "./Text.tsx"
 

@@ -1,6 +1,4 @@
-import { useAtomSet } from "@effect/atom-react"
 import type { BlockedPerson } from "@tact/api"
-import { Exit } from "effect"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
@@ -10,15 +8,8 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated"
-import { useAhead } from "../ahead.ts"
-import {
-  BLOCKED_KEY,
-  blockedAhead,
-  blockedAtom,
-  endedChatsAtom,
-  FEED_KEY,
-  TactApi,
-} from "../api.ts"
+import { blockedAtom, endedChatsAtom } from "../api.ts"
+import { useSendBehind } from "../offline/outbox.ts"
 import { dayText } from "../texts/dayText.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
@@ -33,17 +24,8 @@ import { useLoaded } from "../useLoaded.ts"
 export default function BlockedPeople() {
   const texts = useTexts()
   const blocked = useLoaded(blockedAtom)
-  const unblock = useAtomSet(TactApi.mutation("Unblock"), { mode: "promiseExit" })
-  const change = useAhead(blockedAhead)
-  const free = ({ id }: BlockedPerson) =>
-    change(
-      (all) => all.filter((person) => person.id !== id),
-      async () =>
-        Exit.map(
-          await unblock({ payload: { id }, reactivityKeys: [BLOCKED_KEY, FEED_KEY] }),
-          () => undefined,
-        ),
-    )
+  const send = useSendBehind()
+  const free = ({ id }: BlockedPerson) => void send({ _tag: "Unblock", id })
   return (
     <SettingsScreen title={texts.blocked.title}>
       <Loads

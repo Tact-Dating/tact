@@ -2,6 +2,7 @@ import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
@@ -68,6 +69,7 @@ export function CutScreen({
     player.play()
   }
   const broken = status === "error"
+  const { blocked, note: needs } = useNeedsInternet()
 
   return (
     <>
@@ -125,11 +127,12 @@ export function CutScreen({
       >
         {texts.video.drag}
       </Text>
+      {needs && <View style={{ marginBottom: 14 }}>{needs}</View>}
       <Problem text={problem ?? (broken ? texts.video.problems.unreadable : null)} />
       <View style={{ gap: 8 }}>
         <MainButton
           label={texts.video.use}
-          disabled={cut === null || broken}
+          disabled={cut === null || broken || blocked}
           waiting={waiting && (sent === null ? texts.loading.cutting : texts.loading.video)}
           onPress={() => {
             player.pause()

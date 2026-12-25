@@ -1,6 +1,8 @@
+import { useRouter } from "expo-router"
 import { View } from "react-native"
 import Animated from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useAway } from "../offline/useReach.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { PictureButton } from "../ui/icons.tsx"
 import { Breathing, SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
@@ -30,9 +32,11 @@ export function LoadingFeed({
   onBack?: () => void
 }) {
   const texts = useTexts()
+  const router = useRouter()
   const insets = useSafeAreaInsets()
   const { slow, startOver } = useSlow(!failed)
-  const waits = !slow && !failed
+  const away = useAway()
+  const waits = !slow && !failed && away === null
   const page = useFirstPage(height)
   return (
     <On surface="brick">
@@ -73,6 +77,7 @@ export function LoadingFeed({
           ) : (
             <SlowNote
               failed={failed}
+              onChats={onBack ? undefined : () => router.navigate("/chats")}
               onAgain={() => {
                 startOver()
                 onAgain()

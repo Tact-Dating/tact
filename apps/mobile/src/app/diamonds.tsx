@@ -5,6 +5,7 @@ import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { DIAMONDS_KEY, diamondsAtom, TactApi } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { DiamondRow } from "../ui/icons.tsx"
@@ -34,6 +35,7 @@ export default function Shop() {
   const waits = useShapes(diamonds === undefined && !loaded.failed)
   const buy = useAtomSet(TactApi.mutation("BuyDiamonds"), { mode: "promiseExit" })
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   // A purchase keeps its id until it went through, so that trying again can't count twice.
   const [{ pack, id }, setPicked] = useState(() => pick("diamonds15"))
   const isOpen = diamonds?.shop === "standIn"
@@ -55,9 +57,9 @@ export default function Shop() {
       title={texts.diamonds.shopTitle}
       footer={
         <View style={{ gap: 14, marginTop: 24 }}>
-          <Problem text={problem} />
+          {needs ?? <Problem text={problem} />}
           {diamonds === undefined ? (
-            <WhileLoading loaded={loaded} />
+            needs === null && <WhileLoading loaded={loaded} />
           ) : (
             <Text look="small" color="soft" style={{ textAlign: "center" }}>
               {isOpen ? texts.diamonds.testPrices : texts.diamonds.closed}
@@ -65,7 +67,7 @@ export default function Shop() {
           )}
           <MainButton
             label={texts.diamonds.buy}
-            disabled={!isOpen}
+            disabled={!isOpen || blocked}
             waiting={waiting && texts.loading.moment}
             onPress={() => void ask(onBuy)}
           />

@@ -1,7 +1,8 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Measure, ReportedPage, ReportReason, UserId } from "@tact/api"
 import type { Case, CaseReport, CopiedPage, PastDecision, ProfileCopy } from "@tact/api/moderation"
-import { useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
+import { addressOf } from "./address.ts"
 import { LOG, Moderation, QUEUE } from "./api.ts"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
@@ -233,7 +234,7 @@ function Report({
             </div>
           </details>
           <Chat messages={copy.messages} about={about} />
-          <Dates dates={copy.dates} about={about} />
+          <Dates dates={copy.dates} nameOf={(id) => whoIs(id, about)} />
         </>
       )}
     </Card>
@@ -250,25 +251,25 @@ function Chat({
   if (messages.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        There was no chat, nothing in it, or it had ended before the report.
+        There was no chat, nothing in it, or it had ended before the report. If it ended just
+        before,{" "}
+        <a href={addressOf({ at: "kept", id: about })} className="underline underline-offset-4">
+          look for a kept copy
+        </a>
+        .
       </p>
     )
   }
   return (
     <ol className="flex max-h-[32rem] flex-col gap-2 overflow-y-auto rounded-lg bg-background p-4">
       {messages.map((message) => {
-        const isAbout = message.from === about
         return (
-          <li
+          <Bubble
             key={message.id}
-            className={cn(
-              "flex max-w-[85%] flex-col gap-1 rounded-lg px-3 py-2 text-sm",
-              isAbout ? "self-start bg-accent" : "self-end bg-muted",
-            )}
+            isAbout={message.from === about}
+            who={whoIs(message.from, about)}
+            sentAt={message.sentAt}
           >
-            <span className="text-xs opacity-75">
-              {whoIs(message.from, about)}, {timeOf(message.sentAt)}
-            </span>
             {message.photo && <File file={{ ...message.photo, isVideo: false }} />}
             {message.clip?.kind === "circle" && <File file={{ ...message.clip, isVideo: true }} />}
             {message.clip?.kind === "voice" && (
@@ -283,22 +284,47 @@ function Chat({
             {message.text !== "" && (
               <span className="break-words whitespace-pre-wrap">{message.text}</span>
             )}
-          </li>
+          </Bubble>
         )
       })}
     </ol>
   )
 }
 
+/** One message, on the side of whoever sent it. */
+export const Bubble = ({
+  isAbout,
+  who,
+  sentAt,
+  children,
+}: {
+  isAbout: boolean
+  who: string
+  sentAt: number
+  children: ReactNode
+}) => (
+  <li
+    className={cn(
+      "flex max-w-[85%] flex-col gap-1 rounded-lg px-3 py-2 text-sm",
+      isAbout ? "self-start bg-accent" : "self-end bg-muted",
+    )}
+  >
+    <span className="text-xs opacity-75">
+      {who}, {timeOf(sentAt)}
+    </span>
+    {children}
+  </li>
+)
+
 const whoIs = (id: UserId, about: UserId) => (id === about ? "Reported person" : "Who reported")
 
 /** They may have met, and the place is in their own words. */
-function Dates({
+export function Dates({
   dates,
-  about,
+  nameOf,
 }: {
   dates: NonNullable<CaseReport["copy"]>["dates"]
-  about: UserId
+  nameOf: (id: UserId) => string
 }) {
   if (dates.length === 0) return null
   return (
@@ -311,8 +337,8 @@ function Dates({
               {[timeOf(startsAt), idea && ideas[idea], place].filter(Boolean).join(", ")}
             </span>
             <span className="text-muted-foreground">
-              Asked by: {whoIs(askedBy, about)}, {timeOf(askedAt)}. {dateStates[state]}
-              {endedBy !== null && ` by: ${whoIs(endedBy, about)}`}
+              Asked by: {nameOf(askedBy)}, {timeOf(askedAt)}. {dateStates[state]}
+              {endedBy !== null && ` by: ${nameOf(endedBy)}`}
             </span>
           </li>
         ))}

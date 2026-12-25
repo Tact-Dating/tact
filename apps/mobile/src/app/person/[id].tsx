@@ -25,7 +25,7 @@ import { useLoaded } from "../../useLoaded.ts"
 
 const isUserId = Schema.is(UserId)
 
-/** The profile of someone they have a chat with. */
+/** The profile of someone they have a chat with, or who is there because of a link. */
 export default function PersonRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const session = useAtomValue(sessionAtom)
@@ -53,7 +53,7 @@ function Person({ id }: { id: UserId }) {
   /** The page they were on when they opened the sheet. Null without a sheet. */
   const [choosing, setChoosing] = useState<ReportedPage | null>(null)
   const openReport = useOpenReport()
-  const { block, ...asking } = useLeaving()
+  const { block } = useLeaving()
   const [blocking, setBlocking] = useState(false)
 
   // After a block the server has nothing more to show, but this screen still slides away.
@@ -116,11 +116,10 @@ function Person({ id }: { id: UserId }) {
         ))}
       {choosing !== null && (
         <SafetySheet
-          {...asking}
-          hasChat
-          onBlock={async () => {
+          hasChat={shared.length > 0}
+          onBlock={() => {
             setBlocking(true)
-            if (!(await block(id))) return setBlocking(false)
+            block(id)
             setChoosing(null)
             router.dismissTo("/chats")
           }}

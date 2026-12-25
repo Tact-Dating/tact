@@ -2,8 +2,9 @@ import { useAtomSet } from "@effect/atom-react"
 import type { ProfileChange } from "@tact/api"
 import { Exit } from "effect"
 import { problemOf } from "../account/problems.ts"
-import { useAhead, useTakeAnswer } from "../ahead.ts"
+import { useTakeAnswer } from "../ahead.ts"
 import { FEED_KEY, profileAhead, TactApi } from "../api.ts"
+import { useSendBehind } from "../offline/outbox.ts"
 import { useTexts } from "../texts/useTexts.ts"
 
 /** Who they are and want to meet also decides who is in the feed. */
@@ -24,13 +25,9 @@ export const useSaveProfile = () => {
   }
 }
 
-/** The same without waiting for the server. Says if it was saved. */
+/** The same without waiting for the server. Says if it was saved, or will be later. */
 export const useChangeProfile = () => {
-  const change = useAhead(profileAhead)
-  const save = useAtomSet(TactApi.mutation("SaveProfile"), { mode: "promiseExit" })
-  return (part: ProfileChange) =>
-    change(
-      (profile) => ({ ...profile, details: { ...profile.details, ...part } }),
-      () => save(calling(part)),
-    )
+  const send = useSendBehind()
+  return async (change: ProfileChange) =>
+    (await send({ _tag: "SaveProfile", change }))._tag !== "Refused"
 }

@@ -1,8 +1,10 @@
+import { useAtomValue } from "@effect/atom-react"
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
-import { NumberSheet } from "../chat/NumberSheet.tsx"
-import { phoneNumbersIn } from "../chat/phoneNumber.ts"
+import { ContactSheet } from "../chat/ContactSheet.tsx"
+import { type Contact, contactIn } from "../chat/contact.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
@@ -12,6 +14,7 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, titleFont } from "../ui/theme.ts"
 import { useAsk } from "../useAsk.ts"
+import { wordListsAtom } from "../wordLists.ts"
 
 /**
  * Writes to someone without a match. It doesn't say how many diamonds are left.
@@ -34,22 +37,24 @@ export function NoteSheet({
   onBuy: () => void
   onClose: () => void
 }) {
+  const lists = useAtomValue(wordListsAtom)
   const texts = useTexts()
   const { waiting, problem, ask, forget } = useAsk()
-  const disabled = waiting || (!isOut && text.trim() === "")
-  const [number, setNumber] = useState<string | null>(null)
+  const { blocked, note } = useNeedsInternet(texts.offline.needsForNote)
+  const disabled = blocked || waiting || (!isOut && text.trim() === "")
+  const [contact, setContact] = useState<Contact | null>(null)
   const send = () => {
-    setNumber(null)
+    setContact(null)
     void ask(onSend)
   }
   const press = () => {
     if (isOut) return onBuy()
-    const found = phoneNumbersIn(text)[0]
-    if (found === undefined) send()
-    else setNumber(found.shown)
+    const found = contactIn(text, lists)
+    if (found === null) send()
+    else setContact(found)
   }
-  if (number !== null) {
-    return <NumberSheet number={number} onSend={send} onClose={() => setNumber(null)} />
+  if (contact !== null) {
+    return <ContactSheet contact={contact} onSend={send} onClose={() => setContact(null)} />
   }
   return (
     <BottomSheet close={texts.diamonds.notNow} onClose={onClose} stays={waiting}>
@@ -84,7 +89,7 @@ export function NoteSheet({
           }}
         />
       </HoldsStill>
-      <Problem text={problem} />
+      {note ?? <Problem text={problem} />}
       <MainButton
         icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
         label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}

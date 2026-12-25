@@ -5,6 +5,7 @@ import { Effect, Layer } from "effect"
 import { Database } from "./src/Database.ts"
 import { moderationPage } from "./src/ModerationPage.ts"
 import { STACK_NAME, STATE_WORKER_NAME } from "./src/region.ts"
+import { sitePage } from "./src/SitePage.ts"
 
 /**
  * What Alchemy remembers about each resource. Every deploy has to find the same
@@ -28,9 +29,11 @@ export default Alchemy.Stack(
     const api = yield* worker.default
     // In development, `pnpm moderation` shows the page.
     const page = dev ? undefined : yield* moderationPage(api)
+    const site = (yield* Alchemy.Stage) === "test" ? yield* sitePage() : undefined
     return {
       url: api.url,
       moderationUrl: page?.url,
+      siteUrl: site?.url,
       workerName: api.workerName,
       databaseName: database.databaseName,
     }

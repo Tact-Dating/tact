@@ -6,6 +6,7 @@ import { useContext } from "react"
 import { PROFILE_KEY, profileAtom, TactApi } from "../api.ts"
 import { writeDownAny } from "../speech/writeDown.ts"
 import { useLanguage } from "../texts/useTexts.ts"
+import { wordListsAtom } from "../wordLists.ts"
 import { cleanCaptions } from "./captions.ts"
 
 /**
@@ -20,7 +21,7 @@ export const useQuietCaptions = (spoken: ReadonlyArray<string>) => {
   return async (id: PhotoId, uri: string) => {
     const languages = Language.literals.filter((each) => each === own || spoken.includes(each))
     const captions = cleanCaptions(await writeDownAny(uri, languages))
-    if (captions.length === 0 || captionsHideContact(captions)) return
+    if (captions.length === 0 || captionsHideContact(captions, registry.get(wordListsAtom))) return
     // Meanwhile someone may have typed their own, or taken the video away.
     const video = AsyncResult.getOrElse(registry.get(profileAtom), () => null)?.video
     if (video?.id !== id || video.captions.length > 0) return

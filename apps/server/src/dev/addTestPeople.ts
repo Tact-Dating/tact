@@ -202,6 +202,15 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   }
   const client = yield* clientFor(token)
   if (me.next === "birthDate") yield* client.SetBirthDate({ birthDate: person.born })
+  // Locally they came with the stand-in for Google.
+  const looked = yield* client.GetMe()
+  if (looked.next === "phone") {
+    const phone = PhoneNumber.make(`+4850000000${at}`)
+    yield* client.SendCode({ phone, language: "en" })
+    const text = yield* client.ReadTestText({ ending: phone.slice(-3) })
+    const code = /\d{6}/.exec(text ?? "")?.[0] ?? ""
+    yield* client.SetPhone({ proof: { _tag: "Phone", phone, code } })
+  }
   yield* client.SetName({ name: person.name })
   if (me.next !== null) {
     const consent = { version: 1, language: "en" } as const

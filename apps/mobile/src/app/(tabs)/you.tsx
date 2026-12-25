@@ -8,7 +8,7 @@ import { diamondsAtom, profileAtom } from "../../api.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Clock } from "../../ui/Clock.tsx"
-import { Diamond, Pencil, PictureButton, Shield } from "../../ui/icons.tsx"
+import { Diamond, Pencil, PictureButton, ShareIcon, Shield } from "../../ui/icons.tsx"
 import { Breathing, TextBar } from "../../ui/Loading.tsx"
 import { Loads } from "../../ui/Loads.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
@@ -140,6 +140,15 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
                 : texts.you.hereFor[details.hereFor]
           }
           onPress={() => router.push("/edit")}
+        />
+        <TornRow
+          surface="paper"
+          seed={11}
+          tilt={0.5}
+          icon={<ShareIcon />}
+          title={texts.invite.row}
+          text={texts.invite.rowText}
+          onPress={() => router.push("/invite")}
         />
         <TornRow
           surface="sky"

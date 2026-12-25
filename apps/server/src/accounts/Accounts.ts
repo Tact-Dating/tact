@@ -17,6 +17,7 @@ import {
   type MatchingConsent,
   type Me,
   type Person,
+  type PhoneProof,
   type SignedIn,
   SignUpUnfinished,
   TERMS_VERSION,
@@ -46,6 +47,7 @@ const ProfileRow = Schema.Struct({
   asked_again_at: Schema.NullOr(Schema.Int),
   set_up_at: Schema.NullOr(Schema.Int),
   closed_by: Schema.NullOr(Schema.String),
+  has_phone: Schema.Literals([0, 1]),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
@@ -65,6 +67,7 @@ const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: Us
 
 const nextStep = (profile: typeof ProfileRow.Type) => {
   if (profile.birth_date === null) return "birthDate"
+  if (profile.has_phone === 0) return "phone"
   if (profile.name === null) return "name"
   if (profile.sex === null) return "matching"
   return null
@@ -89,6 +92,13 @@ export class Accounts extends Context.Service<
     /** The account as it is now. */
     readonly look: (id: UserId) => Effect.Effect<Me>
     readonly setBirthDate: (me: Me, birthDate: string) => Effect.Effect<Me, AccountError>
+    /** Every account needs a number, so whoever came with Google or Apple adds it. */
+    readonly setPhone: (me: Me, proof: PhoneProof) => Effect.Effect<Me, AccountError>
+    /**
+     * Signs in with a number that turned out to have an account already. The one that was
+     * just begun goes, and the other one gets its login.
+     */
+    readonly switchAccount: (me: Me, proof: PhoneProof) => Effect.Effect<SignedIn, AccountError>
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
     readonly passFaceCheck: (me: Me, result: FaceCheckResult) => Effect.Effect<Me>
@@ -118,12 +128,13 @@ export class Accounts extends Context.Service<
       const auth = yield* Auth
       const logins = yield* Logins
       const codes = yield* PhoneCodes
-      const { testNumbers } = yield* SignInSettings
+      const { testNumbers, reviewer } = yield* SignInSettings
 
       const profileOf = (id: UserId) =>
         sql`
           SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at,
-            set_up_at, closed_by
+            set_up_at, closed_by, EXISTS (SELECT 1 FROM "account"
+              WHERE "userId" = profiles.user_id AND "providerId" = 'phone') AS has_phone
           FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
           LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
@@ -279,10 +290,19 @@ export class Accounts extends Context.Service<
         }
       })
 
+      /** What a test number's code asks for, and the code that lets it in for that. */
+      const readTest = <Proof extends LoginProof>(sent: Proof) => {
+        const nothing = { proof: sent, finish: (_: UserId) => Effect.void }
+        if (testNumbers !== true || sent._tag !== "Phone" || !isTestNumber(sent.phone)) {
+          return nothing
+        }
+        return closesAccount(sent.phone, sent.code)
+          ? { proof: { ...sent, code: openingCode(sent.phone) }, finish: closeForTest }
+          : { proof: sent, finish: openAfterTest }
+      }
+
       const signIn = Effect.fn("Accounts.signIn")(function* (sent: LoginProof) {
-        const tests = testNumbers === true && sent._tag === "Phone" && isTestNumber(sent.phone)
-        const closes = tests && closesAccount(sent.phone, sent.code)
-        const proof = closes ? { ...sent, code: openingCode(sent.phone) } : sent
+        const { proof, finish } = readTest(sent)
         const login = yield* logins.prove(proof)
         let id = yield* logins.ownerOf(login)
         if (id === undefined) {
@@ -297,7 +317,7 @@ export class Accounts extends Context.Service<
             if (id === undefined) return yield* Effect.die("A login that is taken by nobody")
           }
         }
-        if (tests) yield* closes ? closeForTest(id) : openAfterTest(id)
+        yield* finish(id)
         return { token: yield* auth.openSession(id), me: yield* read(id) }
       })
 
@@ -317,6 +337,29 @@ export class Accounts extends Context.Service<
         return yield* read(me.id)
       })
 
+      const setPhone = Effect.fn("Accounts.setPhone")(function* (me: Me, sent: PhoneProof) {
+        const { proof, finish } = readTest(sent)
+        yield* logins.addPhone(me.id, proof)
+        yield* finish(me.id)
+        return yield* read(me.id)
+      })
+
+      const switchAccount = Effect.fn("Accounts.switchAccount")(function* (
+        me: Me,
+        proof: PhoneProof,
+      ) {
+        const other = yield* signIn(proof)
+        // Never one that somebody has finished, or that a moderator has closed.
+        const isBegun = me.consent === null && !me.hasProfile && !isClosed(me)
+        if (other.me.id === me.id || !isBegun) return other
+        // Every reviewer uses the same account, so nobody's own login belongs to it.
+        if (!isClosed(other.me) && proof.phone !== reviewer?.phone) {
+          yield* logins.moveAll(me.id, other.me.id)
+        }
+        yield* forget(me.id)
+        return other
+      })
+
       return Accounts.of({
         signIn,
         signOut: auth.closeSession,
@@ -333,6 +376,8 @@ export class Accounts extends Context.Service<
         }),
         look: read,
         setBirthDate,
+        setPhone,
+        switchAccount,
         setName: Effect.fn("Accounts.setName")(function* (me, name) {
           yield* sql`UPDATE profiles SET name = ${name} WHERE user_id = ${me.id}`.pipe(Effect.orDie)
           return yield* read(me.id)

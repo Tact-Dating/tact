@@ -1,9 +1,13 @@
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import { SeenBy } from "@tact/api"
+import { AsyncResult } from "effect/reactivity"
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
-import { useAhead } from "../ahead.ts"
-import { profileAtom, seenByAhead, seenByAtom, TactApi } from "../api.ts"
+import { profileAtom, seenByAhead, seenByAtom } from "../api.ts"
+import { hidesMore } from "../offline/actions.ts"
+import { WaitsNote } from "../offline/Notes.tsx"
+import { useSendBehind, useWaiting } from "../offline/outbox.ts"
+import { useAway } from "../offline/useReach.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Frame } from "../ui/Paper.tsx"
 import { Nobody } from "../ui/Person.tsx"
@@ -20,8 +24,10 @@ export default function WhoSeesYou() {
   const texts = useTexts()
   const seen = useLoaded(seenByAtom)
   const { value: profile } = useLoaded(profileAtom)
-  const save = useAtomSet(TactApi.mutation("SetSeenBy"), { mode: "promiseExit" })
-  const change = useAhead(seenByAhead)
+  const send = useSendBehind()
+  const waiting = useWaiting("SetSeenBy")
+  const away = useAway()
+  const known = AsyncResult.getOrElse(useAtomValue(seenByAhead.server), () => null)
   const main = profile?.photos[0]
 
   const pictures: Record<SeenBy, ReactNode> = {
@@ -45,10 +51,7 @@ export default function WhoSeesYou() {
                 disabled={seen.value === undefined}
                 onPress={() => {
                   if (picked) return
-                  change(
-                    () => seenBy,
-                    () => save({ payload: { seenBy } }),
-                  )
+                  void send({ _tag: "SetSeenBy", seenBy })
                 }}
                 style={{
                   flexDirection: "row",
@@ -71,6 +74,19 @@ export default function WhoSeesYou() {
                   <View style={{ flex: 1, gap: 5 }}>
                     <Text look="heading">{title}</Text>
                     <Text style={{ fontSize: 15, lineHeight: 21 }}>{text}</Text>
+                    {away !== null && waiting?.seenBy === seenBy && (
+                      <WaitsNote
+                        color={colors.butter}
+                        strong
+                        text={[
+                          texts.offline.starts[away],
+                          ...(known !== null && hidesMore(seenBy, known)
+                            ? [texts.offline.stillSeen]
+                            : []),
+                        ].join(" ")}
+                        style={{ marginTop: 3 }}
+                      />
+                    )}
                   </View>
                 </On>
               </Pressable>

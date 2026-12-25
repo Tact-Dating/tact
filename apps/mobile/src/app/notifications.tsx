@@ -1,12 +1,11 @@
-import { useAtomSet } from "@effect/atom-react"
 import { messageLines, Notify } from "@tact/api"
 import { Image } from "expo-image"
 import { Redirect } from "expo-router"
 import { Linking, Pressable, View } from "react-native"
-import { useAhead } from "../ahead.ts"
-import { NOTIFY_KEY, notifyAhead, notifyAtom, TactApi } from "../api.ts"
+import { notifyAtom } from "../api.ts"
 import { NOTIFIES } from "../notifications/phone.ts"
 import { usePermission } from "../notifications/usePermission.ts"
+import { useSendBehind } from "../offline/outbox.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
@@ -28,8 +27,7 @@ function Choose() {
   const lines = messageLines[useLanguage()]
   const notify = useLoaded(notifyAtom)
   const { permission, ask } = usePermission()
-  const save = useAtomSet(TactApi.mutation("SetNotify"), { mode: "promiseExit" })
-  const change = useAhead(notifyAhead)
+  const send = useSendBehind()
   const examples: Record<Notify, string | null> = {
     onlyNew: lines.onlyNew,
     withName: lines.withName(SOMEONE),
@@ -52,10 +50,7 @@ function Choose() {
                 disabled={notify.value === undefined}
                 onPress={() => {
                   if (picked) return
-                  change(
-                    () => each,
-                    () => save({ payload: { notify: each }, reactivityKeys: [NOTIFY_KEY] }),
-                  )
+                  void send({ _tag: "SetNotify", notify: each })
                 }}
                 style={{
                   gap: 5,
