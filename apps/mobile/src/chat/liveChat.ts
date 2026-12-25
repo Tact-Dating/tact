@@ -14,10 +14,12 @@ import {
 import { Clock, Duration, Effect, Queue, Schema, Stream, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
+import { readEvent } from "../readEvent.ts"
 import {
   disconnected,
   drop,
   fileTrouble,
+  firstSeq,
   type LocalFile,
   lastSeq,
   leave,
@@ -27,6 +29,7 @@ import {
   receive,
   silence,
   type Thread,
+  wantOlder,
   withoutWords,
   write,
 } from "./thread.ts"
@@ -45,6 +48,8 @@ export interface LiveChat {
   readonly sendFile: (file: LocalFile) => Effect.Effect<void>
   readonly retryFile: (id: MessageId) => Effect.Effect<void>
   readonly dropFile: (id: MessageId) => Effect.Effect<void>
+  /** Gets the messages from before the oldest one, if there are any. */
+  readonly loadOlder: Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
   /** Only goes out while connected. What came of it is in the thread. */
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
@@ -66,7 +71,7 @@ const isOtherDate = (before: ChatDate | null | undefined, now: ChatDate | null) 
   before?.id !== now?.id || before?.state !== now?.state || before?.bothLiked !== now?.bothLiked
 
 const encodeCommand = Schema.encodeEffect(ChatCommandJson)
-const decodeEvent = Schema.decodeUnknownEffect(ChatEventJson)
+const decodeEvent = readEvent(ChatEventJson, "Opened")
 
 /** Keeps one chat connected until it ends or the scope closes. */
 export const connectChat = Effect.fnUntraced(function* (options: {
@@ -102,6 +107,12 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     }
   })
 
+  const askForOlder = Effect.gen(function* () {
+    const now = yield* SubscriptionRef.get(thread)
+    if (now.phase !== "open" || now.older !== "loading") return
+    yield* Queue.offer(outgoing, { _tag: "Older", before: firstSeq(now) })
+  })
+
   /** Runs one connection. Succeeds when the chat ended, fails when it was lost. */
   const connection = Effect.fnUntraced(function* (connected: Effect.Effect<void>) {
     yield* Queue.clear(outgoing)
@@ -131,6 +142,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       while (true) {
         for (const data of yield* reader.pull) {
           const event = yield* decodeEvent(data)
+          if (event === null) continue
           const now = yield* Clock.currentTimeMillis
           const before = yield* SubscriptionRef.getAndUpdate(thread, (thread) =>
             receive(thread, event, now),
@@ -140,6 +152,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
             yield* connected
             yield* sendPending
             yield* sendWords
+            yield* askForOlder
           }
           if (event._tag === "SaidGoodbye") yield* connected
           if (options.isVisible()) yield* confirmSeen(event, before)
@@ -164,6 +177,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     const unanswered = SubscriptionRef.get(thread).pipe(
       Effect.map((now) => {
         if (now.leaving !== null) return now.leaving
+        if (now.older === "loading") return firstSeq(now)
         const waits = now.limitedUntil !== null || silence(now) !== null
         return waits ? undefined : pendingTexts(now)[0]?.id
       }),
@@ -253,6 +267,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       const message = yield* pendingMessage(id)
       yield* SubscriptionRef.update(thread, (now) => drop(now, id))
       if (message?.file) options.forgetFile(message.file)
+    }),
+    loadOlder: Effect.gen(function* () {
+      const before = yield* SubscriptionRef.getAndUpdate(thread, wantOlder)
+      if (before.older === "more") yield* askForOlder
     }),
     setKeep: (keep) => whenOpen({ _tag: "Keep", keep }),
     aboutDate: whenOpen,

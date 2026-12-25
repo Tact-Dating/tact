@@ -11,13 +11,14 @@ import { useCallback, useEffect, useRef } from "react"
 import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
-import { TactApi } from "../api.ts"
+import { TactApi, updateNeededAtom } from "../api.ts"
 import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { ClosedAccount } from "../safety/ClosedAccount.tsx"
 import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
 import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
+import { UpdateNeeded } from "../UpdateNeeded.tsx"
 import { useClock } from "../ui/Clock.tsx"
 import { NotSaved } from "../ui/NotSaved.tsx"
 import { forgetPictures } from "../ui/PhotoView.tsx"
@@ -35,7 +36,7 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.pine, card: colors.pine },
 }
 
-const ORDER = ["signUp", "closed", "app"] as const
+const ORDER = ["signUp", "closed", "app", "update"] as const
 
 /** During sign-up, for example, and everywhere on Android. */
 const ClockOutsideScreens = () => <StatusBar style={useClock()} />
@@ -48,10 +49,16 @@ function Screens() {
   const signedUp =
     session !== null &&
     ((session.me.next === null && session.me.hasProfile) || hasWithdrawn(session.me))
+  const updateNeeded = useAtomValue(updateNeededAtom)
   const closedBy = session !== null && isClosed(session.me) ? session.me.decision : null
   return (
-    <Slides order={ORDER} at={closedBy ? "closed" : signedUp ? "app" : "signUp"}>
-      {closedBy ? (
+    <Slides
+      order={ORDER}
+      at={updateNeeded ? "update" : closedBy ? "closed" : signedUp ? "app" : "signUp"}
+    >
+      {updateNeeded ? (
+        <UpdateNeeded />
+      ) : closedBy ? (
         <ClosedAccount decision={closedBy} />
       ) : signedUp ? (
         <>

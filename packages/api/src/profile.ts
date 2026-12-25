@@ -2,6 +2,7 @@ import { Schema, Struct } from "effect"
 import { Sex, WantsToMeet } from "./account.ts"
 import { Badge } from "./badges.ts"
 import { insults } from "./insults.ts"
+import { onlyKnown } from "./known.ts"
 import { hidesContact } from "./name.ts"
 import { Photo } from "./photo.ts"
 import { Sign } from "./sign.ts"
@@ -136,6 +137,6 @@ export const MyProfile = Schema.Struct({
   age: Schema.Int,
   sign: Sign,
   /** All that they have, also the hidden ones. */
-  badges: Schema.Array(Badge),
+  badges: onlyKnown(Badge),
 })
 export type MyProfile = typeof MyProfile.Type

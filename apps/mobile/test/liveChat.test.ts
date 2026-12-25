@@ -47,6 +47,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
   status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
   messages: [],
+  hasOlder: false,
   outcome: null,
 }
 
@@ -405,5 +406,45 @@ it.effect("does not write down a round video", () =>
     yield* settle
     assert.deepStrictEqual(socket.commands, [])
     assert.deepStrictEqual(files.forgotten, [voice.uri])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("asks for older messages once, and again after the connection drops", () =>
+  Effect.gen(function* () {
+    const { live, sockets } = yield* start
+    const messages = [
+      {
+        id: MessageId.make(crypto.randomUUID()),
+        seq: 9,
+        from: opened.peer.id,
+        text: "Hi",
+        photo: null,
+        clip: null,
+        sentAt: 1,
+      },
+    ]
+    const connect = Effect.gen(function* () {
+      const socket = sockets.at(-1) as FakeSocket
+      socket.accept()
+      yield* settle
+      socket.deliver({ ...opened, messages, hasOlder: true })
+      yield* settle
+      return socket
+    })
+    const first = yield* connect
+    yield* live.loadOlder
+    yield* live.loadOlder
+    yield* settle
+    assert.deepStrictEqual(first.commands, [{ _tag: "Older", before: 9 }])
+
+    first.close(1006)
+    yield* TestClock.adjust("1 second")
+    const second = yield* connect
+    assert.deepStrictEqual(second.commands, [{ _tag: "Older", before: 9 }])
+    second.deliver({ _tag: "OlderMessages", before: 9, messages: [], hasOlder: false })
+    yield* settle
+    yield* live.loadOlder
+    yield* settle
+    assert.lengthOf(second.commands, 1)
   }).pipe(Effect.scoped),
 )

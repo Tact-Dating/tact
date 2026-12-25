@@ -632,6 +632,11 @@ export const es: Texts = {
       text: "Una persona leerá lo que has escrito. Te responderemos aquí, normalmente en tres días y como máximo en 14.",
     },
   },
+  update: {
+    title: "Tact tiene una versión\u00a0nueva",
+    text: "Esta es demasiado antigua para seguir. Actualizar es un momento y tu cuenta se queda como\u00a0está.",
+    button: "Actualizar Tact",
+  },
   closed: {
     title: "Tu cuenta está cerrada",
     text: "Moderación ha revisado esta cuenta y la ha cerrado.",

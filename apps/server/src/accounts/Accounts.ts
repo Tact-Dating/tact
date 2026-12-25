@@ -21,7 +21,7 @@ import {
   SignUpUnfinished,
   TERMS_VERSION,
   Unauthorized,
-  type UserId,
+  UserId,
   WITHDRAWN_ANSWERS_STAY,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -48,6 +48,11 @@ const ProfileRow = Schema.Struct({
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
 const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
+
+/** How long someone can take to finish signing up. */
+const UNFINISHED_STAYS = Duration.days(30)
+
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: UserId })))
 
 const nextStep = (profile: typeof ProfileRow.Type) => {
   if (profile.birth_date === null) return "birthDate"
@@ -198,6 +203,25 @@ export class Accounts extends Context.Service<
         yield* deleteUser(id)
       })
 
+      /**
+       * Whoever stopped before the last step of sign-up, and has not opened the app since.
+       * Agreeing to matching is that step, and the consent stays when someone withdraws it. So
+       * nobody who ever finished can be among them, whatever is missing from their profile.
+       */
+      const forgetUnfinished = Effect.gen(function* () {
+        const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(UNFINISHED_STAYS)
+        const unfinished = yield* sql`
+          SELECT user_id AS id FROM profiles
+          WHERE created_at <= ${before} AND sex IS NULL AND set_up_at IS NULL
+            AND closed_by IS NULL AND demo = 0
+            AND NOT EXISTS (SELECT 1 FROM consents WHERE consents.user_id = profiles.user_id
+              AND about = 'matching')
+            AND NOT EXISTS (SELECT 1 FROM "session" WHERE "userId" = profiles.user_id
+              AND "updatedAt" > ${new Date(before).toISOString()})
+          LIMIT 100`.pipe(Effect.flatMap(decodeIds))
+        yield* runAll(unfinished.map(({ id }) => forget(id)))
+      })
+
       const create = Effect.fnUntraced(function* () {
         const id = yield* auth.createUser
         const now = yield* Clock.currentTimeMillis
@@ -329,6 +353,7 @@ export class Accounts extends Context.Service<
           const now = yield* Clock.currentTimeMillis
           yield* runAll([
             deleteOldAnswers("everyone"),
+            forgetUnfinished,
             sql`DELETE FROM consents WHERE keep_until <= ${now}`,
             // A phone that never came back. Better Auth writes dates like this.
             sql`DELETE FROM "session" WHERE "expiresAt" <= ${new Date(now).toISOString()}`,

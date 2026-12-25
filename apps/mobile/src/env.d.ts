@@ -2,6 +2,8 @@
 declare const process: {
   readonly env: {
     readonly EXPO_PUBLIC_SERVER_URL?: string
+    /** The number of the app in the App Store. It is there before the first release. */
+    readonly EXPO_PUBLIC_APP_STORE_ID?: string
     /**
      * "yes" keeps the "Test" buttons in a build without the bundler. Ask for it in
      * each file, next to the `require`: only then does a real release drop the code.

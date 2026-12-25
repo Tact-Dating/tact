@@ -12,10 +12,17 @@ const SHAPES = [
   { mine: true, width: "52%", height: 46 },
 ] as const
 
+/** Stand above the messages while older ones come. */
+export const OlderShapes = () => (
+  <View style={{ paddingBottom: 10 }}>
+    <ChatShapes count={3} />
+  </View>
+)
+
 /** Stand where the messages will be until the chat is open. */
-export const ChatShapes = () => (
+export const ChatShapes = ({ count = SHAPES.length }: { count?: number }) => (
   <View style={{ gap: 10 }}>
-    {SHAPES.map(({ mine, width, height }, at) => (
+    {SHAPES.slice(0, count).map(({ mine, width, height }, at) => (
       <Breathing
         // biome-ignore lint/suspicious/noArrayIndexKey: they never change
         key={at}

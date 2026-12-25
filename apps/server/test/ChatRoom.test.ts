@@ -4,13 +4,13 @@ import { assert, describe, it } from "@effect/vitest"
 import {
   type Badge,
   CHAT_PHOTOS_A_DAY,
-  type ChatCommand,
   type ChatEvent,
   ChatId,
   type ChatNews,
   CLIPS_A_DAY,
   DATES_A_DAY,
   DateId,
+  MESSAGES_AT_ONCE,
   type Message,
   MessageId,
   type Person,
@@ -23,6 +23,7 @@ import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDire
 import {
   AllChats,
   CHAT_LIFETIME,
+  type ChatAction,
   ChatHost,
   ChatRoom,
   CLIP_PART,
@@ -43,12 +44,12 @@ const chat = {
   people: [ania, marek],
 } as const
 
-const say = (text: string, id: string = crypto.randomUUID()): ChatCommand => ({
+const say = (text: string, id: string = crypto.randomUUID()): ChatAction => ({
   _tag: "Send",
   id: MessageId.make(id),
   text,
 })
-const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
+const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
@@ -236,6 +237,30 @@ describe("a chat", () => {
         (yield* Ref.get(events)).map((event) => event._tag),
         ["MessageAdded", "MessageAdded"],
       )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("gives long chats in parts, from the newest to the oldest", () =>
+    Effect.gen(function* () {
+      const { room, sql } = yield* startChat
+      for (let at = 1; at <= 2 * MESSAGES_AT_ONCE + 5; at++) {
+        yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+          VALUES (${crypto.randomUUID()}, ${ania.id}, ${at}, ${`${at}`}, 0)`
+      }
+      const opened = yield* room.enter(marek.id)
+      if (opened._tag !== "Opened") return assert.fail("The chat is not open")
+      const parts = [opened, yield* room.older(marek.id, opened.messages[0]?.seq ?? 0)]
+      parts.push(yield* room.older(marek.id, parts[1]?.messages[0]?.seq ?? 0))
+      assert.deepStrictEqual(
+        parts.map(({ messages, hasOlder }) => [messages[0]?.text, messages.at(-1)?.text, hasOlder]),
+        [
+          ["56", "105", true],
+          ["6", "55", true],
+          ["1", "5", false],
+        ],
+      )
+      const refused = yield* Effect.flip(room.older(stranger, 10))
+      assert.strictEqual(refused._tag, "ChatNotFound")
     }).pipe(Effect.scoped),
   )
 
@@ -878,7 +903,7 @@ describe("when the chat list can't be reached", () => {
   )
 })
 
-const read = (seq: number): ChatCommand => ({ _tag: "Read", seq })
+const read = (seq: number): ChatAction => ({ _tag: "Read", seq })
 
 describe("an inbox", () => {
   it.effect("knows what is new, whose turn it is, and what was seen", () =>
@@ -987,7 +1012,7 @@ describe("a demo chat", () => {
 })
 
 describe("a goodbye", () => {
-  const goodbye: ChatCommand = { _tag: "Goodbye", line: "metSomeone" }
+  const goodbye: ChatAction = { _tag: "Goodbye", line: "metSomeone" }
   const said = { _tag: "SaidGoodbye", peer: ania, line: "metSomeone" } as const
 
   it.effect("deletes what was said, and stays a day for the other person only", () =>
@@ -1046,7 +1071,7 @@ const HOUR = Duration.toMillis("1 hour")
 const plan = { startsAt: 48 * HOUR, idea: "coffee", place: "By the river" } as const
 const askOut = (change: { readonly startsAt?: number; readonly place?: string } = {}) => {
   const id = DateId.make(crypto.randomUUID())
-  return { _tag: "AskForDate", id, ...plan, ...change } satisfies ChatCommand
+  return { _tag: "AskForDate", id, ...plan, ...change } satisfies ChatAction
 }
 
 /** A chat in which both agreed to meet in 48 hours. */

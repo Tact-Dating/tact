@@ -1,11 +1,13 @@
-import { Duration, Schema, Struct } from "effect"
+import { Duration, Effect, Schema, Struct } from "effect"
 import { WantsToMeet } from "./account.ts"
 import { Badge } from "./badges.ts"
 import { ChatSummary } from "./chat.ts"
 import { UserId } from "./ids.ts"
+import { onlyKnown } from "./known.ts"
 import { Photo } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import { Sign } from "./sign.ts"
+import { Square } from "./square.ts"
 import { Video } from "./video.ts"
 
 /** So many people a day. They stay for that day, unless they leave or stop fitting. */
@@ -32,7 +34,7 @@ export const FeedPerson = Schema.Struct({
   /** Null unless they chose to show it. */
   sign: Schema.NullOr(Sign),
   /** At most MAX_BADGES, and none that they hide. */
-  badges: Schema.Array(Badge),
+  badges: onlyKnown(Badge),
   photos: Schema.Array(Photo),
   video: Schema.NullOr(Video),
   /** They have photos, but show them and the video only after a match. */
@@ -67,6 +69,8 @@ export const Feed = Schema.Struct({
   filters: Filters,
   /** We know roughly where the person asking is. */
   hasLocation: Schema.Boolean,
+  /** Where that is, so that the app only sends another one. */
+  square: Schema.NullOr(Square).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Feed = typeof Feed.Type
 

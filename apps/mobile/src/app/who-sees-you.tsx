@@ -3,7 +3,7 @@ import { SeenBy } from "@tact/api"
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { useAhead } from "../ahead.ts"
-import { profileAtom, SEEN_BY_KEY, seenByAhead, seenByAtom, TactApi } from "../api.ts"
+import { profileAtom, seenByAhead, seenByAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Frame } from "../ui/Paper.tsx"
 import { Nobody } from "../ui/Person.tsx"
@@ -47,7 +47,7 @@ export default function WhoSeesYou() {
                   if (picked) return
                   change(
                     () => seenBy,
-                    () => save({ payload: { seenBy }, reactivityKeys: [SEEN_BY_KEY] }),
+                    () => save({ payload: { seenBy } }),
                   )
                 }}
                 style={{

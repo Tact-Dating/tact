@@ -632,6 +632,11 @@ export const pl: Texts = {
       text: "Twoją wiadomość przeczyta człowiek. Odpowiedź pojawi się tutaj, zwykle w ciągu trzech dni, a najpóźniej po 14 dniach.",
     },
   },
+  update: {
+    title: "Jest nowa wersja Tact",
+    text: "Ta jest już za stara, żeby działać dalej. Aktualizacja potrwa chwilę, a twoje konto zostanie bez\u00a0zmian.",
+    button: "Zaktualizuj Tact",
+  },
   closed: {
     title: "Twoje konto jest zamknięte",
     text: "Moderacja sprawdziła to konto i je zamknęła.",

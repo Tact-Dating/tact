@@ -13,6 +13,7 @@ import {
   chatPhotoPath,
   GoodbyeLine,
   MESSAGE_LIMITS,
+  MESSAGES_AT_ONCE,
   Message,
   MessageId,
   Person,
@@ -36,8 +37,11 @@ export const RETRY_AFTER = Duration.minutes(1)
  */
 export const STOPPED_AT_MOST = Duration.days(30)
 
-/** Older messages stay stored, but the app can't load them yet. */
-export const MESSAGES_ON_OPEN = 200
+/** So many of the newest messages go into a report. */
+const REPORTED_MESSAGES = 200
+
+/** What people do in a chat. Everything else a phone asks for only gets an answer. */
+export type ChatAction = Exclude<ChatCommand, { readonly _tag: "Older" }>
 
 /** What a chat needs from the Durable Object it lives in. */
 export class ChatHost extends Context.Service<
@@ -250,8 +254,13 @@ export class ChatRoom extends Context.Service<
     readonly enter: (userId: UserId) => Effect.Effect<ChatEvent, ChatNotFound>
     readonly handle: (
       userId: UserId,
-      command: ChatCommand,
+      command: ChatAction,
     ) => Effect.Effect<void, ChatNotFound | TooManyMessages>
+    /** The messages right before this one. */
+    readonly older: (
+      userId: UserId,
+      before: number,
+    ) => Effect.Effect<Extract<ChatEvent, { _tag: "OlderMessages" }>, ChatNotFound>
     /** Adds a photo as a message of its own. Sent twice, it is stored once. */
     readonly addPhoto: (userId: UserId, photo: NewChatPhoto) => Effect.Effect<void, FileRefusal>
     readonly addClip: (userId: UserId, clip: NewChatClip) => Effect.Effect<void, FileRefusal>
@@ -512,17 +521,32 @@ export class ChatRoom extends Context.Service<
             LEFT JOIN blurs ON blurs.id = messages.id`,
         )
 
-        /** The messages that the app and a report get. Older ones stay where they are. */
-        const newest = sql`
+        /** The newest messages, or those right before one, from the oldest to the newest. */
+        const messagesBefore = (before: number | null, count: number) =>
+          sql`
             SELECT ${messageColumns}
-            FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT ${MESSAGES_ON_OPEN}) AS messages
+            FROM (
+              SELECT * FROM messages WHERE ${before} IS NULL OR seq < ${before}
+              ORDER BY seq DESC LIMIT ${count}
+            ) AS messages
             ${withFiles} ORDER BY seq`.pipe(Effect.flatMap(decodeMessages), Effect.orDie)
+
+        /** What a phone shows at once. One more than that tells whether there is more. */
+        const pageBefore = (chat: ChatId, before: number | null) =>
+          messagesBefore(before, MESSAGES_AT_ONCE + 1).pipe(
+            Effect.map((rows) => ({
+              messages: rows.slice(-MESSAGES_AT_ONCE).map((row) => toMessage(chat, row)),
+              hasOlder: rows.length > MESSAGES_AT_ONCE,
+            })),
+          )
 
         const copyFor = Effect.fn("ChatRoom.copyFor")((userId: UserId) =>
           chatFor(userId).pipe(
             Effect.flatMap(({ id }) =>
               Effect.all({
-                messages: Effect.map(newest, (all) => all.map((row) => toCopy(id, row))),
+                messages: Effect.map(messagesBefore(null, REPORTED_MESSAGES), (all) =>
+                  all.map((row) => toCopy(id, row)),
+                ),
                 dates: Effect.orDie(dates.asked),
               }),
             ),
@@ -546,7 +570,7 @@ export class ChatRoom extends Context.Service<
             me: userId,
             peer: a.id === userId ? b : a,
             status: yield* statusOf(chat),
-            messages: (yield* newest).map((row) => toMessage(chat.id, row)),
+            ...(yield* pageBefore(chat.id, null)),
             outcome: date?.outcomeOf(userId) ?? null,
           }
         })
@@ -1095,6 +1119,10 @@ export class ChatRoom extends Context.Service<
             }
             yield* oneAtATime.withPermit(Effect.suspend(work))
             yield* tellAll
+          }),
+          older: Effect.fn("ChatRoom.older")(function* (userId, before) {
+            const { id } = yield* chatFor(userId)
+            return { _tag: "OlderMessages", before, ...(yield* pageBefore(id, before)) }
           }),
           addPhoto: (userId, photo) =>
             Effect.andThen(oneAtATime.withPermit(addFile(userId, { photo })), tellAll),

@@ -689,6 +689,12 @@ export const en = {
       text: "A person will read what you wrote. We will write to you here, usually within three days and after 14 days at the latest.",
     },
   },
+  /** Instead of the whole app, when it is too old for the server. */
+  update: {
+    title: "Tact has a new\u00a0version",
+    text: "This one is too old to go\u00a0on. The update takes a moment, and your account stays as it\u00a0is.",
+    button: "Update Tact",
+  },
   closed: {
     title: "Your account is closed",
     text: "A moderator checked it and closed this account.",

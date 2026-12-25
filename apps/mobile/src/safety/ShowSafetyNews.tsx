@@ -1,8 +1,9 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { usePathname, useRootNavigationState, useRouter } from "expo-router"
 import { useEffect } from "react"
 import { askWhoIAmAtom } from "../session.ts"
+import { useRefreshOld } from "../useKeepFresh.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { itemsOf, newCheckIn } from "./news.ts"
 import { readNewsAtom, safetyNewsAtom, useMarkRead } from "./newsAtoms.ts"
@@ -13,7 +14,7 @@ export function ShowSafetyNews() {
   const path = usePathname()
   const ready = useRootNavigationState()?.key !== undefined
   const result = useAtomValue(safetyNewsAtom)
-  useOnReturn(useAtomRefresh(safetyNewsAtom))
+  useOnReturn(useRefreshOld(safetyNewsAtom))
   const read = useAtomValue(readNewsAtom)
   const markRead = useMarkRead()
   const askWhoIAm = useAtomSet(askWhoIAmAtom)

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
+  APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
   ChatClose,
   type ChatCommand,
@@ -19,12 +20,14 @@ import {
   InboxEventJson,
   MESSAGE_LIMITS,
   MessageId,
+  OLDEST_LEVEL,
   type PhoneNumber,
   Photo,
   PhotoId,
   PROVIDER_RETURN_PATH,
   photoUploadPath,
   REQUESTS_A_MINUTE,
+  UPDATE_NEEDED,
   Video,
   videoUploadPath,
 } from "@tact/api"
@@ -674,6 +677,17 @@ test(
       expect(response.status).toBe(200)
       expect((await fetch(`${url}/health/clean-up`)).status).toBe(200)
     })
+  }),
+)
+
+test(
+  "an app that is too old is asked to update",
+  Effect.gen(function* () {
+    const { url } = yield* stack
+    const ask = (headers: Record<string, string>) =>
+      Effect.promise(() => fetch(`${url}/rpc`, { method: "POST", body: "[]", headers }))
+    expect((yield* ask({ [APP_LEVEL_HEADER]: `${OLDEST_LEVEL - 1}` })).status).toBe(UPDATE_NEEDED)
+    expect((yield* ask({ [APP_LEVEL_HEADER]: `${OLDEST_LEVEL}` })).status).toBe(200)
   }),
 )
 

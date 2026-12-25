@@ -632,6 +632,11 @@ export const de: Texts = {
       text: "Ein Mensch liest, was du geschrieben hast. Die Antwort steht dann hier, meist nach drei Tagen, spätestens nach 14.",
     },
   },
+  update: {
+    title: "Es gibt eine neue Version von\u00a0Tact",
+    text: "Diese ist zu alt, um weiterzumachen. Das Update dauert nur einen Moment, und dein Konto bleibt, wie es\u00a0ist.",
+    button: "Tact aktualisieren",
+  },
   closed: {
     title: "Dein Konto ist geschlossen",
     text: "Die Moderation hat dieses Konto geprüft und geschlossen.",
