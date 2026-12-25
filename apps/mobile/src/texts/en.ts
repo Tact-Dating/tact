@@ -693,7 +693,10 @@ export const en = {
     willAsk: "Your phone will ask to allow notifications.",
     off: "Notifications from Tact are off in your phone's settings.",
     /** How Android calls these notifications in its settings. */
-    channel: "Messages",
+    channel: "Messages and dates",
+    /** Under the choices. */
+    dates:
+      "Before a date you get a reminder, and you hear if it's cancelled. Neither shows a name.",
   },
   seenBy: {
     title: "Who sees you",

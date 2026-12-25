@@ -19,19 +19,28 @@ import {
 import { CopiedDate } from "@tact/api/moderation"
 import { Duration, Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
+import { DateNews, remindAt } from "../notifications/dateNews.ts"
 import type { SaidMissed } from "../safety/MissedDates.ts"
 
 /** When both are asked about a date. */
 export interface DateTimes {
   readonly stillOnFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
   readonly howFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
+  /** When the phones of those who haven't said that they will be there show a reminder. */
+  readonly remindAt: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
   /** From when on somebody who has come can say that the other one didn't. */
   readonly waitedAt: (date: { readonly startsAt: number; readonly hereAt: number }) => number
 }
 
 /** Long enough before to change plans, and soon enough to know. */
 export const DATE_TIMES: DateTimes = {
-  stillOnFrom: ({ startsAt }) => startsAt - Duration.toMillis("6 hours"),
+  stillOnFrom: ({ startsAt, agreedAt }) => {
+    const sixHours = startsAt - Duration.toMillis("6 hours")
+    const reminder = remindAt(startsAt)
+    // The reminder of the evening before already asks.
+    return reminder > agreedAt ? Math.min(sixHours, reminder) : sixHours
+  },
+  remindAt: ({ startsAt }) => remindAt(startsAt),
   howFrom: ({ startsAt }) => startsAt + Duration.toMillis("3 hours"),
   // Whoever comes early waits for nobody yet.
   waitedAt: ({ startsAt, hereAt }) => Math.max(startsAt, hereAt) + Duration.toMillis(WAITS_FOR),
@@ -81,6 +90,12 @@ const decodeMissed = Schema.decodeUnknownEffect(
 const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
 const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeReminders = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ date: DateId, at: Schema.Int })),
+)
+const decodeForPhones = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ person: UserId, kind: DateNews.fields.kind, startsAt: Schema.Int })),
+)
 const decodeCounts = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ count: Schema.Int })))
 
 type Command<Tag extends ChatCommand["_tag"]> = Extract<ChatCommand, { _tag: Tag }>
@@ -148,6 +163,12 @@ export const makeDates = (
       date TEXT PRIMARY KEY, about TEXT NOT NULL, said_by TEXT NOT NULL,
       starts_at INTEGER NOT NULL, place TEXT NOT NULL, here_at INTEGER NOT NULL,
       said_at INTEGER NOT NULL, left_at INTEGER, came_after_all INTEGER NOT NULL DEFAULT 0)`
+    // Gone as soon as its time has come.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_reminders (
+      date TEXT PRIMARY KEY, at INTEGER NOT NULL)`
+    // What their phones still have to hear. Stays after a goodbye, until they were told.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_for_phones (
+      person TEXT PRIMARY KEY, kind TEXT NOT NULL, starts_at INTEGER NOT NULL)`
   })
 
   const last = Effect.gen(function* () {
@@ -286,6 +307,10 @@ export const makeDates = (
     }
     const { startsAt } = date
     const stillOnFrom = times.stillOnFrom({ startsAt, agreedAt: now })
+    const reminder = times.remindAt({ startsAt, agreedAt: now })
+    if (stillOnFrom > now) {
+      yield* sql`INSERT INTO date_reminders (date, at) VALUES (${id}, ${reminder})`
+    }
     yield* change(
       userId,
       id,
@@ -298,6 +323,34 @@ export const makeDates = (
       now,
     )
     return startsAt + Duration.toMillis(OPEN_AFTER_DATE)
+  })
+
+  const tellPhone = (person: UserId, kind: DateNews["kind"], startsAt: number) =>
+    sql`INSERT OR REPLACE INTO date_for_phones (person, kind, starts_at)
+      VALUES (${person}, ${kind}, ${startsAt})`
+
+  /** These people were about to meet someone who isn't coming. Nothing if no date is ahead. */
+  const callOff = Effect.fnUntraced(function* (people: ReadonlyArray<UserId>, now: number) {
+    const date = (yield* current)?.date ?? null
+    if (!isAhead(date, now)) return
+    for (const person of people) yield* tellPhone(person, "cancelled", date.startsAt)
+  })
+
+  /** Once the time for it has come. Whoever has said that they will be there needs none. */
+  const remind = Effect.fnUntraced(function* (
+    people: ReadonlyArray<UserId>,
+    canAnswer: boolean,
+    now: number,
+  ) {
+    const due = yield* sql`DELETE FROM date_reminders WHERE at <= ${now} RETURNING date, at`.pipe(
+      Effect.flatMap(decodeReminders),
+    )
+    const date = (yield* current)?.date
+    if (!canAnswer || date === undefined || !due.some((each) => each.date === date.id)) return
+    for (const person of people) {
+      if (dateQuestion(date, person, null, now) !== "stillOn") continue
+      yield* tellPhone(person, "reminder", date.startsAt)
+    }
   })
 
   /** Says whether a date is cancelled that both had agreed on. */
@@ -383,7 +436,10 @@ export const makeDates = (
       AND starts_at > ${now - Duration.toMillis(OPEN_AFTER_DATE)}`
     return Effect.andThen(
       sql`DELETE FROM date_spots WHERE date NOT IN (${needed})`,
-      sql`DELETE FROM date_arrivals WHERE date NOT IN (${needed})`,
+      Effect.andThen(
+        sql`DELETE FROM date_arrivals WHERE date NOT IN (${needed})`,
+        sql`DELETE FROM date_reminders WHERE date NOT IN (${needed})`,
+      ),
     )
   }
 
@@ -462,12 +518,25 @@ export const makeDates = (
     hasPicked,
     newsFor,
     nextMoment,
+    callOff,
+    remind,
+    nextReminder: Effect.map(
+      sql`SELECT date, at FROM date_reminders ORDER BY at LIMIT 1`.pipe(
+        Effect.flatMap(decodeReminders),
+      ),
+      ([next]) => next?.at ?? null,
+    ),
+    forPhones: sql`SELECT person, kind, starts_at AS startsAt FROM date_for_phones`.pipe(
+      Effect.flatMap(decodeForPhones),
+    ),
+    phoneKnows: (person: UserId) => sql`DELETE FROM date_for_phones WHERE person = ${person}`,
     forget: Effect.all([
       sql`DELETE FROM dates`,
       sql`DELETE FROM date_people`,
       sql`DELETE FROM date_badges`,
       sql`DELETE FROM date_spots`,
       sql`DELETE FROM date_arrivals`,
+      sql`DELETE FROM date_reminders`,
     ]),
   }
 }

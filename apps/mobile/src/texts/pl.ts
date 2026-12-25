@@ -608,7 +608,9 @@ export const pl: Texts = {
     know: (name) => `${name}: dowiedz się o odpowiedzi`,
     willAsk: "Telefon zapyta o zgodę na powiadomienia.",
     off: "Powiadomienia z Tact są wyłączone w ustawieniach telefonu.",
-    channel: "Wiadomości",
+    channel: "Wiadomości i randki",
+    dates:
+      "Przed randką przyjdzie przypomnienie, a gdy ktoś ją odwoła, powiadomienie. Zawsze bez imienia.",
   },
   seenBy: {
     title: "Kto cię widzi",

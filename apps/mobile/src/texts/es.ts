@@ -607,7 +607,9 @@ export const es: Texts = {
     know: (name) => `Entérate cuando ${name} responda`,
     willAsk: "El móvil te pedirá permiso para las notificaciones.",
     off: "Las notificaciones de Tact están desactivadas en los ajustes del móvil.",
-    channel: "Mensajes",
+    channel: "Mensajes y citas",
+    dates:
+      "Antes de una cita te llega un recordatorio, y te avisamos si se cancela. Siempre sin el nombre.",
   },
   seenBy: {
     title: "Quién te ve",

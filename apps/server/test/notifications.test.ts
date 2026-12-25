@@ -1,10 +1,18 @@
 import { assert, describe, it } from "@effect/vitest"
-import type { Notify, PushAddress } from "@tact/api"
+import {
+  type ChatNews,
+  type Language,
+  type Notify,
+  type PushAddress,
+  REMINDER,
+  UserId,
+} from "@tact/api"
 import { Context, Effect, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
+import { type DateNews, dateLine, remindAt } from "../src/notifications/dateNews.ts"
 import { Notifications } from "../src/notifications/Notifications.ts"
 import { Pushes } from "../src/notifications/Pushes.ts"
 import { type PushResult, PushService } from "../src/notifications/PushService.ts"
@@ -17,6 +25,8 @@ interface Call {
   readonly url: string
   readonly pass: string | undefined
   readonly body: string
+  /** When Apple stops trying. */
+  readonly expires: string | undefined
 }
 type Answer = readonly [status: number, body?: object]
 
@@ -28,7 +38,12 @@ const fakeHttp = (calls: Array<Call>, answer: (url: string) => Answer) =>
       Effect.sync(() => {
         const { body } = request
         const text = body._tag === "Uint8Array" ? new TextDecoder().decode(body.body) : ""
-        calls.push({ url: request.url, pass: request.headers.authorization, body: text })
+        calls.push({
+          url: request.url,
+          pass: request.headers.authorization,
+          body: text,
+          expires: request.headers["apns-expiration"],
+        })
         const [status, content] = answer(request.url)
         const said = content === undefined ? null : JSON.stringify(content)
         return HttpClientResponse.fromWeb(request, new Response(said, { status }))
@@ -139,6 +154,86 @@ describe("sending through Apple", () => {
   )
 })
 
+describe("sending about a date", () => {
+  const reminder: DateNews = {
+    kind: "reminder",
+    startsAt: 3_600_000,
+    other: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
+  }
+
+  it.effect("comes never after it, and says that it is a reminder but not of what", () =>
+    Effect.gen(function* () {
+      const { calls, service } = yield* startService((url) =>
+        url.includes("oauth2") ? [200, { access_token: "a-pass" }] : [200],
+      )
+      yield* TestClock.setTime(600_000)
+      yield* service.send(iphone, "A date", reminder)
+      assert.strictEqual(calls[0]?.expires, "3600")
+      assert.deepStrictEqual(JSON.parse(calls[0]?.body ?? ""), {
+        aps: { alert: { body: "A date" }, sound: "default" },
+        about: REMINDER,
+      })
+      yield* service.send(android, "A date", reminder)
+      const { message } = JSON.parse(calls.at(-1)?.body ?? "")
+      assert.strictEqual(message.android.ttl, "3000s")
+      assert.deepStrictEqual(message.data, { about: REMINDER })
+      yield* service.send(iphone, "No date", { ...reminder, kind: "cancelled" })
+      assert.notProperty(JSON.parse(calls.at(-1)?.body ?? ""), "about")
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("the line about a date", () => {
+  const at = (time: string) => Date.parse(time)
+  const line = (language: Language, kind: DateNews["kind"], startsAt: string, now: string) =>
+    dateLine(
+      language,
+      {
+        kind,
+        startsAt: at(startsAt),
+        other: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
+      },
+      at(now),
+    )
+
+  it("says the day and time as in Warsaw", () => {
+    const evening = "2026-12-30T19:00+01:00"
+    const noon = "2026-12-30T16:00+01:00"
+    const sayAll = (kind: DateNews["kind"], startsAt: string, now: string) =>
+      (["en", "pl", "uk", "ru", "de", "es"] as const).map((each) => line(each, kind, startsAt, now))
+    assert.deepStrictEqual(sayAll("reminder", evening, noon), [
+      "You have a date today at 19:00. Still on?",
+      "Masz randkę dzisiaj o 19:00. Nadal aktualne?",
+      "У тебе побачення сьогодні о 19:00. Усе в силі?",
+      "У тебя свидание сегодня в 19:00. Всё в силе?",
+      "Du hast heute um 19:00 Uhr ein Date. Bleibt es dabei?",
+      "Tienes una cita hoy a las 19:00. ¿Sigue en pie?",
+    ])
+    assert.deepStrictEqual(sayAll("cancelled", "2027-01-03T11:30+01:00", noon), [
+      "Your date on 3 January at 11:30 is cancelled.",
+      "Randka 3 stycznia o 11:30 jest odwołana.",
+      "Побачення 3 січня об 11:30 скасовано.",
+      "Свидание 3 января в 11:30 отменено.",
+      "Dein Date am 3. Januar um 11:30 Uhr ist abgesagt.",
+      "Se ha cancelado tu cita: el 3 de enero a las 11:30.",
+    ])
+    assert.strictEqual(
+      line("en", "reminder", "2027-01-01T08:30+01:00", "2026-12-31T20:00+01:00"),
+      "You have a date tomorrow at 8:30. Still on?",
+    )
+  })
+
+  it("comes three hours before, or at 20:00 the evening before a morning", () => {
+    const reminds = (startsAt: string) => new Date(remindAt(at(startsAt))).toISOString()
+    assert.strictEqual(reminds("2026-12-30T19:00+01:00"), "2026-12-30T15:00:00.000Z")
+    assert.strictEqual(reminds("2026-12-30T12:00+01:00"), "2026-12-30T08:00:00.000Z")
+    assert.strictEqual(reminds("2026-12-30T11:30+01:00"), "2026-12-29T19:00:00.000Z")
+    // The clocks change in between.
+    assert.strictEqual(reminds("2027-03-28T10:00+02:00"), "2027-03-27T19:00:00.000Z")
+    assert.strictEqual(reminds("2027-10-31T10:00+01:00"), "2027-10-30T18:00:00.000Z")
+  })
+})
+
 describe("sending through Google", () => {
   it.effect("asks for a pass once, and knows when a phone is gone", () =>
     Effect.gen(function* () {
@@ -186,6 +281,18 @@ describe("sending without a key", () => {
   )
 })
 
+/** What an inbox says about a chat with something new. */
+const unread = {
+  unread: 1,
+  isNew: false,
+  yourTurn: true,
+  silence: null,
+  saidGoodbye: false,
+  date: null,
+  changedAt: 0,
+  endsAt: null,
+}
+
 describe("telling someone about a message", () => {
   const start = Effect.gen(function* () {
     const all = yield* startFeed
@@ -229,20 +336,24 @@ describe("telling someone about a message", () => {
     const answerWith = (next: PushResult) => {
       result = next
     }
-    const late = { to: ania.id, chat: chat.id, sessionId }
+    const late = { to: ania.id, chat: chat.id, sessionId, date: null }
     /** One more try. Answers with the seconds until the next, or null when there is none. */
-    const again = Effect.fnUntraced(function* (attempts: number, isUnread = true) {
+    const again = Effect.fnUntraced(function* (
+      attempts: number,
+      news: Partial<ChatNews> | null = {},
+      date: DateNews | null = null,
+    ) {
       told.length = 0
       const waits: Array<number> = []
       yield* tellAgain(
         {
           attempts,
-          body: late,
+          body: { ...late, date },
           retry: (options) => {
             waits.push(options?.delaySeconds ?? 0)
           },
         },
-        () => Effect.succeed(isUnread),
+        () => Effect.succeed(news && { ...unread, id: chat.id, ...news }),
       ).pipe(Effect.provideService(Pushes, pushes))
       return { told: [...told], wait: waits[0] ?? null }
     })
@@ -258,6 +369,7 @@ describe("telling someone about a message", () => {
       pushes,
       sessionId,
       tell,
+      told,
     }
   })
 
@@ -323,6 +435,58 @@ describe("telling someone about a message", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("tells about a date without a name, also when the chat is over", () =>
+    Effect.gen(function* () {
+      const { ania, chat, marek, notifications, now, phone, pushes, sql, told } = yield* start
+      yield* phone()
+      const date = {
+        kind: "cancelled",
+        startsAt: (yield* now) + 3_600_000,
+        other: marek.id,
+      } as const
+      const tellOfDate = Effect.gen(function* () {
+        told.length = 0
+        yield* pushes.aboutDate(ania.id, chat.id, date)
+        return told.length
+      })
+      yield* notifications.setNotify(ania.id, "withName")
+      yield* sql`DELETE FROM chats`
+      assert.strictEqual(yield* tellOfDate, 1)
+      assert.notInclude(told[0], "Marek")
+      // They ended it themselves.
+      yield* sql`INSERT INTO blocks (user_id, blocked_id, blocked_at)
+        VALUES (${ania.id}, ${marek.id}, 0)`
+      assert.strictEqual(yield* tellOfDate, 0)
+      yield* sql`UPDATE blocks SET user_id = ${marek.id}, blocked_id = ${ania.id}`
+      assert.strictEqual(yield* tellOfDate, 1)
+      yield* notifications.setNotify(ania.id, "nothing")
+      assert.strictEqual(yield* tellOfDate, 0)
+      yield* notifications.setNotify(ania.id, "onlyNew")
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual(yield* tellOfDate, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("tries again about a date only while it is still true", () =>
+    Effect.gen(function* () {
+      const { again, answerWith, marek, now, phone } = yield* start
+      yield* phone()
+      answerWith("failed")
+      const startsAt = (yield* now) + 3_600_000
+      const tries = (kind: DateNews["kind"], news: Partial<ChatNews> | null) =>
+        Effect.map(again(1, news, { kind, startsAt, other: marek.id }), ({ wait }) => wait !== null)
+      assert.isTrue(yield* tries("reminder", { date: { startsAt, asks: "stillOn" } }))
+      assert.isFalse(yield* tries("reminder", { date: { startsAt, asks: null } }))
+      assert.isFalse(yield* tries("reminder", null))
+      assert.isTrue(yield* tries("cancelled", {}))
+      assert.isTrue(yield* tries("cancelled", null))
+      assert.isTrue(yield* tries("cancelled", { unread: 0, saidGoodbye: true }))
+      assert.isFalse(yield* tries("cancelled", { unread: 0 }))
+      yield* TestClock.adjust("1 hour")
+      assert.isFalse(yield* tries("cancelled", null))
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("names the phones that are worth another try", () =>
     Effect.gen(function* () {
       const { ania, answerWith, chat, late, phone, pushes } = yield* start
@@ -359,7 +523,8 @@ describe("telling someone about a message", () => {
       yield* phone()
       answerWith("failed")
       const quiet = { told: [], wait: null }
-      assert.deepStrictEqual(yield* again(1, false), quiet)
+      assert.deepStrictEqual(yield* again(1, { unread: 0 }), quiet)
+      assert.deepStrictEqual(yield* again(1, null), quiet)
 
       // Another phone of the same person was told the first time.
       yield* sql`UPDATE "session" SET "userId" = ${ania.id} WHERE "userId" = ${marek.id}`
