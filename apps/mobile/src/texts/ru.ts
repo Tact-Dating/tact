@@ -10,6 +10,11 @@ const tastes = {
   music: "Хорошая музыка",
   voice: "Приятный голос",
   dancing: "Танцы",
+  cooking: "Готовить вместе",
+  adventures: "Приключения",
+  animals: "Любовь к животным",
+  movies: "Кино",
+  cuddles: "Обнимашки",
   singing: "Любовь к пению",
   hands: "Умелые руки",
   neighbors: "Будить соседей",
@@ -18,6 +23,13 @@ const tastes = {
   teasing: "Когда дразнят",
   leading: "Брать инициативу",
   following: "Отдавать инициативу",
+  nightSwims: "Ночные купания",
+  massages: "Долгие массажи",
+  losingAtCards: "Проигрывать в карты",
+  blindfolds: "Повязка на глаза",
+  whispering: "Шёпот на ушко",
+  knots: "Вязать узлы",
+  upLate: "Не спать всю ночь",
 }
 
 export const ru: Texts = {
@@ -397,6 +409,7 @@ export const ru: Texts = {
     },
     drinking: { never: "Не пьёт", sometimes: "Пьёт иногда", often: "Пьёт часто" },
     attracts: "Что меня привлекает",
+    alsoYours: (what) => `${what}, это вас объединяет`,
     said: "Обо мне говорят",
     tapToSee: "Коснись, чтобы увидеть",
     like: "Нравится",

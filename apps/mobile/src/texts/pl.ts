@@ -10,6 +10,11 @@ const tastes = {
   music: "Dobra muzyka",
   voice: "Miły głos",
   dancing: "Taniec",
+  cooking: "Wspólne gotowanie",
+  adventures: "Przygody",
+  animals: "Miłość do zwierząt",
+  movies: "Kino",
+  cuddles: "Przytulanie",
   singing: "Śpiewanie",
   hands: "Sprawne ręce",
   neighbors: "Budzenie sąsiadów",
@@ -18,6 +23,13 @@ const tastes = {
   teasing: "Droczenie się",
   leading: "Przejmowanie inicjatywy",
   following: "Oddawanie inicjatywy",
+  nightSwims: "Nocne kąpiele",
+  massages: "Długie masaże",
+  losingAtCards: "Przegrywanie w karty",
+  blindfolds: "Opaska na oczy",
+  whispering: "Szeptanie do ucha",
+  knots: "Wiązanie węzłów",
+  upLate: "Nie spać do rana",
 }
 
 export const pl: Texts = {
@@ -399,6 +411,7 @@ export const pl: Texts = {
     },
     drinking: { never: "Nie pije", sometimes: "Pije czasami", often: "Pije często" },
     attracts: "Co mnie pociąga",
+    alsoYours: (what) => `${what}, to was łączy`,
     said: "Mówią o mnie",
     tapToSee: "Dotknij, żeby zobaczyć",
     like: "Polub",
