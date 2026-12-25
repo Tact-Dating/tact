@@ -14,6 +14,7 @@ const APPEAR = { duration: 280, effect: "cross-dissolve", skipOnCacheHit: "all" 
 export function PhotoView({
   photo,
   fit = "cover",
+  faceFirst = false,
   hidden = false,
   blurring = 30,
   inMemory = false,
@@ -24,6 +25,8 @@ export function PhotoView({
 }: {
   photo: Pick<Photo | ChatPhoto, "path" | "blur">
   fit?: "cover" | "contain"
+  /** For a place much wider than photos are: cuts more off the bottom than off the top. */
+  faceFirst?: boolean
   /** Too revealing to show before someone asks for it. */
   hidden?: boolean
   /** How much `hidden` blurs. Small pictures need less. */
@@ -56,6 +59,7 @@ export function PhotoView({
         }
         placeholderContentFit={fit}
         contentFit={fit}
+        contentPosition={faceFirst ? { top: "20%", left: "50%" } : "center"}
         transition={APPEAR}
         blurRadius={hidden ? blurring : 0}
         cachePolicy={inMemory ? "memory" : "disk"}

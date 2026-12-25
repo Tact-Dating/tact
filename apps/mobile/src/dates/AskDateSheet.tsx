@@ -249,7 +249,7 @@ function Tile({
           justifyContent: "center",
           gap: 4,
           paddingVertical: sticker === undefined ? 0 : 8,
-          paddingHorizontal: 4,
+          paddingHorizontal: 2,
           borderRadius: 14,
           backgroundColor: picked ? surface.main : plain,
           opacity: disabled ? 0.4 : 1,

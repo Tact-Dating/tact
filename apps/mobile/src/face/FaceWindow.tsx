@@ -1,6 +1,14 @@
-import type { ReactNode } from "react"
-import { useWindowDimensions, View } from "react-native"
+import { type ReactNode, useEffect } from "react"
+import { StyleSheet, useWindowDimensions, View } from "react-native"
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from "react-native-reanimated"
 import Svg, { Ellipse, Path } from "react-native-svg"
+import { Glow, useLit } from "../ui/light.tsx"
 import { colors, litColors } from "../ui/theme.ts"
 import { MOVES_IN_A_CHECK, type Move } from "./moves.ts"
 
@@ -46,17 +54,17 @@ const AROUND = `M${-BOX.x} ${-BOX.y} H${BOX.x} V${BOX.y} H${-BOX.x} Z M0 ${-HOLE
 /** The oval window of the face check. On a small phone it is smaller. */
 export function FaceWindow({
   children,
-  oval = false,
+  oval,
   arrow,
   done,
   now,
   passed = false,
-  lit = false,
+  lit: glows = false,
   size = 1,
 }: {
   /** What the window shows. */
   children: ReactNode
-  /** Shows how big the face should be. */
+  /** Shows where the face should be, and how big. Without it there is never an outline. */
   oval?: boolean
   arrow?: Move | undefined
   /** How many parts of the ring are done. Null before the check, when it has no parts. */
@@ -71,6 +79,7 @@ export function FaceWindow({
 }) {
   const { width, height } = useWindowDimensions()
   const scale = size * Math.min(1, width / (BOX.x * 2 + 8), height / 844)
+  const lit = useLit(glows)
   const ring = lit ? LIT_RING_COLORS : RING_COLORS
   const arrowPath = arrow && ARROWS[arrow]
   return (
@@ -96,26 +105,16 @@ export function FaceWindow({
       >
         {children}
       </View>
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`${-BOX.x} ${-BOX.y} ${BOX.x * 2} ${BOX.y * 2}`}
-        style={{ position: "absolute" }}
-      >
-        <Path d={AROUND} fill={lit ? litColors.ground : colors.pine} fillRule="evenodd" />
-        {oval && (
-          <Ellipse
-            cx={0}
-            cy={2}
-            rx={80}
-            ry={104}
-            fill="none"
-            stroke={colors.white}
-            strokeWidth={4}
-            strokeDasharray="2 11"
-            strokeLinecap="round"
-          />
-        )}
+      {oval !== undefined && <Outline shown={oval} />}
+      <Drawn>
+        <Path d={AROUND} fill={colors.pine} fillRule="evenodd" />
+      </Drawn>
+      <Glow on={glows}>
+        <Drawn>
+          <Path d={AROUND} fill={litColors.ground} fillRule="evenodd" />
+        </Drawn>
+      </Glow>
+      <Drawn>
         {arrowPath !== undefined && (
           <Path
             d={arrowPath}
@@ -161,7 +160,47 @@ export function FaceWindow({
             />
           </>
         )}
-      </Svg>
+      </Drawn>
     </View>
+  )
+}
+
+/** One layer of the window, as large as all of it. */
+const Drawn = ({ children }: { children: ReactNode }) => (
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox={`${-BOX.x} ${-BOX.y} ${BOX.x * 2} ${BOX.y * 2}`}
+    style={{ position: "absolute" }}
+  >
+    {children}
+  </Svg>
+)
+
+/** The dotted oval that a face has to fill. */
+function Outline({ shown }: { shown: boolean }) {
+  const opacity = useSharedValue(shown ? 1 : 0)
+  useEffect(() => {
+    const fade = withTiming(shown ? 1 : 0, { duration: 250, reduceMotion: ReduceMotion.Never })
+    // The camera loses a face for a moment now and then, which nobody has to see.
+    opacity.set(shown ? withDelay(300, fade, ReduceMotion.Never) : fade)
+  }, [shown, opacity])
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }))
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Drawn>
+        <Ellipse
+          cx={0}
+          cy={2}
+          rx={80}
+          ry={104}
+          fill="none"
+          stroke={colors.white}
+          strokeWidth={4}
+          strokeDasharray="2 11"
+          strokeLinecap="round"
+        />
+      </Drawn>
+    </Animated.View>
   )
 }
