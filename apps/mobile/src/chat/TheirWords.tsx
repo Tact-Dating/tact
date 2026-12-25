@@ -1,3 +1,4 @@
+import { withLinks } from "@tact/api"
 import { useMemo } from "react"
 import { Linking, Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
@@ -5,7 +6,6 @@ import { LinkIcon } from "../ui/icons.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { Bubble, bubble } from "./Bubble.tsx"
-import { withLinks } from "./link.ts"
 
 /** What the other person wrote. With a link in it, it is hidden until it is asked for. */
 export function TheirWords({

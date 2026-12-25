@@ -36,7 +36,7 @@ import {
   SafetyNews,
 } from "./safety.ts"
 import { Square } from "./square.ts"
-import { Captions } from "./video.ts"
+import { NewCaptions } from "./video.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -123,7 +123,7 @@ class ProfileRpcs extends RpcGroup.make(
   }),
   /** What people read while they watch the video. An empty list takes the captions away. */
   Rpc.make("CaptionVideo", {
-    payload: { id: PhotoId, captions: Captions },
+    payload: { id: PhotoId, captions: NewCaptions },
     success: MyProfile,
   }),
   /** For a photo or video from before phones made these. One that is there stays. */

@@ -155,8 +155,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   name, no login. Never show anyone who reported them.
 - **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+- **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
+  (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
+  app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
 - **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
-  moderators see. It is checked only when something new is saved, so what is stored can always be read.
+  moderators see. Both are checked only when something new is saved, so what is stored can always be read.
 - **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
 - **Moderators** work on a page of their own (`apps/moderation`), with a Worker of its own that passes calls and
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
@@ -290,12 +293,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
 - **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond
-  (`contact.ts` in `apps/mobile/src/chat`). The phone finds it alone, with rules for all six languages: numbers also
+  (`contact.ts` in `apps/mobile/src/chat`, most of the rules in `packages/api`). The phone finds it alone, with rules for all six languages: numbers also
   in words, in several messages or with letters in place of digits, names by a link, an "@", or the app that was just
   talked about. The server never learns it. It only asks and never forbids, once for each in a chat. Without internet
   it asks when the message is written, not when it goes out.
 - **A message with a link** is hidden from the one who gets it (`TheirWords.tsx`). A tap tells first where it leads
-  (`link.ts`), and offers to block or report. Links that Tact itself writes would stay visible.
+  (`packages/api/src/link.ts`), and offers to block or report. Links that Tact itself writes would stay visible.
 - **Under a message that seems to ask for money** (`money.ts`), the one who is asked gets a warning, for a day or until
   they say it's fine. The one who wrote it never learns that. What people opened or found fine is forgotten when the
   app is closed.

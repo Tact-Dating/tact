@@ -1,8 +1,6 @@
-import { MessageId, UserId } from "@tact/api"
+import { handleIn, linksIn, MessageId, UserId, withLinks } from "@tact/api"
 import { assert, describe, expect, it } from "vitest"
-import { contactIn, contactToAskAbout } from "../src/chat/contact.ts"
-import { handleIn, handleToAskAbout } from "../src/chat/handle.ts"
-import { linksIn, withLinks } from "../src/chat/link.ts"
+import { contactIn, contactToAskAbout, handleToAskAbout } from "../src/chat/contact.ts"
 import { asksForMoney } from "../src/chat/money.ts"
 import { emptyThread } from "../src/chat/thread.ts"
 
@@ -46,6 +44,7 @@ describe("a name in another app", () => {
     "I saw it on instagram yesterday",
     "Write me at anna@gmail.com",
     "See you @ 7",
+    "Party @ home",
     "I have an iphone15",
     "That was a good signal",
     "Cafe at 7pm, 2nd floor",

@@ -1,6 +1,5 @@
-import { oneOf, plain } from "../words.ts"
 import { linksIn } from "./link.ts"
-import type { Thread } from "./thread.ts"
+import { oneOf, plain } from "./words.ts"
 
 /** The apps people move to, with what they call them in the languages of the app. */
 const APPS = [
@@ -54,7 +53,7 @@ export interface Handle {
 }
 
 /** Not the second half of an email address. */
-const WITH_AT = /(?<![\p{L}\p{N}._%+-])@\s?([a-z][\w.]{1,28}[a-z0-9_])/iu
+const WITH_AT = /(?<![\p{L}\p{N}._%+-])@([a-z][\w.]{1,28}[a-z0-9_])/iu
 const LATIN = /^[a-z][\w.]{2,28}[a-z0-9_]$/i
 
 /** "iphone15" and the like are not somebody's name. */
@@ -72,6 +71,7 @@ const looksLikeOne = (word: string) => {
 const isOrdinary = oneOf(`
   account profile stories story reels posts photos pictures videos handle username name link please
   private public empty boring dead deleted gone old new hidden blocked secret down there here now
+  lover addict fan model free girl boy
   yes yeah yep nope sure okay maybe later sorry none nothing never what which where who same also too
   konto profil relacje zdjecia nazwa prywatne puste stare nowe usuniete tutaj teraz pozniej niestety
   jasne pewnie moze zaraz potem brak nieaktywne lepiej tylko tez
@@ -156,19 +156,4 @@ export const handleIn = (
   if (!answers || asked === undefined || !asked.text.includes("?")) return null
   const askedFor = appNamed(asked.text)
   return askedFor === null ? null : { app: askedFor, shown: only }
-}
-
-/** The name that someone is about to share, or null. Each is asked about once in a chat. */
-export const handleToAskAbout = (
-  draft: string,
-  { me, messages, pending }: Pick<Thread, "me" | "messages" | "pending">,
-): Handle | null => {
-  const all = [
-    ...messages.map(({ text, from }) => ({ text, mine: from === me })),
-    ...pending.map(({ text }) => ({ text, mine: true })),
-  ]
-  const found = handleIn(draft, all)
-  if (found === null) return null
-  const name = found.shown.replace("@", "").toLowerCase()
-  return all.some(({ text }) => text.toLowerCase().includes(name)) ? null : found
 }

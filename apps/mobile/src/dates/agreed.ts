@@ -1,6 +1,6 @@
 import type { Message } from "@tact/api"
+import { wordsOf } from "@tact/api"
 import type { Thread } from "../chat/thread.ts"
-import { wordsOf } from "../words.ts"
 import { nextDays, startOf } from "./days.ts"
 
 const list = (words: string) => new Set(wordsOf(words))

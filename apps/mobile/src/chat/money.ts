@@ -1,4 +1,4 @@
-import { oneOf, wordsOf } from "../words.ts"
+import { oneOf, wordsOf } from "@tact/api"
 
 /** Giving it to whoever writes: "send me", "wyślij mi", "позич". */
 const asks = oneOf(`

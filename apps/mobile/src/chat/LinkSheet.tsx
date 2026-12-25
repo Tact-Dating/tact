@@ -1,9 +1,9 @@
+import type { Link } from "@tact/api"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
-import type { Link } from "./link.ts"
 
 const MOST = 3
 
