@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { type ChatDate, linksIn, type Message, type MessageId } from "@tact/api"
 import { Effect } from "effect"
-import { useMemo, useState } from "react"
+import { type ReactElement, useMemo, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
@@ -57,6 +57,7 @@ export function Messages({
   dates,
   onWrong,
   isNew,
+  beginning,
   ...hearing
 }: {
   thread: Thread
@@ -66,6 +67,8 @@ export function Messages({
   onWrong: () => void
   /** Whether a message or a date came while the chat was open. */
   isNew: (id: string) => boolean
+  /** Stands above the first message. */
+  beginning: ReactElement | undefined
 } & Hearing) {
   const shown = useShownName()
   const fades = useReducedMotion()
@@ -177,9 +180,19 @@ export function Messages({
             <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
           ) : undefined
         }
-        ListFooterComponent={getsOlder ? <OlderShapes /> : undefined}
+        ListFooterComponent={
+          getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
+        }
+        // While there are few messages, the beginning stands in the middle of the room above
+        // them, so each new one pushes it up a little.
+        ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
         onViewableItemsChanged={onViewableItemsChanged}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: 2,
+        }}
         renderItem={({ item }) => (
           <Arriving isNew={isNew(item.id)} fades={fades}>
             {rowOf(item)}

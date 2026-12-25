@@ -15,6 +15,7 @@ import {
   useRemember,
   useShown,
 } from "../../chat/atoms.ts"
+import { Beginning } from "../../chat/Beginning.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { ChatNotice } from "../../chat/ChatNotice.tsx"
 import { ChatShapes } from "../../chat/ChatShapes.tsx"
@@ -25,7 +26,6 @@ import { Deeper } from "../../chat/Deeper.tsx"
 import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
-import { NewChat } from "../../chat/NewChat.tsx"
 import { withoutMissed } from "../../chat/remembered.ts"
 import { waitsAbout } from "../../chat/said.ts"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
@@ -44,7 +44,6 @@ import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { timeText } from "../../dates/days.ts"
-import { isShown } from "../../dates/place.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
 import { AskNote } from "../../notifications/AskNote.tsx"
@@ -152,11 +151,6 @@ function Chat({ id }: { id: ChatId }) {
   const isEmpty = news?.isNew === true && news.unread === 0 && news.date === null
   /** Nothing of the chat itself has arrived yet. */
   const opening = thread.me === null && !isEmpty && thread.pending.length === 0
-  const isNew =
-    !opening &&
-    thread.messages.length + thread.pending.length === 0 &&
-    !isShown(thread.status?.date ?? null, now)
-
   const sayGoodbye = useCallback(() => setLeaving(true), [])
   const dates = useChatDates({
     id,
@@ -286,21 +280,18 @@ function Chat({ id }: { id: ChatId }) {
               paddingVertical: 12,
             }}
           >
-            {(thread) =>
-              isNew && listed ? (
-                <NewChat chat={listed} own={profile?.details ?? nothing} />
-              ) : (
-                <Messages
-                  thread={thread}
-                  isNew={isNewRow}
-                  live={live}
-                  dates={dates.actions}
-                  onWrong={() => setChoosing(true)}
-                  playing={playing}
-                  onPlaying={setPlaying}
-                />
-              )
-            }
+            {(thread) => (
+              <Messages
+                thread={thread}
+                isNew={isNewRow}
+                live={live}
+                dates={dates.actions}
+                onWrong={() => setChoosing(true)}
+                playing={playing}
+                onPlaying={setPlaying}
+                beginning={listed && <Beginning chat={listed} own={profile?.details ?? nothing} />}
+              />
+            )}
           </Loads>
           {filming !== null && (
             <Appear style={StyleSheet.absoluteFill}>

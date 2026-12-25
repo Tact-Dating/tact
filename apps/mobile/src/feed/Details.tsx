@@ -1,6 +1,7 @@
 import type { FeedPerson } from "@tact/api"
 import type { ReactNode } from "react"
 import { useWindowDimensions, View } from "react-native"
+import { BothPicked } from "../profile/BothPicked.tsx"
 import { type InCommon, tastesToShow } from "../profile/shared.ts"
 import {
   badgeStickers,
@@ -12,12 +13,10 @@ import { useTexts } from "../texts/useTexts.ts"
 import { Caption } from "../ui/Caption.tsx"
 import { sizeToFit } from "../ui/captionFit.ts"
 import { BESIDE, cellWidths, linesOf, WORDS } from "../ui/cellWidth.ts"
-import { PaperHeart } from "../ui/icons.tsx"
 import { Hills, Paper } from "../ui/Paper.tsx"
 import { Sticker, type StickerName, signSticker } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
 
 /** For the diamond and the heart. */
 const BUTTONS = 100
@@ -263,9 +262,6 @@ const Grid = ({ width, scale, ...group }: Rows & { width: number; scale: number 
   })
 }
 
-/** In degrees. Papers that all lean the same way look printed. */
-const TILTS = [-2, 1.6, 1.2, -1.4, 1.8, -1.2]
-
 const inCell = {
   flexGrow: 1,
   alignItems: "center",
@@ -273,7 +269,7 @@ const inCell = {
   paddingVertical: PADDING,
 } as const
 
-/** What both picked lies on a paper of its own, with a heart on the corner. */
+/** One of the things on a paper. */
 function Cell({
   words,
   isShared,
@@ -287,24 +283,10 @@ function Cell({
   heart: number
   children: ReactNode
 }) {
-  const { feed } = useTexts()
   if (!isShared) return <View style={inCell}>{children}</View>
   return (
-    <View accessible role="img" accessibilityLabel={feed.alsoYours(words)} style={{ flexGrow: 1 }}>
-      <Paper
-        surface="butter"
-        seed={31 + at}
-        tilt={TILTS[at % TILTS.length] ?? 0}
-        edge={colors.white}
-        style={inCell}
-      >
-        {children}
-        <View
-          style={{ position: "absolute", top: -10, right: -4, transform: [{ rotate: "10deg" }] }}
-        >
-          <PaperHeart size={heart} />
-        </View>
-      </Paper>
-    </View>
+    <BothPicked words={words} at={at} heart={heart} style={inCell}>
+      {children}
+    </BothPicked>
   )
 }
