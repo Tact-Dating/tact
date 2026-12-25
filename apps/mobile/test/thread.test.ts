@@ -12,6 +12,7 @@ import {
   receive as receiveAt,
   silenceSoFar,
   type Thread,
+  wantOlder,
   write,
 } from "../src/chat/thread.ts"
 import { lastCallText, limitNote, openUntil } from "../src/chat/timeLeft.ts"
@@ -40,6 +41,7 @@ const opened = (...messages: Array<ReturnType<typeof message>>) =>
     peer: { id: them, name: "Marek" },
     status,
     messages,
+    hasOlder: false,
     outcome: null,
   }) as const
 
@@ -50,6 +52,26 @@ describe("a chat on the phone", () => {
     thread = receive(thread, { _tag: "MessageAdded", message: message(2) })
     thread = receive(thread, { _tag: "MessageAdded", message: message(3) })
     expect(thread.messages.map((each) => each.seq)).toEqual([1, 2, 3])
+  })
+
+  it("puts older messages before the others, and leaves no hole", () => {
+    const hasOlder = true
+    let thread = receive(emptyThread, { ...opened(message(5), message(6)), hasOlder })
+    expect(thread.older).toBe("more")
+    thread = wantOlder(thread)
+    const older = { _tag: "OlderMessages", before: 5, hasOlder: false } as const
+    thread = receive(thread, { ...older, messages: [message(3), message(4)] })
+    expect(thread.messages.map(({ seq }) => seq)).toEqual([3, 4, 5, 6])
+    expect(thread.older).toBe("none")
+    // The answer to a question from before a reconnect.
+    expect(receive(thread, { ...older, messages: [message(4)] })).toBe(thread)
+
+    const back = receive(thread, { ...opened(message(6), message(7)), hasOlder })
+    expect(back.messages.map(({ seq }) => seq)).toEqual([3, 4, 5, 6, 7])
+    expect(back.older).toBe("none")
+    const muchLater = receive(thread, { ...opened(message(60), message(61)), hasOlder })
+    expect(muchLater.messages.map(({ seq }) => seq)).toEqual([60, 61])
+    expect(muchLater.older).toBe("more")
   })
 
   it("holds an own message as pending until the server confirms it", () => {

@@ -31,6 +31,9 @@ export const ALL_CHATS_LIMITS = [
  */
 export const REQUESTS_A_MINUTE = 120
 
+/** So many messages come with the opened chat, and with each step back from there. */
+export const MESSAGES_AT_ONCE = 50
+
 export const MessageText = Schema.String.check(
   Schema.isPattern(/\S/),
   Schema.isMaxLength(MAX_MESSAGE_LENGTH),
@@ -174,6 +177,8 @@ export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
   /** Everything up to this message was on the screen. 0 for a chat without messages. */
   Schema.TaggedStruct("Read", { seq: Schema.Int }),
+  /** Asks for the messages before this one. Only this phone gets the answer. */
+  Schema.TaggedStruct("Older", { before: Schema.Int }),
   /** Deletes the chat for both people. The other one still gets to see the line. */
   Schema.TaggedStruct("Goodbye", { line: GoodbyeLine }),
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
@@ -205,11 +210,19 @@ export const ChatEvent = Schema.Union([
     me: UserId,
     peer: Person,
     status: ChatStatus,
+    /** The newest ones. */
     messages: Schema.Array(Message),
+    hasOlder: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
     /** How the last date went for this person. */
     outcome: Schema.NullOr(DateOutcome).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   }),
   Schema.TaggedStruct("MessageAdded", { message: Message }),
+  /** The answer to "Older": the ones right before that message. */
+  Schema.TaggedStruct("OlderMessages", {
+    before: Schema.Int,
+    messages: Schema.Array(Message),
+    hasOlder: Schema.Boolean,
+  }),
   /**
    * Over a limit, so this message was not stored. Only its sender hears this.
    * `retryAfter` is in milliseconds from now, because a phone's clock can be wrong.

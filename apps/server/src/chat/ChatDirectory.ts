@@ -30,7 +30,7 @@ export interface ListedChat extends ChatSummary {
 export type ChatStep = readonly [
   person: UserId,
   step:
-    | ChatCommand
+    | Exclude<ChatCommand, { readonly _tag: "Older" }>
     | { readonly _tag: "Photo"; readonly photo: NewChatPhoto }
     | { readonly _tag: "Clip"; readonly clip: NewChatClip },
 ]

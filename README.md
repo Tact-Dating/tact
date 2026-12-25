@@ -232,6 +232,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
 - **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
   the language of the app. Round videos have none on purpose.
+- **Long chats** open with their newest 50 messages. The app asks for earlier ones over the same connection, before
+  someone has scrolled up to the end of them. When more was written meanwhile than it gets at once, it forgets the
+  ones from before, so that a chat never has a hole.
 - **The question in a chat** ("A question to go a little deeper", `apps/mobile/src/chat/deeper.ts`) is suggested once
   both have written, and only when someone comes in, so that it never pushes the chat up. It goes out as their own
   message, in their language. After ten messages the hint about a date takes its place.

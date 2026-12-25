@@ -4,14 +4,16 @@ import { Effect } from "effect"
 import { useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
-import { isShown, placeOf } from "../dates/place.ts"
+import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { useShapes } from "../ui/shapes.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
 import { Arriving } from "./Arriving.tsx"
 import { sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
+import { OlderShapes } from "./ChatShapes.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
 import type { LiveChat } from "./liveChat.ts"
 import { NotSent } from "./NotSent.tsx"
@@ -47,6 +49,7 @@ export function Messages({
 } & Hearing) {
   const fades = useReducedMotion()
   const now = useNow()
+  const getsOlder = useShapes(thread.older === "loading")
   const [visible, setVisible] = useState<ReadonlySet<string>>(new Set())
   // A list never takes another function for this.
   const [onViewableItemsChanged] = useState(
@@ -59,7 +62,8 @@ export function Messages({
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
   const date = thread.status?.date ?? null
-  if (isShown(date, now)) {
+  // It comes with the messages around it.
+  if (isShown(date, now) && isLoadedAt(date, thread)) {
     // The list goes from the newest to the oldest, and starts with what is still on its way.
     const at = date.state === "asked" ? 0 : newestFirst.length - placeOf(date, thread.messages)
     newestFirst.splice(at, 0, { id: date.id, date })
@@ -94,6 +98,9 @@ export function Messages({
       data={newestFirst}
       extraData={[visible, hearing.playing]}
       keyExtractor={(message) => message.id}
+      onEndReached={() => live && Effect.runFork(live.loadOlder)}
+      onEndReachedThreshold={1.5}
+      ListFooterComponent={getsOlder ? <OlderShapes /> : undefined}
       onViewableItemsChanged={onViewableItemsChanged}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
       renderItem={({ item }) => (

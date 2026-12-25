@@ -1,4 +1,4 @@
-import type { ChatId } from "@tact/api"
+import { type ChatId, MESSAGES_AT_ONCE } from "@tact/api"
 import { type Inbox, isListed, type ListedChat } from "../inbox/news.ts"
 import { emptyThread, type Thread } from "./thread.ts"
 
@@ -15,8 +15,17 @@ export const remember = (all: Remembered, id: ChatId, thread: Thread): Remembere
   const next = new Map(all)
   next.delete(id)
   if (thread.phase !== "open" || thread.leaving !== null) return next.size === all.size ? all : next
-  const { me, peer, status, messages, outcome } = thread
-  return next.set(id, { ...emptyThread, me, peer, status, messages, outcome })
+  const { me, peer, status, messages, older, outcome } = thread
+  const newest = messages.slice(-MESSAGES_AT_ONCE)
+  return next.set(id, {
+    ...emptyThread,
+    me,
+    peer,
+    status,
+    messages: newest,
+    older: newest.length < messages.length || older !== "none" ? "more" : "none",
+    outcome,
+  })
 }
 
 /** Forgets every chat that isn't open any more. */

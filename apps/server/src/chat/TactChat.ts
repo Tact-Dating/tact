@@ -225,7 +225,12 @@ export const tactChat = (
             if (command._tag === "None") {
               return yield* socket.close(ChatClose.badCommand, "Unreadable command")
             }
-            yield* room.handle(userId, command.value).pipe(
+            const asked = command.value
+            const work =
+              asked._tag === "Older"
+                ? Effect.flatMap(room.older(userId, asked.before), (older) => sendTo(socket, older))
+                : room.handle(userId, asked)
+            yield* work.pipe(
               Effect.catchTags({
                 ChatNotFound: () => endFor(socket),
                 TooManyMessages: ({ id, retryAfter }) =>

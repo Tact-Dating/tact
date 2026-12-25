@@ -1,4 +1,4 @@
-import { ChatId, MessageId, UserId } from "@tact/api"
+import { ChatId, MESSAGES_AT_ONCE, MessageId, UserId } from "@tact/api"
 import { expect, it } from "vitest"
 import { keepOpen, type Remembered, remember, startOf } from "../src/chat/remembered.ts"
 import { disconnected, emptyThread, leave, receive, type Thread } from "../src/chat/thread.ts"
@@ -24,6 +24,7 @@ const opened = (...seqs: Array<number>) =>
     peer,
     status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
     messages: seqs.map(message),
+    hasOlder: false,
     outcome: null,
   }) as const
 const open = receive(emptyThread, opened(1, 2), 0)
@@ -79,7 +80,15 @@ it("shows nothing of a chat that ended while nobody looked", () => {
 
 it("drops messages that the server doesn't have any more", () => {
   const start = startOf(all, id, emptyInbox, 0)
-  expect(receive(start, opened(2, 3), 0).messages.map(({ seq }) => seq)).toEqual([1, 2, 3])
+  const withOlder = receive(start, { ...opened(2, 3), hasOlder: true }, 0)
+  expect(withOlder.messages.map(({ seq }) => seq)).toEqual([1, 2, 3])
   expect(receive(start, opened(1, 3), 0).messages.map(({ seq }) => seq)).toEqual([1, 3])
   expect(receive(start, opened(), 0).messages).toEqual([])
+})
+
+it("remembers only the newest messages of a long chat", () => {
+  const seqs = Array.from({ length: 120 }, (_, at) => at + 1)
+  const long = remember(new Map(), id, receive(emptyThread, opened(...seqs), 0)).get(id)
+  expect(long?.messages.map(({ seq }) => seq)).toEqual(seqs.slice(-MESSAGES_AT_ONCE))
+  expect(long?.older).toBe("more")
 })

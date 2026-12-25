@@ -2,7 +2,7 @@ import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
 import { DAY_PARTS, longWhen, nextDays, partOf, startOf, TIMES } from "../src/dates/days.ts"
-import { isShown, placeOf } from "../src/dates/place.ts"
+import { isLoadedAt, isShown, placeOf } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
 import { en } from "../src/texts/en.ts"
 
@@ -78,6 +78,14 @@ describe("a date in the chat", () => {
     const messages = [message(1), message(2), message(3)]
     expect(placeOf(date(), messages)).toBe(3)
     expect(placeOf(date({ state: "agreed" }), messages)).toBe(2)
+  })
+
+  it("waits for the messages around it", () => {
+    const agreed = date({ state: "agreed" })
+    const messages = [{ seq: agreed.after + 5 }] as unknown as Thread["messages"]
+    expect(isLoadedAt(agreed, { messages, older: "more" })).toBe(false)
+    expect(isLoadedAt(agreed, { messages, older: "none" })).toBe(true)
+    expect(isLoadedAt(date(), { messages, older: "more" })).toBe(true)
   })
 
   it("goes away when nobody answered in time", () => {

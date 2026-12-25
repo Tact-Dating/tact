@@ -53,6 +53,8 @@ export interface Thread {
   readonly peer: Person | null
   readonly status: ChatStatus | null
   readonly messages: ReadonlyArray<Message>
+  /** Whether the server has messages from before these. "loading" once this phone wants them. */
+  readonly older: "none" | "more" | "loading"
   /** Written here, not confirmed by the server yet. Sent again after a reconnect. */
   readonly pending: ReadonlyArray<PendingMessage>
   /** Set while the server takes no more messages from this person. */
@@ -73,6 +75,7 @@ export const emptyThread: Thread = {
   peer: null,
   status: null,
   messages: [],
+  older: "none",
   pending: [],
   limitedUntil: null,
   goodbye: null,
@@ -97,12 +100,24 @@ const withMessages = (thread: Thread, arrived: ReadonlyArray<Message>): Thread =
 
 export const receive = (thread: Thread, event: ChatEvent, now: number): Thread => {
   switch (event._tag) {
-    case "Opened":
+    case "Opened": {
+      const first = event.messages[0]?.seq ?? 0
+      // What is here from before those stays, unless too much was written since then to
+      // know what is missing in between.
+      const known =
+        event.hasOlder && lastSeq(thread) >= first
+          ? thread.messages.filter(({ seq }) => seq < first)
+          : []
       return withMessages(
         {
           ...thread,
-          // From the first one that came on, only what the server has counts.
-          messages: thread.messages.filter(({ seq }) => seq < (event.messages[0]?.seq ?? 0)),
+          messages: known,
+          older:
+            known.length > 0 || (event.hasOlder && thread.older === "loading")
+              ? thread.older
+              : event.hasOlder
+                ? "more"
+                : "none",
           phase: "open",
           me: event.me,
           peer: event.peer,
@@ -112,8 +127,12 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
         },
         event.messages,
       )
+    }
     case "MessageAdded":
       return withMessages(thread, [event.message])
+    case "OlderMessages":
+      if (event.before !== firstSeq(thread)) return thread
+      return { ...withMessages(thread, event.messages), older: event.hasOlder ? "more" : "none" }
     // The message stays pending, and goes out again when the wait is over.
     case "SendRefused":
       return { ...thread, limitedUntil: thread.limitedUntil ?? now + event.retryAfter }
@@ -168,6 +187,12 @@ export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
 /** Own voice messages that the other person can't read yet. */
 export const withoutWords = ({ me, messages }: Thread) =>
   messages.filter(({ from, clip }) => from === me && clip?.kind === "voice" && clip.words === null)
+
+/** The number of the oldest message that is here, or 0. */
+export const firstSeq = ({ messages }: Pick<Thread, "messages">) => messages[0]?.seq ?? 0
+
+export const wantOlder = (thread: Thread): Thread =>
+  thread.older === "more" ? { ...thread, older: "loading" } : thread
 
 /** The number of the newest message, or 0. */
 export const lastSeq = ({ messages }: Thread) => messages.at(-1)?.seq ?? 0
