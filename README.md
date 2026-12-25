@@ -287,6 +287,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place where someone is.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **A match** comes by itself, maybe under a finger that is tapping something else. So its buttons, and Android's way
+  back, only come a second after the screen is in place (`Match.tsx`). Whoever leaves it unread finds the chat at the
+  top of the list, with a dot and "You like each other" until they open it.
 - **Whether someone can write** is known before a chat has connected: the inbox says it (`silence` in
   `packages/api/src/inbox.ts`), and `silenceSoFar` in the app decides. While nobody knows, the buttons are blocked.
   A recording that is finished while its sender can't write waits in the field.

@@ -627,6 +627,7 @@ export const es: Texts = {
     title: "Chats",
     titleNew: "Chats, hay algo nuevo",
     new: (n) => `Nuevos: ${n}`,
+    match: "Os gustáis",
     yourTurn: "Te toca",
     newMessages: (n) => `${n} ${oneOrMore(n, "mensaje nuevo", "mensajes nuevos")}`,
     kept: "Conserváis este chat",

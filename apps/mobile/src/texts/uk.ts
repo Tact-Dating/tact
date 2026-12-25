@@ -626,6 +626,7 @@ export const uk: Texts = {
     title: "Чати",
     titleNew: "Чати, є щось нове",
     new: (n) => `Нових: ${n}`,
+    match: "Ви подобаєтеся одне одному",
     yourTurn: "Твоя черга",
     newMessages: (n) => `Нові повідомлення: ${n}`,
     kept: "Цей чат залишається",
