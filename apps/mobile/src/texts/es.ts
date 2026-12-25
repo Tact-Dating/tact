@@ -1028,6 +1028,16 @@ export const es: Texts = {
     pinned: "El sitio en el mapa",
     openMaps: "Abrir en mapas",
     tapHere: "Toca «Estoy aquí» cuando llegues.",
+    offerTap: "¿Tocamos «Estoy aquí» por ti?",
+    offerTapText: (name) =>
+      `Abre Tact de camino. Tu teléfono notará que llegas, también bloqueado, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+    tapForMe: "Sí, hacedlo por mí",
+    tapMyself: "Prefiero tocarlo yo",
+    weTapHere: "Abre Tact de camino. Tocaremos «Estoy aquí» por ti.",
+    lockNow:
+      "Ya puedes bloquear el teléfono. Lo tocaremos por ti cuando llegues. Nosotros solo sabemos que sí, nunca dónde estás.",
+    watching: { title: "De camino a la cita", text: "Tact notará que llegas y dejará de mirar." },
+    offerAgain: "Tocar «Estoy aquí» por mí",
     cancelInTime: "Si no puedes ir, cancela antes de que empiece.",
     imHere: "Estoy aquí",
     looking: "Mirando dónde estás",

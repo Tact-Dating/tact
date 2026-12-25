@@ -1,3 +1,4 @@
+import { useAtom } from "@effect/atom-react"
 import { type ChatDate, isAhead } from "@tact/api"
 import { useEffect, useState } from "react"
 import { Linking, View } from "react-native"
@@ -8,6 +9,7 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
+import { byItselfAtom } from "./byItself.ts"
 import { agreedWhen } from "./days.ts"
 
 /** What both agreed on. The way to cancel is here, and nowhere in the chat itself. */
@@ -30,6 +32,7 @@ export function DateDetails({
 }) {
   const texts = useTexts()
   const now = useNow()
+  const [byItself, setByItself] = useAtom(byItselfAtom)
   const [cancelling, setCancelling] = useState(startsWithCancel)
   // The other person cancelled it meanwhile, which stands in the chat.
   const isOver = date.state !== "agreed"
@@ -95,6 +98,17 @@ export function DateDetails({
       <Text look="small" color="soft" style={{ marginTop: 6, marginBottom: 12 }}>
         {texts.dates.tellFriend}
       </Text>
+      {date.spot !== null && byItself === "no" && isAhead(date, now) && (
+        <BottomLink
+          color="soft"
+          label={texts.dates.offerAgain}
+          onPress={() => {
+            // The chat offers it again, and says what it means.
+            setByItself(null)
+            onClose()
+          }}
+        />
+      )}
       {isAhead(date, now) && (
         <BottomLink color="soft" label={texts.dates.cancel} onPress={() => setCancelling(true)} />
       )}
