@@ -310,6 +310,9 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+  A swipe down, a tap beside it and Android's back button all call its `onClose`, so that must change nothing: no
+  sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only while something is on
+  its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the swipe takes the finger.
 - **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
   `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
   `Modal` that fades. Fading is only for people who turned movement off.

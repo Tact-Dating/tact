@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated"
 import { useTexts } from "../texts/useTexts.ts"
 import { SmallButton } from "../ui/Button.tsx"
+import { HoldsStill } from "../ui/HoldsStill.tsx"
 import { Slider } from "../ui/Slider.tsx"
 import { Text } from "../ui/Text.tsx"
 
@@ -81,14 +82,16 @@ export function DistanceFilter({
           importantForAccessibility={hasLocation ? "auto" : "no-hide-descendants"}
           style={[{ pointerEvents: hasLocation ? "auto" : "none" }, lights]}
         >
-          <Slider
-            label={texts.filters.distance}
-            value={value}
-            min={FILTER_DISTANCE.min}
-            max={FILTER_DISTANCE.max}
-            words={words}
-            onChange={onChange}
-          />
+          <HoldsStill>
+            <Slider
+              label={texts.filters.distance}
+              value={value}
+              min={FILTER_DISTANCE.min}
+              max={FILTER_DISTANCE.max}
+              words={words}
+              onChange={onChange}
+            />
+          </HoldsStill>
         </Animated.View>
         {!hasLocation && (
           <Animated.View
