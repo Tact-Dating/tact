@@ -5,6 +5,7 @@ import type { Texts } from "../texts/languages.ts"
 import { useLanguage, useShownName, useTexts } from "../texts/useTexts.ts"
 import { Choice, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
+import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
@@ -28,8 +29,9 @@ export function NameStep({
   const wrong = nameProblem(name)
   // Nobody needs to hear that a name is too short while they start typing it.
   const note = wrong === null || wrong === "length" ? null : words(wrong, texts)
+  const { isReady, gapOf } = useMissing({ name: wrong && words(wrong, texts) })
   const save = () => {
-    if (wrong === null) void ask(() => onDone(name))
+    if (isReady()) void ask(() => onDone(name))
   }
   return (
     <Screen surface="hill" scene="lantern" topHeight={300}>
@@ -40,22 +42,23 @@ export function NameStep({
         <Text look="lead" color="soft" style={{ marginBottom: 16 }}>
           {texts.name.text}
         </Text>
-        <Field
-          accessibilityLabel={texts.name.title}
-          value={typed}
-          onChangeText={(next) => {
-            setTyped(next)
-            forget()
-          }}
-          maxLength={NAME_LENGTH.max}
-          autoComplete="off"
-          autoCorrect={false}
-          autoCapitalize="words"
-          placeholder={texts.name.placeholder}
-          returnKeyType="done"
-          onSubmitEditing={save}
-        />
-        <Problem text={note ?? problem} />
+        <Missing gap={gapOf("name")} otherwise={<Problem text={note ?? problem} />}>
+          <Field
+            accessibilityLabel={texts.name.title}
+            value={typed}
+            onChangeText={(next) => {
+              setTyped(next)
+              forget()
+            }}
+            maxLength={NAME_LENGTH.max}
+            autoComplete="off"
+            autoCorrect={false}
+            autoCapitalize="words"
+            placeholder={texts.name.placeholder}
+            returnKeyType="done"
+            onSubmitEditing={save}
+          />
+        </Missing>
         <View style={{ alignItems: "flex-start" }}>
           <Choice
             label={texts.name.surprise}
@@ -69,7 +72,6 @@ export function NameStep({
       </View>
       <MainButton
         label={texts.common.continue}
-        disabled={wrong !== null}
         waiting={waiting && texts.loading.saving}
         onPress={save}
       />

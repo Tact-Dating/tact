@@ -326,6 +326,11 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shared parts:** `Paper` is a torn piece, `Frame` a photo with a border, `TornEdge` the edge between two parts of
   a screen, `Tiles` a grid of things to pick. `seed` decides how the edge is torn, so two next to each other
   should have different ones.
+- **Free room:** goes to the photo. The part with the words is only as high as what is in it, with one normal gap above
+  the buttons, on the first page of a profile (`useFirstPage`) and on "You". White on a photo at the very top, like the
+  clock, needs `TopShade`.
+- **Going on:** the button at the bottom of a sign-up step can always be pressed. When something is missing, `useMissing`
+  and `Missing` say what, right where it is missing, and that part moves a little. No gray button without a reason.
 - **What can be pressed:** a torn piece of paper with an icon and a title looks like a button, so in lists and settings
   only what opens something gets one. What is only good to know is plain text.
 - **Pictures:** `Scene` shows a landscape and `Sticker` a small thing, from `apps/mobile/assets`. They are drawn as SVG

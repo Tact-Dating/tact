@@ -31,6 +31,18 @@ export const de: Texts = {
     tryAgain: "Noch mal versuchen",
     unreachable: "Tact ist gerade nicht erreichbar.",
   },
+  missing: {
+    photo: "Füg mindestens ein Foto hinzu, um weiterzumachen.",
+    photoToo: "Ein Video allein reicht nicht. Füg mindestens ein Foto hinzu, um weiterzumachen.",
+    photoHidden: "Diese Fotos kann noch niemand sehen. Füg ein anderes hinzu, um weiterzumachen.",
+    photoComing: "Dein Foto ist noch unterwegs. Warte einen Moment.",
+    one: "Wähl eine Antwort, um weiterzumachen.",
+    some: "Wähl mindestens eine Antwort, um weiterzumachen.",
+    consent: "Setz hier das Häkchen, um weiterzumachen.",
+    born: "Wähl Tag, Monat und Jahr.",
+    number: "Eine polnische Nummer hat neun Ziffern nach +48.",
+    code: "Gib alle sechs Ziffern ein.",
+  },
   loading: {
     now: "Wird geladen",
     slow: "Deine Verbindung ist langsam",

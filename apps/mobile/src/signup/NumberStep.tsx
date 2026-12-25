@@ -4,6 +4,7 @@ import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
+import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
@@ -23,8 +24,11 @@ export function NumberStep({
   const { waiting, problem, ask, forget } = useAsk()
   const number = readPhoneNumber(typed)
   const isNumber = number !== "foreign" && number !== "unfinished"
+  const { isReady, gapOf } = useMissing({
+    number: isNumber ? null : number === "foreign" ? texts.number.onlyPolish : texts.missing.number,
+  })
   const send = () => {
-    if (isNumber) void ask(() => onDone(number))
+    if (isReady() && isNumber) void ask(() => onDone(number))
   }
   return (
     <Screen onBack={onBack}>
@@ -35,25 +39,28 @@ export function NumberStep({
         <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
           {texts.number.text}
         </Text>
-        <Field
-          label={texts.number.label}
-          value={typed}
-          onChangeText={(next) => {
-            setTyped((before) => retypePhone(before, next))
-            forget()
-          }}
-          onBlur={() => setTyped(formatPhone)}
-          autoFocus
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          textContentType="telephoneNumber"
-          onSubmitEditing={send}
-        />
-        <Problem text={number === "foreign" ? texts.number.onlyPolish : problem} />
+        <Missing
+          gap={gapOf("number")}
+          otherwise={<Problem text={number === "foreign" ? texts.number.onlyPolish : problem} />}
+        >
+          <Field
+            label={texts.number.label}
+            value={typed}
+            onChangeText={(next) => {
+              setTyped((before) => retypePhone(before, next))
+              forget()
+            }}
+            onBlur={() => setTyped(formatPhone)}
+            autoFocus
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            onSubmitEditing={send}
+          />
+        </Missing>
       </View>
       <MainButton
         label={texts.number.send}
-        disabled={!isNumber}
         waiting={waiting && texts.loading.sendCode}
         onPress={send}
       />

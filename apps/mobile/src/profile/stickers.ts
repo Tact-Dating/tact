@@ -6,9 +6,10 @@ export const tasteStickers: Record<Taste, StickerName> = {
   humor: "humor",
   curiosity: "curiosity",
   music: "music",
-  voice: "voice",
+  // The bird stands for the good voice, and the microphone for singing.
+  voice: "singing",
   dancing: "dancing",
-  singing: "singing",
+  singing: "voice",
   hands: "hands",
   neighbors: "neighbors",
   breakfast: "breakfast",
