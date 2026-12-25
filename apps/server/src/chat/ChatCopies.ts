@@ -3,8 +3,8 @@ import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { runAll } from "../runAll.ts"
-import { CopyFiles } from "./CopyFiles.ts"
-import { type CopyKey, seal, unseal } from "./copyKeys.ts"
+import type { CopyKey } from "./copyKeys.ts"
+import { copyShelf } from "./copyShelf.ts"
 
 /** So long after the end of a chat, its copy goes. People are told this number. */
 export const COPIES_STAY = Duration.days(90)
@@ -49,16 +49,11 @@ export interface OpenedCopy extends EndedChat {
 const AboutJson = Schema.fromJsonString(About)
 const MessagesJson = Schema.fromJsonString(Schema.Array(KeptMessage))
 
-const decodeFolders = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ chat_id: ChatId, folder: Schema.String })),
-)
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ chat_id: ChatId })))
 
 const aboutIn = (folder: string) => `${folder}about`
 const messagesIn = (folder: string) => `${folder}messages/`
 const fileIn = (folder: string, id: MessageId) => `${folder}files/${id}`
-
-/** So many are deleted in an hour. The rest waits for the next one. */
-const AT_ONCE = 200
 
 /**
  * Locked copies of ended chats, so that a report can still be checked when the chat is gone.
@@ -102,28 +97,7 @@ export class ChatCopies extends Context.Service<
       ChatCopies,
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
-        const files = yield* CopyFiles
-        const [newestKey] = keys
-
-        const put = Effect.fnUntraced(function* (name: string, bytes: Uint8Array<ArrayBuffer>) {
-          if (newestKey === undefined) return yield* Effect.die("There is no key for copies")
-          yield* files.put(name, yield* seal(newestKey, name, bytes))
-        })
-        const putText = (name: string, text: string) => put(name, new TextEncoder().encode(text))
-        const get = Effect.fnUntraced(function* (name: string) {
-          const sealed = yield* files.get(name)
-          return sealed && (yield* unseal(keys, name, sealed))
-        })
-        const getText = (name: string) =>
-          Effect.map(get(name), (bytes) => bytes && new TextDecoder().decode(bytes))
-
-        const folderOf = Effect.fnUntraced(function* (id: ChatId) {
-          const [row] = yield* sql`
-            SELECT chat_id, folder FROM chat_copies WHERE chat_id = ${id}`.pipe(
-            Effect.flatMap(decodeFolders),
-          )
-          return row?.folder ?? null
-        }, Effect.orDie)
+        const shelf = yield* copyShelf({ keys, table: "chat_copies", of: "chat_id", within: "" })
 
         /** The time only ever gets shorter, also when they agree again. */
         const shorten = Effect.gen(function* () {
@@ -137,42 +111,8 @@ export class ChatCopies extends Context.Service<
                   AND withdrawn_at IS NULL))`
         })
 
-        /** The files first, so that none is left without its row. */
-        const removeOld = Effect.gen(function* () {
-          const rows = yield* sql`
-            SELECT chat_id, folder FROM chat_copies
-            WHERE delete_at <= ${yield* Clock.currentTimeMillis} AND held_at IS NULL
-            ORDER BY delete_at LIMIT ${AT_ONCE}`.pipe(Effect.flatMap(decodeFolders))
-          yield* runAll(
-            rows.map(({ chat_id: id, folder }) =>
-              Effect.andThen(
-                files.removeAll(folder),
-                sql`DELETE FROM chat_copies WHERE chat_id = ${id} AND held_at IS NULL`,
-              ),
-            ),
-            { concurrency: 5 },
-          )
-        })
-
-        /**
-         * After the database went back in time, files can be there that it doesn't know. The day in
-         * their name says when to look.
-         */
-        const removeUnknown = Effect.gen(function* () {
-          const today = dayOf(yield* Clock.currentTimeMillis)
-          const days = (yield* files.foldersIn("")).filter((day) => day < today)
-          for (const day of days) {
-            const known = yield* sql`
-              SELECT chat_id, folder FROM chat_copies
-              WHERE folder >= ${day} AND folder < ${`${day}~`}`.pipe(Effect.flatMap(decodeFolders))
-            const isKnown = new Set(known.map(({ folder }) => folder))
-            const unknown = (yield* files.foldersIn(day)).filter((folder) => !isKnown.has(folder))
-            yield* runAll(unknown.slice(0, AT_ONCE).map(files.removeAll), { concurrency: 5 })
-          }
-        })
-
         return ChatCopies.of({
-          isOn: newestKey !== undefined,
+          isOn: shelf.isOn,
 
           begin: Effect.fn("ChatCopies.begin")(function* ({ id, ...about }) {
             const [a, b] = about.people
@@ -183,12 +123,12 @@ export class ChatCopies extends Context.Service<
             // The row first. Files without one would stay until that day has passed.
             yield* sql`
               INSERT INTO chat_copies (chat_id, person_a, person_b, folder, ended_at, delete_at)
-              VALUES (${id}, ${a.id}, ${b.id}, ${`${dayOf(deleteAt)}${id}/`}, ${about.endedAt},
+              VALUES (${id}, ${a.id}, ${b.id}, ${shelf.folderFor(id, deleteAt)}, ${about.endedAt},
                 ${deleteAt})
               ON CONFLICT (chat_id) DO NOTHING`
-            const folder = yield* folderOf(id)
+            const folder = yield* shelf.folderOf(id)
             if (folder === null) return yield* Effect.die("The copy was not noted")
-            yield* putText(aboutIn(folder), yield* Schema.encodeEffect(AboutJson)(about))
+            yield* shelf.putText(aboutIn(folder), yield* Schema.encodeEffect(AboutJson)(about))
             return folder
           }, Effect.orDie),
 
@@ -197,63 +137,47 @@ export class ChatCopies extends Context.Service<
             if (first === undefined) return
             // Sorted by name, the parts are in order.
             const name = `${messagesIn(folder)}${`${first.seq}`.padStart(12, "0")}`
-            yield* putText(name, yield* Schema.encodeEffect(MessagesJson)(messages))
+            yield* shelf.putText(name, yield* Schema.encodeEffect(MessagesJson)(messages))
           }, Effect.orDie),
 
-          putFile: (folder, id, bytes) => put(fileIn(folder, id), bytes),
+          putFile: (folder, id, bytes) => shelf.put(fileIn(folder, id), bytes),
 
           between: (a, b) =>
             sql`
-              SELECT chat_id, folder FROM chat_copies
+              SELECT chat_id FROM chat_copies
               WHERE (person_a = ${a} AND person_b = ${b}) OR (person_a = ${b} AND person_b = ${a})
               ORDER BY ended_at DESC`.pipe(
-              Effect.flatMap(decodeFolders),
+              Effect.flatMap(decodeIds),
               Effect.map((rows) => rows.map((row) => row.chat_id)),
               Effect.orDie,
             ),
 
           open: Effect.fn("ChatCopies.open")(function* (id, newest) {
-            const folder = yield* folderOf(id)
-            const about = folder && (yield* getText(aboutIn(folder)))
+            const folder = yield* shelf.folderOf(id)
+            const about = folder && (yield* shelf.getText(aboutIn(folder)))
             if (!folder || !about) return null
             const messages: Array<KeptMessage> = []
-            for (const name of (yield* files.list(messagesIn(folder))).toReversed()) {
+            for (const name of (yield* shelf.list(messagesIn(folder))).toReversed()) {
               if (messages.length >= newest) break
-              const part = yield* getText(name)
+              const part = yield* shelf.getText(name)
               if (part) messages.unshift(...(yield* Schema.decodeEffect(MessagesJson)(part)))
             }
             return { id, ...(yield* Schema.decodeEffect(AboutJson)(about)), messages }
           }, Effect.orDie),
 
           file: Effect.fn("ChatCopies.file")(function* (id, message) {
-            const folder = yield* folderOf(id)
-            return folder === null ? null : yield* get(fileIn(folder, message))
+            const folder = yield* shelf.folderOf(id)
+            return folder === null ? null : yield* shelf.get(fileIn(folder, message))
           }),
 
-          hold: Effect.fn("ChatCopies.hold")(function* (id, by, because) {
-            const now = yield* Clock.currentTimeMillis
-            const held = yield* sql`
-              UPDATE chat_copies SET held_at = ${now}, held_by = ${by}, held_because = ${because}
-              WHERE chat_id = ${id} RETURNING chat_id`
-            return held.length > 0
-          }, Effect.orDie),
-
-          release: (id) =>
-            sql`
-              UPDATE chat_copies SET held_at = NULL, held_by = NULL, held_because = NULL
-              WHERE chat_id = ${id} RETURNING chat_id`.pipe(
-              Effect.map((rows) => rows.length > 0),
-              Effect.orDie,
-            ),
+          hold: shelf.hold,
+          release: shelf.release,
 
           // Also without a key, because what was kept has to go on time.
-          cleanUp: runAll([Effect.andThen(shorten, removeOld), removeUnknown]).pipe(
+          cleanUp: runAll([Effect.andThen(shorten, shelf.removeOld), shelf.removeUnknown]).pipe(
             Effect.withSpan("ChatCopies.cleanUp"),
           ),
         })
       }),
     )
 }
-
-/** The name of a day's folder, like "2027-03-25/". */
-const dayOf = (at: number) => `${new Date(at).toISOString().slice(0, 10)}/`

@@ -27,6 +27,7 @@ import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { CopyFiles } from "../src/chat/CopyFiles.ts"
+import { readCopyKeys } from "../src/chat/copyKeys.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
@@ -38,13 +39,14 @@ import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
+import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
-import { copyFilesInMemory } from "./copyFilesInMemory.ts"
+import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -96,6 +98,7 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
+    const copyFiles = copyFilesInMemory()
     const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
@@ -108,15 +111,17 @@ export const startAccounts = (
         Layer.provideMerge(
           Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer),
         ),
-        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
-        Layer.provide([
-          Store.standIn,
-          ChatCopies.layer([]).pipe(
-            Layer.provide([
-              Layer.succeed(CopyFiles, copyFilesInMemory().service),
-              SqliteClient.layer({ filename }),
-            ]),
+        Layer.provideMerge(
+          Layer.mergeAll(
+            profilesLayer,
+            Purse.layer,
+            ChatCopies.layer([]),
+            ProfileCopies.layer(yield* readCopyKeys(TEST_COPY_KEYS)),
           ),
+        ),
+        Layer.provide([
+          Layer.succeed(CopyFiles, copyFiles.service),
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
@@ -210,6 +215,7 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
+      copyFiles,
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
@@ -223,6 +229,7 @@ export const startAccounts = (
       played,
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),
+      profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,
