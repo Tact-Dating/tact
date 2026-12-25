@@ -3,6 +3,7 @@ import { toLook } from "../src/face/look.ts"
 import {
   begin,
   type Check,
+  isInPlace,
   type Look,
   MOVES,
   type Move,
@@ -92,6 +93,16 @@ describe("the face check", () => {
     assert.strictEqual(someone.show({ ...REST, size: 0.3 }, 2000).step, "closer")
     assert.strictEqual(someone.show({ ...REST, offCenter: 0.3 }, 2000).step, "closer")
     assert.strictEqual(someone.rest(500).step, "ahead")
+  })
+
+  it("shows the outline until the face is there, and not for every small move after", () => {
+    assert.isFalse(isInPlace({ ...REST, size: 0.5 }))
+    assert.isTrue(isInPlace(REST))
+    assert.isTrue(isInPlace({ ...REST, size: 0.5, offCenter: 0.22 }, true))
+    assert.isFalse(isInPlace({ ...REST, size: 0.4 }, true))
+    assert.isFalse(isInPlace({ ...REST, offCenter: 0.3 }, true))
+    assert.isFalse(isInPlace(NOBODY, true))
+    assert.isFalse(isInPlace({ ...REST, faces: 2 }, true))
   })
 
   it("does not pass a photo, however it is held", () => {

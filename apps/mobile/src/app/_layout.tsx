@@ -18,6 +18,7 @@ import { ClosedAccount } from "../safety/ClosedAccount.tsx"
 import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
 import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { SignUp } from "../signup/SignUp.tsx"
+import { useClock } from "../ui/Clock.tsx"
 import { NotSaved } from "../ui/NotSaved.tsx"
 import { forgetPictures } from "../ui/PhotoView.tsx"
 import { SheetPlace } from "../ui/Sheet.tsx"
@@ -36,7 +37,11 @@ const theme = {
 
 const ORDER = ["signUp", "closed", "app"] as const
 
+/** During sign-up, for example, and everywhere on Android. */
+const ClockOutsideScreens = () => <StatusBar style={useClock()} />
+
 function Screens() {
+  const clock = useClock()
   const session = useAtomValue(sessionAtom)
   // After withdrawing the consent an answer can be missing too. That is not
   // sign-up: they still need the settings, for example to delete the account.
@@ -54,6 +59,7 @@ function Screens() {
           <Stack
             screenOptions={{
               headerShown: false,
+              statusBarStyle: clock,
               contentStyle: { backgroundColor: colors.pine },
               // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
               animation: Platform.OS === "android" ? "ios_from_right" : "default",
@@ -126,7 +132,7 @@ export default function Layout() {
     <RegistryProvider>
       <GestureHandlerRootView>
         <SafeAreaProvider>
-          <StatusBar style="light" />
+          <ClockOutsideScreens />
           <KeepSession />
           <ThemeProvider value={theme}>
             <SheetPlace>

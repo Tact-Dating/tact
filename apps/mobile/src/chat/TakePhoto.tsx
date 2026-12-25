@@ -1,10 +1,10 @@
 import { isRunningInExpoGo } from "expo"
-import { StatusBar } from "expo-status-bar"
 import { type ComponentType, useCallback, useRef, useState } from "react"
 import { Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { Clock } from "../ui/Clock.tsx"
 import { PictureButton } from "../ui/icons.tsx"
 import { Frame, Hills, TornEdge } from "../ui/Paper.tsx"
 import { On } from "../ui/surface.tsx"
@@ -208,7 +208,7 @@ function Layout({
   )
   return (
     <On surface="pine">
-      <StatusBar style="light" />
+      <Clock color="light" />
       <View accessibilityLabel={title} style={{ flex: 1, backgroundColor: colors.pine }}>
         <Hills />
         {framed !== undefined ? (
