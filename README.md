@@ -354,8 +354,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
 - **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open
   until 24 hours after the date, and cancelling gives it 24 hours from then on. A goodbye still wins. The
-  server works out when both are asked "Still on?" (6 hours before) and how it went (3 hours after the
-  start). How it went for one person is never sent to the other, in no form: only when both liked it do both
+  server works out when both are asked "Still on?" (6 hours before, or at 20:00 the evening before if that is earlier and
+  the date begins before noon) and how it went (3 hours after the start). How it went for one person is never sent to the other, in no form: only when both liked it do both
   learn that, and the chat stays. A block ends the date too. Only a missed date outlives the chat, see below.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
 - **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. iPhones show
@@ -403,12 +403,19 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
   can hide their badges, and others see at most three.
-- **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell only that someone wrote,
-  never what. People choose between the name, only that there is a message, and nothing. One comes per chat until
+- **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell that someone wrote,
+  never what, and two things about an agreed date, see below. People choose between the name, only that there is a message, and nothing. One comes per chat until
   the chat is opened, and none shows while the app is open. The address of a phone belongs to its sign-in and goes
   with it. The chat sends it at once. A phone that Apple or Google didn't take it for goes into the queue
-  `tact-eu-late-notifications-...`, which holds only ids. The Worker tries again after 1, 5, 15 and 30 minutes, as
-  long as the message is unread, and then gives up.
+  `tact-eu-late-notifications-...`, which holds only ids and, for a date, its time. The Worker tries again after 1, 5, 15 and 30 minutes, as
+  long as the message is unread or the news about the date still true, and then gives up.
+- **Notifications about a date** (`apps/server/src/notifications/dateNews.ts`) are only these two, so that they stay few.
+  A reminder comes 3 hours before, or at 20:00 the evening before a date that begins before noon, to whoever hasn't said
+  yet that they will be there. Dates agreed on so late that nobody is asked "Still on?" have none. And when one of the
+  two cancels, says goodbye, blocks the other or is gone before the date, the other one's phone says that it is
+  cancelled, instead of "New message". Both lines have the day and time as in Warsaw, but no name and no place, whatever
+  was chosen, and "Nothing" turns them off too. A tap on a reminder opens the chat with the next date: the app finds it
+  itself, because an id in the notification would show Apple and Google who meets whom.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
 - **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond

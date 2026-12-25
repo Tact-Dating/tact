@@ -610,7 +610,9 @@ export const de: Texts = {
     know: (name) => `Erfahre, wann ${name} antwortet`,
     willAsk: "Dein Handy fragt, ob es Mitteilungen zeigen darf.",
     off: "Mitteilungen von Tact sind in den Einstellungen deines Handys aus.",
-    channel: "Nachrichten",
+    channel: "Nachrichten und Dates",
+    dates:
+      "Vor einem Date bekommst du eine Erinnerung, und du erfährst, wenn es abgesagt wird. Beides ohne Namen.",
   },
   seenBy: {
     title: "Wer dich sieht",
@@ -1015,6 +1017,7 @@ export const de: Texts = {
     asksYouOut: "Fragt nach einem Date",
     stillOn: "Bleibt es dabei?",
     howWasIt: "Wie war es?",
+    stillOnTomorrow: "Bleibt es bei morgen?",
     stillOnFor: {
       morning: "Bleibt es bei heute Morgen?",
       noon: "Bleibt es bei heute Mittag?",

@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import type { ChatId, UserId } from "@tact/api"
-import { Effect, type Layer, Schema, Stream } from "effect"
+import type { ChatId, ChatNews, UserId } from "@tact/api"
+import { Clock, Effect, type Layer, Schema, Stream } from "effect"
 import { TactInbox } from "../chat/TactInbox.ts"
 import { REGION } from "../region.ts"
 import { LateNotifications, PAUSES } from "./LateNotifications.ts"
@@ -8,15 +8,24 @@ import { LateNotification, Pushes } from "./Pushes.ts"
 
 const decodeLate = Schema.decodeUnknownEffect(LateNotification)
 
+/** They may have opened the chat since, or it is over. */
+const isStillNews = ({ date }: LateNotification, news: ChatNews | null, now: number) => {
+  if (date === null) return news !== null && news.unread > 0
+  if (now >= date.startsAt) return false
+  if (date.kind === "reminder") return news?.date?.asks === "stillOn"
+  // After a goodbye or a block there is nothing to read that would say so.
+  return news === null || news.saidGoodbye || news.unread > 0
+}
+
 /** One phone. Never fails, and asks for another try after a longer pause if there is one left. */
 export const tellAgain = (
   message: Pick<Cloudflare.Queues.Message, "attempts" | "body" | "retry">,
-  hasUnread: (who: UserId, chat: ChatId) => Effect.Effect<boolean>,
+  newsOf: (who: UserId, chat: ChatId) => Effect.Effect<ChatNews | null>,
 ) =>
   Effect.gen(function* () {
     const late = yield* decodeLate(message.body)
-    // They may have opened the chat since, or it is over.
-    if (!(yield* hasUnread(late.to, late.chat))) return true
+    const news = yield* newsOf(late.to, late.chat)
+    if (!isStillNews(late, news, yield* Clock.currentTimeMillis)) return true
     return yield* (yield* Pushes).again(late)
   }).pipe(
     Effect.catchTag("SchemaError", (error) =>
@@ -28,7 +37,7 @@ export const tellAgain = (
     Effect.flatMap((isDone) => {
       if (isDone) return Effect.void
       const pause = PAUSES[message.attempts]
-      if (pause === undefined) return Effect.logError("A phone was never told of a message")
+      if (pause === undefined) return Effect.logError("A phone was never told")
       return Effect.sync(() => message.retry({ delaySeconds: pause * 60 }))
     }),
   )
@@ -43,7 +52,7 @@ export const tellLate = <E, R>(services: Layer.Layer<Pushes, E, R>) =>
       (messages) =>
         messages.pipe(
           Stream.mapEffect(
-            (message) => tellAgain(message, (who, chat) => inboxes.getByName(who).hasUnread(chat)),
+            (message) => tellAgain(message, (who, chat) => inboxes.getByName(who).newsOf(chat)),
             { concurrency: 3 },
           ),
           Stream.runDrain,

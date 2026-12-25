@@ -58,6 +58,16 @@ export const needsYou = (news: ChatNews | undefined) =>
 export const hasNews = ({ news }: Inbox, now: number) =>
   [...news.values()].some((chat) => isOpen(chat.endsAt, now) && countOf(chat) > 0)
 
+/** The chat with the next date that both agreed on, for whoever comes from its reminder. */
+export const nextDate = ({ news }: Inbox, now: number): ChatId | null => {
+  let next: { readonly id: ChatId; readonly startsAt: number } | null = null
+  for (const { id, date } of news.values()) {
+    if (!date || date.asks === "answer" || date.startsAt <= now) continue
+    if (next === null || date.startsAt < next.startsAt) next = { id, startsAt: date.startsAt }
+  }
+  return next?.id ?? null
+}
+
 /** One line of the list. */
 export interface ListedChat {
   readonly chat: ChatSummary

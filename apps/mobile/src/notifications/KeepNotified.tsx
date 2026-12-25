@@ -1,13 +1,24 @@
-import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
+import { RegistryContext, useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
+import { REMINDER } from "@tact/api"
+import type { NotificationResponse } from "expo-notifications"
 import { useRouter } from "expo-router"
-import { useCallback, useEffect } from "react"
+import { useCallback, useContext, useEffect } from "react"
 import { Platform } from "react-native"
 import { notifyAtom, TactApi } from "../api.ts"
+import { inboxAtom } from "../inbox/atoms.ts"
+import { nextDate } from "../inbox/news.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { nameChannel, permissionAtom, phone, readPermission } from "./phone.ts"
 
 const warn = (error: unknown) => console.warn("No notifications", error)
+
+/** iPhones and Android keep what our server sent with the line in different places. */
+const isReminder = ({ notification }: NotificationResponse) => {
+  const { content, trigger } = notification.request
+  const sent = trigger !== null && "payload" in trigger ? trigger.payload : content.data
+  return sent?.about === REMINDER
+}
 
 /** Tells the server where this phone is, as long as the phone allows notifications. */
 export function KeepNotified() {
@@ -39,17 +50,22 @@ export function KeepNotified() {
   }, [permission, language, channel, save])
 
   const router = useRouter()
+  const registry = useContext(RegistryContext)
   useEffect(() => {
     if (phone === null) return
     const { clearLastNotificationResponse: forget } = phone
-    const open = () => {
+    const open = (response: NotificationResponse) => {
       forget()
       router.navigate("/chats")
+      // The reminder doesn't say which chat it is about, see PushService.ts on the server.
+      const id = isReminder(response) ? nextDate(registry.get(inboxAtom), Date.now()) : null
+      if (id !== null) router.push({ pathname: "/chat/[id]", params: { id } })
     }
     // The tap that opened the app came before anyone listened.
-    if (phone.getLastNotificationResponse() !== null) open()
+    const last = phone.getLastNotificationResponse()
+    if (last !== null) open(last)
     const subscription = phone.addNotificationResponseReceivedListener(open)
     return () => subscription.remove()
-  }, [router])
+  }, [router, registry])
   return null
 }

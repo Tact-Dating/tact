@@ -25,6 +25,7 @@ import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
 import type { Part } from "../Files.ts"
+import type { DateNews } from "../notifications/dateNews.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies, COPIES_STAY, KeptMessage } from "./ChatCopies.ts"
@@ -80,11 +81,28 @@ export class AllChats extends Context.Service<
 export class Inboxes extends Context.Service<
   Inboxes,
   {
-    /** An inbox ignores news with a lower number than it already has. */
-    readonly tell: (userId: UserId, news: ChatNews, number: number) => Effect.Effect<void>
+    /**
+     * An inbox ignores news with a lower number than it already has. Their phones hear that
+     * something is new, unless `quietly`.
+     */
+    readonly tell: (
+      userId: UserId,
+      news: ChatNews,
+      number: number,
+      quietly: boolean,
+    ) => Effect.Effect<void>
     readonly remove: (userId: UserId, id: ChatId) => Effect.Effect<void>
   }
 >()("@tact/server/Inboxes") {}
+
+/** The phones of each person, for what they should know about a date while the app is closed. */
+export class Phones extends Context.Service<
+  Phones,
+  {
+    /** Doesn't wait for Apple and Google, and never fails. */
+    readonly tellOfDate: (userId: UserId, chat: ChatId, news: DateNews) => Effect.Effect<void>
+  }
+>()("@tact/server/Phones") {}
 
 /**
  * There is no such chat for this person: it ended, never existed, or is someone
@@ -331,6 +349,7 @@ export class ChatRoom extends Context.Service<
         const files = yield* ChatFiles
         const allChats = yield* AllChats
         const inboxes = yield* Inboxes
+        const phones = yield* Phones
         const badges = yield* Badges
         const copies = yield* ChatCopies
         const missedDates = yield* MissedDates
@@ -530,6 +549,13 @@ export class ChatRoom extends Context.Service<
 
         const endNow = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
+          const chat = Option.getOrUndefined(yield* stored)
+          // Otherwise someone would wait there for a person who has blocked them. Whoever ended
+          // it themselves isn't told, see Pushes.ts. Only once, also when this is tried again.
+          if (chat !== undefined && (chat.ends_at === null || chat.ends_at > now)) {
+            const both = chat.people.map(({ id }) => id)
+            yield* dates.callOff(both, now).pipe(Effect.orDie)
+          }
           // From here on it is a chat whose time is up. The alarm is for the case
           // that this object stops halfway.
           yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
@@ -881,6 +907,7 @@ export class ChatRoom extends Context.Service<
             chat.ends_at,
             chat.quiet_until,
             date === null ? null : dates.nextMoment(date, now),
+            yield* dates.nextReminder,
             toCopy.length > 0 ? now : null,
           ]
           const next = moments.filter((at) => at !== null)
@@ -945,6 +972,9 @@ export class ChatRoom extends Context.Service<
                 break
               }
               case "CancelDate":
+                if (other !== undefined && command.id === (yield* dates.current)?.date.id) {
+                  yield* dates.callOff([other.id], now)
+                }
                 // Enough time for another day, also when the first 24 hours are long over.
                 if (yield* dates.cancel(userId, command.id, now)) yield* endAt(now + LIFETIME_MS)
                 break
@@ -1108,6 +1138,10 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM reviews`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
+                yield* dates.callOff(
+                  chat.people.map(({ id }) => id).filter((id) => id !== userId),
+                  chat.now,
+                )
                 // Whoever waits for them right now can still say that they didn't come.
                 const date = (yield* dates.current)?.date ?? null
                 const isLeft = chat.people.some(
@@ -1211,6 +1245,16 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        const tellPhones = Effect.fnUntraced(function* (chat: ChatRow) {
+          for (const { person, kind, startsAt } of yield* dates.forPhones) {
+            const other = chat.people.find(({ id }) => id !== person)
+            if (other !== undefined) {
+              yield* phones.tellOfDate(person, chat.id, { kind, startsAt, other: other.id })
+            }
+            yield* dates.phoneKnows(person)
+          }
+        })
+
         const tellEveryone = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
@@ -1239,12 +1283,16 @@ export class ChatRoom extends Context.Service<
           }
           // After a goodbye it is only there for whoever waited, on the screen with the line.
           const date = leftBy === null ? yield* dates.current : null
+          const forPhones = yield* dates.forPhones
           for (const { id } of chat.people) {
             const news = yield* newsFor(chat, date, id)
+            // Their phone says more about that than that something is new.
+            const quietly = forPhones.some((its) => its.person === id && its.kind === "cancelled")
             yield* tellIfNew(id, news, (number) =>
-              news === null ? inboxes.remove(id, chat.id) : inboxes.tell(id, news, number),
+              news === null ? inboxes.remove(id, chat.id) : inboxes.tell(id, news, number, quietly),
             )
           }
+          yield* tellPhones(chat)
         }).pipe(tellingInTurn.withPermit)
 
         /** The change itself is already made, so a failure only sets the alarm for another try. */
@@ -1269,11 +1317,15 @@ export class ChatRoom extends Context.Service<
             if (chat.quiet_until !== null && chat.quiet_until <= now) yield* lookAgain
             // After a goodbye.
             yield* copySome(chat)
+            const canAnswer = !chat.paused || chat.quiet_until !== null
+            const people = chat.people.map(({ id }) => id)
+            yield* sql.withTransaction(dates.remind(people, canAnswer, now))
             yield* dates.tidy(now)
             // Back to what comes next first. Telling them sets an earlier alarm if it fails.
             yield* setNextAlarm
             return yield* tellAll
           }
+          yield* tellingInTurn.withPermit(tellPhones(chat))
           yield* sql.withTransaction(setAside(chat.ends_at))
           if (!(yield* copySome(chat))) return yield* host.setAlarm(now)
           // Nothing about it may still be on its way to an inbox when it is taken out there.

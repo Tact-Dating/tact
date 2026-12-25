@@ -87,6 +87,7 @@ const testPlaces = Layer.succeed(PlaceService, {
 /** Asks both questions soon after a yes, whatever day they picked. */
 const soon = (after: Duration.Duration): DateTimes => ({
   stillOnFrom: ({ agreedAt }) => agreedAt + Duration.toMillis(after),
+  remindAt: ({ agreedAt }) => agreedAt + Duration.toMillis(after),
   howFrom: ({ agreedAt }) => agreedAt + 2 * Duration.toMillis(after),
   waitedAt: ({ hereAt }) => hereAt + Duration.toMillis(after),
 })
