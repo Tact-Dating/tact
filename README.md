@@ -425,10 +425,14 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 | Code     | What happens                                      |
 | -------- | ------------------------------------------------- |
 | `700001` | Signs in                                          |
-| `700002` | The account is banned                             |
+| `700002` | Signs in and closes the account, like a moderator |
 | `700003` | The number was disconnected and rests for 30 days |
 | `700004` | The code is too old                               |
+| `700005` | The account was closed and is deleted already     |
 | Others   | The code is wrong                                 |
+
+An appeal against `700002` waits on the moderators' page, like a real one. `700001` opens the account again, but not
+one that a moderator closed.
 
 Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
 

@@ -5,7 +5,7 @@ import {
   ADULT_AGE,
   ageOn,
   ConsentWithdrawn,
-  type DecisionId,
+  DecisionId,
   type FaceCheck,
   FaceCheckNeeded,
   type FaceCheckResult,
@@ -27,11 +27,13 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { COUNTRY, dayInCountry } from "../country.ts"
+import { newDecisionId } from "../region.ts"
 import { runAll } from "../runAll.ts"
 import { decisionsFrom } from "../safety/decisionRow.ts"
-import { Auth } from "./Auth.ts"
+import { Auth, SignInSettings } from "./Auth.ts"
 import { Logins } from "./Logins.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
+import { closesAccount, isTestNumber, openingCode } from "./testNumbers.ts"
 
 /** How long we can show what someone agreed to after their account is gone. */
 export const CONSENT_PROOF_STAYS = Duration.days(3 * 365 + 1)
@@ -51,6 +53,12 @@ const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
 
 /** How long someone can take to finish signing up. */
 const UNFINISHED_STAYS = Duration.days(30)
+
+/** Stands where the name of a moderator would. */
+const BY_TEST_CODE = "Test code"
+const decodeDecisionIds = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: DecisionId })),
+)
 
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: UserId })))
 
@@ -109,6 +117,7 @@ export class Accounts extends Context.Service<
       const auth = yield* Auth
       const logins = yield* Logins
       const codes = yield* PhoneCodes
+      const { testNumbers } = yield* SignInSettings
 
       const profileOf = (id: UserId) =>
         sql`
@@ -233,7 +242,45 @@ export class Accounts extends Context.Service<
         return id
       })
 
-      const signIn = Effect.fn("Accounts.signIn")(function* (proof: LoginProof) {
+      const close = Effect.fn("Accounts.close")(function* (id: UserId, decision: DecisionId) {
+        yield* logins.ban(id)
+        yield* sql`
+          UPDATE profiles SET closed_by = ${decision}
+          WHERE user_id = ${id} AND closed_by IS NULL`.pipe(Effect.orDie)
+      })
+      const reopen = Effect.fn("Accounts.reopen")(function* (id: UserId, decision: DecisionId) {
+        const reopened = yield* sql`
+          UPDATE profiles SET closed_by = NULL WHERE user_id = ${id} AND closed_by = ${decision}
+          RETURNING user_id`.pipe(Effect.orDie)
+        if (reopened.length > 0) yield* logins.unban(id)
+      })
+
+      /** Like a moderator would, so that testers see the real screens and can appeal. */
+      const closeForTest = Effect.fnUntraced(function* (id: UserId) {
+        if (isClosed(yield* read(id))) return
+        const decision = newDecisionId()
+        yield* sql`
+          INSERT INTO decisions (id, about_id, measure, rule, note, decided_at, decided_by)
+          VALUES (${decision}, ${id}, 'closed', 'threats',
+            'Only a test. The code that ends in 1 opens the account again.',
+            ${yield* Clock.currentTimeMillis}, ${BY_TEST_CODE})`.pipe(Effect.orDie)
+        yield* close(id, decision)
+      })
+      /** Never what a moderator decided. What an appeal took back stays, because it is news. */
+      const openAfterTest = Effect.fnUntraced(function* (id: UserId) {
+        const closed = yield* sql`
+          SELECT id FROM decisions WHERE about_id = ${id} AND decided_by = ${BY_TEST_CODE}
+            AND reversed IS NOT 1`.pipe(Effect.flatMap(decodeDecisionIds), Effect.orDie)
+        for (const decision of closed) {
+          yield* reopen(id, decision.id)
+          yield* sql`DELETE FROM decisions WHERE id = ${decision.id}`.pipe(Effect.orDie)
+        }
+      })
+
+      const signIn = Effect.fn("Accounts.signIn")(function* (sent: LoginProof) {
+        const tests = testNumbers === true && sent._tag === "Phone" && isTestNumber(sent.phone)
+        const closes = tests && closesAccount(sent.phone, sent.code)
+        const proof = closes ? { ...sent, code: openingCode(sent.phone) } : sent
         const login = yield* logins.prove(proof)
         let id = yield* logins.ownerOf(login)
         if (id === undefined) {
@@ -248,6 +295,7 @@ export class Accounts extends Context.Service<
             if (id === undefined) return yield* Effect.die("A login that is taken by nobody")
           }
         }
+        if (tests) yield* closes ? closeForTest(id) : openAfterTest(id)
         return { token: yield* auth.openSession(id), me: yield* read(id) }
       })
 
@@ -319,18 +367,8 @@ export class Accounts extends Context.Service<
             Effect.orDie,
           )
         }),
-        close: Effect.fn("Accounts.close")(function* (id, decision) {
-          yield* logins.ban(id)
-          yield* sql`
-            UPDATE profiles SET closed_by = ${decision}
-            WHERE user_id = ${id} AND closed_by IS NULL`.pipe(Effect.orDie)
-        }),
-        reopen: Effect.fn("Accounts.reopen")(function* (id, decision) {
-          const reopened = yield* sql`
-            UPDATE profiles SET closed_by = NULL WHERE user_id = ${id} AND closed_by = ${decision}
-            RETURNING user_id`.pipe(Effect.orDie)
-          if (reopened.length > 0) yield* logins.unban(id)
-        }),
+        close,
+        reopen,
         withdrawConsent: Effect.fn("Accounts.withdrawConsent")(function* (me) {
           const now = yield* Clock.currentTimeMillis
           yield* sql`

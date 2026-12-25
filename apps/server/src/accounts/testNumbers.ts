@@ -10,13 +10,21 @@ export const isTestNumber = (phone: PhoneNumber) => /^\+4810000000\d$/.test(phon
 /** What happens after a code, by its last digit. Null lets the person in. */
 const RESULTS: { readonly [ending: string]: AccountError | null } = {
   1: null,
+  // Signing in with it closes the account instead, see `closesAccount`.
   2: new AccountError({ reason: "banned", retryAfter: null }),
   3: new AccountError({ reason: "resting", retryAfter: Duration.toMillis(Duration.days(30)) }),
   4: new AccountError({ reason: "codeExpired", retryAfter: null }),
+  5: new AccountError({ reason: "banned", retryAfter: null }),
 }
 
+const codeFor = (phone: PhoneNumber, result: number) => `${phone.slice(-1)}0000${result}`
+
+/** The code that signs in and closes the account, to try what its owner sees then. */
+export const closesAccount = (phone: PhoneNumber, code: string) => code === codeFor(phone, 2)
+export const openingCode = (phone: PhoneNumber) => codeFor(phone, 1)
+
 /**
- * A code is the last digit of the number, four zeros and the result: 700002 for
+ * A code is the last digit of the number, four zeros and the result: 700005 for
  * +48 100 000 007 is "banned". Every other code is wrong.
  */
 export const checkTestCode = (phone: PhoneNumber, code: string) => {
