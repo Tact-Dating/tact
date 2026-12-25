@@ -22,6 +22,9 @@ export const outboxAtom = Atom.keepAlive(
 /** What to tell someone when a change could not be saved. They can be anywhere by then. */
 export const notSavedAtom = Atom.keepAlive(Atom.make<string | null>(null))
 
+/** A note in the same place about something that went as it should. */
+export const toldAtom = Atom.keepAlive(Atom.make<string | null>(null))
+
 export type Outcome =
   | { readonly _tag: "Saved"; readonly sent: Sent }
   | { readonly _tag: "Refused"; readonly exit: Exit.Exit<unknown, unknown> }

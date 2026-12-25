@@ -21,7 +21,7 @@ import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
-import { Invite, InviteCode } from "./invites.ts"
+import { Invite, InviteCode, OpenedInvite } from "./invites.ts"
 import { Language } from "./language.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
@@ -172,15 +172,15 @@ class PersonRpcs extends RpcGroup.make(
   Rpc.make("GetPerson", { payload: { id: UserId }, success: Schema.NullOr(FeedPerson) }),
 ).middleware(CheckedAuthentication) {}
 
-/** Links to people who are not in Tact yet, and whoever joined with one. */
+/** Links to send to others, and whoever came with one. */
 class InviteRpcs extends RpcGroup.make(
   /** The own link. The first call makes it, and a later one replaces a link that has ended. */
   Rpc.make("GetInvite", { success: Invite }),
   /** Switches the link off for good, or makes a new one. */
   Rpc.make("SetInvite", { payload: { on: Schema.Boolean }, success: Invite }),
-  /** Whose link they joined with. Null once they have answered, and while nobody can be shown. */
+  /** Whose link they came with, the newest one first. Null once they have answered, and while nobody can be shown. */
   Rpc.make("GetInviter", { success: Schema.NullOr(FeedPerson) }),
-  /** Who joined with the own link and says hello. `Like` answers them. */
+  /** Who came with the own link and says hello. `Like` answers them. */
   Rpc.make("ListInvited", { success: Schema.Array(FeedPerson) }),
   /** Not this one. They are not told. */
   Rpc.make("DismissInvited", { payload: { id: UserId } }),
@@ -202,11 +202,21 @@ class FeedRpcs extends RpcGroup.make(
 
 class LikeRpcs extends RpcGroup.make(
   Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+  /** For someone who has an account. Whoever is still signing up uses `UseInvite`. */
+  Rpc.make("OpenInvite", { payload: { code: InviteCode }, success: OpenedInvite }),
   /**
-   * To whoever sent the link they joined with. Either it counts as a like, or the other
-   * person never learns that they joined.
+   * To whoever sent the link they came with. Either it counts as a like, or the other
+   * person never learns of it. Returns the new chat when that person had liked them before.
    */
-  Rpc.make("AnswerInviter", { payload: { hello: Schema.Boolean } }),
+  Rpc.make("AnswerInviter", {
+    payload: {
+      /** Whom they saw. Older apps leave it out, and mean the newest one. */
+      id: Schema.optionalKey(UserId),
+      hello: Schema.Boolean,
+    },
+    success: Schema.NullOr(ChatSummary),
+    error: LikeRefused,
+  }),
   /**
    * Spends a diamond and opens a chat that starts with the note. Sent again with the
    * same id, it costs nothing more.

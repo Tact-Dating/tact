@@ -156,13 +156,17 @@ export const de: Texts = {
   invite: {
     row: "Lad jemanden ein",
     rowText: "Mit einem Link, den du selbst schickst",
-    text: "Jemand kommt mit deinem Link dazu. Wenn ihr beide wollt, habt ihr einen Chat.",
+    text: "Jemand öffnet deinen Link. Wenn ihr beide wollt, habt ihr einen Chat.",
     message:
       "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Link dazu.",
     yourCode: "Dein Code",
-    onlyForNew: "Du bist schon bei Tact. Einladungen sind nur für neue Leute.",
+    own: "Das ist dein eigener Link. Schick ihn jemand anderem.",
+    saidHello:
+      "Dein Hallo ist schon angekommen. Wenn die Person dich auch likt, habt ihr einen Chat.",
+    nobody: "Diese Einladung funktioniert gerade nicht. Bitte um einen neuen Link.",
+    faceFirst: "Nach dem Gesichtscheck siehst du, wer dich einlädt.",
     privacy:
-      "Dein Link zeigt keinen Namen und kein Foto. Nur wer damit dazugekommen ist und den Gesichtscheck gemacht hat, sieht dein Profil.",
+      "Dein Link zeigt keinen Namen und kein Foto. Nur wer ihn in Tact öffnet und den Gesichtscheck gemacht hat, sieht dein Profil.",
     send: "Meinen Link schicken",
     off: "Diesen Link ausschalten",
     isOff: "Dein Link ist aus. Wer ihn noch hat, kann zu Tact kommen, sieht dich aber nicht.",
@@ -175,7 +179,7 @@ export const de: Texts = {
     without: "Ohne Code weiter",
     inviter: "Von hier kommt deine Einladung",
     inviterText:
-      "Sag Hallo, dann sieht diese Person dein Profil. Sonst erfährt sie nie, dass du hier bist, und ihr trefft euch nicht in Tact.",
+      "Sag Hallo, dann sieht diese Person dein Profil. Sonst erfährt sie nie, dass du ihren Link geöffnet hast.",
     hello: "Hallo sagen",
     keep: "Für mich behalten",
     joined: "Mit deinem Link hier",
