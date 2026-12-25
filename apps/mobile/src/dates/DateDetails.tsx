@@ -2,7 +2,7 @@ import { type ChatDate, isAhead } from "@tact/api"
 import { useEffect, useState } from "react"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton, SecondButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
@@ -58,7 +58,7 @@ export function DateDetails({
           disabled={!connected}
           onPress={() => onCancel(false)}
         />
-        <LinkButton label={texts.dates.keepIt} onPress={onClose} style={{ alignSelf: "center" }} />
+        <BottomLink label={texts.dates.keepIt} onPress={onClose} />
       </BottomSheet>
     )
   }
@@ -99,12 +99,7 @@ export function DateDetails({
       </Text>
       <MainButton label={texts.dates.back} onPress={onClose} />
       {isAhead(date, now) && (
-        <LinkButton
-          danger
-          label={texts.dates.cancel}
-          onPress={() => setCancelling(true)}
-          style={{ alignSelf: "center" }}
-        />
+        <BottomLink danger label={texts.dates.cancel} onPress={() => setCancelling(true)} />
       )}
     </BottomSheet>
   )

@@ -5,7 +5,7 @@ import { View } from "react-native"
 import { problemOf } from "../account/problems.ts"
 import { TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, Choice, MainButton } from "../ui/Button.tsx"
 import { NoteField } from "../ui/NoteField.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -60,7 +60,7 @@ export function AppealForm({
           maxLength={MAX_APPEAL_NOTE}
         />
       </View>
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 8 }}>
         <Problem text={problem} />
         <MainButton
           label={texts.appeal.send}
@@ -68,11 +68,7 @@ export function AppealForm({
           waiting={waiting && texts.loading.sending}
           onPress={() => reason !== null && void send(reason)}
         />
-        <LinkButton
-          label={texts.appeal.notNow}
-          onPress={onClose}
-          style={{ alignSelf: "center", marginBottom: -8 }}
-        />
+        <BottomLink label={texts.appeal.notNow} onPress={onClose} />
       </View>
     </Screen>
   )

@@ -1,6 +1,9 @@
 import type { LoginKind } from "@tact/api"
+import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
+import { BACK_LEFT, BACK_SIZE, BACK_TOP } from "./space.ts"
 import { useSurface } from "./surface.tsx"
 import { colors } from "./theme.ts"
 
@@ -111,7 +114,6 @@ function IconButton({
         width: 44,
         height: 44,
         padding: 10,
-        marginLeft: -10,
         opacity: pressed ? 0.6 : 1,
       })}
     >
@@ -123,6 +125,9 @@ function IconButton({
 export const BackButton = (props: IconButtonProps) => (
   <IconButton {...props} path={ON_PICTURE.back} />
 )
+
+/** What people need on a picture is a little larger. */
+const LIGHT_SIZE = 48
 
 interface OnPictureProps extends IconButtonProps {
   readonly icon: keyof typeof ON_PICTURE
@@ -154,8 +159,8 @@ export const PictureButton = ({
     accessibilityLabel={label}
     onPress={onPress}
     style={({ pressed }) => ({
-      width: light ? 48 : 44,
-      height: light ? 48 : 44,
+      width: light ? LIGHT_SIZE : BACK_SIZE,
+      height: light ? LIGHT_SIZE : BACK_SIZE,
       borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
@@ -170,6 +175,30 @@ export const PictureButton = ({
       width={icon === "dots" ? 3 : 1.8}
     />
   </Pressable>
+)
+
+/** For a `light` button over a picture. On the left, its middle is where the arrow back has its own. */
+export function CornerPlace({ right = false, children }: { right?: boolean; children: ReactNode }) {
+  const insets = useSafeAreaInsets()
+  const wider = (LIGHT_SIZE - BACK_SIZE) / 2
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: insets.top + BACK_TOP - wider,
+        [right ? "right" : "left"]: BACK_LEFT - wider,
+      }}
+    >
+      {children}
+    </View>
+  )
+}
+
+/** Closes what fills the screen, like a photo. */
+export const CloseCorner = (props: IconButtonProps) => (
+  <CornerPlace>
+    <PictureButton {...props} light icon="close" />
+  </CornerPlace>
 )
 
 const HEART =

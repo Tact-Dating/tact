@@ -16,6 +16,7 @@ import { VideoFrame } from "./VideoFrame.tsx"
 export function CutScreen({
   film,
   waiting,
+  sent,
   problem,
   onUse,
   onAgain,
@@ -23,6 +24,8 @@ export function CutScreen({
 }: {
   film: string
   waiting: boolean
+  /** How much of the video is sent while it waits, from 0 to 1. Null while it is cut. */
+  sent: number | null
   problem: string | null
   onUse: (cut: Cut) => void
   onAgain: () => void
@@ -87,7 +90,7 @@ export function CutScreen({
           style={StyleSheet.absoluteFill}
         />
         {waiting ? (
-          <EdgeLine radius={0} thickness={5} color={colors.butter} />
+          <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent ?? undefined} />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -123,11 +126,11 @@ export function CutScreen({
         {texts.video.drag}
       </Text>
       <Problem text={problem ?? (broken ? texts.video.problems.unreadable : null)} />
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 8 }}>
         <MainButton
           label={texts.video.use}
           disabled={cut === null || broken}
-          waiting={waiting && texts.loading.cutting}
+          waiting={waiting && (sent === null ? texts.loading.cutting : texts.loading.video)}
           onPress={() => {
             player.pause()
             if (cut !== null) onUse(cut)

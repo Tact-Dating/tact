@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react"
+import { createContext, type ReactNode, useContext, useState } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
@@ -7,11 +7,15 @@ import { BackButton, PictureButton } from "./icons.tsx"
 import { Glow, useLit } from "./light.tsx"
 import { EDGE, Hills, TornEdge } from "./Paper.tsx"
 import { Scene, type SceneName } from "./Scene.tsx"
+import { BACK_LEFT, BACK_SIZE, BACK_TOP, bottomSpace } from "./space.ts"
 import { On } from "./surface.tsx"
 import { colors, litColors, type SurfaceName, surfaces } from "./theme.ts"
 
 /** What every screen inside shows at the top right, next to the way back. */
 export const ScreenCorner = createContext<ReactNode>(null)
+
+/** What stays free next to the words. */
+const SIDE = 24
 
 /** How far someone is in a row of steps. */
 export interface Progress {
@@ -31,8 +35,8 @@ function ProgressBars({ step, all }: Progress) {
       accessibilityLabel={texts.steps.at(step, all)}
       style={{
         position: "absolute",
-        left: 44,
-        right: 44,
+        left: SIDE - BACK_LEFT + BACK_SIZE,
+        right: BACK_SIZE,
         height: 44,
         flexDirection: "row",
         alignItems: "center",
@@ -92,6 +96,9 @@ export function Screen({ surface = "pine", lit: glows = false, ...props }: Scree
 /** A white arrow can be read there without a button around it. */
 const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "lantern", "night"]
 
+/** As a part of the picture. On a small phone the rest has to scroll. */
+const MOST_TAKEN = 0.4
+
 /** The height of the phone that the screens were drawn for. */
 const DRAWN = 844
 
@@ -113,14 +120,19 @@ function Page({
   const window = useWindowDimensions()
   const onPicture = top !== undefined || (scene !== undefined && !DARK_SCENES.includes(scene))
   const hasTop = scene !== undefined || top !== undefined
-  const height = hasTop ? Math.round(topHeight * Math.min(1.1, window.height / DRAWN)) : 0
+  const planned = hasTop ? Math.round(topHeight * Math.min(1.1, window.height / DRAWN)) : 0
+  // Long words take some of the picture, so that the last button or link keeps its place.
+  const [taken, setTaken] = useState(0)
+  const height = planned - Math.min(taken, Math.round(planned * MOST_TAKEN))
   const hasBar = onBack !== undefined || (corner !== null && !hasTop) || progress !== undefined
   // Over a picture the bar floats, so that the picture reaches up to the edge of the phone.
   const bar = hasBar && (
     <View
       style={[
-        { flexDirection: "row", minHeight: 44 },
-        hasTop && { position: "absolute", top: insets.top + 8, left: 20, right: 24 },
+        { flexDirection: "row", minHeight: BACK_SIZE },
+        hasTop
+          ? { position: "absolute", top: insets.top + BACK_TOP, left: BACK_LEFT, right: SIDE }
+          : { marginLeft: BACK_LEFT - SIDE },
       ]}
     >
       {progress && <ProgressBars {...progress} />}
@@ -149,6 +161,12 @@ function Page({
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
           contentContainerStyle={{ flexGrow: 1 }}
+          {...(hasTop && {
+            onContentSizeChange: (_, all) => {
+              const over = Math.ceil(all - window.height)
+              if (over > 0) setTaken(planned - height + over)
+            },
+          })}
         >
           {hasTop && (
             <View style={{ height, overflow: "hidden" }}>
@@ -163,9 +181,9 @@ function Page({
               width: "100%",
               maxWidth: 480,
               alignSelf: "center",
-              paddingTop: hasTop ? EDGE + 8 : insets.top + (hasBar ? 8 : 24),
-              paddingBottom: Math.max(insets.bottom + 8, 26),
-              paddingHorizontal: 24,
+              paddingTop: hasTop ? EDGE + 8 : insets.top + (hasBar ? BACK_TOP : 24),
+              paddingBottom: bottomSpace(insets),
+              paddingHorizontal: SIDE,
             }}
           >
             {!hasTop && bar}

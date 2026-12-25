@@ -172,8 +172,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
-- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
-  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
+- **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
+  asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
+  understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
@@ -200,6 +202,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **Whether someone can write** is known before a chat has connected: the inbox says it (`silence` in
+  `packages/api/src/inbox.ts`), and `silenceSoFar` in the app decides. While nobody knows, the buttons are blocked.
+  A recording that is finished while its sender can't write waits in the field.
 - **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
   or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
   everyone still shows it to people they chat with, but without the distance and "online".
@@ -293,10 +298,21 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+- **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
+  `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
+  `Modal` that fades. Fading is only for people who turned movement off.
+- **The way back:** the arrow is always in the same place, from `apps/mobile/src/ui/space.ts`. `Screen`,
+  `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
+  on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
+- **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
+  loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
+  is missing. Never switch between a shape and the real thing directly.
+- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`): only in memory, never stored on the phone,
+  and gone as soon as the chat is over, the person says goodbye, or someone signs out.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.

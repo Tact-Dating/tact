@@ -18,6 +18,7 @@ import { useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { Screen } from "../../ui/Screen.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { Text } from "../../ui/Text.tsx"
 import { useLoaded } from "../../useLoaded.ts"
 
@@ -59,6 +60,7 @@ function Person({ id }: { id: UserId }) {
     setLast({ person: newest, name: listed })
   }
   const { person, name } = blocking ? last : { person: newest, name: listed }
+  const waits = useShapes(newest === undefined && !failed)
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
   if (person === null) {
@@ -86,7 +88,7 @@ function Person({ id }: { id: UserId }) {
     >
       <Clock color="light" />
       {height > 0 &&
-        (person === undefined ? (
+        (person === undefined || waits ? (
           <LoadingFeed
             width={width}
             height={height}
