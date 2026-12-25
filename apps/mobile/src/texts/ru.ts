@@ -972,6 +972,7 @@ export const ru: Texts = {
     bothComing: (name) => `${name} тоже будет`,
     youAreComing: "До встречи",
     notAnswered: (name) => `${name} ещё не отвечает.`,
+    unanswered: "ответа пока нет",
     howTitle: () => "Хочешь встретиться ещё\u00a0раз?",
     howText: (name) =>
       `${name} получает тот же вопрос. «Да» будет видно, только если его скажут обе стороны.`,
@@ -1023,6 +1024,8 @@ export const ru: Texts = {
     onlyName: (place) => `Взять «${place}» без карты`,
     pinned: "Место на карте",
     openMaps: "Открыть в картах",
+    seeOnMap: "Посмотреть на карте",
+    findInMaps: "Найти в картах",
     tapHere: "Нажми «Я на месте», когда придёшь.",
     offerTap: "Нажать «Я на месте» за тебя?",
     offerTapText: (name) =>

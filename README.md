@@ -357,6 +357,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   Without a key for that search, or when it fails, people move the map or type a name. Without a key for the map, people write down where to meet, as on older
   iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
   Copies for moderators don't have it.
+- **The card of a date** stands between the messages, where the date was asked or answered. While it is out of sight,
+  a strip at the top of the chat (`apps/mobile/src/dates/DateLine.tsx`) shows the date until it is over, and a tap opens
+  everything about it. The place can be seen on a map (`PlaceView`), and from there in the phone's own maps app.
 - **"I'm here"** can be said from 30 minutes before a date until 90 minutes after its start, if it has a point on the
   map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,

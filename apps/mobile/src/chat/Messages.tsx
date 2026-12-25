@@ -4,7 +4,9 @@ import { Effect } from "effect"
 import { type ReactElement, useMemo, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
-import { isLast, isLoadedAt, isShown, placeOf } from "../dates/place.ts"
+import { DateLine, LINE_ROOM } from "../dates/DateLine.tsx"
+import { isLoadedAt, isOpen, isShown, placeOf } from "../dates/place.ts"
+import { useIsAway } from "../dates/useIsAway.ts"
 import { WaitsNote } from "../offline/Notes.tsx"
 import { useAway } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
@@ -108,16 +110,18 @@ export function Messages({
   ]
   const date = thread.status?.date ?? null
   // It comes with the messages around it.
-  if (isShown(date, now) && isLoadedAt(date, thread, now)) {
+  if (isShown(date, now) && isLoadedAt(date, thread)) {
     // The list goes from the newest to the oldest, and starts with what is still on its way.
-    const at = isLast(date, now) ? 0 : newestFirst.length - placeOf(date, thread.messages, now)
+    const at = newestFirst.length - placeOf(date, thread.messages)
     newestFirst.splice(at, 0, { id: date.id, date })
   }
+  const { list, card, look, isAway } = useIsAway(date?.id)
+  const hasLine = isAway && date !== null && isOpen(date, now)
   const rowOf = (item: Listed) => {
     if ("date" in item) {
       return (
         <View>
-          <DateCard date={item.date} me={thread.me} name={name} {...dates} />
+          <DateCard cardRef={card} date={item.date} me={thread.me} name={name} {...dates} />
           {away !== null && waitsAbout(thread, "date") && (
             <WaitsNote style={{ alignSelf: "center", marginBottom: 10 }} />
           )}
@@ -168,37 +172,45 @@ export function Messages({
           onClose={() => setAsked(null)}
         />
       )}
-      <FlatList
-        inverted
-        data={newestFirst}
-        extraData={[visible, hearing.playing, opened, warnsAbout]}
-        keyExtractor={(message) => message.id}
-        onEndReached={() => live && Effect.runFork(live.loadOlder)}
-        onEndReachedThreshold={1.5}
-        ListHeaderComponent={
-          isLost ? (
-            <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
-          ) : undefined
-        }
-        ListFooterComponent={
-          getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
-        }
-        // While there are few messages, the beginning stands in the middle of the room above
-        // them, so each new one pushes it up a little.
-        ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
-        onViewableItemsChanged={onViewableItemsChanged}
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 2,
-        }}
-        renderItem={({ item }) => (
-          <Arriving isNew={isNew(item.id)} fades={fades}>
-            {rowOf(item)}
-          </Arriving>
-        )}
-      />
+      <View ref={list} collapsable={false} style={{ flex: 1 }}>
+        {hasLine && <DateLine date={date} me={me} name={name} onOpen={dates.onOpen} />}
+        <FlatList
+          inverted
+          data={newestFirst}
+          extraData={[visible, hearing.playing, opened, warnsAbout]}
+          keyExtractor={(message) => message.id}
+          onEndReached={() => live && Effect.runFork(live.loadOlder)}
+          onEndReachedThreshold={1.5}
+          ListHeaderComponent={
+            isLost ? (
+              <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
+            ) : undefined
+          }
+          ListFooterComponent={
+            getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
+          }
+          // While there are few messages, the beginning stands in the middle of the room above
+          // them, so each new one pushes it up a little.
+          ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
+          onScroll={look}
+          scrollEventThrottle={100}
+          onContentSizeChange={look}
+          onLayout={look}
+          onViewableItemsChanged={onViewableItemsChanged}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            // The upper end, because the list stands on its head.
+            paddingBottom: hasLine ? LINE_ROOM : 2,
+          }}
+          renderItem={({ item }) => (
+            <Arriving isNew={isNew(item.id)} fades={fades}>
+              {rowOf(item)}
+            </Arriving>
+          )}
+        />
+      </View>
     </>
   )
 }

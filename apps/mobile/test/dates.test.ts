@@ -2,7 +2,7 @@ import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
 import { DAY_PARTS, longWhen, nextDays, partOf, startOf, TIMES } from "../src/dates/days.ts"
-import { isLoadedAt, isShown, placeOf } from "../src/dates/place.ts"
+import { isLoadedAt, isOpen, isShown, placeOf, waitsFor } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
 import { en } from "../src/texts/en.ts"
 
@@ -76,28 +76,41 @@ describe("picking a time", () => {
 })
 
 describe("a date in the chat", () => {
-  it("stays at the end while it waits, then where it was answered", () => {
+  it("stays between the messages where it came", () => {
     const messages = [message(1), message(2), message(3)]
-    expect(placeOf(date(), messages, 0)).toBe(3)
-    expect(placeOf(date({ state: "agreed" }), messages, 0)).toBe(2)
+    expect(placeOf(date(), messages)).toBe(2)
+    expect(placeOf(date({ state: "agreed", after: 3 }), messages)).toBe(3)
   })
 
-  it("comes back to the end around its time, if there is a place to arrive at", () => {
-    const messages = [message(1), message(2), message(3)]
+  it("can be found until it begins, and longer if there is a place to arrive at", () => {
     const minute = 60_000
     const startsAt = 600 * minute
-    const agreed = date({ state: "agreed", startsAt, spot: { latitude: 52.2, longitude: 21 } })
-    const at = (minutes: number) => placeOf(agreed, messages, startsAt + minutes * minute)
-    expect([-31, -30, 0, 89, 90].map(at)).toEqual([2, 3, 3, 3, 2])
-    expect(placeOf({ ...agreed, spot: null }, messages, startsAt)).toBe(2)
+    const agreed = date({ state: "agreed", startsAt })
+    const there = { ...agreed, spot: { latitude: 52.2, longitude: 21 } }
+    const at = (its: ChatDate) =>
+      [-31, 0, 89, 90].map((minutes) => isOpen(its, startsAt + minutes * minute))
+    expect(at(there)).toEqual([true, true, true, false])
+    expect(at(agreed)).toEqual([true, false, false, false])
+    expect(at(date({ startsAt }))).toEqual([true, false, false, false])
+    expect(at({ ...there, state: "cancelled" })).toEqual([false, false, false, false])
+  })
+
+  it("says what it waits for", () => {
+    const minute = 60_000
+    const startsAt = 600 * minute
+    const there = date({ state: "agreed", startsAt, spot: { latitude: 52.2, longitude: 21 } })
+    expect(waitsFor(date(), me, 0)).toBe("answer")
+    expect(waitsFor(date({ askedBy: me }), me, 0)).toBe(false)
+    expect(waitsFor(there, me, startsAt - 31 * minute)).toBe(false)
+    expect(waitsFor(there, me, startsAt)).toBe("here")
+    expect(waitsFor({ ...there, hereBy: [me] }, me, startsAt)).toBe(false)
   })
 
   it("waits for the messages around it", () => {
     const agreed = date({ state: "agreed" })
     const messages = [{ seq: agreed.after + 5 }] as unknown as Thread["messages"]
-    expect(isLoadedAt(agreed, { messages, older: "more" }, 0)).toBe(false)
-    expect(isLoadedAt(agreed, { messages, older: "none" }, 0)).toBe(true)
-    expect(isLoadedAt(date(), { messages, older: "more" }, 0)).toBe(true)
+    expect(isLoadedAt(agreed, { messages, older: "more" })).toBe(false)
+    expect(isLoadedAt(agreed, { messages, older: "none" })).toBe(true)
   })
 
   it("goes away when nobody answered in time", () => {

@@ -11,5 +11,7 @@ export interface PlaceMapProps {
   /** What it shows first. */
   readonly start: { readonly spot: Spot; readonly isClose: boolean }
   /** This is in the middle now. It comes many times while the map moves, also without a finger. */
-  readonly onMove: (spot: Spot) => void
+  readonly onMove?: (spot: Spot) => void
+  /** Marks where it started, with this name. Without it, the middle is what counts. */
+  readonly pin?: string
 }
