@@ -28,6 +28,8 @@ export class TactInbox extends Cloudflare.DurableObject<
      */
     readonly tell: (news: ChatNews, number: number) => Effect.Effect<boolean>
     readonly remove: (id: ChatId) => Effect.Effect<void>
+    /** False as well when the chat is over. */
+    readonly hasUnread: (id: ChatId) => Effect.Effect<boolean>
     /** Closes all connections. A phone that is still signed in connects again. */
     readonly disconnect: () => Effect.Effect<void>
     /** Deletes everything stored here, for when the account is deleted. */
@@ -101,6 +103,11 @@ export const tactInbox = TactInbox.make(
             yield* sql`DELETE FROM chats WHERE id = ${id}`
             yield* broadcast({ _tag: "ChatGone", id })
           }).pipe(Effect.orDie),
+
+        hasUnread: (id: ChatId) =>
+          Effect.map(everything, (chats) =>
+            chats.some((news) => news.id === id && news.unread > 0),
+          ),
 
         disconnect: () =>
           Effect.gen(function* () {

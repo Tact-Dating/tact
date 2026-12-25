@@ -335,7 +335,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell only that someone wrote,
   never what. People choose between the name, only that there is a message, and nothing. One comes per chat until
   the chat is opened, and none shows while the app is open. The address of a phone belongs to its sign-in and goes
-  with it.
+  with it. The chat sends it at once. A phone that Apple or Google didn't take it for goes into the queue
+  `tact-eu-late-notifications-...`, which holds only ids. The Worker tries again after 1, 5, 15 and 30 minutes, as
+  long as the message is unread, and then gives up.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
 - **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond
@@ -535,14 +537,14 @@ anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
-| Secret                  | What it is                                                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                          |
-| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, D1 and Secrets Store, and read Account Settings |
-| `TACT_AUTH_SECRET`      | See below                                                                                     |
-| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                    |
-| `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                       |
-| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                               |
+| Secret                  | What it is                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
+| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
+| `TACT_AUTH_SECRET`      | See below                                                                                             |
+| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                            |
+| `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
+| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
 

@@ -18,7 +18,9 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
+import { Pushes } from "./notifications/Pushes.ts"
 import { PushService } from "./notifications/PushService.ts"
+import { tellLate } from "./notifications/tellLate.ts"
 import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
@@ -27,6 +29,10 @@ import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./ro
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
 import { readModerators } from "./safety/moderators.ts"
+
+const pushService = Effect.map(pushConfig, (keys) =>
+  PushService.layer(keys).pipe(Layer.provide(FetchHttpClient.layer)),
+)
 
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
 export default Cloudflare.Worker(
@@ -101,6 +107,7 @@ export default Cloudflare.Worker(
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
+    yield* tellLate(Pushes.layer.pipe(Layer.provide(yield* pushService), Layer.provide(database)))
     // The RPC server is built for each request. One shared between requests would
     // stay broken if the request that started it was cancelled.
     const rpc = Effect.flatten(RpcServer.toHttpEffect(TactRpcs))
@@ -109,10 +116,9 @@ export default Cloudflare.Worker(
     Effect.provide([
       Layer.unwrap(
         Effect.gen(function* () {
-          const push = PushService.layer(yield* pushConfig)
           return tactChat(
             CHAT_LIFETIME,
-            push.pipe(Layer.provide(FetchHttpClient.layer)),
+            yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
           )
         }),
@@ -120,6 +126,7 @@ export default Cloudflare.Worker(
     ]),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
+      Cloudflare.Queues.EventSourceLive,
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Workers.AIBinding,
       Cloudflare.Workers.CronEventSourceLive,
