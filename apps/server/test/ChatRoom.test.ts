@@ -689,7 +689,7 @@ describe("when one of the two can't chat", () => {
 
   it.effect("nobody can write or keep it, the time goes on, and it can go on again", () =>
     Effect.gen(function* () {
-      const { room, events, standing, messagesFor } = yield* startChat
+      const { inboxes, room, events, standing, messagesFor } = yield* startChat
       yield* room.handle(ania.id, say("Hi"))
       yield* Ref.set(standing, "paused")
       yield* room.lookAgain
@@ -703,6 +703,7 @@ describe("when one of the two can't chat", () => {
       yield* room.handle(marek.id, waiting)
       yield* room.handle(marek.id, keep(true))
       assert.deepInclude(yield* room.enter(marek.id), { status: paused })
+      assert.deepInclude(inboxes.get(marek.id), { silence: "paused" })
       assert.deepStrictEqual(yield* messagesFor(marek.id), ["Hi"])
 
       yield* Ref.set(standing, "open")
@@ -1224,7 +1225,8 @@ describe("a note with a diamond", () => {
         Effect.map(directory.listFor(userId), ([listed]) => listed?.unanswered)
       assert.deepStrictEqual(yield* messagesFor(marek.id), ["which class is it?"])
       assert.deepInclude(inboxes.get(marek.id), { unread: 1, isNew: true, yourTurn: true })
-      assert.deepInclude(inboxes.get(ania.id), { unread: 0, yourTurn: false })
+      assert.deepInclude(inboxes.get(marek.id), { silence: null })
+      assert.deepInclude(inboxes.get(ania.id), { unread: 0, yourTurn: false, silence: "waiting" })
       assert.isTrue(yield* isUnanswered(ania.id))
       assert.isFalse(yield* isUnanswered(marek.id))
 
@@ -1240,6 +1242,7 @@ describe("a note with a diamond", () => {
         ["StatusChanged", "MessageAdded"],
       )
       assert.deepInclude(yield* statusFor(room, ania.id), { waitsFor: null })
+      assert.deepInclude(inboxes.get(ania.id), { silence: null })
       assert.isFalse(yield* isUnanswered(ania.id))
       yield* room.handle(ania.id, say("teach me"))
       assert.lengthOf(yield* messagesFor(marek.id), 3)

@@ -1,4 +1,4 @@
-import { type ChatSummary, TactRpcs, type UserId } from "@tact/api"
+import { type ChatSummary, type Silence, TactRpcs, type UserId } from "@tact/api"
 import { Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomRpc } from "effect/reactivity"
@@ -29,7 +29,12 @@ export const chatsAtom = TactApi.query("ListChats", undefined, { reactivityKeys:
  * Chats that began on this phone and may not be in the list yet, so that they open with
  * the name and the photo. `KeepLoaded` forgets them when the person signs out.
  */
-export const startedChatsAtom = Atom.make<ReadonlyArray<ChatSummary>>([])
+export const startedChatsAtom = Atom.make<ReadonlyArray<StartedChat>>([])
+
+export interface StartedChat extends ChatSummary {
+  /** After a note only the other person can write. */
+  readonly silence: Silence | null
+}
 
 /** The profile of someone they have a chat with. */
 export const personAtom = Atom.family((id: UserId) =>

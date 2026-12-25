@@ -19,7 +19,7 @@ import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
 import { OpeningChat } from "../../chat/OpeningChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
+import { isLastCall, keeping, silenceSoFar, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
@@ -93,10 +93,16 @@ function Chat({ id }: { id: ChatId }) {
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
   const isNewRow = useNewRows(thread)
-  const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
+  const news = useAtomValue(inboxAtom).news.get(id)
+  const begun = started.find((chat) => chat.id === id)?.silence
+  const quiet = silenceSoFar(thread, news, begun, now)
+  const blocked = live === null || quiet !== null || thread.limitedUntil !== null
+  const recorder = useRecorder({
+    canSend: !blocked,
+    onClip: (clip) => live && Effect.runFork(live.sendFile(clip)),
+  })
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
-  const news = useAtomValue(inboxAtom).news.get(id)
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo
   const name = thread.peer?.name ?? listed?.peer.name
@@ -139,7 +145,6 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
-  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <Screen surface="night" scene="night" topHeight={360}>
@@ -244,13 +249,15 @@ function Chat({ id }: { id: ChatId }) {
               onAsk={() => live && Effect.runFork(live.send(question))}
             />
           )}
-          {quiet !== null ? (
+          {quiet === "unknown" ? (
+            <View style={{ minHeight: 44 }} />
+          ) : quiet !== null ? (
             <Text
               color="soft"
               accessibilityLiveRegion="polite"
               style={{ textAlign: "center", paddingVertical: 10 }}
             >
-              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
+              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(name ?? "")}
             </Text>
           ) : thread.limitedUntil !== null ? (
             <LimitNote until={thread.limitedUntil} />
@@ -268,7 +275,7 @@ function Chat({ id }: { id: ChatId }) {
                 recorder.begin(kind, free)
               },
             }}
-            blocked={thread.limitedUntil !== null || quiet !== null}
+            blocked={blocked}
             onSend={(text) => live && Effect.runFork(live.send(text))}
             onAdd={() => setAdding(true)}
             onTyping={setTyping}
