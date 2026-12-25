@@ -10,6 +10,7 @@
     "server": "pnpm --filter @tact/server dev",
     "moderation": "pnpm --filter @tact/moderation dev",
     "deploy:test": "pnpm --filter @tact/moderation build && pnpm --filter @tact/server deploy:test",
+    "deploy:production": "pnpm --filter @tact/moderation build && pnpm --filter @tact/server deploy:production",
     "test-people": "node apps/server/src/dev/addTestPeople.ts",
     "app": "pnpm --filter @tact/mobile start",
     "site": "pnpm --filter @tact/site dev",
