@@ -314,6 +314,40 @@ describe("a closed account", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("is no less closed when the person had deleted it before we decided", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, count, decide, logins, phoneProof } = yield* start
+      yield* accounts.deleteAccount(ania.id)
+      const rests = yield* count("released_logins")
+      yield* TestClock.adjust("20 days")
+      yield* decide("closed")
+      // Nothing but the scrambled logins that were already kept.
+      assert.strictEqual(yield* count("banned_logins"), rests)
+      yield* TestClock.adjust("20 days")
+      yield* accounts.cleanUp
+      assert.strictEqual(yield* count("released_logins"), 0)
+      const comesBack = Effect.flatMap(phoneProof(phoneOf(2)), (proof) =>
+        Effect.flatMap(logins.prove(proof), logins.checkFree),
+      )
+      assert.strictEqual(yield* reasonOf(comesBack), "banned")
+      yield* TestClock.adjust(`${3 * 366} days`)
+      yield* accounts.cleanUp
+      yield* comesBack
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets the logins go when an appeal is right, also after the account was deleted", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, count, decide, decisions, moderation } = yield* start
+      const id = yield* decide("closed")
+      yield* decisions.appeal(ania.id, id, "joke", "")
+      yield* accounts.deleteAccount(ania.id)
+      assert.isAbove(yield* count("banned_logins"), 0)
+      yield* moderation.decideAppeal("Ewa", id, true)
+      assert.strictEqual(yield* count("banned_logins"), 0)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("is deleted 30 days after a rejected appeal, or when it is too late for one", () =>
     Effect.gen(function* () {
       for (const appeals of [true, false]) {

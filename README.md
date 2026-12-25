@@ -158,7 +158,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
-  is deleted when the time for an appeal is over, or 30 days after we said no. Whatever shows someone to
+  is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
+  somebody who has deleted the account bans the logins that still rest (`released_logins`). Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.

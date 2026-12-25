@@ -76,7 +76,10 @@ export class Logins extends Context.Service<
     readonly disconnect: (me: Me, kind: LoginKind) => Effect.Effect<void, AccountError>
     /** For an account that is about to be deleted: none of its logins opens a new one. */
     readonly restAll: (userId: UserId) => Effect.Effect<void>
-    /** For an account that a moderator closes: none of its logins opens another one. */
+    /**
+     * For an account that a moderator closes: none of its logins opens another one. If the
+     * account is deleted already, these are the logins that still rest.
+     */
     readonly ban: (userId: UserId) => Effect.Effect<void>
     readonly unban: (userId: UserId) => Effect.Effect<void>
     /** Forgets the logins that have rested, or were banned, long enough. */
@@ -208,8 +211,18 @@ export class Logins extends Context.Service<
       })
 
       const ban = Effect.fn("Logins.ban")(function* (userId: UserId) {
-        const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(BAN_LASTS)
-        for (const login of yield* loginsOf(userId)) {
+        const now = yield* Clock.currentTimeMillis
+        const until = now + Duration.toMillis(BAN_LASTS)
+        const logins = yield* loginsOf(userId)
+        if (logins.length === 0) {
+          // They are scrambled in the same way.
+          yield* sql`
+            INSERT INTO banned_logins (login, user_id, until)
+            SELECT login, user_id, ${until} FROM released_logins
+            WHERE user_id = ${userId} AND until > ${now}
+            ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
+        }
+        for (const login of logins) {
           for (const key of yield* keysOf(login)) {
             yield* sql`
               INSERT INTO banned_logins (login, user_id, until) VALUES (${key}, ${userId}, ${until})
