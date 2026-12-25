@@ -80,10 +80,13 @@ describe("the copy of a deleted profile", () => {
 
   it.effect("is found by the login, held for a case, and goes after 90 days", () =>
     Effect.gen(function* () {
-      const { me, leave, profileCopies, copyFiles, count } = yield* start
+      const { me, leave, logins, profileCopies, copyFiles, count } = yield* start
       yield* leave(me.id)
-      assert.deepStrictEqual(yield* profileCopies.withLogin("phone", phoneOf(1)), [me.id])
-      assert.deepStrictEqual(yield* profileCopies.withLogin("phone", phoneOf(2)), [])
+      // The logins don't rest any more.
+      yield* TestClock.adjust("40 days")
+      yield* logins.cleanUp
+      assert.deepStrictEqual(yield* logins.peopleWith(phoneOf(1)), [me.id])
+      assert.deepStrictEqual(yield* logins.peopleWith(phoneOf(2)), [])
 
       assert.isTrue(yield* profileCopies.hold(me.id, "Test", "A case"))
       yield* TestClock.adjust(COPIES_STAY)

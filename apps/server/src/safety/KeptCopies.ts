@@ -1,4 +1,4 @@
-import { ChatId, type MessageId, PhoneNumber, type PhotoId, UserId } from "@tact/api"
+import { ChatId, type MessageId, type PhotoId, UserId } from "@tact/api"
 import {
   type KeptChat,
   type KeptProfile,
@@ -23,7 +23,6 @@ const SHOWN_MESSAGES = 1000
 const FILES_LOAD = Duration.hours(1)
 
 const isUserId = Schema.is(UserId)
-const isPhone = Schema.is(PhoneNumber)
 
 const KeptRow = Schema.Struct({
   delete_at: Schema.Int,
@@ -195,12 +194,8 @@ export class KeptCopies extends Context.Service<
       })
 
       /** Everyone whom this phone number, email address or id belongs to, or did. */
-      const peopleWith = Effect.fnUntraced(function* (who: string) {
-        if (isUserId(who)) return [who]
-        const phone = who.replaceAll(/[\s()-]/g, "")
-        const deleted = isPhone(phone) ? yield* profiles.withLogin("phone", phone) : []
-        return [...new Set([...(yield* logins.peopleWith(who)), ...deleted])]
-      })
+      const peopleWith = (who: string) =>
+        isUserId(who) ? Effect.succeed([who]) : logins.peopleWith(who)
 
       return KeptCopies.of({
         find: Effect.fn("KeptCopies.find")(function* (by, { who, why, because }) {

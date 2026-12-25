@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newChatId, newDecisionId } from "../src/region.ts"
-import { phoneOf } from "./startAccounts.ts"
+import { phoneOf, reasonOf } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
 
 const photo = new Uint8Array([1, 2, 3])
@@ -173,6 +173,32 @@ describe("a report about someone who deleted the account", () => {
       yield* report
       const { reports } = yield* moderation.openCase("Ola", ania.id)
       assert.deepInclude(reports[0]?.copy?.profile, { name: "Ania", age: null })
+    }),
+  )
+
+  it.effect("can still ban the logins after they have stopped resting", () =>
+    Effect.gen(function* () {
+      const { ania, count, logins, moderation, phoneProof, report } = yield* startLeft
+      yield* TestClock.adjust("60 days")
+      yield* logins.cleanUp
+      assert.strictEqual(yield* count("released_logins"), 0)
+      const comesBack = Effect.flatMap(phoneProof(phoneOf(2)), (proof) =>
+        Effect.flatMap(logins.prove(proof), logins.checkFree),
+      )
+      yield* comesBack
+      yield* report
+      const { reports } = yield* moderation.openCase("Ola", ania.id)
+      yield* moderation.decideCase("Ola", {
+        id: newDecisionId(),
+        about: ania.id,
+        reports: reports.map(({ id }) => id),
+        measure: "closed",
+        rule: "money",
+        note: "",
+      })
+      // Codes can't be asked for again at once.
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual(yield* reasonOf(comesBack), "banned")
     }),
   )
 
