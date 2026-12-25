@@ -127,8 +127,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `packages/api/src/dev.ts`. The released server and app must not contain it. Tests and CI check that.
 - **Region and country** are two things. The region (`eu`) says where data lives and starts every user
   and chat id. The country (`PL`) is stored with each account and decides which rules apply.
-- **One person, one account:** a disconnected login can't open another account for 30 days, the last
-  login can't be disconnected, and every change needs a fresh confirmation.
+- **One person, one account:** a disconnected login can't open another account for 30 days, and every change
+  needs a fresh confirmation.
+- **A phone number for everyone:** whoever comes with Google or Apple confirms one too, right after the date of
+  birth. Until then `next` is "phone" and the server refuses the feed and chats. The number can be replaced, not
+  disconnected. If it has an account already, `SwitchAccount` opens that one, moves the new login there and drops
+  the one just begun. Bans and rests count for each login of an account, so also for the number.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
   Three things stay, and copies of its ended chats once those are on: its logins, scrambled, for 30 days so they can't open another account, proof of
   what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
@@ -505,6 +509,8 @@ fine, the next sign-in makes a new one.
 - **The photo and the voice message** in the chats are in `demoChatFiles.ts`: a drawing and a computer voice.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.
+- **With Google or Apple** a reviewer is asked for a number like everyone else. The one above opens the account
+  for reviewers there too, and their own login isn't added to it.
 - **In development** the number is +48 101 234 567 and the code 123456.
 
 ## Before a release

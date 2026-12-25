@@ -10,9 +10,11 @@ import {
   hasWithdrawn,
   INBOX_PATH,
   isClosed,
+  type LoginProof,
   OLDEST_LEVEL,
   type PhotoId,
   PROVIDER_RETURN_PATH,
+  type SignedIn,
   TactRpcs,
   UPDATE_NEEDED,
   type UserId,
@@ -109,22 +111,35 @@ export const TactHandlers = TactRpcs.toLayer(
       }))
     })
 
+    /** The reviewers find their account as it should be, whichever way they get to it. */
+    const enter = (
+      proof: LoginProof,
+      signIn: Effect.Effect<SignedIn, AccountError>,
+    ): Effect.Effect<SignedIn, AccountError> =>
+      Effect.flatMap(signIn, (signedIn) =>
+        demo.isReviewer(proof)
+          ? Effect.andThen(
+              demo.prepare(signedIn.me.id),
+              Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
+            )
+          : Effect.succeed(signedIn),
+      )
+
     return {
       SendCode: ({ phone, language }, { headers }) =>
         codes.send(phone, language, addressOf(headers)),
-      SignIn: ({ proof }) =>
-        Effect.flatMap(accounts.signIn(proof), (signedIn) =>
-          demo.isReviewer(proof)
-            ? Effect.andThen(
-                demo.prepare(signedIn.me.id),
-                Effect.map(accounts.look(signedIn.me.id), (me) => ({ ...signedIn, me })),
-              )
-            : Effect.succeed(signedIn),
-        ),
+      SignIn: ({ proof }) => enter(proof, accounts.signIn(proof)),
 
       GetMe: () => Effect.map(CurrentAccount, ({ me }) => me),
       SetBirthDate: ({ birthDate }) =>
         Effect.flatMap(CurrentAccount, ({ me }) => accounts.setBirthDate(me, birthDate)),
+      SetPhone: ({ proof }) =>
+        Effect.andThen(
+          openCaller,
+          Effect.flatMap(CurrentAccount, ({ me }) => accounts.setPhone(me, proof)),
+        ),
+      SwitchAccount: ({ proof }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) => enter(proof, accounts.switchAccount(me, proof))),
       SetName: ({ name }) => Effect.flatMap(CurrentAccount, ({ me }) => accounts.setName(me, name)),
       SetMatching: ({ matching }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>

@@ -21,8 +21,8 @@ const allTexts = (texts: Texts) => {
       if (isWait) {
         found.push([`${path} minutes`, value(texts.time.minutes(5))])
         found.push([`${path} hours`, value(texts.time.hours(5))])
-      } else if (/^signIn|^logins/.test(path)) {
-        const onlyProviders = /signIn|confirmFirst|confirmWith|nowTheNewOne/.test(path)
+      } else if (/^signIn|^logins|addsLogin/.test(path)) {
+        const onlyProviders = /signIn|confirmFirst|confirmWith|nowTheNewOne|addsLogin/.test(path)
         for (const kind of onlyProviders ? ["google"] : ["google", "phone"]) {
           found.push([`${path} ${kind}`, String(value(kind))])
         }

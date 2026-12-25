@@ -81,7 +81,7 @@ export const en = {
       "This login is on another account. If that account is yours, sign out here and sign in with it.",
     otherWay: "You already have an account with this email. Sign in the way you did before.",
     confirmFirst: "That took too long. Please start again.",
-    lastWay: "This is your only way in, so it stays.",
+    lastWay: "This way in has to stay.",
     banned: "This account is banned for breaking our rules.",
     tooYoung: "You need to be 18 to join.",
   },
@@ -139,9 +139,17 @@ export const en = {
     title: "What's your number?",
     newTitle: "Your new number",
     text: "We send a code to check it's yours. Nobody in Tact sees your number.",
+    /** Instead of `text` after Google or Apple. */
+    why: "One number, one account. That makes it harder to come back after a ban. We send a code to check it's yours, and nobody in Tact sees it.",
+    /** Under "This number is on another account". */
+    taken: "One number opens one account. If that one is yours, go on with it.",
+    /** After `taken`. */
+    addsLogin: (provider: Provider) =>
+      `If it has no ${providerNames[provider]} login yet, we add yours.`,
+    openOther: "Open that account",
+    notNow: "We can't send texts right now. Try again later.",
     label: "Phone number",
-    onlyPolish:
-      "For now we can only text Polish numbers, the ones that start with +48. Google and Apple work from anywhere.",
+    onlyPolish: "For now we can only text Polish numbers, the ones that start with +48.",
     send: "Send code",
   },
   code: {

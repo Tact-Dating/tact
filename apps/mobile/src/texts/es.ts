@@ -90,7 +90,7 @@ export const es: Texts = {
       "Esta forma de entrar es de otra cuenta. Si esa cuenta es tuya, cierra sesión aquí y entra en ella.",
     otherWay: "Ya tienes una cuenta con este correo. Entra como la otra vez.",
     confirmFirst: "Ha pasado demasiado tiempo. Empieza de nuevo.",
-    lastWay: "Es tu única forma de entrar, así que se queda.",
+    lastWay: "Esta forma de entrar tiene que quedarse.",
     banned: "Esta cuenta está bloqueada por incumplir nuestras normas.",
     tooYoung: "Tact es para mayores de 18.",
   },
@@ -146,9 +146,14 @@ export const es: Texts = {
     title: "¿Cuál es tu número?",
     newTitle: "Tu número nuevo",
     text: "Te enviamos un código para comprobar que es tuyo. Nadie en Tact ve tu número.",
+    why: "Un número, una cuenta. Así es más difícil volver después de un bloqueo. Te enviamos un código para comprobar que el número es tuyo. Nadie en Tact lo ve.",
+    taken: "Un número abre una sola cuenta. Si la otra es tuya, sigue con ella.",
+    addsLogin: (provider) =>
+      `Si todavía no tiene acceso con ${providerNames[provider]}, añadimos el tuyo.`,
+    openOther: "Abrir la otra cuenta",
+    notNow: "Ahora no podemos enviar SMS. Prueba más tarde.",
     label: "Número de teléfono",
-    onlyPolish:
-      "De momento solo enviamos SMS a números polacos, los que empiezan por +48. Google y Apple funcionan desde cualquier sitio.",
+    onlyPolish: "De momento solo enviamos SMS a números polacos, los que empiezan por +48.",
     send: "Enviar código",
   },
   code: {

@@ -86,7 +86,7 @@ export const pl: Texts = {
       "Ten sposób logowania należy do innego konta. Jeśli to twoje konto, wyloguj się tutaj i zaloguj na tamto.",
     otherWay: "Masz już konto z tym adresem e-mail. Zaloguj się tak jak wcześniej.",
     confirmFirst: "To trwało za długo. Zacznij od nowa.",
-    lastWay: "To twój jedyny sposób logowania, więc zostaje.",
+    lastWay: "Ten sposób logowania musi zostać.",
     banned: "To konto jest zablokowane za łamanie naszych zasad.",
     tooYoung: "Tact jest od 18 lat.",
   },
@@ -143,9 +143,14 @@ export const pl: Texts = {
     title: "Jaki masz numer?",
     newTitle: "Twój nowy numer",
     text: "Wyślemy kod, żeby sprawdzić, czy jest twój. Nikt w Tact nie widzi twojego numeru.",
+    why: "Jeden numer, jedno konto. Dzięki temu trudniej wrócić po blokadzie. Wyślemy kod, żeby sprawdzić, czy numer jest twój. Nikt w Tact go nie widzi.",
+    taken: "Jeden numer otwiera jedno konto. Jeśli tamto konto jest twoje, przejdź do niego.",
+    addsLogin: (provider) =>
+      `Jeśli nie ma jeszcze logowania przez ${providerNames[provider]}, dodamy twoje.`,
+    openOther: "Otwórz tamto konto",
+    notNow: "Nie możemy teraz wysyłać SMS-ów. Spróbuj później.",
     label: "Numer telefonu",
-    onlyPolish:
-      "Na razie wysyłamy SMS-y tylko na polskie numery, te z +48. Google i Apple działają wszędzie.",
+    onlyPolish: "Na razie wysyłamy SMS-y tylko na polskie numery, te z +48.",
     send: "Wyślij kod",
   },
   code: {

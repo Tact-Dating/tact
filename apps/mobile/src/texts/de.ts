@@ -89,7 +89,7 @@ export const de: Texts = {
       "Diese Anmeldung gehört zu einem anderen Konto. Wenn es deins ist, melde dich hier ab und dort an.",
     otherWay: "Mit dieser E-Mail gibt es schon ein Konto. Melde dich so an wie beim letzten Mal.",
     confirmFirst: "Das hat zu lange gedauert. Fang bitte noch mal an.",
-    lastWay: "Das ist deine einzige Anmeldung, deshalb bleibt sie.",
+    lastWay: "Diese Anmeldung muss bleiben.",
     banned: "Dieses Konto ist gesperrt, weil es gegen unsere Regeln verstoßen hat.",
     tooYoung: "Tact ist ab 18.",
   },
@@ -145,9 +145,14 @@ export const de: Texts = {
     title: "Wie ist deine Nummer?",
     newTitle: "Deine neue Nummer",
     text: "Wir schicken dir einen Code, um zu prüfen, ob sie dir gehört. Niemand in Tact sieht deine Nummer.",
+    why: "Eine Nummer, ein Konto. So ist es schwerer, nach einer Sperre zurückzukommen. Wir schicken dir einen Code, um zu prüfen, ob die Nummer dir gehört. Niemand in Tact sieht sie.",
+    taken: "Eine Nummer öffnet ein Konto. Wenn das andere Konto deins ist, mach damit weiter.",
+    addsLogin: (provider) =>
+      `Wenn es dort noch keine Anmeldung mit ${providerNames[provider]} gibt, fügen wir deine hinzu.`,
+    openOther: "Das andere Konto öffnen",
+    notNow: "Wir können gerade keine SMS schicken. Versuch es später noch mal.",
     label: "Telefonnummer",
-    onlyPolish:
-      "Im Moment können wir nur an polnische Nummern SMS schicken, also die mit +48. Google und Apple gehen überall.",
+    onlyPolish: "Im Moment können wir nur an polnische Nummern SMS schicken, also die mit +48.",
     send: "Code schicken",
   },
   code: {

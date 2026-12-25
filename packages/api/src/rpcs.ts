@@ -9,6 +9,7 @@ import {
   MatchingConsent,
   Me,
   OwnProof,
+  PhoneProof,
   ProfileName,
   SignedIn,
 } from "./account.ts"
@@ -58,6 +59,20 @@ class AccountRpcs extends RpcGroup.make(
     success: Me,
     error: AccountError,
   }),
+  /**
+   * Adds the number that every account needs. "taken" means that it has another account. The
+   * code then works once more, for SwitchAccount.
+   */
+  Rpc.make("SetPhone", { payload: { proof: PhoneProof }, success: Me, error: AccountError }),
+  /**
+   * Opens the account that has this number instead. An unfinished one that asks is dropped,
+   * and its Google or Apple login goes to the other one, if that has none of the same kind.
+   */
+  Rpc.make("SwitchAccount", {
+    payload: { proof: PhoneProof },
+    success: SignedIn,
+    error: AccountError,
+  }),
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
   /** Works at any time after signing in, and again when a moderator asks for it. */
@@ -93,6 +108,7 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("ConfirmItsMe", { payload: { proof: OwnProof }, error: AccountError }),
   /** Adds a login. A new phone number replaces the old one. */
   Rpc.make("ConnectLogin", { payload: { proof: LoginProof }, error: AccountError }),
+  /** Not for the phone number: it can be replaced, but every account keeps one. */
   Rpc.make("DisconnectLogin", { payload: { kind: LoginKind }, error: AccountError }),
 
   /** Asks for another look at a decision. Only the first time counts. */

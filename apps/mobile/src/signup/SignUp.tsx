@@ -14,6 +14,7 @@ import { LinkButton } from "../ui/Button.tsx"
 import { ScreenCorner } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { useBack } from "../useBack.ts"
+import { AddNumber } from "./AddNumber.tsx"
 import { Born } from "./Born.tsx"
 import { CodeStep } from "./CodeStep.tsx"
 import { NameStep } from "./NameStep.tsx"
@@ -27,7 +28,7 @@ import { Young } from "./Young.tsx"
 
 const PARTS = ["before", "after", "young"] as const
 const BEFORE = ["welcome", "born", "signIn", "number", "code", "banned"] as const
-const AFTER = ["birthDate", "face", "name", "who", "profile"] as const
+const AFTER = ["birthDate", "phone", "face", "name", "who", "profile"] as const
 
 type Step =
   | { readonly at: "welcome" | "born" | "signIn" | "number" | "banned" }
@@ -41,6 +42,7 @@ export function SignUp() {
   const [session, setSession] = useAtom(sessionAtom)
   const [tooYoung, setTooYoung] = useState(isTurnedAway)
   const [birthDate, setBirthDate] = useState<string | null>(null)
+  const [byPhone, setByPhone] = useState(false)
 
   const refuse = useCallback(() => {
     turnAway()
@@ -56,6 +58,7 @@ export function SignUp() {
       ) : session === null ? (
         <BeforeSignIn
           birthDate={birthDate}
+          onProof={(proof) => setByPhone(proof._tag === "Phone")}
           onBirthDate={(date) => {
             // Someone too young never gets as far as the server, and neither does the date.
             const adult = ageOn(localDay(), date) >= ADULT_AGE
@@ -68,6 +71,7 @@ export function SignUp() {
         <AfterSignIn
           me={session.me}
           birthDate={birthDate}
+          byPhone={byPhone}
           onTooYoung={refuse}
           onDeleted={() => setBirthDate(null)}
         />
@@ -78,9 +82,11 @@ export function SignUp() {
 
 function BeforeSignIn({
   birthDate,
+  onProof,
   onBirthDate,
 }: {
   birthDate: string | null
+  onProof: (proof: LoginProof) => void
   /** Says whether they are old enough to go on. */
   onBirthDate: (date: string) => boolean
 }) {
@@ -92,6 +98,7 @@ function BeforeSignIn({
   const sendCode = useAtomSet(TactApi.mutation("SendCode"), { mode: "promiseExit" })
 
   const enter = async (proof: LoginProof) => {
+    onProof(proof)
     const exit = await signIn({ payload: { proof } })
     if (exit._tag === "Success") setSession(exit.value)
     const failure = failureOf(exit)
@@ -193,10 +200,13 @@ function AfterSignIn({
 function Steps({
   me,
   birthDate,
+  byPhone,
   onTooYoung,
 }: {
   me: Me
   birthDate: string | null
+  /** Whether they just signed in with their number, so that nothing asks for it. */
+  byPhone: boolean
   onTooYoung: () => void
 }) {
   const texts = useTexts()
@@ -229,18 +239,23 @@ function Steps({
   const at =
     me.next === "birthDate"
       ? "birthDate"
-      : checksFace
-        ? "face"
-        : onName
-          ? "name"
-          : me.next === "matching"
-            ? "who"
-            : "profile"
+      : me.next === "phone"
+        ? "phone"
+        : checksFace
+          ? "face"
+          : onName
+            ? "name"
+            : me.next === "matching"
+              ? "who"
+              : "profile"
   useBack(at === "birthDate" ? leave : at === "who" ? () => setRenaming(true) : undefined)
 
   const screen = () => {
     if (at === "birthDate") {
       return <Born known={birthDate} saveAtOnce onBack={leave} onDone={keepBirthDate} />
+    }
+    if (at === "phone") {
+      return <AddNumber onLeave={leave} onDone={update} onSwitched={setSession} />
     }
     if (at === "face") {
       return (
@@ -281,10 +296,10 @@ function Steps({
     )
   }
   // A date chosen before signing in is only being sent, while this part still moves
-  // in. So it gives way to the face check without a movement of its own.
+  // in. So it gives way to the next step without a movement of its own.
   const sendsDate = at === "birthDate" && birthDate !== null
   return (
-    <Slides order={AFTER} at={sendsDate ? "face" : at}>
+    <Slides order={AFTER} at={sendsDate ? (byPhone ? "face" : "phone") : at}>
       {screen()}
     </Slides>
   )

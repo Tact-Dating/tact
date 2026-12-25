@@ -23,11 +23,12 @@ export const ProviderProof = Schema.TaggedStruct("Provider", {
 })
 export type ProviderProof = typeof ProviderProof.Type
 
+/** A number, and the code we texted to it. */
+export const PhoneProof = Schema.TaggedStruct("Phone", { phone: PhoneNumber, code: PhoneCode })
+export type PhoneProof = typeof PhoneProof.Type
+
 /** Shows that a login belongs to the person who is holding the phone. */
-export const LoginProof = Schema.Union([
-  Schema.TaggedStruct("Phone", { phone: PhoneNumber, code: PhoneCode }),
-  ProviderProof,
-])
+export const LoginProof = Schema.Union([PhoneProof, ProviderProof])
 export type LoginProof = typeof LoginProof.Type
 
 /** The same for a login the account already has, so the number isn't sent again. */
@@ -90,8 +91,12 @@ export const Matching = Schema.Struct({
 })
 export type Matching = typeof Matching.Type
 
-/** What is still missing before someone can use Tact, in the order it is asked. */
-export const SignUpStep = Schema.Literals(["birthDate", "name", "matching"])
+/**
+ * What is still missing before someone can use Tact, in the order it is asked. "phone" is for
+ * people who came with Google or Apple. It follows the date of birth, so that nobody under 18
+ * gives us a number.
+ */
+export const SignUpStep = Schema.Literals(["birthDate", "phone", "name", "matching"])
 export type SignUpStep = typeof SignUpStep.Type
 
 /**
@@ -156,7 +161,7 @@ export class AccountError extends Schema.TaggedError<AccountError>()("AccountErr
     "otherWay",
     /** A change to the logins needs a fresh confirmation first. */
     "confirmFirst",
-    /** The only way to sign in can't be disconnected. */
+    /** The phone number can't be disconnected, and neither can the only way to sign in. */
     "lastWay",
     /** This person was banned from Tact. */
     "banned",

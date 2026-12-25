@@ -69,27 +69,35 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(Stack), { timeout: 240_000 })
 afterAll(destroy(Stack))
 
-const protocolFor = (url: string, token: string) =>
+/** Each person has an address of their own. All of one address share the limit on codes. */
+const protocolFor = (url: string, token: string, address = "192.0.2.1") =>
   RpcClient.layerProtocolHttp({
     url,
     transformClient: HttpClient.mapRequest((request) =>
       request.pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader(APP_LEVEL_HEADER, `${APP_LEVEL}`),
+        HttpClientRequest.setHeader("cf-connecting-ip", address),
       ),
     ),
   }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
-const clientFor = (url: string, token: string) =>
-  RpcClient.make(DevRpcs).pipe(Effect.provide(protocolFor(`${url}/rpc`, token)))
+const clientFor = (url: string, token: string, address?: string) =>
+  RpcClient.make(DevRpcs).pipe(Effect.provide(protocolFor(`${url}/rpc`, token, address)))
 const moderatorFor = (url: string, key: string) =>
   RpcClient.make(ModerationRpcs).pipe(Effect.provide(protocolFor(url + MODERATION_PATH, key)))
 
-const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
-  const client = yield* clientFor(url, "")
+const textedTo = Effect.fnUntraced(function* (
+  client: Effect.Success<ReturnType<typeof clientFor>>,
+  phone: PhoneNumber,
+) {
   yield* client.SendCode({ phone, language: "pl" })
   const text = yield* client.ReadTestText({ ending: phone.slice(-3) })
   const code = /\d{6}/.exec(text ?? "")?.[0] ?? ""
-  return yield* client.SignIn({ proof: { _tag: "Phone", phone, code } })
+  return { _tag: "Phone", phone, code } as const
+})
+const signIn = Effect.fnUntraced(function* (url: string, phone: PhoneNumber) {
+  const client = yield* clientFor(url, "")
+  return yield* client.SignIn({ proof: yield* textedTo(client, phone) })
 })
 
 let people = 0
@@ -98,11 +106,11 @@ const OTHER_BLUR = "zOYFDQCJZo93dnh3h3Znd3iAiQeI"
 
 /** Goes through the whole sign-up, the way the app does. */
 const signUp = Effect.fnUntraced(function* (url: string, name: string, faceCheck = true) {
-  // Not by phone: one address gets only a few codes an hour, and all tests share one.
   const proof = yield* testProof("google", `person${++people}@gmail.com`)
   const { token } = yield* (yield* clientFor(url, "")).SignIn({ proof })
-  const client = yield* clientFor(url, token)
+  const client = yield* clientFor(url, token, `192.0.2.${people}`)
   yield* client.SetBirthDate({ birthDate: "1995-04-23" })
+  yield* client.SetPhone({ proof: yield* textedTo(client, phoneOf(people)) })
   yield* client.SetName({ name })
   const me = yield* client.SetMatching({
     matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "pl" } },
@@ -651,6 +659,10 @@ test(
     const { token } = yield* stranger.SignIn({ proof: yield* proof() })
     const ania = yield* clientFor(url, token)
     yield* ania.SetBirthDate({ birthDate: "1995-04-23" })
+    // Refused by the server, whatever the app does.
+    expect((yield* ania.GetMe()).next).toBe("phone")
+    expect((yield* Effect.flip(ania.ListChats()))._tag).toBe("SignUpUnfinished")
+    yield* ania.SetPhone({ proof: yield* textedTo(ania, phoneOf(++people)) })
     yield* ania.SetName({ name: "Ania" })
     yield* ania.SetMatching({
       matching: { sex: "woman", wantsToMeet: ["man"], consent: { version: 1, language: "en" } },

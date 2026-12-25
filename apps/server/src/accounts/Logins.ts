@@ -7,6 +7,7 @@ import {
   type LoginProof,
   type OwnProof,
   PhoneNumber,
+  type PhoneProof,
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -66,6 +67,11 @@ export class Logins extends Context.Service<
     /** False when someone else got this login in the same moment. */
     readonly add: (userId: UserId, login: ProvenLogin) => Effect.Effect<boolean>
 
+    /** For an account without a number. The code of a number that is taken works once more. */
+    readonly addPhone: (userId: UserId, proof: PhoneProof) => Effect.Effect<void, AccountError>
+    /** Whatever the other account has of the same kind stays there. */
+    readonly moveAll: (from: UserId, to: UserId) => Effect.Effect<void>
+
     readonly list: (userId: UserId) => Effect.Effect<ReadonlyArray<Login>>
     readonly sendOwnCode: (
       userId: UserId,
@@ -78,8 +84,8 @@ export class Logins extends Context.Service<
     /** For an account that is about to be deleted: none of its logins opens a new one. */
     readonly restAll: (userId: UserId) => Effect.Effect<void>
     /**
-     * For an account that a moderator closes: none of its logins opens another one. If the
-     * account is deleted already, these are the logins that still rest.
+     * For an account that a moderator closes: none of its logins opens another one, and
+     * neither do those it had before that still rest. After a deletion only these are left.
      */
     readonly ban: (userId: UserId) => Effect.Effect<void>
     readonly unban: (userId: UserId) => Effect.Effect<void>
@@ -214,16 +220,13 @@ export class Logins extends Context.Service<
       const ban = Effect.fn("Logins.ban")(function* (userId: UserId) {
         const now = yield* Clock.currentTimeMillis
         const until = now + Duration.toMillis(BAN_LASTS)
-        const logins = yield* loginsOf(userId)
-        if (logins.length === 0) {
-          // They are scrambled in the same way.
-          yield* sql`
-            INSERT INTO banned_logins (login, user_id, until)
-            SELECT login, user_id, ${until} FROM released_logins
-            WHERE user_id = ${userId} AND until > ${now}
-            ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
-        }
-        for (const login of logins) {
+        // They are scrambled in the same way.
+        yield* sql`
+          INSERT INTO banned_logins (login, user_id, until)
+          SELECT login, user_id, ${until} FROM released_logins
+          WHERE user_id = ${userId} AND until > ${now}
+          ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
+        for (const login of yield* loginsOf(userId)) {
           for (const key of yield* keysOf(login)) {
             yield* sql`
               INSERT INTO banned_logins (login, user_id, until) VALUES (${key}, ${userId}, ${until})
@@ -279,6 +282,26 @@ export class Logins extends Context.Service<
         )
       })
 
+      const addPhone = Effect.fn("Logins.addPhone")(function* (userId: UserId, proof: PhoneProof) {
+        const login = yield* prove(proof)
+        const taken = Effect.andThen(codes.allowAgain(proof.phone), refuse("taken"))
+        // The reviewers' number belongs to their own account, also before that is made.
+        if (login.id === reviewer?.phone) return yield* taken
+        const owner = yield* ownerOf(login)
+        if (owner === userId) return
+        if (owner !== undefined) return yield* taken
+        yield* checkNotBanned(login)
+        yield* checkRested(login, userId)
+        if (!(yield* add(userId, login))) return yield* taken
+        yield* endRest(login)
+      })
+
+      const moveAll = Effect.fn("Logins.moveAll")(function* (from: UserId, to: UserId) {
+        yield* sql`UPDATE OR IGNORE "account" SET "userId" = ${to} WHERE "userId" = ${from}`.pipe(
+          Effect.orDie,
+        )
+      })
+
       const connect = Effect.fn("Logins.connect")(function* (me: Me, proof: LoginProof) {
         yield* checkConfirmed(me, null)
         // Proven first. Otherwise anyone could find out whether a number is on Tact.
@@ -311,6 +334,8 @@ export class Logins extends Context.Service<
       })
 
       const disconnect = Effect.fn("Logins.disconnect")(function* (me: Me, kind: LoginKind) {
+        // Whoever has a number keeps one. It can only be replaced, with `connect`.
+        if (kind === "phone") return yield* refuse("lastWay")
         // Confirming with a login that stays also shows that it still works.
         yield* checkConfirmed(me, kind)
         const login = (yield* loginsOf(me.userId)).find((each) => each.kind === kind)
@@ -335,6 +360,8 @@ export class Logins extends Context.Service<
         ownerOf,
         checkFree,
         add,
+        addPhone,
+        moveAll,
         list: (userId) =>
           loginsOf(userId).pipe(
             Effect.map((logins) =>
