@@ -3,11 +3,9 @@ import { requireOptionalNativeModule } from "expo"
 
 /** One place in the list under the search. */
 export interface Suggestion {
-  readonly key: string
   readonly name: string
   readonly address: string
-  /** Null until it is picked, because every place that is opened costs something. */
-  readonly spot: Spot | null
+  readonly spot: Spot
 }
 
 /** Our own small native part, in modules/places. Browsers have none. */
@@ -16,7 +14,7 @@ const phone = requireOptionalNativeModule<{
     text: string,
     latitude: number,
     longitude: number,
-  ) => Promise<ReadonlyArray<Omit<Suggestion, "key" | "spot"> & Spot>>
+  ) => Promise<ReadonlyArray<Omit<Suggestion, "spot"> & Spot>>
   nameAt: (latitude: number, longitude: number) => Promise<string | null>
 }>("TactPlaces")
 
@@ -27,7 +25,6 @@ export const findOnPhone = async (
 ): Promise<ReadonlyArray<Suggestion>> => {
   const found = (await phone?.find(text, latitude, longitude).catch(() => [])) ?? []
   return found.map(({ name, address, ...spot }) => ({
-    key: `${name} ${spot.latitude} ${spot.longitude}`,
     name,
     address: address === name ? "" : address,
     spot: { latitude: spot.latitude, longitude: spot.longitude },

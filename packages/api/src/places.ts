@@ -25,14 +25,11 @@ export const metersBetween = (a: Spot, b: Spot) => {
 export const MIN_SEARCH_LENGTH = 2
 export const MAX_SEARCH_LENGTH = 80
 
-/** How often one person can ask while they type. Each time can cost money. */
+/** How often one person can ask while they type. All of them share a limit for each day. */
 export const SEARCH_LIMITS = [
   { searches: 60, within: Duration.minutes(1) },
   { searches: 400, within: Duration.days(1) },
 ] as const
-
-/** Made by the phone. Everything someone types until they pick a place is one search. */
-export const SearchId = Schema.String.check(Schema.isUUID())
 
 export const PlaceSearch = Schema.Struct({
   text: Schema.String.check(
@@ -42,17 +39,13 @@ export const PlaceSearch = Schema.Struct({
   /** What the map shows, which is not where the person is. */
   near: Square,
   language: Language,
-  search: SearchId,
 })
 export type PlaceSearch = typeof PlaceSearch.Type
 
-/** An id from Google. */
-export const FoundId = Schema.String.check(Schema.isPattern(/^[\w-]{1,400}$/))
-
 export const FoundPlace = Schema.Struct({
-  id: FoundId,
   name: Schema.String,
   /** The street and the city. Can be empty. */
   address: Schema.String,
+  spot: Spot,
 })
 export type FoundPlace = typeof FoundPlace.Type

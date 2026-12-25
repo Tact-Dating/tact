@@ -291,8 +291,6 @@ export const TactHandlers = TactRpcs.toLayer(
       DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 
       FindPlaces: (search) => Effect.flatMap(CurrentUser, (me) => places.find(me.id, search)),
-      OpenPlace: ({ id, search }) =>
-        Effect.flatMap(CurrentUser, (me) => places.open(me.id, id, search)),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>

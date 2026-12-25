@@ -14,7 +14,7 @@ const spotOf = ({ latitude, longitude }: Coordinates): Spot | null =>
   latitude === undefined || longitude === undefined ? null : { latitude, longitude }
 
 /** The map of the phone's maker. Its middle is the place, so the pin never moves. */
-export function PlaceMap({ ref, start, onMove, onPlace }: PlaceMapProps) {
+export function PlaceMap({ ref, start, onMove }: PlaceMapProps) {
   const apple = useRef<AppleMaps.MapView>(null)
   const google = useRef<GoogleMaps.MapView>(null)
   // Later changes would move the map while someone holds it.
@@ -67,11 +67,8 @@ export function PlaceMap({ ref, start, onMove, onPlace }: PlaceMapProps) {
       }}
       onCameraMove={move}
       onMapClick={goTo}
-      onPOIClick={({ name, coordinates }) => {
-        const spot = spotOf(coordinates)
-        // Google puts the city or a second line under some names.
-        if (spot !== null) onPlace({ name: name.split("\n")[0] ?? name, spot })
-      }}
+      // Without its name, because nobody may keep what Google's map says.
+      onPOIClick={goTo}
     />
   )
 }

@@ -62,7 +62,7 @@ jobs:
           if [ -z "$TACT_APNS_TEAM_ID" ]; then unset TACT_APNS_TEAM_ID; fi
           if [ -z "$TACT_APNS_TOPIC" ]; then unset TACT_APNS_TOPIC; fi
           if [ -z "$TACT_FIREBASE_KEY" ]; then unset TACT_FIREBASE_KEY; fi
-          if [ -z "$TACT_GOOGLE_PLACES_KEY" ]; then unset TACT_GOOGLE_PLACES_KEY; fi
+          if [ -z "$TACT_GEOAPIFY_KEY" ]; then unset TACT_GEOAPIFY_KEY; fi
           pnpm deploy:test | tee deploy.log
           url=$(grep -oE 'https://tact-eu-api-[a-z0-9.-]+\.workers\.dev' deploy.log | tail -1)
           curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 "$url/health"
@@ -79,7 +79,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
-          TACT_GOOGLE_PLACES_KEY: ${{ secrets.TACT_GOOGLE_PLACES_KEY }}
+          TACT_GEOAPIFY_KEY: ${{ secrets.TACT_GEOAPIFY_KEY }}
           TACT_MODERATOR_KEYS: ${{ secrets.TACT_MODERATOR_KEYS }}
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
           TACT_CHAT_COPY_KEYS: ${{ secrets.TACT_CHAT_COPY_KEYS }}

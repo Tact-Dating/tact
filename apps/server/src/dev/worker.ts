@@ -61,18 +61,25 @@ const testPushes = Layer.succeed(PushService, {
 })
 
 /** A few made-up places around the middle of Warsaw, whatever someone looks for. */
-const madeUpPlaces = [
-  { id: "bridge", name: "Café by the old bridge", address: "Warsaw", at: [52.2497, 21.0222] },
-  { id: "park", name: "Tea house in the park", address: "Warsaw", at: [52.2151, 21.0355] },
-  { id: "records", name: "Records and cake", address: "Warsaw", at: [52.2297, 21.0122] },
-] as const
 const testPlaces = Layer.succeed(PlaceService, {
-  find: () => Effect.succeed(madeUpPlaces.map(({ at: _, ...place }) => place)),
-  open: (id) => {
-    const [latitude, longitude] = (madeUpPlaces.find((place) => place.id === id) ?? madeUpPlaces[0])
-      .at
-    return Effect.succeed({ latitude, longitude })
-  },
+  find: () =>
+    Effect.succeed([
+      {
+        name: "Café by the old bridge",
+        address: "Warsaw",
+        spot: { latitude: 52.2497, longitude: 21.0222 },
+      },
+      {
+        name: "Tea house in the park",
+        address: "Warsaw",
+        spot: { latitude: 52.2151, longitude: 21.0355 },
+      },
+      {
+        name: "Records and cake",
+        address: "Warsaw",
+        spot: { latitude: 52.2297, longitude: 21.0122 },
+      },
+    ]),
 })
 
 /** Asks both questions soon after a yes, whatever day they picked. */

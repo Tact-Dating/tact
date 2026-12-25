@@ -1,63 +1,52 @@
 import { useAtomSet } from "@effect/atom-react"
 import { MAX_SEARCH_LENGTH, MIN_SEARCH_LENGTH, type Spot, squareOf } from "@tact/api"
-import * as Crypto from "expo-crypto"
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useState } from "react"
 import { Platform } from "react-native"
 import { TactApi } from "../api.ts"
 import { useLanguage } from "../texts/useTexts.ts"
 import { findOnPhone, type Suggestion } from "./findPlaces.ts"
 
-/** Asks only after a short pause, because each question can cost something. */
+/** Asks only after a short pause, because each question counts. */
 const PAUSE = 350
 
 /** iPhones search with Apple's map. The others ask our server first, which may be switched off. */
 const ASKS_SERVER = Platform.OS !== "ios"
 
+export interface Found {
+  readonly places: ReadonlyArray<Suggestion>
+  /** From our server. Whoever it asks wants to be named. */
+  readonly fromServer: boolean
+}
+const NOTHING: Found = { places: [], fromServer: false }
+
 /** Finds places while someone types. `near` is the middle of the map. */
-export const useSearch = (text: string, near: RefObject<Spot>) => {
+export const useSearch = (text: string, near: RefObject<Spot>): Found => {
   const language = useLanguage()
   const find = useAtomSet(TactApi.mutation("FindPlaces"), { mode: "promiseExit" })
-  const openPlace = useAtomSet(TactApi.mutation("OpenPlace"), { mode: "promiseExit" })
-  /** Google counts everything up to a pick as one. */
-  const search = useRef<string | null>(null)
-  const [found, setFound] = useState<ReadonlyArray<Suggestion>>([])
+  const [found, setFound] = useState(NOTHING)
   const wanted = text.trim().slice(0, MAX_SEARCH_LENGTH)
   const isLongEnough = wanted.length >= MIN_SEARCH_LENGTH
 
   useEffect(() => {
-    if (!isLongEnough) return setFound([])
+    if (!isLongEnough) return setFound(NOTHING)
     let isOld = false
-    const ask = async () => {
+    const ask = async (): Promise<Found> => {
       const spot = near.current
       if (ASKS_SERVER) {
-        search.current ??= Crypto.randomUUID()
-        const exit = await find({
-          payload: {
-            text: wanted,
-            near: squareOf(spot.latitude, spot.longitude),
-            language,
-            search: search.current,
-          },
-        })
+        const square = squareOf(spot.latitude, spot.longitude)
+        const exit = await find({ payload: { text: wanted, near: square, language } })
         if (exit._tag === "Success" && exit.value !== null) {
-          return exit.value.map(({ id, ...place }) => ({ key: id, ...place, spot: null }))
+          return { places: exit.value, fromServer: true }
         }
       }
-      return findOnPhone(wanted, spot)
+      return { places: await findOnPhone(wanted, spot), fromServer: false }
     }
-    const timer = setTimeout(() => void ask().then((places) => !isOld && setFound(places)), PAUSE)
+    const timer = setTimeout(() => void ask().then((found) => !isOld && setFound(found)), PAUSE)
     return () => {
       isOld = true
       clearTimeout(timer)
     }
   }, [wanted, isLongEnough, language, find, near])
 
-  /** Where it is. Null when that can't be found out, and then only its name is left. */
-  const open = async ({ key, spot }: Suggestion) => {
-    if (spot !== null || search.current === null) return spot
-    const exit = await openPlace({ payload: { id: key, search: search.current } })
-    search.current = null
-    return exit._tag === "Success" ? exit.value : null
-  }
-  return { found: isLongEnough ? found : [], open }
+  return isLongEnough ? found : NOTHING
 }

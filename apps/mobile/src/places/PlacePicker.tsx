@@ -1,7 +1,7 @@
-import { metersBetween, type Spot } from "@tact/api"
+import { metersBetween, type Spot, spotIn, squareOf } from "@tact/api"
 import * as Location from "expo-location"
 import { type ComponentType, useEffect, useRef, useState } from "react"
-import { Keyboard, Platform, Pressable, ScrollView, TextInput, View } from "react-native"
+import { Keyboard, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
@@ -36,12 +36,15 @@ const STILL = 450
 /** Maps don't stop exactly where they were told to. In meters. */
 const SAME = 12
 
-/** Only if they share it already. Nobody is asked for that here, and it stays on the phone. */
+/**
+ * Only if they share it already. Nobody is asked for that here. The maker of the map learns
+ * what it shows, so it begins in the middle of a square a kilometer wide, not where they are.
+ */
 const aroundHere = async (): Promise<Spot | null> => {
   try {
     if (!(await Location.getForegroundPermissionsAsync()).granted) return null
     const known = await Location.getLastKnownPositionAsync()
-    return known && { latitude: known.coords.latitude, longitude: known.coords.longitude }
+    return known && spotIn(squareOf(known.coords.latitude, known.coords.longitude))
   } catch {
     return null
   }
@@ -81,7 +84,7 @@ function Picker({
   const [place, setPlace] = useState(before?.spot ? before : null)
   const [text, setText] = useState(before?.spot ? "" : (before?.name ?? ""))
   const [searching, setSearching] = useState(false)
-  const { found, open } = useSearch(searching ? text : "", middle)
+  const found = useSearch(searching ? text : "", middle)
 
   useEffect(() => {
     if (start !== null) return
@@ -125,21 +128,17 @@ function Picker({
     setSearching(false)
     Keyboard.dismiss()
   }
-  const pick = async (suggestion: Suggestion) => {
+  const pick = (suggestion: Suggestion) => {
     stopSearching()
-    const spot = await open(suggestion)
-    if (spot === null) return onPick({ name: asPlace(suggestion.name), spot: null })
     setText("")
-    show({ name: suggestion.name, spot })
+    show(suggestion)
   }
   const typed = asPlace(text)
 
   return (
     <View style={{ flex: 1, backgroundColor: MAP_GROUND }}>
       <View style={{ flex: 1 }}>
-        {start !== null && PlaceMap && (
-          <PlaceMap ref={map} start={start} onMove={moved} onPlace={show} />
-        )}
+        {start !== null && PlaceMap && <PlaceMap ref={map} start={start} onMove={moved} />}
         <View
           style={{
             position: "absolute",
@@ -239,12 +238,12 @@ function Picker({
               keyboardShouldPersistTaps="handled"
               style={{ maxHeight: 290, borderRadius: 20 }}
             >
-              {found.map((each) => (
+              {found.places.map((each) => (
                 <Found
-                  key={each.key}
+                  key={`${each.name} ${each.spot.latitude} ${each.spot.longitude}`}
                   name={each.name}
                   address={each.address}
-                  onPress={() => void pick(each)}
+                  onPress={() => pick(each)}
                 />
               ))}
               <Found
@@ -253,6 +252,7 @@ function Picker({
                 onPress={() => onPick({ name: typed, spot: null })}
               />
             </ScrollView>
+            {found.fromServer && <Credit />}
           </View>
         )}
       </View>
@@ -266,6 +266,21 @@ function Picker({
 /** The color of the land, before the map is there. */
 const MAP_GROUND = "#F1E5CB"
 const SHADOW = "0 3px 8px rgba(10,30,27,0.3)"
+
+/** Geoapify asks for its name next to what it found, and OpenStreetMap for theirs. */
+function Credit() {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL("https://www.geoapify.com/")}
+      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 18 }}
+    >
+      <Text look="small" color="soft" style={{ fontSize: 13 }}>
+        Powered by Geoapify © OpenStreetMap
+      </Text>
+    </Pressable>
+  )
+}
 
 function Found({
   name,

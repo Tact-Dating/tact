@@ -347,8 +347,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   learn that, and the chat stays. Nothing about a date outlives the chat, so a block ends the date too.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
 - **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. iPhones show
-  Apple's map and ask Apple for places, from iOS 17 on. Android shows Google's map, and our server asks Google for places
-  (`apps/server/src/places/Places.ts`), so Google doesn't learn who searches or from which address. It gets the words
+  Apple's map and ask Apple for places, from iOS 17 on. Android shows Google's map, and our server asks Geoapify for
+  places (`apps/server/src/places/Places.ts`), so it doesn't learn who searches or from which address. It gets the words
   and the square, about a kilometer wide, around the middle of the map. Without a key for that search, or when it
   fails, Android looks up addresses by itself. Without a key for the map, people write down where to meet, as on older
   iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
@@ -569,16 +569,16 @@ anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
-| Secret                   | What it is                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID`  | The long id in the address of Cloudflare's dashboard                                                  |
-| `CLOUDFLARE_API_TOKEN`   | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
-| `TACT_AUTH_SECRET`       | See below                                                                                             |
-| `TACT_MODERATOR_KEYS`    | See below. Without it, the moderators' page lets nobody in                                            |
-| `TACT_PHOTO_CHECK_AI`    | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
-| `TACT_REVIEWER_LOGIN`    | Optional. See "The account for store reviewers"                                                       |
-| `TACT_GOOGLE_PLACES_KEY` | Optional. For the place search on Android, see "The map on Android"                                   |
-| `TACT_GOOGLE_MAPS_KEY`   | Optional. For the Android build, not the server. See "The map on Android"                             |
+| Secret                  | What it is                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
+| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
+| `TACT_AUTH_SECRET`      | See below                                                                                             |
+| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                            |
+| `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
+| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
+| `TACT_GEOAPIFY_KEY`     | Optional. For the place search on Android, see "The map on Android"                                   |
+| `TACT_GOOGLE_MAPS_KEY`  | Optional. For the Android build, not the server. See "The map on Android"                             |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
 
@@ -636,7 +636,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
 | `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
 | `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
-| `TACT_GOOGLE_PLACES_KEY`    | Optional. A key for the place search on Android, see below               |
+| `TACT_GEOAPIFY_KEY`         | Optional. A key for the place search on Android, see below               |
 
 **Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
 release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
@@ -660,20 +660,23 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
 ### The map on Android
 
-Both keys come from one project in Google Cloud, which needs a billing account with a card.
+The map is Google's and free, but its project in Google Cloud needs a billing account with a card.
 
-1. Turn on "Maps SDK for Android" and "Places API (New)".
-2. Make a key for the map. Under "Application restrictions" choose Android apps, with the app's id and the SHA-1 of
-   the key that signs it. For the builds from GitHub that is `dating.tact.development` and
+1. Turn on "Maps SDK for Android" in the project.
+2. Make a key. Under "Application restrictions" choose Android apps, with the app's id and the SHA-1 of the key that
+   signs it. For the builds from GitHub that is `dating.tact.development` and
    `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. Under "API restrictions" choose only the Maps SDK.
-   An app is built with it as `EXPO_PUBLIC_GOOGLE_MAPS_KEY`. Anyone can read it out of the app, so the restrictions matter.
-3. Make a second key for the search, only for "Places API (New)". The server has no address of its own to restrict it
-   to, so it stays secret: `TACT_GOOGLE_PLACES_KEY`.
-4. Under "Quotas" limit the requests of a day for the Places API, and set a budget alert.
+3. GitHub builds the app with the secret `TACT_GOOGLE_MAPS_KEY`, other builds with `EXPO_PUBLIC_GOOGLE_MAPS_KEY`.
+   Anyone can read the key out of the app, so the restrictions matter.
 
-The map itself is free. On 2026-12-25 the search cost nothing for the first 10,000 requests of a month, then $2.83 for
-1,000 suggestions and $5 for 1,000 chosen places ([prices](https://developers.google.com/maps/billing-and-pricing/pricing)).
-The server also stops anyone after 60 searches in a minute or 400 in a day. iPhones need no key and cost nothing.
+The search is by [Geoapify](https://www.geoapify.com/), with places from OpenStreetMap. Make an account and a project
+there, and give its key to the server as `TACT_GEOAPIFY_KEY`. On 2026-12-25 it was free for 3,000 searches a day,
+without a card, and $59 a month for 10,000 a day ([prices](https://geoapify.com/pricing)). Every pause while someone
+types is one search. Our server stops anyone after 60 in a minute or 400 in a day. Its name has to stand under what it
+finds. iPhones need no key and cost nothing.
+
+Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
+the names it finds together with a map, and nobody may keep them.
 
 ### What costs money
 
@@ -681,7 +684,7 @@ Decide for each before a release whether it is on. All but the last two can be t
 
 | Service                                          | Turned on by                               | Without it                                                   |
 | ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------ |
-| Google's place search, Android                   | `TACT_GOOGLE_PLACES_KEY`                   | Android finds addresses, but few names of places             |
+| Geoapify's place search, Android                 | `TACT_GEOAPIFY_KEY`                        | Android finds addresses, but few names of places             |
 | Texts with codes, SMSAPI                         | `TACT_SMSAPI_TOKEN`                        | Nobody can confirm a phone number                            |
 | AI that looks at photos, Cloudflare              | `TACT_PHOTO_CHECK_AI`                      | Moderators look at every photo                               |
 | Cloudflare itself, above the free amounts        | The account's plan                         | The server stops for the day at the free limits              |
@@ -691,7 +694,7 @@ Decide for each before a release whether it is on. All but the last two can be t
 ### To do
 
 - Go through "What costs money" and decide what is on.
-- Make the keys for the map with the real id of the app and the SHA-1 of its real signing key. If Google Play signs
+- Make the key for the map with the real id of the app and the SHA-1 of its real signing key. If Google Play signs
   the app, that is the SHA-1 it shows under "App signing". Then see the map on an Android phone or emulator.
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.

@@ -26,7 +26,7 @@ import { Language } from "./language.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
-import { FoundId, FoundPlace, PlaceSearch, SearchId, Spot } from "./places.ts"
+import { FoundPlace, PlaceSearch } from "./places.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import {
   AppealNote,
@@ -230,11 +230,6 @@ class PlaceRpcs extends RpcGroup.make(
   Rpc.make("FindPlaces", {
     payload: PlaceSearch.fields,
     success: Schema.NullOr(Schema.Array(FoundPlace)),
-  }),
-  /** Where on the map it is. Ends the search. */
-  Rpc.make("OpenPlace", {
-    payload: { id: FoundId, search: SearchId },
-    success: Schema.NullOr(Spot),
   }),
 ).middleware(CheckedAuthentication) {}
 

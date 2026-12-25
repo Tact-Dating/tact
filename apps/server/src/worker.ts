@@ -50,7 +50,7 @@ export default Cloudflare.Worker(
       photoCheckAi,
       purchaseStandIn,
       moderatorKeys,
-      googlePlacesKey,
+      geoapifyKey,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
@@ -76,9 +76,9 @@ export default Cloudflare.Worker(
         ),
     })
     const placeService =
-      Redacted.value(googlePlacesKey) === ""
+      Redacted.value(geoapifyKey) === ""
         ? PlaceService.none
-        : PlaceService.google(googlePlacesKey).pipe(Layer.provide(FetchHttpClient.layer))
+        : PlaceService.geoapify(geoapifyKey).pipe(Layer.provide(FetchHttpClient.layer))
     // Only then, because its bindings don't exist on a developer's computer.
     const ai = photoCheckAi ? yield* cloudflareAi : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
