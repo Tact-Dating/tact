@@ -137,6 +137,7 @@ const ON_PICTURE = {
   close: "M6 6L18 18M18 6L6 18",
   turn: "M4 11A8 8 0 0 1 18.500 7.500M19 3.500V8H14.500M20 13A8 8 0 0 1 5.500 16.500M5 20.500V16H9.500",
   cog: COG,
+  dots: "M5 12h0.010M12 12h0.010M19 12h0.010",
   filter: "M4 8 H20 M4 16 H20 M9 5.5 V10.5 M15 13.5 V18.5",
   soundOff: "M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5",
   soundOn:
@@ -171,7 +172,7 @@ export const PictureButton = ({
       d={ON_PICTURE[icon]}
       color={light ? colors.ink : colors.white}
       size={icon === "cog" ? 22 : 24}
-      width={1.8}
+      width={icon === "dots" ? 3 : 1.8}
     />
   </Pressable>
 )
@@ -353,9 +354,6 @@ export const PhoneIcon = ({ color }: { color?: string }) => (
   <Line d={PHONE} {...(color && { color })} />
 )
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
-export const DotsButton = (props: IconButtonProps) => (
-  <IconButton {...props} path="M5 12h0.010M12 12h0.010M19 12h0.010" width={3} />
-)
 export const Microphone = ({ color }: { color: string }) => (
   <Line
     d="M12 3.500a3 3 0 0 1 3 3V11.500a3 3 0 0 1-6 0V6.500a3 3 0 0 1 3-3ZM6 11.500a6 6 0 0 0 12 0M12 17.500V21"

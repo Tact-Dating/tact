@@ -41,8 +41,10 @@ const paint = async ({ svg, width, height, type, change }) => {
   return canvas.toDataURL(type, 0.86)
 }
 
-const draw = async (from, to, width, change) => {
-  const svg = readFileSync(new URL(from, here), "utf8")
+/** `cut` shows only a part of the drawing. It is another viewBox. */
+const draw = async (from, to, width, change, cut) => {
+  const whole = readFileSync(new URL(from, here), "utf8")
+  const svg = cut ? whole.replace(/viewBox="[^"]*"/, `viewBox="${cut}"`) : whole
   const [, , , w, h] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(svg)
   const height = Math.round((width * h) / w)
   const type = to.endsWith(".webp") ? "image/webp" : "image/png"
@@ -68,6 +70,8 @@ await draw("app/icon.svg", "icon-tinted.png", 1024, "gray")
 await draw("app/icon-android.svg", "icon-android.png", 1024)
 await draw("app/icon-android-back.svg", "icon-android-back.png", 1024, "opaque")
 await draw("app/icon-android.svg", "icon-android-one-color.png", 1024, "oneColor")
+// The couple without the ground, or it would be a white box at this size.
+await draw("app/icon-android.svg", "icon-notification.png", 96, "oneColor", "66 44 188 188")
 await draw("app/splash-android.svg", "splash-android.png", 1152, "circle")
 
 await browser.close()

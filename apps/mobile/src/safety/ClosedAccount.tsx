@@ -13,8 +13,9 @@ import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { AppealForm } from "./AppealForm.tsx"
 import { DecisionFacts } from "./DecisionFacts.tsx"
+import { Rules } from "./Rules.tsx"
 
-const ORDER = ["closed", "appeal", "waiting", "final"] as const
+const ORDER = ["closed", "appeal", "waiting", "final", "rules"] as const
 
 /** All that is left of the app once a moderator closed the account. */
 export function ClosedAccount({ decision }: { decision: Decision }) {
@@ -23,6 +24,7 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
   const signOut = useAtomSet(TactApi.mutation("SignOut"))
   const logins = AsyncResult.getOrElse(useAtomValue(loginsAtom), (): ReadonlyArray<Login> => [])
   const [asking, setAsking] = useState(false)
+  const [reading, setReading] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   const at =
@@ -34,16 +36,27 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
           ? "appeal"
           : "closed"
   const leave = (
-    <BottomLink
-      label={texts.settings.signOut}
-      onPress={() => {
-        signOut({ payload: undefined })
-        setSession(null)
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        columnGap: 28,
       }}
-    />
+    >
+      <BottomLink label={texts.rules.read} onPress={() => setReading(true)} />
+      <BottomLink
+        label={texts.settings.signOut}
+        onPress={() => {
+          signOut({ payload: undefined })
+          setSession(null)
+        }}
+      />
+    </View>
   )
 
   const screen = () => {
+    if (reading) return <Rules onClose={() => setReading(false)} />
     if (at === "appeal") {
       return (
         <AppealForm
@@ -96,7 +109,7 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
       <ScreenCorner
         value={<LinkButton label={texts.deleting.title} onPress={() => setDeleting(true)} />}
       >
-        <Slides order={ORDER} at={at}>
+        <Slides order={ORDER} at={reading ? "rules" : at}>
           {screen()}
         </Slides>
       </ScreenCorner>

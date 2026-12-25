@@ -421,6 +421,70 @@ export const de: Texts = {
     title: "Sieh, wie weit andere weg sind",
     text: "Dein Telefon fragt nach deinem Standort.",
   },
+  rules: {
+    title: "Die Regeln",
+    read: "Regeln lesen",
+    short: "Sei freundlich, sei du selbst und nimm ein Nein an.",
+    parts: [
+      {
+        title: "Wie wir miteinander umgehen",
+        lines: [
+          "Keine Drohungen, keine Belästigung, kein Stalking, kein Hass.",
+          "Kein Druck zu Sex und keine sexuellen Worte oder Bilder, die die andere Person nicht will.",
+          "Speichere und teile keine fremden Profile, Fotos oder Chats.",
+        ],
+      },
+      {
+        title: "Dein Profil",
+        lines: [
+          "Es zeigt dich. Keine Fotos von anderen, und gib dich nicht als jemand anderes aus.",
+          "Keine Nacktheit und kein Sex. Freizügige Fotos sind erlaubt, aber mit 18+ markiert und unscharf.",
+          "Keine Kontaktdaten, Links oder Beleidigungen in Name oder Profil.",
+          "Niemals etwas Sexuelles mit Minderjährigen.",
+        ],
+      },
+      {
+        title: "Wofür Tact nicht da ist",
+        lines: [
+          "Um Geld bitten, Betrug und Erpressung.",
+          "Sex oder Gesellschaft gegen Geld oder Geschenke.",
+          "Werbung und Spam.",
+          "Aufrufe zu Gewalt, Suizid oder Selbstverletzung.",
+          "Bots, massenhaftes Kopieren von Profilen und Einbruch in die App.",
+          "Alles andere, was gegen das Gesetz ist.",
+        ],
+      },
+      {
+        title: "Wenn jemand dagegen verstößt",
+        lines: [
+          "Melde die Person über ihr Profil oder den Chat.",
+          "Wir können etwas unscharf machen oder entfernen, verwarnen, einschränken, einen neuen Gesichtscheck verlangen oder das Konto schließen.",
+          "Bist du in Gefahr, ruf die 112 an.",
+        ],
+      },
+    ],
+  },
+  notifications: {
+    title: "Mitteilungen",
+    options: {
+      onlyNew: {
+        title: "Nur dass es etwas Neues gibt",
+        text: "Wer dein Handy sieht, erfährt nicht, wer geschrieben hat.",
+      },
+      withName: { title: "Mit dem Namen", text: "Die Nachricht selbst steht nie da." },
+      nothing: { title: "Nichts", text: "Du siehst neue Nachrichten, wenn du die App öffnest." },
+    },
+    now: {
+      onlyNew: "Nur „Neue Nachricht“",
+      withName: "„Neue Nachricht“ mit dem Namen",
+      nothing: "Nichts",
+    },
+    notYet: "Noch nicht eingeschaltet",
+    know: (name) => `Erfahre, wann ${name} antwortet`,
+    willAsk: "Dein Handy fragt, ob es Mitteilungen zeigen darf.",
+    off: "Mitteilungen von Tact sind in den Einstellungen deines Handys aus.",
+    channel: "Nachrichten",
+  },
   seenBy: {
     title: "Wer dich sieht",
     options: {
@@ -527,6 +591,7 @@ export const de: Texts = {
     text: "Wir bekommen eine Kopie des Profils und eures Chats, falls es einen gab. Die Person erfährt nicht, dass die Meldung von dir kommt.",
     /** The same when there is no chat any more. */
     over: "Euer Chat ist gelöscht, also schreib uns bitte unten, was passiert ist. Wir bekommen eine Kopie des Profils. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    page: "Wir sehen auch, auf welcher Seite des Profils du warst.",
     open: "Diese Person melden",
     reasons: {
       threats: "Drohungen oder Beleidigungen",
@@ -765,6 +830,9 @@ export const de: Texts = {
     bothLikedText: "Dieser Chat hat jetzt kein Zeitlimit mehr. Lasst euch Zeit.",
     nextTime: "Beim nächsten Mal",
     planNext: "Das nächste planen",
+    agreedOn: (on) => `Trefft ihr euch ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
+    setItUp: "Plane es fest ein, dann bleibt der Chat offen.",
+    yesSetUp: "Ja, einplanen",
     want: (name) => `${name} treffen?`,
     notYet: "Noch nicht",
     answer: "Antworten",

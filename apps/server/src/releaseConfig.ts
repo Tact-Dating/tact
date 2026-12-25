@@ -1,6 +1,7 @@
 import { PhoneNumber } from "@tact/api"
 import { Config, Redacted, Schema } from "effect"
 import type { ReviewerLogin } from "./accounts/Auth.ts"
+import { GoogleKey } from "./notifications/PushService.ts"
 
 const list = (text: string) =>
   text
@@ -49,4 +50,21 @@ export const releaseConfig = Config.all({
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
+})
+
+/** What the chats read to tell phones about messages. Without these, they tell nobody. */
+export const pushConfig = Config.all({
+  apple: Config.option(
+    Config.all({
+      key: Config.Redacted("TACT_APNS_KEY"),
+      keyId: Config.String("TACT_APNS_KEY_ID"),
+      teamId: Config.String("TACT_APNS_TEAM_ID"),
+      topic: Config.String("TACT_APNS_TOPIC"),
+    }),
+  ),
+  google: Config.option(
+    Config.schema(Schema.Redacted(Schema.fromJsonString(GoogleKey)), "TACT_FIREBASE_KEY").pipe(
+      Config.map(Redacted.value),
+    ),
+  ),
 })

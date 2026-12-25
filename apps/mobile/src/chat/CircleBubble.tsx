@@ -7,13 +7,14 @@ import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Eye, SoundOff, SoundOn } from "../ui/icons.tsx"
-import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { Ring } from "./Ring.tsx"
 
-const SIZE = 172
+const SIZE = 188
+/** With the ring around it, which shows how far it is. */
+const AROUND = 204
 
 /** A round video. It moves without sound, and a tap plays it from the start with sound. */
 export function CircleBubble({
@@ -46,6 +47,7 @@ export function CircleBubble({
   const [shown, setShown] = useState(uri)
   const [ready, setReady] = useState<string | null>(null)
   const at = useRef(0)
+  const [done, setDone] = useState(0)
   if (shown !== uri && ((ready === uri && !playing) || !visible)) setShown(uri)
   const label = `${mine ? texts.clips.yours.circle : texts.clips.theirs.circle}, ${clock(seconds)}`
   const side = mine ? "flex-end" : "flex-start"
@@ -74,52 +76,40 @@ export function CircleBubble({
     )
   }
   return (
-    <View style={{ gap: 8, opacity: sent === null ? 0.55 : 1 }}>
+    <View style={{ opacity: sent === null ? 0.55 : 1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${playing ? texts.feed.soundOff : texts.feed.soundOn}`}
         onPress={() => onPlay(!playing)}
-        style={{ alignSelf: side }}
+        style={{ alignSelf: side, alignItems: "center", gap: 6 }}
       >
-        <Disc side={side}>
-          <BlurView blur={blur} gone={false} />
-          {visible && shown !== uri && (
-            <Film key={uri} uri={uri} blur={blur} at={at} behind onReady={() => setReady(uri)} />
-          )}
-          {visible && (
-            <Film
-              key={shown}
-              uri={shown}
-              blur={blur}
-              at={at}
-              aloud={playing}
-              onEnd={() => onPlay(false)}
-            />
-          )}
-          {sent !== null && sent < 1 && (
-            <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} done={sent} />
-          )}
-          <View
-            style={{
-              position: "absolute",
-              bottom: 12,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              height: 28,
-              paddingHorizontal: 10,
-              borderRadius: 14,
-              backgroundColor: colors.label,
-            }}
-          >
-            <On surface="pine">
-              {playing ? <SoundOn size={16} /> : <SoundOff size={16} />}
-              <Text look="small" style={{ fontSize: 13 }}>
-                {clock(seconds)}
-              </Text>
-            </On>
-          </View>
-        </Disc>
+        <View style={{ padding: (AROUND - SIZE) / 2 }}>
+          <Ring size={AROUND} done={done} color={colors.pine} rest={colors.mint} />
+          <Disc side={side}>
+            <BlurView blur={blur} gone={false} />
+            {visible && shown !== uri && (
+              <Film key={uri} uri={uri} blur={blur} at={at} behind onReady={() => setReady(uri)} />
+            )}
+            {visible && (
+              <Film
+                key={shown}
+                uri={shown}
+                blur={blur}
+                at={at}
+                aloud={playing}
+                onDone={setDone}
+                onEnd={() => onPlay(false)}
+              />
+            )}
+            {sent !== null && sent < 1 && (
+              <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} done={sent} />
+            )}
+          </Disc>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {playing ? <SoundOn size={16} /> : <SoundOff size={16} />}
+          <Text look="small">{clock(seconds)}</Text>
+        </View>
       </Pressable>
     </View>
   )
@@ -150,6 +140,7 @@ function Film({
   aloud = false,
   behind = false,
   onReady,
+  onDone,
   onEnd,
 }: {
   uri: string
@@ -160,12 +151,13 @@ function Film({
   /** It gets ready behind another one, and starts where that one is. */
   behind?: boolean
   onReady?: () => void
+  /** How far it is, from 0 to 1. */
+  onDone?: (done: number) => void
   onEnd?: () => void
 }) {
   const [seen, setSeen] = useState(false)
   // Behind another one nobody has to wait for it, and later it must not fade in.
   const [waits] = useState(!behind)
-  const [done, setDone] = useState(0)
   const player = useVideoPlayer(uri, (player) => {
     player.loop = true
     player.muted = true
@@ -180,12 +172,12 @@ function Film({
     player.audioMixingMode = aloud ? "doNotMix" : "mixWithOthers"
     if (aloud) {
       player.currentTime = 0
-      setDone(0)
+      onDone?.(0)
     }
     player.play()
-  }, [player, aloud])
+  }, [player, aloud, onDone])
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
-    setDone(currentTime / Math.max(1, player.duration))
+    onDone?.(currentTime / Math.max(1, player.duration))
     if (!behind) at.current = currentTime
     // The first pictures after the jump are there.
     else if (seen && currentTime > at.current - 0.5) onReady?.()
@@ -210,7 +202,6 @@ function Film({
       />
       {waits && <BlurView blur={blur} gone={seen} />}
       {waits && !seen && <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} />}
-      {aloud && <Ring size={SIZE} done={done} color={colors.butter} />}
     </>
   )
 }

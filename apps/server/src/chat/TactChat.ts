@@ -15,7 +15,10 @@ import {
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, type Duration, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import type { SqlClient } from "effect/sql"
 import { Database } from "../Database.ts"
+import { Pushes } from "../notifications/Pushes.ts"
+import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
@@ -69,14 +72,20 @@ export class TactChat extends Cloudflare.DurableObject<
   }
 >()("TactChat") {}
 
-export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
+export const tactChat = (
+  lifetime: Duration.Duration,
+  pushService: Layer.Layer<PushService, never, SqlClient.SqlClient>,
+  dateTimes?: DateTimes,
+) =>
   TactChat.make(
     Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
-      const inDatabase = Layer.merge(ChatDirectory.layer, Badges.layer).pipe(
-        Layer.provide(D1.D1Layer(d1)),
-      )
+      const inDatabase = Layer.mergeAll(
+        ChatDirectory.layer,
+        Badges.layer,
+        Pushes.layer.pipe(Layer.provide(pushService)),
+      ).pipe(Layer.provide(D1.D1Layer(d1)))
       const people = (yield* TactPerson).jurisdiction(REGION)
       const inboxObjects = (yield* TactInbox).jurisdiction(REGION)
 
@@ -122,12 +131,21 @@ export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
                 Effect.provideContext(runtime),
               ),
         })
+        const pushes = Context.get(yield* Layer.build(inDatabase), Pushes)
         const inboxes = Inboxes.of({
           tell: (userId, news, number) =>
             inboxObjects
               .getByName(userId)
               .tell(news, number)
-              .pipe(Effect.timeout("5 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+              .pipe(
+                Effect.timeout("5 seconds"),
+                Effect.orDie,
+                // The chat doesn't wait for Apple and Google.
+                Effect.flatMap((isNews) =>
+                  isNews ? state.waitUntil(pushes.newMessage(userId, news.id)) : Effect.void,
+                ),
+                Effect.provideContext(runtime),
+              ),
           remove: (userId, id) =>
             inboxObjects
               .getByName(userId)

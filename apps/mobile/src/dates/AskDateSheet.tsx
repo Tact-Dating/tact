@@ -12,7 +12,16 @@ import { Sticker, type StickerName } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useNow } from "../useNow.ts"
-import { askTitle, DAY_PARTS, nextDays, partOf, startOf, TIMES, timeText } from "./days.ts"
+import {
+  askTitle,
+  DAY_PARTS,
+  type DayPart,
+  nextDays,
+  partOf,
+  startOf,
+  TIMES,
+  timeText,
+} from "./days.ts"
 import { ideaStickers, partStickers } from "./stickers.ts"
 
 type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
@@ -26,8 +35,17 @@ export interface Draft {
   readonly place: string
 }
 
-/** Tomorrow evening, until they pick something else. */
+/** Until they pick something else. Today it can be too late for that. */
 const FIRST = { part: "evening", time: "19:00" } as const
+
+const firstTime = (day: Date, now: number): { part: DayPart; time: string } => {
+  const isAhead = (time: string) => startOf(day, time) > now
+  if (isAhead(FIRST.time)) return FIRST
+  const time = [...TIMES.evening, ...TIMES.night].find(isAhead)
+  return time === undefined ? FIRST : timeOf(startOf(day, time))
+}
+
+const timeOf = (at: number) => ({ part: partOf(at), time: timeText(at) })
 
 /** A day, a part of it, one of four times, and what to do. Everything but the place is a tap. */
 export function AskDateSheet({
@@ -35,6 +53,7 @@ export function AskDateSheet({
   before,
   idea: first,
   draft,
+  day: agreed,
   onAsk,
   onClose,
 }: {
@@ -45,27 +64,33 @@ export function AskDateSheet({
   idea: DateIdea | null
   /** From the last time this was open. */
   draft: Draft | null
+  /** The day that the two seem to have agreed on. */
+  day: Date | null
   onAsk: (ask: Ask) => void
   /** With what they left unasked, for the next time. */
   onClose: (draft: Draft | null) => void
 }) {
   const texts = useTexts()
   const now = useNow()
-  // Midnight can pass while this is open. The days stay the ones they are looking at.
+  // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
   const of = before?.id ?? null
   // An idea picked right after a date begins a new question.
-  const [start] = useState(() =>
+  const [from] = useState(() =>
     first === null && draft?.of === of && draft.startsAt > now ? draft : before,
   )
-  const firstDay = days.findIndex(
-    (day) => start !== null && day.toDateString() === new Date(start.startsAt).toDateString(),
-  )
+  // A day they just agreed on is newer than the one in the draft.
+  const wanted = (before === null ? agreed : null) ?? (from && new Date(from.startsAt))
+  const firstDay = days.findIndex((day) => day.toDateString() === wanted?.toDateString())
   const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
-  const [part, setPart] = useState(start === null ? FIRST.part : partOf(start.startsAt))
-  const [time, setTime] = useState<string>(start === null ? FIRST.time : timeText(start.startsAt))
-  const [idea, setIdea] = useState(start?.idea ?? first)
-  const [place, setPlace] = useState(start?.place ?? "")
+  const [start] = useState(() => {
+    const kept = from && timeOf(from.startsAt)
+    return kept && startOf(day, kept.time) > now ? kept : firstTime(day, now)
+  })
+  const [part, setPart] = useState(start.part)
+  const [time, setTime] = useState<string>(start.time)
+  const [idea, setIdea] = useState(from?.idea ?? first)
+  const [place, setPlace] = useState(from?.place ?? "")
   const [sent, setSent] = useState<Ask | null>(null)
 
   const startsAt = startOf(day, time)

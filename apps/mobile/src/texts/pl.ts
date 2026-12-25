@@ -420,6 +420,70 @@ export const pl: Texts = {
     title: "Zobacz, jak daleko są inni",
     text: "Telefon zapyta o twoją lokalizację.",
   },
+  rules: {
+    title: "Zasady",
+    read: "Przeczytaj zasady",
+    short: "Szanuj innych, bądź sobą i przyjmuj odmowę.",
+    parts: [
+      {
+        title: "Jak się traktujemy",
+        lines: [
+          "Żadnych gróźb, nękania, śledzenia ani nienawiści.",
+          "Żadnej presji na seks ani treści seksualnych, których druga osoba nie chce.",
+          "Nie zapisuj i nie udostępniaj cudzych profili, zdjęć ani rozmów.",
+        ],
+      },
+      {
+        title: "Twój profil",
+        lines: [
+          "Pokazuje ciebie. Żadnych zdjęć innych osób i żadnego podszywania się.",
+          "Bez nagości i seksu. Odważne zdjęcia są dozwolone, ale mają oznaczenie 18+ i są rozmyte.",
+          "Bez danych kontaktowych, linków i obelg w imieniu i profilu.",
+          "Nigdy nic seksualnego z udziałem nieletnich.",
+        ],
+      },
+      {
+        title: "Do czego Tact nie służy",
+        lines: [
+          "Do wyłudzania pieniędzy, oszustw i szantażu.",
+          "Do seksu lub towarzystwa za pieniądze albo prezenty.",
+          "Do reklam i spamu.",
+          "Do zachęcania do przemocy, samobójstwa lub samookaleczania.",
+          "Do botów, masowego kopiowania profili i włamań.",
+          "Do niczego innego, co jest niezgodne z prawem.",
+        ],
+      },
+      {
+        title: "Gdy ktoś je łamie",
+        lines: [
+          "Zgłoś tę osobę z jej profilu albo z czatu.",
+          "Możemy coś rozmyć lub usunąć, ostrzec, ograniczyć możliwości, poprosić o nowy test twarzy albo zamknąć konto.",
+          "W niebezpieczeństwie dzwoń pod 112.",
+        ],
+      },
+    ],
+  },
+  notifications: {
+    title: "Powiadomienia",
+    options: {
+      onlyNew: {
+        title: "Tylko że jest coś nowego",
+        text: "Kto zobaczy twój telefon, nie dowie się, od kogo to.",
+      },
+      withName: { title: "Z imieniem", text: "Nadal nigdy bez treści wiadomości." },
+      nothing: { title: "Nic", text: "Nowe wiadomości zobaczysz po otwarciu aplikacji." },
+    },
+    now: {
+      onlyNew: "Tylko „Nowa wiadomość”",
+      withName: "„Nowa wiadomość” z imieniem",
+      nothing: "Nic",
+    },
+    notYet: "Jeszcze niewłączone",
+    know: (name) => `${name}: dowiedz się o odpowiedzi`,
+    willAsk: "Telefon zapyta o zgodę na powiadomienia.",
+    off: "Powiadomienia z Tact są wyłączone w ustawieniach telefonu.",
+    channel: "Wiadomości",
+  },
   seenBy: {
     title: "Kto cię widzi",
     options: {
@@ -527,6 +591,7 @@ export const pl: Texts = {
     text: "Dostaniemy kopię profilu tej osoby i waszego czatu, jeśli był. Nie dowie się, że zgłoszenie jest od ciebie.",
     /** The same when there is no chat any more. */
     over: "Waszego czatu już nie ma, więc napisz poniżej, co się stało. Dostaniemy kopię profilu tej osoby. Nie dowie się, że zgłoszenie jest od ciebie.",
+    page: "Zobaczymy też, która strona profilu była otwarta.",
     open: "Zgłoś tę osobę",
     reasons: {
       threats: "Groźby lub obelgi",
@@ -765,6 +830,9 @@ export const pl: Texts = {
     bothLikedText: "Ten czat nie ma już limitu czasu. Bez pośpiechu.",
     nextTime: "Następnym razem",
     planNext: "Zaplanuj następną",
+    agreedOn: (on) => `Spotykacie się ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
+    setItUp: "Zaplanujcie to, a czat zostanie otwarty.",
+    yesSetUp: "Tak, zaplanuj",
     want: (name) => `${name}: może się spotkacie?`,
     notYet: "Jeszcze nie",
     answer: "Odpowiedz",

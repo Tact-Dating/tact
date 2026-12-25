@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { ReportReason, UserId } from "@tact/api"
+import type { ReportedPage, ReportReason, UserId } from "@tact/api"
 import type { Exit } from "effect"
 import { useState } from "react"
 import { problemOf } from "../account/problems.ts"
@@ -31,7 +31,7 @@ export const useLeaving = () => {
     waiting,
     problem,
     block: (id: UserId) => run(block({ payload: { id }, reactivityKeys })),
-    report: (id: UserId, reason: ReportReason, note: string) =>
-      run(report({ payload: { id, reason, note }, reactivityKeys })),
+    report: (id: UserId, reason: ReportReason, note: string, page?: ReportedPage) =>
+      run(report({ payload: { id, reason, note, ...(page && { page }) }, reactivityKeys })),
   }
 }

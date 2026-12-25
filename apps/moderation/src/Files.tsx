@@ -15,9 +15,12 @@ const states: Record<ShownFile["state"], string | null> = {
 export function File({
   file,
   large = false,
+  second = 0,
 }: {
   file: Omit<ShownFile, "id" | "captions"> & Partial<Pick<ShownFile, "captions">>
   large?: boolean
+  /** Where a video starts. */
+  second?: number
 }) {
   const [clear, setClear] = useState(false)
   const size = large ? "max-h-[70dvh] min-h-60 max-w-full" : "h-52"
@@ -29,7 +32,12 @@ export function File({
       <div className="overflow-hidden rounded-lg">
         {file.isVideo ? (
           // biome-ignore lint/a11y/useMediaCaption: the words stand under it
-          <video src={file.path} controls={clear} preload="metadata" className={look} />
+          <video
+            src={second > 0 ? `${file.path}#t=${second}` : file.path}
+            controls={clear}
+            preload="metadata"
+            className={look}
+          />
         ) : (
           <img src={file.path} alt={`One ${what} of this person`} className={look} />
         )}

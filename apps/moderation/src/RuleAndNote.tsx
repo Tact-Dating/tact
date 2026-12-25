@@ -49,7 +49,7 @@ export function RuleAndNote({
         />
         <p className="text-xs text-muted-foreground">
           The person reads this as it is, so write in the language of their profile. Never say or
-          hint who reported them.
+          hint who reported them, or which page of the profile was open.
         </p>
       </div>
     </>
