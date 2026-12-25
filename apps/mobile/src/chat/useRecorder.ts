@@ -27,13 +27,20 @@ export type RecorderNote = "tooShort" | Exclude<ClipTrouble, "asked"> | "hold"
 const NOTE_FOR = 4000
 
 /** Everything about the voice message or round video that is being made. */
-export const useRecorder = (onClip: (clip: LocalClip) => void) => {
+export const useRecorder = ({
+  canSend,
+  onClip,
+}: {
+  /** While this is false, a finished recording waits here instead of going out. */
+  canSend: boolean
+  onClip: (clip: LocalClip) => void
+}) => {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [note, setNote] = useState<RecorderNote | null>(null)
-  const latest = useRef({ recording, onClip })
+  const latest = useRef({ recording, canSend, onClip })
   // Before the recorder hears that it should stop, because it can answer at once.
   useLayoutEffect(() => {
-    latest.current = { recording, onClip }
+    latest.current = { recording, canSend, onClip }
   })
   const change = useCallback(
     (parts: Partial<Recording>) => setRecording((now) => now && { ...now, ...parts }),
@@ -103,17 +110,18 @@ export const useRecorder = (onClip: (clip: LocalClip) => void) => {
     send: () => {
       if (recording === null) return
       if (recording.clip !== null) {
+        if (!canSend) return
         onClip(recording.clip)
         return setRecording(null)
       }
       // It stopped a moment ago, and the file is not there yet.
-      if (recording.after !== null) return change({ after: "send" })
+      if (recording.after !== null) return change({ after: canSend ? "send" : "wait" })
       const { startedAt, kind } = recording
       if (startedAt === null || Date.now() - startedAt < CLIP_SECONDS[kind].min * 1000) {
         cancel()
         return setNote("tooShort")
       }
-      change({ after: "send" })
+      change(canSend ? { after: "send" } : { after: "wait", free: true })
     },
     /** For the microphone or the camera. */
     source: {
@@ -121,12 +129,13 @@ export const useRecorder = (onClip: (clip: LocalClip) => void) => {
       onLevel: (level: number) =>
         setRecording((now) => now && { ...now, levels: [...now.levels, level] }),
       onDone: (uri: string) => {
-        const { recording, onClip } = latest.current
+        const { recording, canSend, onClip } = latest.current
         if (recording === null) return forgetFile(uri)
         const { kind, levels } = recording
         const seconds = Math.max(1, Math.round(recording.seconds))
         const clip = { kind, uri, seconds, bars: kind === "voice" ? barsOf(levels) : "" }
-        if (recording.after !== "send") return change({ clip, after: "wait", free: true })
+        if (recording.after !== "send" || !canSend)
+          return change({ clip, after: "wait", free: true })
         setRecording(null)
         onClip(clip)
       },

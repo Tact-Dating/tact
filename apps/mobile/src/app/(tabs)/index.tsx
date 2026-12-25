@@ -152,7 +152,7 @@ function People({ checked }: { checked: boolean }) {
       await seen
       const { match } = exit.value
       if (match) {
-        setStarted((all) => [...all, match])
+        setStarted((all) => [...all, { ...match, silence: null }])
         return setMatch(match)
       }
       // Only if they are still looking at the same person.
@@ -194,7 +194,7 @@ function People({ checked }: { checked: boolean }) {
     })
     if (exit._tag === "Success") {
       const { chat } = exit.value
-      if (chat) setStarted((all) => [...all, chat])
+      if (chat) setStarted((all) => [...all, { ...chat, silence: "waiting" }])
       setWritingTo(null)
       setPeople((now) => now?.filter(({ id }) => id !== person.id) ?? null)
       router.push({ pathname: "/chat/[id]", params: { id: exit.value.chatId } })
