@@ -9,7 +9,7 @@ import { itemsOf, type NewsItem } from "../safety/news.ts"
 import { readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.ts"
 import { Rules } from "../safety/Rules.tsx"
 import { sessionAtom } from "../session.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
@@ -112,6 +112,7 @@ function Item({
 }) {
   const texts = useTexts()
   const { safetyNews } = texts
+  const shown = useShownName()
   if (item.kind === "answer") {
     const { name, acted } = item.answer
     return (
@@ -121,7 +122,7 @@ function Item({
             title={safetyNews.answer.title}
             text={acted ? safetyNews.answer.acted : safetyNews.answer.nothing}
           />
-          {name !== null && <Text color="soft">{safetyNews.answer.about(name)}</Text>}
+          {name !== null && <Text color="soft">{safetyNews.answer.about(shown(name))}</Text>}
         </View>
         <MainButton label={safetyNews.gotIt} onPress={onNext} />
       </Screen>

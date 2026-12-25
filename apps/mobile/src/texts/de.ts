@@ -280,7 +280,8 @@ export const de: Texts = {
   basics: {
     title: "Ein paar Eckdaten",
     speak: "Ich spreche",
-    more: "Mehr Sprachen",
+    more: "Mehr",
+    languagesDone: "Fertig",
     drinking: "Alkohol",
     drinkingOptions: {
       never: "Nie",

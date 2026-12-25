@@ -25,6 +25,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import Svg, { Path } from "react-native-svg"
 import { scheduleOnRN } from "react-native-worklets"
 import { useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
@@ -52,13 +53,15 @@ const BACK = { duration: 260, easing: Easing.out(Easing.cubic) }
 
 /** A finger that moves farther than this isn't pressing something any more. */
 const PRESS = 10
-/** From the edge at the top, a sheet can always be pulled. */
-const EDGE_HEIGHT = 40
+/** The strip at the top. From there, a sheet can always be pulled. */
+const HANDLE = { width: 120, height: 44 } as const
+const STRIP =
+  "M0 0.7L6.6 0.4L13.2 1.4L19.7 0.2L26.3 1.2L32.8 0.8L39.4 0.1L46 1.1L44.6 4.5L46 8.1L39.4 8.8L32.8 8.8L26.3 8.1L19.7 7.2L13.2 8.7L6.6 8.5L0 7.6L1.4 4.5Z"
 /** How far one goes along that has to stay. */
 const GIVES = 28
 
 interface SheetProps {
-  /** What a tap next to the sheet does, for screen readers. */
+  /** What the handle and a tap next to the sheet do, for screen readers. */
   readonly close: string
   readonly onClose: () => void
   /** It can't be closed now, because something is on its way that closing wouldn't stop. */
@@ -71,8 +74,9 @@ interface SheetProps {
  * this one, so that it looks the same. For a plain question with two answers there
  * is `Sheet`.
  *
- * A swipe down, a tap next to it and Android's back button all call `onClose`, so that has
- * to be the way out that changes nothing. Keep what someone typed for the next time. What
+ * A swipe down, a tap on its handle or next to it, and Android's back button all call
+ * `onClose`, so that has to be the way out that changes nothing. It needs no "Not now" or
+ * "Back" of its own, only the answers to a question. Keep what someone typed for the next time. What
  * needs the finger for itself, like a slider, goes in `HoldsStill`.
  *
  * It lies under a `Modal`, so don't open one from inside a `Modal`.
@@ -143,11 +147,15 @@ function SlidingSheet({
       behavior="padding"
       pointerEvents={leaving ? "none" : "auto"}
       accessibilityViewIsModal={!leaving}
+      onAccessibilityEscape={leave}
       style={[StyleSheet.absoluteFill, { justifyContent: "flex-end" }]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, shade]}>
+        {/* Screen readers have the handle. */}
         <Pressable
-          accessibilityLabel={close}
+          accessible={false}
+          aria-hidden
+          tabIndex={-1}
           onPress={leave}
           style={{ flex: 1, backgroundColor: colors.shade }}
         />
@@ -169,6 +177,7 @@ function SlidingSheet({
           ]}
         >
           <TornEdge color={colors.paper} fiber={false} style={{ top: 1 - EDGE }} />
+          <Handle label={close} disabled={stays} onPress={leave} />
           <GestureDetector gesture={scrolling}>
             <Animated.ScrollView
               ref={scroller}
@@ -178,7 +187,7 @@ function SlidingSheet({
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{
                 gap: 8,
-                paddingTop: 26,
+                paddingTop: 4,
                 paddingHorizontal: 24,
                 paddingBottom: bottomSpace(insets),
               }}
@@ -194,8 +203,23 @@ function SlidingSheet({
   )
 }
 
+/** A torn strip of paper. It stays in its place when the content scrolls. */
+const Handle = (props: { label: string; disabled: boolean; onPress: () => void }) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={props.label}
+    disabled={props.disabled}
+    onPress={props.onPress}
+    style={{ ...HANDLE, alignSelf: "center", alignItems: "center", justifyContent: "center" }}
+  >
+    <Svg width={46} height={9} style={{ transform: [{ rotate: "-1.5deg" }] }}>
+      <Path d={STRIP} fill={colors.handle} />
+    </Svg>
+  </Pressable>
+)
+
 /**
- * Lets a finger pull the sheet down: from its upper edge, or from anywhere while nothing
+ * Lets a finger pull the sheet down: from its handle, or from anywhere while nothing
  * in it is scrolled.
  */
 function usePull({
@@ -242,7 +266,7 @@ function usePull({
     },
     onActivate: () => {
       "worklet"
-      const pulls = scrolled.get() <= 0 || touchedAt.get() < EDGE_HEIGHT
+      const pulls = scrolled.get() <= 0 || touchedAt.get() < HANDLE.height
       held.set(pulls ? scrolled.get() : null)
     },
     onUpdate: ({ translationY }) => {
@@ -278,13 +302,16 @@ export function Sheet({
   onAction,
   onClose,
   text,
+  asks = false,
   danger = false,
   blocked,
 }: {
   title: string
   action: string
-  /** The way out, in words that say what happens then. */
+  /** The way out, in words that say what happens then. The handle says them to screen readers. */
   keep: string
+  /** `keep` is an answer, so it can also be read and pressed under the action. */
+  asks?: boolean
   waiting: boolean
   problem: string | null
   onAction: () => void
@@ -321,7 +348,7 @@ export function Sheet({
       ) : (
         <>
           <MainButton label={action} waiting={waiting && texts.loading.moment} onPress={onAction} />
-          <BottomLink label={keep} onPress={onClose} />
+          {asks && <BottomLink label={keep} onPress={onClose} />}
         </>
       )}
     </BottomSheet>

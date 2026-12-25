@@ -20,7 +20,7 @@ import {
   TactApi,
 } from "../api.ts"
 import { dayText } from "../texts/dayText.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { Loads } from "../ui/Loads.tsx"
@@ -76,6 +76,7 @@ export default function BlockedPeople() {
 /** Whoever says goodbye can still tell us about the other one. The names are all that is left. */
 function EndedChats() {
   const texts = useTexts()
+  const shown = useShownName()
   const router = useRouter()
   const { value: chats = [] } = useLoaded(endedChatsAtom, { fresh: "always" })
   if (chats.length === 0) return null
@@ -90,12 +91,12 @@ function EndedChats() {
       {chats.map(({ id, name, endedAt }) => (
         <Row
           key={id}
-          title={name}
+          title={shown(name)}
           value={dayText(endedAt, texts)}
           end={
             <LinkButton
               label={texts.blocked.report}
-              accessibilityLabel={texts.blocked.reportWho(name)}
+              accessibilityLabel={texts.blocked.reportWho(shown(name))}
               onPress={() => router.push({ pathname: "/report/[id]", params: { id, over: "yes" } })}
             />
           }
@@ -126,8 +127,9 @@ function Person({
   onUnblock: () => void
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   // There is no name to show for someone from the feed.
-  const who = person.name ?? String(person.age)
+  const who = person.name === null ? String(person.age) : shown(person.name)
   const [going, setGoing] = useState(false)
   const fade = useAnimatedStyle(() => ({
     opacity: withTiming(going ? 0 : 1, { duration: FADES, reduceMotion: ReduceMotion.Never }),

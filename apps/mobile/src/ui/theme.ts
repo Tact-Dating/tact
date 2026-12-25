@@ -23,6 +23,8 @@ export const colors = {
   danger: "#A9382A",
   /** The dot at a chat with something new. */
   news: "#B5341F",
+  /** The strip that a sheet is pulled by. */
+  handle: "#C9BFA8",
   /** Over what lies behind a sheet. */
   shade: "rgba(9,28,25,0.62)",
   /** Behind a button or a few words that stand on a picture. */

@@ -1,6 +1,6 @@
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton, SmallButton } from "../ui/Button.tsx"
+import { MainButton, SmallButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -62,7 +62,6 @@ export function SafetySheet({
         />
       </View>
       <Problem text={problem} />
-      <BottomLink label={back} disabled={waiting} onPress={onClose} />
     </BottomSheet>
   )
 }

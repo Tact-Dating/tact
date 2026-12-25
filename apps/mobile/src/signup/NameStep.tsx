@@ -1,14 +1,13 @@
-import { NAME_LENGTH, type NameProblem, nameProblem } from "@tact/api"
+import { madeUpName, NAME_LENGTH, type NameProblem, nameProblem } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import type { Texts } from "../texts/languages.ts"
-import { useLanguage, useTexts } from "../texts/useTexts.ts"
+import { useLanguage, useShownName, useTexts } from "../texts/useTexts.ts"
 import { Choice, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
-import { madeUpName } from "./madeUpName.ts"
 
 const words = (wrong: NameProblem, { name }: Texts) =>
   wrong === "length" ? name.length(NAME_LENGTH.min, NAME_LENGTH.max) : name[wrong]
@@ -21,8 +20,9 @@ export function NameStep({
   onDone: (name: string) => Promise<string | null>
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   const language = useLanguage()
-  const [typed, setTyped] = useState(known ?? "")
+  const [typed, setTyped] = useState(shown(known ?? ""))
   const { waiting, problem, ask, forget } = useAsk()
   const name = typed.trim().replace(/\s+/g, " ")
   const wrong = nameProblem(name)

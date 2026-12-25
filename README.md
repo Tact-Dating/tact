@@ -23,7 +23,8 @@ so "Test" buttons make the moves there.
 
 To try the feed alone, run `pnpm test-people`. It adds five made-up people who like everyone they see, so
 a heart for them is a match. After three days they are gone from the feed until it runs again. Running it
-again also makes them write first in every chat where nobody has said anything.
+again also makes them write first in every chat where nobody has said anything. `pnpm test-people <server> <folder>`
+gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces never go into this repository.
 
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
@@ -335,9 +336,11 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
-  A swipe down, a tap beside it and Android's back button all call its `onClose`, so that must change nothing: no
-  sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only while something is on
-  its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the swipe takes the finger.
+  It brings its paper handle, so it has no "Not now", "Back" or × of its own, only the answers to a question.
+  A swipe down, a tap on the handle or beside the sheet, and Android's back button all call its `onClose`, so that
+  must change nothing: no sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only
+  while something is on its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the
+  swipe takes the finger.
 - **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
   `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
   `Modal` that fades. Fading is only for people who turned movement off.
@@ -379,7 +382,9 @@ people can pick another language in the settings. English is used when we don't 
   whether the reader is a man or a woman, like a Polish or Russian past tense.
 - **Consent:** its exact words are in `packages/api/src/account.ts`. The server stores the version and
   the language someone agreed in.
-- **Made-up names:** `apps/mobile/src/signup/names` has own lists for each language, not translations.
+- **Made-up names:** `packages/api/src/madeUpName.ts` has each word in every language. A name is saved the way it was
+  made, and recognized by its words when it is shown. So every name of a person goes through `useShownName` in the app
+  and `nameIn` on the server.
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 

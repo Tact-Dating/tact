@@ -4,7 +4,7 @@ import { useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { profileAtom } from "../api.ts"
 import { inCommonText, nothing } from "../profile/shared.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { CoverScreen } from "../ui/CoverScreen.tsx"
 import { Frame } from "../ui/Paper.tsx"
@@ -25,6 +25,7 @@ export function Match({
   onClose: () => void
 }) {
   const texts = useTexts()
+  const shown = useShownName()
   const window = useWindowDimensions()
   const onward = useRef(false)
   const { value: profile } = useLoaded(profileAtom)
@@ -48,7 +49,7 @@ export function Match({
             <TornPhoto photo={chat.photo} size={size} seed={9} tilt={5} right />
           </View>
           <Text look="huge" accessibilityRole="header" style={{ textAlign: "center" }}>
-            {texts.match.title(chat.peer.name)}
+            {texts.match.title(shown(chat.peer.name))}
           </Text>
           {shared !== null && (
             <Text look="lead" style={{ marginTop: 14, textAlign: "center" }}>
