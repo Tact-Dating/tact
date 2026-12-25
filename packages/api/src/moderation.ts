@@ -2,10 +2,10 @@
 import { Context, Schema } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
 import { Unauthorized } from "./auth.ts"
-import { Message } from "./chat.ts"
+import { Message, MessageId, Person } from "./chat.ts"
 import { ChatDate, DatePlan } from "./dates.ts"
 import { FaceCheck } from "./faceCheck.ts"
-import { DecisionId, ReportId, UserId } from "./ids.ts"
+import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import { AppealReason, DecisionNote, Measure, ReportedPage, ReportReason } from "./safety.ts"
@@ -184,14 +184,65 @@ export const LogEntry = Schema.Struct({
     "decidedPhoto",
     "decidedAppeal",
     "lockedMaterial",
+    "searchedChats",
+    "openedChat",
+    "heldChat",
+    "releasedChat",
   ]),
   about: UserId,
-  /** What was decided, like "warning" or "refused". Empty for opening something. */
+  /** What was decided, like "warning" or "refused", or why a kept chat was needed. Empty for
+   * opening a case or a photo. */
   outcome: Schema.String,
 })
 export type LogEntry = typeof LogEntry.Type
 
 export const LOG_PAGE = 100
+
+/** Why someone may look at the kept copy of an ended chat. */
+export const WhyKeptChat = Schema.Literals(["report", "order", "danger"])
+export type WhyKeptChat = typeof WhyKeptChat.Type
+
+/** In the moderator's own words, like the number of a court's letter. Goes into the log. */
+export const Because = Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(300))
+
+/** There is no report by or about this person that would be a reason. */
+export class NoReport extends Schema.TaggedError<NoReport>()("NoReport", {}) {}
+
+/** That there is a copy of an ended chat, but nothing of what was said. */
+export const KeptChat = Schema.Struct({
+  id: ChatId,
+  people: Schema.Tuple([UserId, UserId]),
+  endedAt: Schema.Int,
+  /** Unless it is held. */
+  deleteAt: Schema.Int,
+  held: Schema.NullOr(
+    Schema.Struct({ since: Schema.Int, by: Schema.String, because: Schema.String }),
+  ),
+  /** Belongs to material that is kept for the authorities. It doesn't open here. */
+  locked: Schema.Boolean,
+})
+export type KeptChat = typeof KeptChat.Type
+
+export const OpenedKeptChat = Schema.Struct({
+  people: Schema.Tuple([Person, Person]),
+  dates: Schema.Array(CopiedDate),
+  /** The newest ones, in the order they were sent. */
+  messages: Schema.Array(
+    Schema.Struct({
+      id: MessageId,
+      from: UserId,
+      text: Schema.String,
+      sentAt: Schema.Int,
+      what: Schema.Literals(["text", "photo", "voice", "circle"]),
+      words: Schema.NullOr(Schema.String),
+      /** Null for a text, and for a file that nobody but its sender ever saw. */
+      path: Schema.NullOr(Schema.String),
+    }),
+  ),
+  /** There were more, and the older ones are not here. */
+  hasOlder: Schema.Boolean,
+})
+export type OpenedKeptChat = typeof OpenedKeptChat.Type
 
 /** Who looks at new photos and videos on a test server, before others see them. */
 export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
@@ -255,6 +306,36 @@ export class ModerationRpcs extends RpcGroup.make(
     payload: { id: DecisionId, about: UserId },
     error: NothingToDecide,
   }),
+  /**
+   * The kept copies of someone's ended chats, by their phone number, email address or id. Several
+   * people when a login had more than one account. Written into the log.
+   */
+  Rpc.make("FindKeptChats", {
+    payload: {
+      who: Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(320)),
+      why: WhyKeptChat,
+      because: Because,
+    },
+    success: Schema.Array(Schema.Struct({ about: UserId, chats: Schema.Array(KeptChat) })),
+    error: NoReport,
+  }),
+  /** Every opening is written into the log. */
+  Rpc.make("OpenKeptChat", {
+    payload: { id: ChatId, about: UserId, why: WhyKeptChat, because: Because },
+    success: OpenedKeptChat,
+    error: Schema.Union([NothingToDecide, NoReport]),
+  }),
+  /** Nothing deletes it until it is released. Again, it counts as looked at again. */
+  Rpc.make("HoldKeptChat", {
+    payload: { id: ChatId, about: UserId, because: Because },
+    error: NothingToDecide,
+  }),
+  Rpc.make("ReleaseKeptChat", {
+    payload: { id: ChatId, about: UserId, because: Because },
+    error: NothingToDecide,
+  }),
+  /** All that are held, the one that nobody looked at for the longest time first. */
+  Rpc.make("ListHeldChats", { success: Schema.Array(KeptChat) }),
   /** The newest first. `before` is the number of the last entry of the page before. */
   Rpc.make("ListLog", {
     payload: { before: Schema.NullOr(Schema.Int) },

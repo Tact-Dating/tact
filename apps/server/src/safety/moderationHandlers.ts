@@ -1,11 +1,13 @@
 import { CurrentModerator, ModerationRpcs } from "@tact/api/moderation"
 import { Effect } from "effect"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
+import { KeptChats } from "./KeptChats.ts"
 import { Moderation } from "./Moderation.ts"
 
 export const ModerationHandlers = ModerationRpcs.toLayer(
   Effect.gen(function* () {
     const moderation = yield* Moderation
+    const kept = yield* KeptChats
     const { standIn } = yield* PhotoCheck
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
       Effect.flatMap(CurrentModerator, ({ name }) => work(name))
@@ -29,6 +31,11 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       OpenPhoto: ({ id }) => as((by) => moderation.openPhoto(by, id)),
       DecidePhoto: (decision) => as((by) => moderation.decidePhoto(by, decision)),
       LockMaterial: ({ id, about }) => as((by) => moderation.lockMaterial(by, id, about)),
+      FindKeptChats: (search) => as((by) => kept.find(by, search)),
+      OpenKeptChat: (which) => as((by) => kept.open(by, which)),
+      HoldKeptChat: (which) => as((by) => kept.hold(by, which)),
+      ReleaseKeptChat: (which) => as((by) => kept.release(by, which)),
+      ListHeldChats: () => kept.held,
       ListLog: ({ before }) => moderation.log(before),
     }
   }),

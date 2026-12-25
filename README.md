@@ -164,8 +164,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
-  for a case. Nobody can look through copies: whatever opens or holds one needs a report or a case, and writes it into
-  `moderation_log`. Reviewers' demo chats have none.
+  for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
+  copies: "Ended chats" on the moderators' page (`apps/server/src/safety/KeptChats.ts`) finds them only by a phone
+  number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
+  load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
+  don't open there. Reviewers' demo chats have none.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.

@@ -27,6 +27,7 @@ import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { CopyFiles } from "../src/chat/CopyFiles.ts"
+import { readCopyKeys } from "../src/chat/copyKeys.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
@@ -41,10 +42,11 @@ import { Photos } from "../src/profiles/Photos.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
+import { KeptChats } from "../src/safety/KeptChats.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
-import { copyFilesInMemory } from "./copyFilesInMemory.ts"
+import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -103,6 +105,8 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
+    const copyFiles = copyFilesInMemory()
+    const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
         Layer.provideMerge(
@@ -111,9 +115,9 @@ export const startAccounts = (
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
           Store.standIn,
-          ChatCopies.layer([]).pipe(
+          ChatCopies.layer(copyKeys).pipe(
             Layer.provide([
-              Layer.succeed(CopyFiles, copyFilesInMemory().service),
+              Layer.succeed(CopyFiles, copyFiles.service),
               SqliteClient.layer({ filename }),
             ]),
           ),
@@ -182,6 +186,15 @@ export const startAccounts = (
         Layer.provideMerge(SqliteClient.layer({ filename })),
       ),
     )
+    // The same bucket and database, for tests that need a chat to have ended.
+    const copyServices = yield* Layer.build(
+      ChatCopies.layer(copyKeys).pipe(
+        Layer.provide([
+          Layer.succeed(CopyFiles, copyFiles.service),
+          SqliteClient.layer({ filename }),
+        ]),
+      ),
+    )
     const sql = Context.get(services, SqlClient.SqlClient)
     const accounts = Context.get(services, Accounts)
     const logins = Context.get(services, Logins)
@@ -210,6 +223,9 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
+      copies: Context.get(copyServices, ChatCopies),
+      copyFiles,
+      kept: Context.get(services, KeptChats),
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),

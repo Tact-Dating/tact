@@ -16,7 +16,7 @@ export default {
     }
     const isFile =
       request.method === "GET" &&
-      /^\/(photos|videos|chats\/[^/]+\/(photos|clips))\/[^/]+$/.test(pathname)
+      /^\/(photos|videos|chats\/[^/]+\/(photos|clips)|kept-chats\/[^/]+)\/[^/]+$/.test(pathname)
     return isFile ? env.API.fetch(request) : new Response(null, { status: 404 })
   },
 }

@@ -52,6 +52,7 @@ import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
+import { keptFileRoute } from "./safety/keptFileRoute.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
@@ -368,6 +369,8 @@ export const makeFetch = (options: {
         }
         const photo = photoRoute(request.method, url)
         if (photo !== undefined) return yield* photo
+        const keptFile = keptFileRoute(request.method, url)
+        if (keptFile !== undefined) return yield* keptFile
         const chatFile = chatFileRoute(request.method, url, (id) =>
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )

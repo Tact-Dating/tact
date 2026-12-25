@@ -6,7 +6,7 @@ import { LOG, Moderation } from "./api.ts"
 import { Loaded } from "./Loaded.tsx"
 import { Button } from "./ui/button.tsx"
 import { Card, CardTitle } from "./ui/parts.tsx"
-import { deeds, outcomes, shortId, timeOf } from "./words.ts"
+import { deeds, outcomeOf, shortId, timeOf } from "./words.ts"
 
 /** Who opened and decided what. */
 export function LogPage() {
@@ -69,9 +69,9 @@ const Entry = ({ entry }: { entry: LogEntry }) => (
   <li className="grid gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[11rem_8rem_1fr_auto]">
     <time className="text-muted-foreground">{timeOf(entry.at)}</time>
     <span>{entry.moderator}</span>
-    <span>
+    <span className="min-w-0 break-words">
       {deeds[entry.did]}
-      {entry.outcome !== "" && `: ${outcomes[entry.outcome] ?? entry.outcome}`}
+      {entry.outcome !== "" && `: ${outcomeOf(entry.outcome)}`}
     </span>
     <a href={addressOf({ at: "case", id: entry.about })} className="underline underline-offset-4">
       Person {shortId(entry.about)}
