@@ -9,7 +9,7 @@ import {
 } from "@tact/api"
 import { Effect, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
-import { cleanJpeg } from "../src/profiles/jpeg.ts"
+import { cleanJpeg, LONGEST_SIDE } from "../src/profiles/jpeg.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
 import { SECRET_PLACE, TEST_BLUR, testJpeg } from "./testJpeg.ts"
 
@@ -54,6 +54,16 @@ describe("cleaning a photo", () => {
     for (let length = 0; length < whole.length; length++) {
       assert.isNull(cleanJpeg(whole.slice(0, length)), `cut at ${length}`)
     }
+  })
+
+  it("refuses a picture that would be too large for a phone, or says two sizes", () => {
+    assert.isNotNull(cleanJpeg(testJpeg(LONGEST_SIDE, 1000)))
+    assert.isNull(cleanJpeg(testJpeg(LONGEST_SIDE + 1, 1000)))
+    assert.isNull(cleanJpeg(testJpeg(1000, 65_535)))
+    const whole = testJpeg()
+    const frame = whole.indexOf(0xc0) - 1
+    const twoSizes = [...whole.slice(0, frame + 13), ...whole.slice(frame)]
+    assert.isNull(cleanJpeg(Uint8Array.from(twoSizes)))
   })
 })
 
@@ -137,6 +147,51 @@ describe("photos", () => {
       yield* photos.makeMain(other.id, id)
       yield* photos.order(other.id, [id])
       assert.strictEqual(yield* count("photos"), 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a photo that waits for its check can't be swapped for another", () =>
+    Effect.gen(function* () {
+      const { photos, pictures, ania, verdict, refusal } = yield* start
+      const id = newPhotoId()
+      yield* Ref.set(verdict, "checking")
+      yield* photos.add(ania.id, id, testJpeg())
+      const first = pictures.get(id)
+      assert.strictEqual(yield* refusal([ania.id, id, testJpeg(800, 800)]), "noRoom")
+      assert.deepStrictEqual(pictures.get(id), first)
+      // The same one may come again, after an answer that was lost.
+      yield* Ref.set(verdict, "shown")
+      assert.strictEqual((yield* photos.add(ania.id, id, testJpeg())).state, "shown")
+      assert.deepStrictEqual(pictures.get(id), first)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a photo sent twice at the same time keeps its picture", () =>
+    Effect.gen(function* () {
+      const { photos, pictures, ania, count } = yield* start
+      const id = newPhotoId()
+      const twice = [photos.add(ania.id, id, testJpeg()), photos.add(ania.id, id, testJpeg())]
+      const added = yield* Effect.all(twice, { concurrency: "unbounded" })
+      assert.deepStrictEqual(
+        added.map(({ state }) => state),
+        ["shown", "shown"],
+      )
+      assert.strictEqual(yield* count("photos"), 1)
+      assert.isTrue(pictures.has(id))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lists of others leave out who withdrew the consent or was closed", () =>
+    Effect.gen(function* () {
+      const { accounts, photos, sql, ania } = yield* start
+      yield* photos.add(ania.id, newPhotoId(), testJpeg(), TEST_BLUR)
+      const listed = Effect.map(photos.listForAll([ania.id]), (all) => all.has(ania.id))
+      assert.isTrue(yield* listed)
+      yield* sql`UPDATE profiles SET closed_by = 'a-decision' WHERE user_id = ${ania.id}`
+      assert.isFalse(yield* listed)
+      yield* sql`UPDATE profiles SET closed_by = NULL WHERE user_id = ${ania.id}`
+      yield* accounts.withdrawConsent(yield* accounts.look(ania.id))
+      assert.isFalse(yield* listed)
     }).pipe(Effect.scoped),
   )
 

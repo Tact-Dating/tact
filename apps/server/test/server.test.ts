@@ -950,6 +950,11 @@ test(
 
     yield* client.SaveProfile({ change: { hereFor: "date", line: "Tea or coffee?" } })
     expect(yield* client.FinishProfile()).toMatchObject({ hasProfile: true })
+    // What is stored stays, also while it waits. The same one may come again.
+    yield* client.DecideMyPhoto({ id: PhotoId.make(photo.id), state: "checking" })
+    expect((yield* send(pictureOf(5), photo.id)).status).toBe(422)
+    expect((yield* send(pictureOf(900_000), photo.id)).status).toBe(200)
+    expect((yield* load).body.equals(loaded.body)).toBe(true)
     const refused = yield* client.DecideMyPhoto({ id: PhotoId.make(photo.id), state: "refused" })
     expect(refused).toMatchObject({ photos: [{ state: "refused" }] })
     yield* client.DeleteAccount()
