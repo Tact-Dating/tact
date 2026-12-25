@@ -1011,6 +1011,7 @@ export const uk: Texts = {
     bothComing: (name) => `${name} теж буде`,
     youAreComing: "До зустрічі",
     notAnswered: (name) => `${name} ще не відповідає.`,
+    unanswered: "відповіді ще немає",
     howTitle: () => "Хочеш зустрітися ще\u00a0раз?",
     howText: (name) =>
       `${name} отримує те саме запитання. «Так» буде видно, лише якщо так скажете ви обоє.`,
@@ -1059,6 +1060,8 @@ export const uk: Texts = {
     onlyName: (place) => `Взяти «${place}» без мапи`,
     pinned: "Місце на мапі",
     openMaps: "Відкрити в мапах",
+    seeOnMap: "Подивитися на мапі",
+    findInMaps: "Знайти в мапах",
     tapHere: "Натисни «Я на місці», коли прийдеш.",
     offerTap: "Натиснути «Я на місці» за тебе?",
     offerTapText: (name) =>

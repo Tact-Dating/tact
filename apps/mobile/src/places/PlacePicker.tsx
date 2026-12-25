@@ -1,7 +1,7 @@
 import { metersBetween, type Spot, spotIn, squareOf } from "@tact/api"
 import * as Location from "expo-location"
-import { type ComponentType, useEffect, useRef, useState } from "react"
-import { Keyboard, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native"
+import { useEffect, useRef, useState } from "react"
+import { Keyboard, Linking, Pressable, ScrollView, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
@@ -14,19 +14,10 @@ import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
 import type { Suggestion } from "./findPlaces.ts"
-import { hasMap } from "./hasMap.ts"
+import { MAP_GROUND, PlaceMap } from "./Map.tsx"
 import { asPlace, type PickedPlace } from "./pickedPlace.ts"
-import type { PlaceMapHandle, PlaceMapProps } from "./placeMapProps.ts"
+import type { PlaceMapHandle } from "./placeMapProps.ts"
 import { useNameAt, useSearch } from "./useSearch.ts"
-
-// Expo Go doesn't have what it needs and would stop at the start.
-const PhoneMap: ComponentType<PlaceMapProps> | null =
-  Platform.OS === "web" || !hasMap ? null : require("./PlaceMap.tsx").PlaceMap
-
-const TestMap: ComponentType<PlaceMapProps> | null =
-  __DEV__ && Platform.OS === "web" ? require("../dev/TestMap.tsx").TestMap : null
-
-const PlaceMap = PhoneMap ?? TestMap
 
 /** The middle of Warsaw, where Tact starts. */
 const FIRST: Spot = { latitude: 52.2319, longitude: 21.0067 }
@@ -264,8 +255,6 @@ function Picker({
   )
 }
 
-/** The color of the land, before the map is there. */
-const MAP_GROUND = "#F1E5CB"
 const SHADOW = "0 3px 8px rgba(10,30,27,0.3)"
 
 /** Both ask to be named next to what was found, with these links. */

@@ -1,8 +1,9 @@
 import { useAtom } from "@effect/atom-react"
 import { type ChatDate, canSayHere, type Photo, type Spot, type UserId } from "@tact/api"
-import type { ReactNode } from "react"
-import { View } from "react-native"
+import type { ReactNode, Ref } from "react"
+import { View, type ViewInstance } from "react-native"
 import { profileAtom } from "../api.ts"
+import { PlaceLink } from "../places/PlaceLink.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { Tick } from "../ui/icons.tsx"
@@ -14,8 +15,8 @@ import { useNow } from "../useNow.ts"
 import { Faces, ImHere } from "./Arriving.tsx"
 import { byItselfAtom } from "./byItself.ts"
 import { agreedWhen, longWhen, weAskText } from "./days.ts"
+import { sceneOf, titleOf } from "./looks.ts"
 import { OfferByItself } from "./OfferByItself.tsx"
-import { ideaScenes } from "./stickers.ts"
 import { useImHere } from "./useImHere.ts"
 
 export interface DateActions {
@@ -24,6 +25,10 @@ export interface DateActions {
   /** Opens the sheet, with what they asked before or for another date. */
   readonly onAsk: () => void
   readonly onDetails: () => void
+  /** Shows the place on a map. */
+  readonly onMap: () => void
+  /** Shows all of it, while the card is out of sight. */
+  readonly onOpen: () => void
   /** Their phone has seen that they are at the place. */
   readonly onHere: () => void
   readonly photo: Photo | null | undefined
@@ -38,9 +43,17 @@ export function DateCard({
   onTakeBack,
   onAsk,
   onDetails,
+  onMap,
   onHere,
   photo,
-}: DateActions & { date: ChatDate; me: UserId | null; name: string }) {
+  cardRef,
+}: Omit<DateActions, "onOpen"> & {
+  date: ChatDate
+  me: UserId | null
+  name: string
+  /** Only the paper, without what comes under it. */
+  cardRef?: Ref<ViewInstance>
+}) {
   const texts = useTexts()
   const now = useNow()
   const [byItself, setByItself] = useAtom(byItselfAtom)
@@ -63,7 +76,7 @@ export function DateCard({
 
   if (state === "agreed" && date.bothLiked) {
     return (
-      <Card scene="couple" seed={seed}>
+      <Card cardRef={cardRef} scene="couple" seed={seed}>
         <Title>{texts.dates.bothLiked}</Title>
         <Text style={{ marginTop: 8, marginBottom: 16 }}>{texts.dates.bothLikedText}</Text>
         <SmallButton label={texts.dates.planNext} onPress={onAsk} />
@@ -71,14 +84,14 @@ export function DateCard({
     )
   }
 
-  // Without one of the four ideas, their own words are the title.
-  const title = idea === null ? place || texts.dates.justMeet : texts.dates.ideas[idea]
-  const scene = idea === null ? "river" : ideaScenes[idea]
+  const title = titleOf(date, texts)
+  const scene = sceneOf(date)
   const when = state === "agreed" ? agreedWhen : longWhen
   const about = (
-    <Text style={{ marginTop: 8, marginBottom: 16 }}>
-      {[when(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}
-    </Text>
+    <View style={{ marginTop: 8, marginBottom: place === "" ? 16 : 8 }}>
+      <Text>{[when(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}</Text>
+      <PlaceLink date={date} onMap={onMap} style={{ alignSelf: "flex-start" }} />
+    </View>
   )
 
   if (state === "agreed" && canSayHere(date, now) && date.spot !== null) {
@@ -91,7 +104,7 @@ export function DateCard({
         photo={photo ?? null}
         onHere={onHere}
         card={(below) => (
-          <Card scene={scene} seed={seed} low>
+          <Card cardRef={cardRef} scene={scene} seed={seed} low>
             <Label>{texts.dates.itsADate}</Label>
             <Title>{title}</Title>
             {about}
@@ -114,7 +127,7 @@ export function DateCard({
   if (state === "agreed") {
     return (
       <View>
-        <Card scene={scene} seed={seed}>
+        <Card cardRef={cardRef} scene={scene} seed={seed}>
           <Label>{texts.dates.itsADate}</Label>
           <Title>{title}</Title>
           {about}
@@ -145,7 +158,7 @@ export function DateCard({
 
   const mine = date.askedBy === me
   return (
-    <Card scene={scene} seed={seed} quiet={mine}>
+    <Card cardRef={cardRef} scene={scene} seed={seed} quiet={mine}>
       <Label>{mine ? texts.dates.youAsk(name) : texts.dates.theyAsk(name)}</Label>
       <Title>{title}</Title>
       {about}
@@ -279,6 +292,7 @@ const Card = ({
   seed,
   quiet = false,
   low = false,
+  cardRef,
   children,
 }: {
   scene: SceneName
@@ -286,17 +300,21 @@ const Card = ({
   quiet?: boolean
   /** With less of the picture, because more stands below. */
   low?: boolean
+  cardRef: Ref<ViewInstance> | undefined
   children: ReactNode
 }) => (
-  <Paper
-    surface={quiet ? "mint" : "butter"}
-    seed={seed}
-    tilt={quiet ? 0.6 : -0.8}
-    style={{ marginVertical: 10, padding: 7 }}
-  >
-    <View style={{ aspectRatio: 370 / (low ? 118 : 172), overflow: "hidden" }}>
-      <Scene name={scene} position={low ? { top: "82%" } : "center"} />
-    </View>
-    <View style={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>
-  </Paper>
+  // Android measures only what is a view of its own.
+  <View ref={cardRef} collapsable={false}>
+    <Paper
+      surface={quiet ? "mint" : "butter"}
+      seed={seed}
+      tilt={quiet ? 0.6 : -0.8}
+      style={{ marginVertical: 10, padding: 7 }}
+    >
+      <View style={{ aspectRatio: 370 / (low ? 118 : 172), overflow: "hidden" }}>
+        <Scene name={scene} position={low ? { top: "82%" } : "center"} />
+      </View>
+      <View style={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>
+    </Paper>
+  </View>
 )
