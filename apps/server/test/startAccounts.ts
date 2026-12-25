@@ -107,6 +107,7 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
+    const copyFiles = copyFilesInMemory()
     const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
