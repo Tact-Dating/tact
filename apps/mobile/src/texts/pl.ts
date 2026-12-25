@@ -314,8 +314,14 @@ export const pl: Texts = {
     needsCheck: "Przejdź test twarzy, żeby inni cię widzieli",
     needsPhoto: "Dodaj zdjęcie, żeby inni cię widzieli",
     photoChecked: "Jeszcze sprawdzamy twoje zdjęcie",
-    checked: "Test twarzy zaliczony",
-    scanStayed: "Skan nie opuścił twojego telefonu",
+    hereFor: {
+      date: "Szukam randki",
+      longTerm: "Szukam czegoś na dłużej",
+      casual: "Szukam czegoś luźnego",
+      friends: "Szukam nowych znajomych",
+      talking: "Szukam rozmowy",
+      letsSee: "Zobaczę, co z tego będzie",
+    },
     edit: "Edytuj profil",
   },
   edit: {
@@ -994,6 +1000,7 @@ export const pl: Texts = {
       title: "Ten czat jest na razie zamknięty",
       hint: "Zrób test twarzy, żeby go otworzyć.",
     },
+    scanStayed: "Skan nie opuścił twojego telefonu",
     onlyResult: "Skan zostaje w twoim telefonie. Dowiadujemy się tylko, czy test się udał.",
   },
   consent: {

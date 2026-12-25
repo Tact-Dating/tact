@@ -8,7 +8,7 @@ import { diamondsAtom, profileAtom } from "../../api.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Clock } from "../../ui/Clock.tsx"
-import { Diamond, Pencil, PictureButton, Shield, ShieldDone } from "../../ui/icons.tsx"
+import { Diamond, Pencil, PictureButton, Shield } from "../../ui/icons.tsx"
 import { Breathing, TextBar } from "../../ui/Loading.tsx"
 import { Loads } from "../../ui/Loads.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
@@ -105,9 +105,6 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const router = useRouter()
   const { details } = loaded.value ?? {}
   const { value: diamonds, failed } = useLoaded(diamondsAtom)
-  // What keeps others from seeing them comes first.
-  const seen = isSeen(me, loaded.value)
-  const standing = <Standing me={me} profile={loaded.value} />
   return (
     <>
       <Loads
@@ -128,7 +125,7 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
         }
       </Loads>
       <View style={{ gap: 14, marginTop: details?.line === "" ? 0 : 18 }}>
-        {!seen && standing}
+        <Standing me={me} profile={loaded.value} />
         <TornRow
           surface="butter"
           seed={2}
@@ -140,11 +137,10 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
               ? undefined
               : details.hereFor === null
                 ? texts.edit.photos
-                : texts.feed.hereFor[details.hereFor]
+                : texts.you.hereFor[details.hereFor]
           }
           onPress={() => router.push("/edit")}
         />
-        {seen && standing}
         <TornRow
           surface="sky"
           seed={8}
@@ -165,7 +161,15 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   )
 }
 
-/** One of the pieces of paper under each other. What isn't known yet shows as a bar. */
+/** Something to know, but not to press, so it has no paper of its own. */
+const Info = ({ icon, text }: { icon: ReactNode; text: string }) => (
+  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    {icon}
+    <Text style={{ flex: 1, fontSize: 15, lineHeight: 20 }}>{text}</Text>
+  </View>
+)
+
+/** One of the pieces of paper that open something. What isn't known yet shows as a bar. */
 function TornRow({
   surface,
   seed,
@@ -181,15 +185,13 @@ function TornRow({
   icon: ReactNode
   title: string | undefined
   text: string | undefined
-  /** Without it there is nothing behind the row. */
-  onPress?: () => void
+  onPress: () => void
 }) {
   const titleWaits = useShapes(title === undefined)
   const textWaits = useShapes(text === undefined)
   return (
     <Pressable
-      accessibilityRole={onPress && "button"}
-      disabled={onPress === undefined}
+      accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >
@@ -232,7 +234,7 @@ const isSeen = (me: Me, profile: MyProfile | undefined) =>
   me.faceCheck.state === "passed" &&
   profile?.photos.some(({ state }) => state === "shown" || state === "blurred") !== false
 
-/** Why others can't see the profile, and what to do about it, or that the check is passed. */
+/** Why others can't see the profile, and what to do about it. Nothing when they can. */
 function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
   const texts = useTexts()
   const router = useRouter()
@@ -248,23 +250,9 @@ function Standing({ me, profile }: { me: Me; profile: MyProfile | undefined }) {
       />
     )
   }
-  if (isSeen(me, profile)) {
-    return (
-      <TornRow
-        {...paper}
-        icon={<ShieldDone />}
-        title={texts.you.checked}
-        text={texts.you.scanStayed}
-      />
-    )
-  }
+  if (isSeen(me, profile)) return null
   return profile?.photos.some(({ state }) => state === "checking") ? (
-    <TornRow
-      {...paper}
-      icon={<Shield size={28} />}
-      title={texts.you.unseen}
-      text={texts.you.photoChecked}
-    />
+    <Info icon={<Shield size={24} />} text={`${texts.you.unseen}. ${texts.you.photoChecked}.`} />
   ) : (
     <TornRow
       {...paper}
