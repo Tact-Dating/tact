@@ -1,7 +1,7 @@
 import { metersBetween } from "@tact/api"
 import type { LocationObject, LocationPermissionResponse } from "expo-location"
 import { describe, expect, it } from "vitest"
-import { amThere, isExact } from "../src/dates/amThere.ts"
+import { amThere, isClose, isExact } from "../src/dates/amThere.ts"
 import { asPlace } from "../src/places/pickedPlace.ts"
 
 const cafe = { latitude: 52.2497, longitude: 21.0222 }
@@ -36,6 +36,13 @@ describe("I'm here", () => {
     expect(amThere(cafe, phone(20, null))).toBe("notSure")
     expect(amThere(cafe, phone(0, 5, true))).toBe("notSure")
     expect(amThere(cafe, phone(0, 5, false))).toBe("here")
+  })
+
+  it("looks closely once they are, or could be, almost there", () => {
+    expect(isClose(cafe, phone(5000, 100))).toBe(false)
+    expect(isClose(cafe, phone(1900, 100))).toBe(true)
+    expect(isClose(cafe, phone(5000, 4000))).toBe(true)
+    expect(isClose(cafe, phone(5000, null))).toBe(true)
   })
 
   it("needs the exact place", () => {

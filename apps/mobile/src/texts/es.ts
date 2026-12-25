@@ -1079,9 +1079,9 @@ export const es: Texts = {
     tapHere: "Toca «Estoy aquí» cuando llegues.",
     offerTap: "¿Tocamos «Estoy aquí» por ti?",
     offerTapText: (name) =>
-      `Abre Tact de camino. Tu teléfono notará que llegas, también bloqueado, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+      `Abre Tact de camino, como pronto dos horas antes. Tu teléfono mirará dónde está hasta que llegues, también bloqueado, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
     offerNowText: (name) =>
-      `Entonces puedes bloquear el teléfono. ${name} sabrá cuándo llegas. Nosotros solo sabemos que sí, nunca dónde estás.`,
+      `Entonces puedes bloquear el teléfono. Mirará dónde está hasta que llegues, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
     weTapAt: (time) => `${time}. Tocaremos «Estoy aquí» por ti`,
     tapForMe: "Sí, hacedlo por mí",
     tapMyself: "Prefiero tocarlo yo",

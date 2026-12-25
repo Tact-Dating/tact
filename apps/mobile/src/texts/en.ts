@@ -1206,10 +1206,10 @@ export const en = {
     /** Instead of that, until they answer. Then the phone taps it, once they opened Tact on the way. */
     offerTap: "Shall we tap “I'm here” for you?",
     offerTapText: (name: string) =>
-      `Open Tact on your way. Your phone then notices when you arrive, also when it's locked, and tells ${name}. We only learn a yes, never where you are.`,
-    /** The same from half an hour before it on, below the button "I'm here". */
+      `Open Tact on your way, up to two hours before. Your phone then looks where it is until you arrive, also when it's locked, and tells ${name}. We only learn a yes, never where you are.`,
+    /** The same from two hours before it on, below the button "I'm here". */
     offerNowText: (name: string) =>
-      `You can lock your phone then. We tell ${name} when you arrive, and only learn a yes, never where you are.`,
+      `You can lock your phone then. It looks where it is until you arrive, and tells ${name}. We only learn a yes, never where you are.`,
     /** On the strip at the top of the chat, where only one short line fits. */
     weTapAt: (time: string) => `${time}. We'll tap “I'm here” for you`,
     tapForMe: "Yes, do it for me",

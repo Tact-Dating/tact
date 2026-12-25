@@ -1084,9 +1084,9 @@ export const de: Texts = {
     tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
     offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
     offerTapText: (name) =>
-      `Öffne Tact unterwegs. Dann merkt dein Handy, wenn du ankommst, auch gesperrt, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+      `Öffne Tact unterwegs, frühestens zwei Stunden vorher. Dann schaut dein Handy, wo es ist, bis du ankommst, auch gesperrt, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
     offerNowText: (name) =>
-      `Dann kannst du dein Handy sperren. ${name} erfährt, wenn du ankommst. Wir erfahren nur ein Ja, nie, wo du bist.`,
+      `Dann kannst du dein Handy sperren. Es schaut, wo es ist, bis du ankommst, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
     weTapAt: (time) => `${time}. Wir tippen „Ich bin hier“ für dich`,
     tapForMe: "Ja, macht das für mich",
     tapMyself: "Ich tippe selbst",

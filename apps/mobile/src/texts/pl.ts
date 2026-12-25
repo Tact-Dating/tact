@@ -1080,9 +1080,9 @@ export const pl: Texts = {
     tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
     offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
     offerTapText: (name) =>
-      `Otwórz Tact po drodze. Telefon zauważy, że już jesteś na miejscu, nawet zablokowany, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+      `Otwórz Tact po drodze, najwcześniej dwie godziny przed randką. Telefon sprawdza wtedy, gdzie jest, aż dotrzesz na miejsce, nawet zablokowany, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
     offerNowText: (name) =>
-      `Możesz wtedy zablokować telefon. ${name} dowie się, że już jesteś na miejscu. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+      `Możesz wtedy zablokować telefon. Sprawdza, gdzie jest, aż dotrzesz na miejsce, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
     weTapAt: (time) => `${time}. Klikniemy „Jestem na miejscu”`,
     tapForMe: "Tak, zróbcie to za mnie",
     tapMyself: "Wolę klikać bez pomocy",

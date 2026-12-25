@@ -14,11 +14,16 @@ const tell: Found = (found) => {
   for (const each of [...waiting]) each(found)
 }
 
-const HOW = {
-  accuracy: Location.Accuracy.High,
-  timeInterval: 10_000,
+/**
+ * It can take hours, so it has to be easy on the battery. iPhones look only roughly until the place
+ * is close. Android can't change that while the phone is locked, but it can rest between two looks.
+ */
+let closely = Platform.OS !== "ios"
+const how = () => ({
+  accuracy: closely ? Location.Accuracy.High : Location.Accuracy.Balanced,
+  timeInterval: 30_000,
   mayShowUserSettingsDialog: false,
-} as const
+})
 
 /** Only while the app is on the screen: in a browser, or when the phone refuses the rest. */
 let onScreen: Location.LocationSubscription | null = null
@@ -31,7 +36,7 @@ const start = async () => {
     const { title, text } = textsOf[languageNow()].dates.watching
     try {
       await Location.startLocationUpdatesAsync(TASK, {
-        ...HOW,
+        ...how(),
         activityType: Location.ActivityType.OtherNavigation,
         pausesUpdatesAutomatically: false,
         // Both phones show that Tact looks.
@@ -48,13 +53,14 @@ const start = async () => {
       console.warn("Can't notice an arrival in the background", error)
     }
   }
-  onScreen ??= await Location.watchPositionAsync(HOW, tell)
+  onScreen ??= await Location.watchPositionAsync(how(), tell)
 }
 
 const stop = async () => {
   if (waiting.size > 0) return
   onScreen?.remove()
   onScreen = null
+  closely = Platform.OS !== "ios"
   if (goesOn && (await Location.hasStartedLocationUpdatesAsync(TASK))) {
     await Location.stopLocationUpdatesAsync(TASK)
   }
@@ -89,6 +95,13 @@ export const locate = (found: Found) => {
     waiting.delete(found)
     next(stop)
   }
+}
+
+/** They are almost there. */
+export const lookClosely = () => {
+  if (closely) return
+  closely = true
+  next(start)
 }
 
 /** Tries once more, for when the app was not open before. */
