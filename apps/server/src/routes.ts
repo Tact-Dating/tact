@@ -14,7 +14,7 @@ import {
   TactRpcs,
   type UserId,
 } from "@tact/api"
-import { MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
+import { MODERATION_HOST, MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
 import { Effect, Layer, Schema } from "effect"
 import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcServer } from "effect/rpc"
@@ -299,6 +299,8 @@ export const moderationLayer = (moderators: ReadonlyArray<Moderator>) =>
 export const makeFetch = (options: {
   /** Where a login from Google or Apple may be sent. */
   readonly isReturnUrl: (url: string) => boolean
+  /** Whether moderators' calls may only come through the Worker of their page. */
+  readonly moderationThroughPage: boolean
 }) =>
   Effect.gen(function* () {
     const chats = yield* TactChat
@@ -316,7 +318,16 @@ export const makeFetch = (options: {
         const pathname = url.pathname.replace(/\/$/, "")
         if (pathname === "/health") return HttpServerResponse.text("ok")
         if (pathname === "/rpc" && request.method === "POST") return yield* rpc
-        if (pathname === MODERATION_PATH && request.method === "POST") return yield* moderation
+        if (pathname === MODERATION_PATH && request.method === "POST") {
+          const isFromPage = Effect.map(
+            Effect.orDie(HttpServerRequest.toWeb(request)),
+            ({ url }) => new URL(url).hostname === MODERATION_HOST,
+          )
+          if (options.moderationThroughPage && !(yield* isFromPage)) {
+            return HttpServerResponse.empty({ status: 404 })
+          }
+          return yield* moderation
+        }
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }

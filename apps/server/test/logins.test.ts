@@ -167,4 +167,23 @@ describe("a disconnected login", () => {
       assert.strictEqual((yield* signInWith(yield* phoneProof(phoneOf(2)))).userId, ania.userId)
     }).pipe(Effect.scoped),
   )
+
+  it.effect("can't be dodged with the same email at another provider", () =>
+    Effect.gen(function* () {
+      const { accounts, logins, ania, confirmWithPhone } = yield* startAnia
+      yield* confirmWithPhone
+      yield* logins.disconnect(ania, "google")
+      const apple = yield* testProof("apple", "ania@example.com")
+      assert.strictEqual(yield* reasonOf(accounts.signIn(apple)), "resting")
+
+      // Back at its own account, and then swapped for another one.
+      yield* confirmWithPhone
+      yield* logins.connect(ania, yield* testProof("google", "ania@example.com"))
+      yield* confirmWithPhone
+      yield* logins.connect(ania, yield* testProof("google", "other@example.com"))
+      assert.strictEqual(yield* reasonOf(accounts.signIn(apple)), "resting")
+      yield* TestClock.adjust("30 days")
+      yield* accounts.signIn(yield* testProof("apple", "ania@example.com"))
+    }).pipe(Effect.scoped),
+  )
 })

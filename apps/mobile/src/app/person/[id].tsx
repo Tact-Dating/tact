@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react"
 import { hasWithdrawn, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
-import { StatusBar } from "expo-status-bar"
 import { useState } from "react"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -15,6 +14,7 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
+import { Clock } from "../../ui/Clock.tsx"
 import { Screen } from "../../ui/Screen.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { useLoaded } from "../../useLoaded.ts"
@@ -75,7 +75,7 @@ function Person({ id }: { id: UserId }) {
         setSize({ width: layout.width, height: Math.round(layout.height) })
       }
     >
-      <StatusBar style="light" />
+      <Clock color="light" />
       {height > 0 &&
         (person === undefined ? (
           <LoadingFeed

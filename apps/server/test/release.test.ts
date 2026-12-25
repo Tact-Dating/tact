@@ -105,8 +105,8 @@ test(
       expect(await call("ReadTestText", { ending: phone.slice(-3) })).not.toContain("Success")
       expect(await call("StartTestChat", { with: newUserId() })).not.toContain("Success")
       expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)
-      // Calls of moderators need the key of one of them.
-      for (const key of ["", TEST_MODERATOR_KEY]) {
+      // Calls of moderators only come through their page, also with the right key.
+      for (const key of ["", TEST_MODERATOR_KEY, MODERATOR_KEY]) {
         const answer = await fetch(`${url}${MODERATION_PATH}`, {
           method: "POST",
           headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -118,7 +118,7 @@ test(
             headers: [],
           }),
         })
-        expect(await answer.text()).toContain("Unauthorized")
+        expect(answer.status).toBe(404)
       }
 
       const socket = new WebSocket(`${url?.replace("http", "ws")}${chatSocketPath(newChatId())}`, [
@@ -302,7 +302,9 @@ test(
           }),
         })
       expect(await (await call(MODERATION_PATH, MODERATOR_KEY)).text()).toContain("Ola")
-      expect(await (await call(MODERATION_PATH, "guess")).text()).toContain("Unauthorized")
+      for (const key of ["guess", TEST_MODERATOR_KEY]) {
+        expect(await (await call(MODERATION_PATH, key)).text()).toContain("Unauthorized")
+      }
       expect((await call("/rpc", MODERATOR_KEY)).status).toBe(404)
       expect((await fetch(`${page}/health`)).status).toBe(404)
     })

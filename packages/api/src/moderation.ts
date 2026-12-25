@@ -232,3 +232,9 @@ export class ModerationRpcs extends RpcGroup.make(
 
 /** Where the server answers these calls. */
 export const MODERATION_PATH = "/moderation/rpc"
+
+/**
+ * The address under which the moderators' page passes calls on. No request from outside
+ * can have it, so everyone has to come through the page and whatever stands before it.
+ */
+export const MODERATION_HOST = "moderation.invalid"

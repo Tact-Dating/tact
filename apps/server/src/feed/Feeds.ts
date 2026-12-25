@@ -310,7 +310,10 @@ export class Feeds extends Context.Service<
         cleanUp: Effect.gen(function* () {
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(LIKES_STAY)
           yield* sql`DELETE FROM likes WHERE liked_at <= ${old}`
-          yield* sql`DELETE FROM matches WHERE matched_at <= ${old}`
+          // People with a kept chat have met already, so they stay out of each other's feed.
+          yield* sql`
+            DELETE FROM matches WHERE matched_at <= ${old}
+              AND chat_id NOT IN (SELECT id FROM chats)`
           yield* sql`DELETE FROM feed WHERE added_at <= ${old}`
           // Nobody is shown after so long, so there is no reason to know where they were.
           yield* sql`

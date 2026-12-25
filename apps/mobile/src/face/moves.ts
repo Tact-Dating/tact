@@ -79,6 +79,8 @@ const near = {
   size: 0.55,
   offCenter: 0.18,
 }
+/** Someone who is there may move a little before the outline comes back. */
+const nearStill = { size: 0.47, offCenter: 0.25 }
 /** While moving, a face may get smaller, but not leave. */
 const STILL_THERE = 0.35
 
@@ -86,6 +88,12 @@ const TURNED = 25
 const TILTED = 10
 const EYES = { shut: 0.25, open: 0.6 }
 const SMILE = { off: 0.5, on: 0.75 }
+
+/** Whether the face is where it should be. `was` keeps the answer from flickering. */
+export const isInPlace = (look: Look, was = false) => {
+  const { size, offCenter } = was ? nearStill : near
+  return look.faces === 1 && look.size >= size && look.offCenter <= offCenter
+}
 
 /** Different moves in a different order on each try. */
 export const pickMoves = (random: () => number = Math.random): ReadonlyArray<Move> => {
@@ -161,8 +169,7 @@ export const see = (before: Check, look: Look, now: number): Check => {
   }
   const seen = { ...check, seenAt: now, crowdSince: null }
   if (check.step === "closer") {
-    const isNear = look.size >= near.size && look.offCenter <= near.offCenter
-    if (!isNear) return { ...seen, heldSince: null }
+    if (!isInPlace(look)) return { ...seen, heldSince: null }
     const held = { ...seen, heldSince: check.heldSince ?? now }
     return heldFor(held, now) >= LIMITS.hold ? next(held, now, { step: "ahead" }) : held
   }

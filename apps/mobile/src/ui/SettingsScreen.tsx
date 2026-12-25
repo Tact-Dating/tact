@@ -1,9 +1,9 @@
 import { useRouter } from "expo-router"
-import { StatusBar } from "expo-status-bar"
 import type { ReactNode } from "react"
 import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
+import { Clock } from "./Clock.tsx"
 import { BackButton } from "./icons.tsx"
 import { Hills } from "./Paper.tsx"
 import { On, useSurface } from "./surface.tsx"
@@ -22,7 +22,7 @@ export function SettingsScreen({
 }) {
   return (
     <On surface={surface}>
-      <StatusBar style={surfaces[surface].dark ? "light" : "dark"} />
+      <Clock color={surfaces[surface].dark ? "light" : "dark"} />
       <Page {...props} />
     </On>
   )

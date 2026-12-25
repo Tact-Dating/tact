@@ -78,6 +78,7 @@ const VideoRow = Schema.Struct({
   length: Schema.Int,
 })
 const decodeVideos = Schema.decodeUnknownEffect(Schema.Array(VideoRow))
+const decodeStates = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ state: PhotoState })))
 const decodeOwners = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ owner: Schema.Union([UserId, ReportId]) })),
 )
@@ -216,12 +217,19 @@ export class Photos extends Context.Service<
         return yield* Effect.forEach(rows, (photo) => withPath(photo, viewer))
       })
 
+      /** Nobody else sees those of people who withdrew their consent or were closed. */
+      const isForOthers = sql`state IN ('shown', 'blurred')
+        AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = photos.user_id
+          AND about = 'matching' AND withdrawn_at IS NULL)
+        AND EXISTS (SELECT 1 FROM profiles WHERE profiles.user_id = photos.user_id
+          AND closed_by IS NULL)`
+
       const listForAll = Effect.fn("Photos.listForAll")(function* (owners: ReadonlyArray<UserId>) {
         // As one value, because a question can hold only a hundred.
         const rows = yield* sql`
           SELECT id, state, blur, user_id FROM photos
           WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
-            AND kind = 'photo' AND state IN ('shown', 'blurred')
+            AND kind = 'photo' AND ${isForOthers}
           ORDER BY place`.pipe(Effect.flatMap(decodeOwned), Effect.orDie)
         const signed = yield* Effect.forEach(rows, ({ user_id, ...row }) =>
           Effect.map(withPath(row, "others"), (photo) => ({ photo, user_id })),
@@ -249,7 +257,7 @@ export class Photos extends Context.Service<
         const rows = yield* sql`
           SELECT * FROM photos
           WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(owners)}))
-            AND kind = 'video' AND state IN ('shown', 'blurred')
+            AND kind = 'video' AND ${isForOthers}
           ORDER BY added_at`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
         const signed = yield* Effect.forEach(rows, (row) =>
           Effect.map(videoOf(row, "others"), (video) => [row.user_id, video] as const),
@@ -284,13 +292,21 @@ export class Photos extends Context.Service<
 
       const isMine = (owner: UserId, id: PhotoId) => sql`id = ${id} AND user_id = ${owner}`
 
-      const remove = Effect.fn("Photos.remove")(function* (owner: UserId, id: PhotoId) {
+      const isChecking = (owner: UserId, id: PhotoId) =>
+        sql`${isMine(owner, id)} AND state = 'checking'`
+      const removeWhere = Effect.fnUntraced(function* (
+        owner: UserId,
+        which: ReturnType<typeof isMine>,
+      ) {
         yield* sql`
           INSERT OR IGNORE INTO photo_files_to_delete (photo_id, user_id)
-          SELECT id, user_id FROM photos WHERE ${isMine(owner, id)}`.pipe(Effect.orDie)
-        yield* sql`DELETE FROM photos WHERE ${isMine(owner, id)}`.pipe(Effect.orDie)
+          SELECT id, user_id FROM photos WHERE ${which}`.pipe(Effect.orDie)
+        yield* sql`DELETE FROM photos WHERE ${which}`.pipe(Effect.orDie)
         yield* deleteFiles(owner)
       })
+      const remove = Effect.fn("Photos.remove")((owner: UserId, id: PhotoId) =>
+        removeWhere(owner, isMine(owner, id)),
+      )
 
       /** False once they have added too many today. */
       const countToday = Effect.fnUntraced(function* (owner: UserId) {
@@ -311,20 +327,32 @@ export class Photos extends Context.Service<
           Effect.orDie,
         )
 
-      /** Stores a file whose row is there already, and says what the check thinks of it. */
+      /**
+       * Stores a file whose row is there already, and says what the check thinks of it. The
+       * phone may send the same one twice at once, when it doesn't know if the first arrived.
+       */
       const keep = Effect.fnUntraced(function* (
         owner: UserId,
         id: PhotoId,
-        store: Effect.Effect<void>,
+        store: Effect.Effect<boolean>,
         look: Effect.Effect<PhotoState>,
       ) {
-        yield* store.pipe(Effect.onError(() => remove(owner, id)))
+        const isStored = yield* store.pipe(
+          Effect.onError(() => removeWhere(owner, isChecking(owner, id))),
+        )
+        if (!isStored) return yield* new PhotoNotAdded({ reason: "noRoom" })
         const state = yield* look
         const kept = yield* sql`
-          UPDATE photos SET state = ${state} WHERE ${isMine(owner, id)} AND state = 'checking'
+          UPDATE photos SET state = ${state} WHERE ${isChecking(owner, id)}
           RETURNING id`.pipe(Effect.orDie)
-        // Removed while it was still on its way, maybe together with the account.
         if (kept.length === 0) {
+          const [decided] = yield* sql`
+            SELECT state FROM photos WHERE ${isMine(owner, id)}`.pipe(
+            Effect.flatMap(decodeStates),
+            Effect.orDie,
+          )
+          if (decided !== undefined) return decided.state
+          // Removed while it was still on its way, maybe together with the account.
           yield* files.remove(owner, [id])
           return yield* new PhotoNotAdded({ reason: "noRoom" })
         }
@@ -392,6 +420,7 @@ export class Photos extends Context.Service<
         const added = yield* video
         if (added === undefined) return yield* new PhotoNotAdded({ reason: "noRoom" })
         if (added.state !== "checking") return yield* videoOf(added, "owner")
+        if (added.length !== bytes.length) return yield* new PhotoNotAdded({ reason: "noRoom" })
 
         const state = yield* keep(owner, id, files.putVideo(owner, id, bytes), check.watch(bytes))
         const others = yield* sql`
@@ -455,11 +484,7 @@ export class Photos extends Context.Service<
           return sql`${photo} AND NOT EXISTS (SELECT 1 FROM reports
             WHERE about_id = photos.user_id AND locked_at IS NOT NULL)`
         }
-        return sql`${photo} AND state IN ('shown', 'blurred')
-          AND EXISTS (SELECT 1 FROM consents WHERE consents.user_id = photos.user_id
-            AND about = 'matching' AND withdrawn_at IS NULL)
-          AND EXISTS (SELECT 1 FROM profiles WHERE profiles.user_id = photos.user_id
-            AND closed_by IS NULL)`
+        return sql`${photo} AND ${isForOthers}`
       }
 
       /** How long a video is. The ids of reports and people look the same, so the viewer counts. */
