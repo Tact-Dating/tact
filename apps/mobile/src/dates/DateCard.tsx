@@ -227,7 +227,7 @@ function AboutToBegin({
       ? dates.writeIfLate(name)
       : tapsForThem
         ? dates.lockNow
-        : dates.hereChecks(name)
+        : null
     : theyAre
       ? dates.enjoy
       : dates.seesYou(name)
@@ -241,9 +241,11 @@ function AboutToBegin({
         ),
       )}
       <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
-        <Text color="soft" style={{ fontSize: 15, lineHeight: 22 }}>
-          {note}
-        </Text>
+        {note !== null && (
+          <Text color="soft" style={{ fontSize: 15, lineHeight: 22 }}>
+            {note}
+          </Text>
+        )}
         {tapsForThem && (
           <LinkButton
             label={dates.tapMyself}
@@ -251,8 +253,9 @@ function AboutToBegin({
             style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
           />
         )}
-        {children}
       </View>
+      {!iAm && !tapsForThem && <OfferByItself besideTap name={name} />}
+      <View style={{ paddingHorizontal: 6 }}>{children}</View>
     </View>
   )
 }

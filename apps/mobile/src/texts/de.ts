@@ -1085,6 +1085,9 @@ export const de: Texts = {
     offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
     offerTapText: (name) =>
       `Öffne Tact unterwegs. Dann merkt dein Handy, wenn du ankommst, auch gesperrt, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    offerNowText: (name) =>
+      `Dann kannst du dein Handy sperren. ${name} erfährt, wenn du ankommst. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    weTapAt: (time) => `${time}. Wir tippen „Ich bin hier“ für dich`,
     tapForMe: "Ja, macht das für mich",
     tapMyself: "Ich tippe selbst",
     weTapHere: "Öffne Tact unterwegs. Wir tippen für dich auf „Ich bin hier“.",
@@ -1098,8 +1101,6 @@ export const de: Texts = {
     cancelInTime: "Wenn du nicht kannst, sag vor dem Beginn ab.",
     imHere: "Ich bin hier",
     looking: "Wir schauen, wo du bist",
-    hereChecks: (name) =>
-      `Dein Handy prüft, ob du am Ort bist. ${name} sieht, dass du da bist. Wir erfahren nur ein Ja, nie, wo du bist.`,
     notThere: { title: "Du bist noch nicht dort", text: "Tippe noch einmal, wenn du am Ort bist." },
     writeIfLate: (name) => `Du kommst später? Schreib ${name}, damit niemand rätseln muss.`,
     notAllowed: {

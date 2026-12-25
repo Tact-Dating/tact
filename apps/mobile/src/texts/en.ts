@@ -1207,6 +1207,11 @@ export const en = {
     offerTap: "Shall we tap “I'm here” for you?",
     offerTapText: (name: string) =>
       `Open Tact on your way. Your phone then notices when you arrive, also when it's locked, and tells ${name}. We only learn a yes, never where you are.`,
+    /** The same from half an hour before it on, below the button "I'm here". */
+    offerNowText: (name: string) =>
+      `You can lock your phone then. We tell ${name} when you arrive, and only learn a yes, never where you are.`,
+    /** On the strip at the top of the chat, where only one short line fits. */
+    weTapAt: (time: string) => `${time}. We'll tap “I'm here” for you`,
     tapForMe: "Yes, do it for me",
     tapMyself: "I'll tap it myself",
     weTapHere: "Open Tact on your way. We'll tap “I'm here” for you.",
@@ -1224,8 +1229,6 @@ export const en = {
     /** On the card, around the time of the date. */
     imHere: "I'm here",
     looking: "Looking where you are",
-    hereChecks: (name: string) =>
-      `Your phone checks that you're at the place. ${name} sees that you're here. We only learn a yes, never where you are.`,
     /** Instead of being counted as there. */
     notThere: { title: "You're not there yet", text: "Tap again when you're at the place." },
     writeIfLate: (name: string) => `Late? Write to ${name}, so nobody has to wonder.`,

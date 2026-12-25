@@ -374,7 +374,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
   forgotten together with the point. Missed dates start from it.
 - **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`, `locate.ts`) is offered once a date has a point
-  on the map, and stays off without a yes. When they open Tact during those two hours, the phone looks where it is until
+  on the map, and stays off without a yes. The offer comes again below "I'm here" around the time of the date.
+  When they open Tact during those two hours, the phone looks where it is until
   they have arrived, also while it is locked, and says it for them. Both phones show that it looks. The answer stays on
   the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
   feature can do without it.
