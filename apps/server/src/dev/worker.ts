@@ -9,6 +9,7 @@ import { Accounts } from "../accounts/Accounts.ts"
 import { SignInSettings } from "../accounts/Auth.ts"
 import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
+import { CleanUp } from "../CleanUp.ts"
 import { ChatDirectory } from "../chat/ChatDirectory.ts"
 import { CHAT_LIFETIME } from "../chat/ChatRoom.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
@@ -130,6 +131,7 @@ export default Cloudflare.Worker(
     const services = Layer.mergeAll(
       testHandlers,
       TactHandlers,
+      CleanUp.layer,
       moderationLayer([{ name: "Test", key: TEST_MODERATOR_KEY }]),
       AuthenticationLive,
       RpcSerialization.layerJson,

@@ -23,6 +23,7 @@ import { AuthDatabase } from "./accounts/Auth.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
+import { CleanUp } from "./CleanUp.ts"
 import { ChatDirectory, type ListedChat } from "./chat/ChatDirectory.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { chatFileRoute } from "./chat/chatFileRoutes.ts"
@@ -43,7 +44,6 @@ import { REGION } from "./region.ts"
 import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
-import { Moderation } from "./safety/Moderation.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
@@ -317,6 +317,11 @@ export const makeFetch = (options: {
         const url = new URL(request.url, "http://tact")
         const pathname = url.pathname.replace(/\/$/, "")
         if (pathname === "/health") return HttpServerResponse.text("ok")
+        if (pathname === CLEAN_UP_PATH) {
+          return (yield* (yield* CleanUp).isLate)
+            ? HttpServerResponse.text("late", { status: 503 })
+            : HttpServerResponse.text("ok")
+        }
         if (pathname === "/rpc" && request.method === "POST") return yield* rpc
         if (pathname === MODERATION_PATH && request.method === "POST") {
           const isFromPage = Effect.map(
@@ -372,22 +377,15 @@ export const makeFetch = (options: {
     return { chats: here, chatsOf, database, fetch, photoFiles }
   })
 
+/** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */
+const CLEAN_UP_PATH = "/health/clean-up"
+
 /** Every hour. Not on the full hour, when everyone's jobs run. */
 export const CLEAN_UP_AT = "17 * * * *"
 
-/** Deletes on time what the privacy policy says we delete later. */
-export const cleanUpEveryHour = <E, R>(
-  services: Layer.Layer<Accounts | ChatsOf | Photos | Purse | Feeds | Moderation, E, R>,
-) =>
+export const cleanUpEveryHour = <E, R>(services: Layer.Layer<CleanUp, E, R>) =>
   Cloudflare.Workers.cron(CLEAN_UP_AT, () =>
-    Effect.gen(function* () {
-      yield* (yield* Accounts).cleanUp
-      yield* (yield* Moderation).cleanUp
-      yield* (yield* ChatsOf).endLeftBehind
-      yield* (yield* Photos).deleteFiles("everyone")
-      yield* (yield* Purse).cleanUp
-      yield* (yield* Feeds).cleanUp
-    }).pipe(
+    Effect.flatMap(CleanUp, (cleanUp) => cleanUp.run).pipe(
       Effect.provide(services),
       // Alchemy drops failures without a word. The next hour tries again.
       Effect.tapCause((cause) => Effect.logError("The hourly clean-up failed", cause)),

@@ -11,6 +11,7 @@ import {
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import { runAll } from "../runAll.ts"
 import { Auth, SignInSettings } from "./Auth.ts"
 import { emailLabel, phoneLabel } from "./labels.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
@@ -220,9 +221,11 @@ export class Logins extends Context.Service<
 
       const cleanUp = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis
-        yield* sql`DELETE FROM released_logins WHERE until <= ${now}`
-        yield* sql`DELETE FROM banned_logins WHERE until <= ${now}`
-      }).pipe(Effect.orDie)
+        yield* runAll([
+          sql`DELETE FROM released_logins WHERE until <= ${now}`,
+          sql`DELETE FROM banned_logins WHERE until <= ${now}`,
+        ])
+      })
 
       const endRest = (login: Known) =>
         keysOf(login).pipe(

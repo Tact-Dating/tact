@@ -23,6 +23,7 @@ import { dayInCountry } from "../country.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
+import { runAll } from "../runAll.ts"
 import { bornBetween } from "./bornBetween.ts"
 
 const DAY = Duration.toMillis(Duration.days(1))
@@ -309,17 +310,19 @@ export class Feeds extends Context.Service<
         }),
         cleanUp: Effect.gen(function* () {
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(LIKES_STAY)
-          yield* sql`DELETE FROM likes WHERE liked_at <= ${old}`
-          // People with a kept chat have met already, so they stay out of each other's feed.
-          yield* sql`
-            DELETE FROM matches WHERE matched_at <= ${old}
-              AND chat_id NOT IN (SELECT id FROM chats)`
-          yield* sql`DELETE FROM feed WHERE added_at <= ${old}`
-          // Nobody is shown after so long, so there is no reason to know where they were.
-          yield* sql`
-            UPDATE profiles SET square_north = NULL, square_east = NULL
-            WHERE square_north IS NOT NULL AND COALESCE(last_active_at, 0) <= ${old}`
-        }).pipe(Effect.orDie, Effect.withSpan("Feeds.cleanUp")),
+          yield* runAll([
+            sql`DELETE FROM likes WHERE liked_at <= ${old}`,
+            // People with a kept chat have met already, so they stay out of each other's feed.
+            sql`
+              DELETE FROM matches WHERE matched_at <= ${old}
+                AND chat_id NOT IN (SELECT id FROM chats)`,
+            sql`DELETE FROM feed WHERE added_at <= ${old}`,
+            // Nobody is shown after so long, so there is no reason to know where they were.
+            sql`
+              UPDATE profiles SET square_north = NULL, square_east = NULL
+              WHERE square_north IS NOT NULL AND COALESCE(last_active_at, 0) <= ${old}`,
+          ])
+        }).pipe(Effect.withSpan("Feeds.cleanUp")),
       })
     }),
   )

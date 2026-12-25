@@ -258,7 +258,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
-  time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
+  time. Every job runs, also when another one fails. `/health/clean-up` says "late" when they haven't all
+  worked for three hours, and `.github/workflows/watch.yml` asks for it every three hours. GitHub mails whoever
+  last changed that schedule when it fails. It only runs from the default branch, and GitHub pauses it after
+  60 days without a commit. What refers to a file is deleted after the file, never before: a photo is noted
+  in `photo_files_to_delete` first. To run the clean-up now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
   already online. So whoever merges later takes the next free number. That is safe as long as its contents
   stay the same, also for databases that have it already. CI compares with main
