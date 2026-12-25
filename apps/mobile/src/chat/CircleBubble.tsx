@@ -1,7 +1,7 @@
 import type { ChatClip } from "@tact/api"
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
@@ -42,6 +42,11 @@ export function CircleBubble({
 }) {
   const texts = useTexts()
   const [revealed, setRevealed] = useState(mine)
+  // An own one goes on from the phone until the one from the server can take its place.
+  const [shown, setShown] = useState(uri)
+  const [ready, setReady] = useState<string | null>(null)
+  const at = useRef(0)
+  if (shown !== uri && ((ready === uri && !playing) || !visible)) setShown(uri)
   const label = `${mine ? texts.clips.yours.circle : texts.clips.theirs.circle}, ${clock(seconds)}`
   const side = mine ? "flex-end" : "flex-start"
 
@@ -78,7 +83,19 @@ export function CircleBubble({
       >
         <Disc side={side}>
           <BlurView blur={blur} gone={false} />
-          {visible && <Film uri={uri} blur={blur} aloud={playing} onEnd={() => onPlay(false)} />}
+          {visible && shown !== uri && (
+            <Film key={uri} uri={uri} blur={blur} at={at} behind onReady={() => setReady(uri)} />
+          )}
+          {visible && (
+            <Film
+              key={shown}
+              uri={shown}
+              blur={blur}
+              at={at}
+              aloud={playing}
+              onEnd={() => onPlay(false)}
+            />
+          )}
           {sent !== null && sent < 1 && (
             <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} done={sent} />
           )}
@@ -129,15 +146,25 @@ const Disc = ({ side, children }: { side: "flex-start" | "flex-end"; children: R
 function Film({
   uri,
   blur,
-  aloud,
+  at,
+  aloud = false,
+  behind = false,
+  onReady,
   onEnd,
 }: {
   uri: string
   blur: string | null
-  aloud: boolean
-  onEnd: () => void
+  /** The second that the one in front shows. */
+  at: RefObject<number>
+  aloud?: boolean
+  /** It gets ready behind another one, and starts where that one is. */
+  behind?: boolean
+  onReady?: () => void
+  onEnd?: () => void
 }) {
   const [seen, setSeen] = useState(false)
+  // Behind another one nobody has to wait for it, and later it must not fade in.
+  const [waits] = useState(!behind)
   const [done, setDone] = useState(0)
   const player = useVideoPlayer(uri, (player) => {
     player.loop = true
@@ -151,15 +178,20 @@ function Film({
     player.loop = !aloud
     player.muted = !aloud
     player.audioMixingMode = aloud ? "doNotMix" : "mixWithOthers"
-    if (aloud) player.currentTime = 0
-    setDone(0)
+    if (aloud) {
+      player.currentTime = 0
+      setDone(0)
+    }
     player.play()
   }, [player, aloud])
-  useEventListener(player, "timeUpdate", ({ currentTime }) =>
-    setDone(currentTime / Math.max(1, player.duration)),
-  )
+  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    setDone(currentTime / Math.max(1, player.duration))
+    if (!behind) at.current = currentTime
+    // The first pictures after the jump are there.
+    else if (seen && currentTime > at.current - 0.5) onReady?.()
+  })
   useEventListener(player, "playToEnd", () => {
-    if (aloud) onEnd()
+    if (aloud) onEnd?.()
   })
   return (
     <>
@@ -168,11 +200,16 @@ function Film({
         nativeControls={false}
         contentFit="cover"
         playsInline
-        onFirstFrameRender={() => setSeen(true)}
+        // Two lie over each other for a moment, and Android can stack only this kind.
+        surfaceType="textureView"
+        onFirstFrameRender={() => {
+          if (behind) player.currentTime = at.current
+          setSeen(true)
+        }}
         style={StyleSheet.absoluteFill}
       />
-      <BlurView blur={blur} gone={seen} />
-      {!seen && <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} />}
+      {waits && <BlurView blur={blur} gone={seen} />}
+      {waits && !seen && <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} />}
       {aloud && <Ring size={SIZE} done={done} color={colors.butter} />}
     </>
   )

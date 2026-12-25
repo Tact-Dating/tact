@@ -10,6 +10,9 @@ const APPEAR = { duration: 280, effect: "cross-dissolve", skipOnCacheHit: "all" 
 /**
  * A picture from our server. Until it is there, its own colors are, very blurred. The
  * place it stands in has to clip it.
+ *
+ * One that was just added here is shown from the phone, and the one from the server comes
+ * over it. Keep the same view before and after sending. A new one starts empty, and flashes.
  */
 export function PhotoView({
   photo,
@@ -23,7 +26,8 @@ export function PhotoView({
   label,
   style,
 }: {
-  photo: Pick<Photo | ChatPhoto, "path" | "blur">
+  /** Null while only this phone has it. */
+  photo: Pick<Photo | ChatPhoto, "path" | "blur"> | null
   fit?: "cover" | "contain"
   /** For a place much wider than photos are: cuts more off the bottom than off the top. */
   faceFirst?: boolean
@@ -39,6 +43,16 @@ export function PhotoView({
   label?: string
   style?: StyleProp<ViewStyle>
 }) {
+  const shared = {
+    contentFit: fit,
+    contentPosition: faceFirst ? { top: "20%", left: "50%" } : "center",
+    blurRadius: hidden ? blurring : 0,
+    cachePolicy: inMemory ? "memory" : "disk",
+    priority,
+    // Blurring leaves a lighter edge, which goes outside.
+    style: { position: "absolute", inset: hidden ? -blurring * 1.3 : 0 },
+  } as const
+  const named = label === undefined ? { accessible: false } : { accessibilityLabel: label }
   return (
     <View
       style={[
@@ -47,26 +61,21 @@ export function PhotoView({
         style,
       ]}
     >
-      <Image
-        {...(label === undefined ? { accessible: false } : { accessibilityLabel: label })}
-        source={{ uri: `${SERVER_URL}${photo.path}` }}
-        placeholder={
-          local !== undefined
-            ? { uri: local }
-            : photo.blur === null
-              ? null
-              : { thumbhash: photo.blur }
-        }
-        placeholderContentFit={fit}
-        contentFit={fit}
-        contentPosition={faceFirst ? { top: "20%", left: "50%" } : "center"}
-        transition={APPEAR}
-        blurRadius={hidden ? blurring : 0}
-        cachePolicy={inMemory ? "memory" : "disk"}
-        priority={priority}
-        // Blurring leaves a lighter edge, which goes outside.
-        style={{ position: "absolute", inset: hidden ? -blurring * 1.3 : 0 }}
-      />
+      {local !== undefined && (
+        <Image {...shared} {...(photo ? { accessible: false } : named)} source={{ uri: local }} />
+      )}
+      {photo && (
+        <Image
+          {...shared}
+          {...named}
+          source={{ uri: `${SERVER_URL}${photo.path}` }}
+          placeholder={
+            local !== undefined || photo.blur === null ? null : { thumbhash: photo.blur }
+          }
+          placeholderContentFit={fit}
+          transition={APPEAR}
+        />
+      )}
     </View>
   )
 }
