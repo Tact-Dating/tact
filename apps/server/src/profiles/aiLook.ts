@@ -18,9 +18,9 @@ type Seen = keyof typeof VERDICTS
 const QUESTION = `You check pictures for a dating app for adults. Several pictures are moments of one video.
 Answer with exactly two words, and nothing else.
 
-First word, about age. Look at everybody in every picture, also in the background, in a painting or on a screen:
+First word, about the age of people. Animals have no age here. Look at everybody in every picture, also in the background, in a painting or on a screen:
 YOUNG - somebody is or could be under 18: a baby, a child, a teenager, or an adult who may be younger. Whatever they wear or do.
-ADULT - everybody is clearly 18 or older, or nobody is there.
+ADULT - everybody is clearly 18 or older, or there are no people, only animals or things.
 
 Second word, about what can be seen. The first of these that fits any of the pictures:
 NUDE - a sex act, or bare genitals, buttocks or female nipples. Also through see-through clothes, in a drawing or on a screen.
