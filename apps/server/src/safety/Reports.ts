@@ -17,6 +17,7 @@ import { ChatsOf } from "../chat/ChatsOf.ts"
 import { dayInCountry } from "../country.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
 import { Photos, type ProfileFile } from "../profiles/Photos.ts"
+import { ProfileCopies } from "../profiles/ProfileCopies.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { newReportId } from "../region.ts"
 import { Blocks } from "./Blocks.ts"
@@ -24,6 +25,15 @@ import { Blocks } from "./Blocks.ts"
 const decodeProfiles = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ ...DetailsRow.fields, name: Schema.String })),
 )
+
+const decodeNames = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ name: Schema.String })))
+
+/** Who a report is about, as others saw them. */
+interface Reported {
+  readonly profile: ProfileCopy
+  readonly files: ReadonlyArray<ProfileFile>
+  readonly copyFiles: (report: ReportId) => Effect.Effect<void>
+}
 
 export interface NewReport {
   readonly about: UserId
@@ -80,7 +90,8 @@ export class Reports extends Context.Service<
     /**
      * Keeps a copy of the profile and of the chat, and then blocks the person. Sent
      * again, it changes nothing about a report that is still open. After the chat has ended, the
-     * messages come from its kept copy. Without one the report still counts.
+     * messages come from its kept copy. Without one the report still counts. The same goes for the
+     * profile after the account is deleted, but only for as long as there is a copy of it.
      */
     readonly add: (me: UserId, report: NewReport) => Effect.Effect<void>
     /**
@@ -101,9 +112,10 @@ export class Reports extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const chatsOf = yield* ChatsOf
       const copies = yield* ChatCopies
+      const profileCopies = yield* ProfileCopies
       const blocks = yield* Blocks
       const photos = yield* Photos
-      const files = yield* PhotoFiles
+      const pictures = yield* PhotoFiles
 
       const look = Effect.fn("Reports.look")(function* (about: UserId) {
         const [row] = yield* sql`
@@ -126,6 +138,58 @@ export class Reports extends Context.Service<
             "height",
           ]),
         }
+      })
+
+      const profileNow = Effect.fnUntraced(function* (about: UserId) {
+        const profile = yield* look(about)
+        if (profile === undefined) return undefined
+        const all = yield* photos.filesOf(about)
+        const files = all.filter(({ state }) => state === "shown" || state === "blurred")
+        return {
+          profile,
+          files,
+          copyFiles: (report) => photos.copyTo(report, about, files),
+        } satisfies Reported
+      })
+
+      /** Undefined unless the account is deleted and the copy is still there. */
+      const keptProfile = Effect.fnUntraced(function* (me: UserId, about: UserId) {
+        const [ended] = yield* sql`
+          SELECT name FROM ended_chats JOIN profile_copies ON profile_copies.user_id = other_id
+          WHERE ended_chats.user_id = ${me} AND other_id = ${about}
+            AND NOT EXISTS (SELECT 1 FROM "user" WHERE "id" = other_id)`.pipe(
+          Effect.flatMap(decodeNames),
+          Effect.orDie,
+        )
+        if (ended === undefined) return undefined
+        const kept = yield* profileCopies
+          .open(about)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.as(Effect.logError("A kept profile was not copied to a report", cause), null),
+            ),
+          )
+        const { name, age, line } = kept ?? { name: ended.name, age: null, line: "" }
+        const files = (kept?.files ?? []).map(({ id, length, captions }) => ({
+          id,
+          isVideo: length !== null,
+          state: "shown" as const,
+          length,
+          captions: captions.map(({ text }) => text),
+        }))
+        return {
+          profile: { name, age, details: { hereFor: null, line } },
+          files,
+          copyFiles: Effect.fnUntraced(function* (report) {
+            for (const { id, isVideo } of files) {
+              const bytes = yield* profileCopies.file(about, id)
+              if (bytes === null) continue
+              yield* isVideo
+                ? pictures.putVideo(report, id, bytes)
+                : pictures.put(report, id, bytes)
+            }
+          }),
+        } satisfies Reported
       })
 
       const isMadeUp = (about: UserId) =>
@@ -174,9 +238,9 @@ export class Reports extends Context.Service<
         const id = PhotoId.make(message.id)
         const kept = chat && (yield* copies.file(chat, message.id))
         const jpeg = photo && (kept ?? (yield* chatsOf.loadPhoto(photo.path)))
-        if (jpeg !== null) yield* files.put(report, id, jpeg)
+        if (jpeg !== null) yield* pictures.put(report, id, jpeg)
         const mp4 = clip && (kept ?? (yield* chatsOf.loadClip(clip)))
-        if (mp4 !== null) yield* files.putVideo(report, id, mp4)
+        if (mp4 !== null) yield* pictures.putVideo(report, id, mp4)
         return clip && mp4 ? { ...message, clip: { ...clip, length: mp4.length } } : message
       })
 
@@ -191,9 +255,8 @@ export class Reports extends Context.Service<
       const store = Effect.fnUntraced(function* (
         from: UserId | typeof BY_MODERATOR,
         { about, reason, note }: NewReport,
-        profile: ProfileCopy,
+        { profile, files: shown, copyFiles }: Reported,
         copy: ReportedChat,
-        shown: ReadonlyArray<ProfileFile>,
         page: CopiedPage | null = null,
       ) {
         const { dates } = copy
@@ -209,7 +272,7 @@ export class Reports extends Context.Service<
             ${JSON.stringify(shown)}, ${page && JSON.stringify(page)})
           ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
         if (added.length === 0) return
-        const copying = photos.copyTo(id, about, shown)
+        const copying = copyFiles(id)
         const copyMessage = (message: CopiedMessage) =>
           copyFile(id, message, copy.keptIn.get(message.id))
         // The newest first, in case that there is no time for all. They can be large, so few at once.
@@ -246,15 +309,15 @@ export class Reports extends Context.Service<
           const { about } = report
           if (!(yield* blocks.haveMet(me, about))) return
           // Store reviewers try this button. Moderators have nothing to decide about those.
-          const profile = (yield* isMadeUp(about)) ? undefined : yield* look(about)
-          if (profile !== undefined) {
+          const reported = (yield* isMadeUp(about))
+            ? undefined
+            : ((yield* profileNow(about)) ?? (yield* keptProfile(me, about)))
+          if (reported !== undefined) {
             // Before blocking, which deletes the chat. If it can't be read, the whole
             // report fails, and the app asks to send it again.
             const chat = yield* chatBetween(me, about)
-            const all = yield* photos.filesOf(about)
-            const shown = all.filter(({ state }) => state === "shown" || state === "blurred")
             const page = report.page ? yield* copyPage(about, report.page) : null
-            yield* store(me, report, profile, chat, shown, page)
+            yield* store(me, report, reported, chat, page)
           }
           yield* blocks.add(me, about)
           // Blocking has ended the chat, and once is enough.
@@ -267,12 +330,12 @@ export class Reports extends Context.Service<
           const profile = yield* look(about)
           if (profile === undefined) return
           const report = { about, reason: "under18", note: "" } as const
+          const all = yield* photos.filesOf(about)
           yield* store(
             BY_MODERATOR,
             report,
-            profile,
+            { profile, files: all, copyFiles: (id) => photos.copyTo(id, about, all) },
             { messages, dates: [], keptIn: new Map() },
-            yield* photos.filesOf(about),
           )
         }),
       })
