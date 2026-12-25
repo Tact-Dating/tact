@@ -6,7 +6,7 @@ import { COPIES_SINCE_CONSENT, COPIES_STAY } from "../chat/ChatCopies.ts"
 import type { CopyKey } from "../chat/copyKeys.ts"
 import { copyShelf } from "../chat/copyShelf.ts"
 import { dayInCountry } from "../country.ts"
-import { runAll } from "../runAll.ts"
+import { type More, runAll } from "../runAll.ts"
 import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
 
 /** Nobody should wait longer than this for the end of their account. */
@@ -92,7 +92,7 @@ export class ProfileCopies extends Context.Service<
     readonly hold: (id: UserId, by: string, because: string) => Effect.Effect<boolean>
     /** From then on its normal time counts again, also when that is over already. */
     readonly release: (id: UserId) => Effect.Effect<boolean>
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/ProfileCopies") {
   static readonly layer = (keys: ReadonlyArray<CopyKey>) =>

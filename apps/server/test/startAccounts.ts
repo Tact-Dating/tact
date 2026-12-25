@@ -146,7 +146,7 @@ export const startAccounts = (
             loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,
             disconnect: (id) => Effect.sync(() => void disconnected.push(id)),
-            endLeftBehind: Effect.void,
+            endLeftBehind: Effect.undefined,
             decideFile: (...what) =>
               Effect.flatMap(Ref.get(chatsDown), (down) =>
                 down
@@ -163,6 +163,7 @@ export const startAccounts = (
           Layer.succeed(PhotoFiles, {
             put: (owner, id, jpeg) => unlessDown(() => putOnce(keyOf(owner, id), jpeg)),
             get: (owner, id) => unlessDown(() => pictures.get(keyOf(owner, id)) ?? null),
+            has: (owner, id) => unlessDown(() => pictures.has(keyOf(owner, id))),
             putVideo: (owner, id, mp4) => unlessDown(() => putOnce(keyOf(owner, id), mp4)),
             getVideoPart: (owner, id, part) =>
               unlessDown(

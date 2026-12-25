@@ -25,6 +25,8 @@ export class PhotoFiles extends Context.Service<
      */
     readonly put: (owner: FileOwner, id: PhotoId, jpeg: Uint8Array) => Effect.Effect<boolean>
     readonly get: (owner: FileOwner, id: PhotoId) => Effect.Effect<Uint8Array | null>
+    /** Whether the file of a photo or video is there, without loading it. */
+    readonly has: (owner: FileOwner, id: PhotoId) => Effect.Effect<boolean>
     /** Like `put`. */
     readonly putVideo: (owner: FileOwner, id: PhotoId, mp4: Uint8Array) => Effect.Effect<boolean>
     /** Only for parts that the video has. The last one is shorter than VIDEO_PART bytes. */
@@ -57,6 +59,8 @@ export class PhotoFiles extends Context.Service<
         return PhotoFiles.of({
           put: (owner, id, jpeg) => run(store(keyOf(owner, id), jpeg)),
           get: (owner, id) => run(read(keyOf(owner, id))),
+          has: (owner, id) =>
+            run(Effect.map(bucket.head(keyOf(owner, id)), (file) => file !== null)),
           putVideo: (owner, id, mp4) => run(store(keyOf(owner, id), mp4)),
           getVideoPart: (owner, id, part) => run(read(keyOf(owner, id), part)),
           remove: (owner, ids) => run(bucket.delete(ids.map((id) => keyOf(owner, id)))),

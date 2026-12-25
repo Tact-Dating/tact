@@ -12,6 +12,9 @@ import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import type { CopiedMessage, NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
 
+/** How many left chats the clean-up ends at once. */
+export const LEFT_AT_ONCE = 200
+
 export interface NewChat {
   readonly id: ChatId
   readonly people: readonly [Person, Person]
@@ -96,7 +99,7 @@ export class ChatDirectory extends Context.Service<
     /** All of their chats, or only those with one person. */
     readonly idsFor: (userId: UserId, only?: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
     readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
-    /** Chats that are still listed although their standing is "gone". */
+    /** Chats that are still listed although their standing is "gone", at most `LEFT_AT_ONCE`. */
     readonly leftBehind: Effect.Effect<ReadonlyArray<ChatId>>
   }
 >()("@tact/server/ChatDirectory") {
@@ -259,7 +262,7 @@ export class ChatDirectory extends Context.Service<
 
         leftBehind: sql`
           SELECT id FROM chats WHERE person_a NOT IN (SELECT "id" FROM "user")
-            OR person_b NOT IN (SELECT "id" FROM "user") OR ${isOver} LIMIT 200`.pipe(
+            OR person_b NOT IN (SELECT "id" FROM "user") OR ${isOver} LIMIT ${LEFT_AT_ONCE}`.pipe(
           Effect.flatMap(decodeIds),
           Effect.map((rows) => rows.map((row) => row.id)),
           Effect.orDie,

@@ -19,7 +19,7 @@ import { Clock, Context, Data, Duration, Effect, Layer, Schema, Stream, Struct }
 import { SqlClient } from "effect/sql"
 import { Scrambler } from "../accounts/Scrambler.ts"
 import { dayInCountry } from "../country.ts"
-import { runAll } from "../runAll.ts"
+import { type More, moreIf, runAll } from "../runAll.ts"
 import { cleanJpeg } from "./jpeg.ts"
 import { cleanMp4 } from "./mp4.ts"
 import { orUnsure, PhotoCheck, type Verdict } from "./PhotoCheck.ts"
@@ -96,11 +96,13 @@ const decodeChecking = Schema.decodeUnknownEffect(
     Schema.Struct({
       id: PhotoId,
       user_id: UserId,
-      isVideo: Schema.BooleanFromBit,
-      length: Schema.NullOr(Schema.Int),
     }),
   ),
 )
+
+/** How many the clean-up takes at once. */
+const FILES_AT_ONCE = 300
+const OWNERS_AT_ONCE = 100
 
 /** A video that someone may load. */
 export interface OpenVideo {
@@ -187,7 +189,7 @@ export class Photos extends Context.Service<
     /** Deletes the pictures whose photos are gone. Of one person, or of everyone. */
     readonly deleteFiles: (owner: UserId) => Effect.Effect<void>
     /** The same for everyone, but dies if a picture is still there afterwards. */
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/Photos") {
   static readonly layer = Layer.effect(
@@ -285,7 +287,10 @@ export class Photos extends Context.Service<
           SELECT photo_id, user_id FROM photo_files_to_delete
           WHERE photo_id NOT IN (SELECT id FROM photos)
             ${owner === "everyone" ? sql`` : sql`AND user_id = ${owner}`}
-          ORDER BY user_id LIMIT 300`.pipe(Effect.flatMap(decodeToDelete), Effect.orDie)
+          ORDER BY user_id LIMIT ${FILES_AT_ONCE}`.pipe(
+          Effect.flatMap(decodeToDelete),
+          Effect.orDie,
+        )
         const owners = Map.groupBy(waiting, (row) => row.user_id)
         yield* runAll(
           [...owners].map(([userId, rows]) =>
@@ -297,9 +302,11 @@ export class Photos extends Context.Service<
           ),
           { concurrency: 5 },
         )
+        return moreIf(waiting.length === FILES_AT_ONCE)
       })
       const deleteFiles = Effect.fn("Photos.deleteFiles")((owner: UserId) =>
         deleteWaiting(owner).pipe(
+          Effect.asVoid,
           // The rows are still there, so the hourly clean-up tries again.
           Effect.catchCause((cause) => Effect.logError("Pictures were not deleted", cause)),
         ),
@@ -329,22 +336,18 @@ export class Photos extends Context.Service<
       /**
        * Photos whose file never arrived, because the server stopped in between. They would take
        * up a place for ever. Others can be "checking" for long, so only the last days are looked at.
+       * With very many, each run takes others by chance, and all get their turn in those days.
        */
       const removeBroken = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis
         const checking = yield* sql`
-          SELECT id, user_id, kind = 'video' AS isVideo, length FROM photos
+          SELECT id, user_id FROM photos
           WHERE state = 'checking' AND added_at BETWEEN ${now - 2 * DAY} AND ${now - HOUR}
-          LIMIT 300`.pipe(Effect.flatMap(decodeChecking))
+          ORDER BY RANDOM() LIMIT ${FILES_AT_ONCE}`.pipe(Effect.flatMap(decodeChecking))
         yield* runAll(
-          checking.map(({ id, user_id: owner, isVideo, length }) =>
+          checking.map(({ id, user_id: owner }) =>
             Effect.gen(function* () {
-              // The parts of a video arrive in order.
-              const last = Math.ceil((length ?? 0) / VIDEO_PART) - 1
-              const file = yield* isVideo
-                ? files.getVideoPart(owner, id, last)
-                : files.get(owner, id)
-              if (file === null) yield* removeWhere(owner, isChecking(owner, id))
+              if (!(yield* files.has(owner, id))) yield* removeWhere(owner, isChecking(owner, id))
             }),
           ),
           { concurrency: 5 },
@@ -356,7 +359,7 @@ export class Photos extends Context.Service<
         const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(APPEAL_WITHIN)
         const isOld = sql`state = 'refused' AND refused_at <= ${before}`
         const owners = yield* sql`
-          SELECT DISTINCT user_id AS owner FROM photos WHERE ${isOld} LIMIT 100`.pipe(
+          SELECT DISTINCT user_id AS owner FROM photos WHERE ${isOld} LIMIT ${OWNERS_AT_ONCE}`.pipe(
           Effect.flatMap(decodeOwners),
         )
         yield* runAll(
@@ -365,6 +368,7 @@ export class Photos extends Context.Service<
           ),
           { concurrency: 5 },
         )
+        return moreIf(owners.length === OWNERS_AT_ONCE)
       })
 
       /** False once they have added too many today. */
