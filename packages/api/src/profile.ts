@@ -22,8 +22,8 @@ export const HereFor = Schema.Literals([
 ])
 export type HereFor = typeof HereFor.Type
 
-/** What can attract someone. The hot ones wait behind a button of their own. */
-export const CALM_TASTES = [
+/** What can attract someone, in the two groups in which people pick. There is no limit. */
+export const DAY_TASTES = [
   "conversation",
   "humor",
   "curiosity",
@@ -31,7 +31,7 @@ export const CALM_TASTES = [
   "voice",
   "dancing",
 ] as const
-export const HOT_TASTES = [
+export const NIGHT_TASTES = [
   "singing",
   "hands",
   "neighbors",
@@ -41,7 +41,7 @@ export const HOT_TASTES = [
   "leading",
   "following",
 ] as const
-export const Taste = Schema.Literals([...CALM_TASTES, ...HOT_TASTES])
+export const Taste = Schema.Literals([...DAY_TASTES, ...NIGHT_TASTES])
 export type Taste = typeof Taste.Type
 
 export const Drinking = Schema.Literals(["never", "sometimes", "often"])

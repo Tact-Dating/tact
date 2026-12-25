@@ -8,10 +8,10 @@ const login = (kind: LoginKind) => (kind === "phone" ? "tu número" : providerNa
 const Login = (kind: LoginKind) => (kind === "phone" ? "Tu número" : providerNames[kind])
 
 const tastes = {
-  conversation: "Una buena conversación",
+  conversation: "Buena conversación",
   humor: "El humor",
   curiosity: "La curiosidad",
-  music: "Buen gusto musical",
+  music: "Buena música",
   voice: "Una voz bonita",
   dancing: "Bailar",
   singing: "Cantar",
@@ -273,9 +273,9 @@ export const es: Texts = {
   },
   attracts: {
     title: "¿Qué te atrae?",
-    text: "Elige algunas. Las ve todo el mundo.",
-    showHot: "Ver lo más picante",
-    showCalm: "Volver a lo primero",
+    text: "Elige todo lo que te guste. Lo ve todo el mundo.",
+    byDay: "De día",
+    afterDark: "Al caer la noche",
     tastes,
   },
   hereFor: {

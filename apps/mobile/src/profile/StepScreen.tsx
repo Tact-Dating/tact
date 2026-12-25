@@ -29,6 +29,7 @@ export function StepScreen({
   problem,
   above,
   below,
+  long = false,
   children,
 }: Pick<StepProps, "progress" | "onBack" | "onDone" | "onTakenBack"> & {
   title: string
@@ -49,6 +50,8 @@ export function StepScreen({
   /** Right above and under the button. */
   above?: ReactNode
   below?: ReactNode
+  /** More than fits on a phone: the button stays in sight while the rest scrolls. */
+  long?: boolean
   children: ReactNode
 }) {
   const texts = useTexts()
@@ -68,8 +71,28 @@ export function StepScreen({
       leave()
       onBack()
     })
+  const end = (
+    <View style={{ gap: 14 }}>
+      {above}
+      <Missing
+        gap={gapOf("wrong")}
+        otherwise={<Problem text={wrong ?? problem ?? going.problem} />}
+      />
+      {progress && (
+        <MainButton
+          label={action ?? texts.common.continue}
+          waiting={going.waiting && texts.loading.saving}
+          onPress={() => {
+            if (isReady() && isRight()) void going.ask(() => onDone(change))
+          }}
+        />
+      )}
+      {below}
+    </View>
+  )
+  const stays = long && progress !== undefined
   return (
-    <Screen progress={progress} onBack={back}>
+    <Screen progress={progress} onBack={back} {...(stays && { bottom: end })}>
       <View>
         <Text look="title" accessibilityRole="header">
           {title}
@@ -81,23 +104,7 @@ export function StepScreen({
         )}
         {children}
       </View>
-      <View style={{ gap: 14 }}>
-        {above}
-        <Missing
-          gap={gapOf("wrong")}
-          otherwise={<Problem text={wrong ?? problem ?? going.problem} />}
-        />
-        {progress && (
-          <MainButton
-            label={action ?? texts.common.continue}
-            waiting={going.waiting && texts.loading.saving}
-            onPress={() => {
-              if (isReady() && isRight()) void going.ask(() => onDone(change))
-            }}
-          />
-        )}
-        {below}
-      </View>
+      {!stays && end}
     </Screen>
   )
 }
