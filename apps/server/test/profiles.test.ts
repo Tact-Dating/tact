@@ -7,7 +7,7 @@ import {
   PhotoId,
   type PhotoRefusal,
 } from "@tact/api"
-import { Effect, Ref, Schema } from "effect"
+import { Clock, Effect, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { cleanJpeg, LONGEST_SIDE } from "../src/profiles/jpeg.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
@@ -271,9 +271,45 @@ describe("photos", () => {
       assert.strictEqual(yield* count("photos"), 0)
       assert.strictEqual(pictures.size, 1)
       yield* Ref.set(picturesDown, false)
-      yield* photos.deleteFiles("everyone")
+      yield* photos.cleanUp
       assert.strictEqual(pictures.size, 0)
       assert.strictEqual(yield* count("photo_files_to_delete"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a photo removed while on its way leaves no picture", () =>
+    Effect.gen(function* () {
+      const { photos, ania, pictures, count, sql } = yield* start
+      // Removed at the last moment.
+      yield* sql`
+        CREATE TRIGGER gone BEFORE UPDATE OF state ON photos
+        BEGIN DELETE FROM photos WHERE id = OLD.id; END`
+      yield* Effect.exit(photos.add(ania.id, newPhotoId(), testJpeg()))
+      assert.strictEqual(yield* count("photos"), 0)
+      assert.strictEqual(pictures.size, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a photo whose picture never arrived makes room again", () =>
+    Effect.gen(function* () {
+      const { photos, ania, count, sql, verdict } = yield* start
+      yield* Ref.set(verdict, "checking")
+      const waiting = newPhotoId()
+      yield* photos.add(ania.id, waiting, testJpeg())
+      const now = yield* Clock.currentTimeMillis
+      yield* sql`
+        INSERT INTO photos (id, user_id, place, state, added_at)
+        VALUES (${newPhotoId()}, ${ania.id}, 9, 'checking', ${now})`
+      yield* photos.cleanUp
+      // It may still be on its way.
+      assert.strictEqual(yield* count("photos"), 2)
+      yield* TestClock.adjust("2 hours")
+      yield* photos.cleanUp
+      const left = yield* photos.listFor(ania.id, "owner")
+      assert.deepStrictEqual(
+        left.map(({ id }) => id),
+        [waiting],
+      )
     }).pipe(Effect.scoped),
   )
 

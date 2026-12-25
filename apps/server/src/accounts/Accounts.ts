@@ -27,6 +27,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { COUNTRY, dayInCountry } from "../country.ts"
+import { runAll } from "../runAll.ts"
 import { decisionsFrom } from "../safety/decisionRow.ts"
 import { Auth } from "./Auth.ts"
 import { Logins } from "./Logins.ts"
@@ -325,11 +326,16 @@ export class Accounts extends Context.Service<
         }),
         deleteAccount,
         cleanUp: Effect.gen(function* () {
-          yield* deleteOldAnswers("everyone")
           const now = yield* Clock.currentTimeMillis
-          yield* sql`DELETE FROM consents WHERE keep_until <= ${now}`.pipe(Effect.orDie)
-          yield* logins.cleanUp
-          yield* codes.cleanUp
+          yield* runAll([
+            deleteOldAnswers("everyone"),
+            sql`DELETE FROM consents WHERE keep_until <= ${now}`,
+            // A phone that never came back. Better Auth writes dates like this.
+            sql`DELETE FROM "session" WHERE "expiresAt" <= ${new Date(now).toISOString()}`,
+            sql`DELETE FROM confirmations WHERE expires_at <= ${now}`,
+            logins.cleanUp,
+            codes.cleanUp,
+          ])
         }).pipe(Effect.withSpan("Accounts.cleanUp")),
       })
     }),
