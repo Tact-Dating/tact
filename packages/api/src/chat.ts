@@ -60,8 +60,18 @@ export const CHAT_PHOTOS_A_DAY = 30
 
 /** The message that a photo becomes gets the same id. */
 export const chatPhotoPath = (chat: ChatId, id: string) => `/chats/${chat}/photos/${id}`
-export const chatPhotoUploadPath = (chat: ChatId, id: string, blur: string | null) =>
-  [chatPhotoPath(chat, id), ...blurQuery(blur)].join("?")
+export const chatPhotoUploadPath = (chat: ChatId, id: string, upload: ChatUpload) =>
+  `${chatPhotoPath(chat, id)}?${uploadQuery(upload)}`
+
+/** In the address of an upload: a moderator should look, because the check refused it. */
+export const ASKS_PERSON = "askPerson"
+
+export interface ChatUpload {
+  readonly blur: string | null
+  readonly asksPerson: boolean
+}
+const uploadQuery = ({ blur, asksPerson }: ChatUpload) =>
+  [...blurQuery(blur), ...(asksPerson ? [`${ASKS_PERSON}=yes`] : [])].join("&")
 
 export const ChatPhotoRefusal = Schema.Literals([
   ...PhotoRefusal.literals.filter((reason) => reason !== "noRoom"),
@@ -116,11 +126,8 @@ export const chatClipPath = (chat: ChatId, id: string) => `/chats/${chat}/clips/
 export const chatClipUploadPath = (
   chat: ChatId,
   id: string,
-  clip: { readonly kind: ClipKind; readonly bars: string; readonly blur: string | null },
-) =>
-  [`${chatClipPath(chat, id)}?kind=${clip.kind}&bars=${clip.bars}`, ...blurQuery(clip.blur)].join(
-    "&",
-  )
+  clip: ChatUpload & { readonly kind: ClipKind; readonly bars: string },
+) => `${chatClipPath(chat, id)}?kind=${clip.kind}&bars=${clip.bars}&${uploadQuery(clip)}`
 
 export const Message = Schema.Struct({
   id: MessageId,

@@ -16,6 +16,7 @@ import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
 import { readEvent } from "../readEvent.ts"
 import {
+  askPerson,
   disconnected,
   drop,
   fileTrouble,
@@ -47,6 +48,8 @@ export interface LiveChat {
   /** Shows the file at once, and says there if it could not be sent. */
   readonly sendFile: (file: LocalFile) => Effect.Effect<void>
   readonly retryFile: (id: MessageId) => Effect.Effect<void>
+  /** Sends a file that the check refused to a moderator. The other person sees it if they allow it. */
+  readonly askPerson: (id: MessageId) => Effect.Effect<void>
   readonly dropFile: (id: MessageId) => Effect.Effect<void>
   /** Gets the messages from before the oldest one, if there are any. */
   readonly loadOlder: Effect.Effect<void>
@@ -86,7 +89,11 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   /** Whether someone can see the chat, so that what arrives counts as read. */
   readonly isVisible: () => boolean
   /** Says why the server didn't take the file, or null when it did. */
-  readonly uploadFile: (id: MessageId, file: LocalFile) => Promise<ChatPhotoRefusal | null>
+  readonly uploadFile: (
+    id: MessageId,
+    file: LocalFile,
+    asksPerson: boolean,
+  ) => Promise<ChatPhotoRefusal | null>
   /** What is said in a voice message, or null when the phone can't tell. */
   readonly wordsIn: (file: LocalFile) => Promise<string | null>
   /** Deletes the file from the phone. */
@@ -227,8 +234,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       Effect.timeoutOption(FILE_SHOWN_WITHIN),
     )
 
-  const upload = Effect.fnUntraced(function* (id: MessageId, file: LocalFile) {
-    const trouble = yield* Effect.tryPromise(() => options.uploadFile(id, file)).pipe(
+  const upload = Effect.fnUntraced(function* (id: MessageId, file: LocalFile, asksPerson: boolean) {
+    const trouble = yield* Effect.tryPromise(() => options.uploadFile(id, file, asksPerson)).pipe(
       Effect.tapError((error) => Effect.logWarning("A file was not sent", error)),
       Effect.orElseSucceed(() => "unreachable" as const),
     )
@@ -244,6 +251,13 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       Effect.map(({ pending }) => pending.find((message) => message.id === id)),
     )
 
+  const retryFile = Effect.fnUntraced(function* (id: MessageId) {
+    const message = yield* pendingMessage(id)
+    if (!message?.file || message.trouble === null) return
+    yield* SubscriptionRef.update(thread, (now) => fileTrouble(now, id, null))
+    yield* upload(id, message.file, message.asksPerson === true)
+  })
+
   const live: LiveChat = {
     thread,
     send: Effect.fnUntraced(function* (text) {
@@ -257,13 +271,12 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       yield* SubscriptionRef.update(thread, (now) =>
         write(now, { id, text: "", file, trouble: null }),
       )
-      yield* upload(id, file)
+      yield* upload(id, file, false)
     }),
-    retryFile: Effect.fnUntraced(function* (id) {
-      const message = yield* pendingMessage(id)
-      if (!message?.file || message.trouble === null) return
-      yield* SubscriptionRef.update(thread, (now) => fileTrouble(now, id, null))
-      yield* upload(id, message.file)
+    retryFile,
+    askPerson: Effect.fnUntraced(function* (id) {
+      yield* SubscriptionRef.update(thread, (now) => askPerson(now, id))
+      yield* retryFile(id)
     }),
     dropFile: Effect.fnUntraced(function* (id) {
       const message = yield* pendingMessage(id)

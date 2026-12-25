@@ -43,6 +43,8 @@ export interface PendingMessage {
   readonly file: LocalFile | null
   /** Why the file is not there yet, or null while it is on its way. */
   readonly trouble: FileTrouble | null
+  /** The check refused the file, and a moderator should look at it instead. */
+  readonly asksPerson?: boolean
 }
 
 /** What one phone knows about a chat. */
@@ -173,6 +175,13 @@ export const write = (thread: Thread, message: PendingMessage): Thread =>
 export const fileTrouble = (thread: Thread, id: MessageId, trouble: FileTrouble | null) => ({
   ...thread,
   pending: thread.pending.map((message) => (message.id === id ? { ...message, trouble } : message)),
+})
+
+export const askPerson = (thread: Thread, id: MessageId): Thread => ({
+  ...thread,
+  pending: thread.pending.map((message) =>
+    message.id === id ? { ...message, asksPerson: true } : message,
+  ),
 })
 
 /** Gives up on a message that never reached the server. */
