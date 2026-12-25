@@ -577,6 +577,8 @@ export const en = {
     text: "We get a copy of their profile, and of your chat if you had one. They don't find out that it was you.",
     /** The same when there is no chat any more. */
     over: "Your chat is gone, so please tell us below what happened. We get a copy of their profile. They don't find out that it was you.",
+    /** Added when they came from a profile. */
+    page: "We also see which page of the profile you were on.",
     open: "Report this person",
     reasons: {
       threats: "Threats or insults",

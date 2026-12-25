@@ -527,6 +527,7 @@ export const de: Texts = {
     text: "Wir bekommen eine Kopie des Profils und eures Chats, falls es einen gab. Die Person erfährt nicht, dass die Meldung von dir kommt.",
     /** The same when there is no chat any more. */
     over: "Euer Chat ist gelöscht, also schreib uns bitte unten, was passiert ist. Wir bekommen eine Kopie des Profils. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    page: "Wir sehen auch, auf welcher Seite des Profils du warst.",
     open: "Diese Person melden",
     reasons: {
       threats: "Drohungen oder Beleidigungen",
