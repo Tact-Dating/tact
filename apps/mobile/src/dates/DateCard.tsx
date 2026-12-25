@@ -1,3 +1,4 @@
+import { useAtom } from "@effect/atom-react"
 import { type ChatDate, canSayHere, type Photo, type Spot, type UserId } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
@@ -11,7 +12,9 @@ import { Text } from "../ui/Text.tsx"
 import { useLoaded } from "../useLoaded.ts"
 import { useNow } from "../useNow.ts"
 import { Faces, ImHere } from "./Arriving.tsx"
+import { byItselfAtom } from "./byItself.ts"
 import { agreedWhen, longWhen, weAskText } from "./days.ts"
+import { OfferByItself } from "./OfferByItself.tsx"
 import { ideaScenes } from "./stickers.ts"
 import { useImHere } from "./useImHere.ts"
 
@@ -40,6 +43,7 @@ export function DateCard({
 }: DateActions & { date: ChatDate; me: UserId | null; name: string }) {
   const texts = useTexts()
   const now = useNow()
+  const [byItself, setByItself] = useAtom(byItselfAtom)
   const { state, startsAt, idea, place } = date
   // Always the same edge for the same date.
   const seed = (startsAt / 3_600_000) % 50
@@ -116,12 +120,21 @@ export function DateCard({
           {about}
           <SmallButton main={false} label={texts.dates.details} onPress={onDetails} />
         </Card>
-        {startsAt > now && (
+        {startsAt > now && date.spot !== null && byItself === null && <OfferByItself name={name} />}
+        {startsAt > now && (date.spot === null || byItself !== null) && (
           <View style={{ gap: 8, paddingTop: 6, paddingBottom: 10, paddingHorizontal: 8 }}>
             {date.stillOnFrom !== null && now < date.stillOnFrom && (
               <Next text={weAskText(date.stillOnFrom, texts)} />
             )}
-            {date.spot !== null && <Next text={texts.dates.tapHere} />}
+            {date.spot !== null &&
+              (byItself === "yes" ? (
+                <Next
+                  text={texts.dates.weTapHere}
+                  link={{ label: texts.dates.tapMyself, onPress: () => setByItself("no") }}
+                />
+              ) : (
+                <Next text={texts.dates.tapHere} />
+              ))}
             <Next text={texts.dates.cancelInTime} />
             <Next text={texts.dates.tellFriend} />
           </View>
@@ -194,10 +207,14 @@ function AboutToBegin({
   const { dates } = useTexts()
   const { value: profile } = useLoaded(profileAtom)
   const here = useImHere(spot, onHere)
+  const [byItself, setByItself] = useAtom(byItselfAtom)
+  const tapsForThem = !iAm && byItself === "yes"
   const note = !iAm
     ? here.problem === "far"
       ? dates.writeIfLate(name)
-      : dates.hereChecks(name)
+      : tapsForThem
+        ? dates.lockNow
+        : dates.hereChecks(name)
     : theyAre
       ? dates.enjoy
       : dates.seesYou(name)
@@ -214,6 +231,13 @@ function AboutToBegin({
         <Text color="soft" style={{ fontSize: 15, lineHeight: 22 }}>
           {note}
         </Text>
+        {tapsForThem && (
+          <LinkButton
+            label={dates.tapMyself}
+            onPress={() => setByItself("no")}
+            style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
+          />
+        )}
         {children}
       </View>
     </View>
@@ -221,10 +245,19 @@ function AboutToBegin({
 }
 
 /** What comes next, under the card. */
-const Next = ({ text }: { text: string }) => (
+const Next = ({
+  text,
+  link,
+}: {
+  text: string
+  link?: { readonly label: string; readonly onPress: () => void }
+}) => (
   <View style={{ flexDirection: "row", gap: 12 }}>
     <Tick />
-    <Text style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>{text}</Text>
+    <View style={{ flex: 1 }}>
+      <Text style={{ fontSize: 15, lineHeight: 21 }}>{text}</Text>
+      {link && <LinkButton {...link} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />}
+    </View>
   </View>
 )
 

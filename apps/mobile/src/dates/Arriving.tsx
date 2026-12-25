@@ -8,6 +8,7 @@ import { PhotoView } from "../ui/PhotoView.tsx"
 import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import type { Look } from "./amThere.ts"
 import type { useImHere } from "./useImHere.ts"
 
 /** On the card of a date that is about to begin: "I'm here", and why that didn't count. */
@@ -18,46 +19,49 @@ export function ImHere({
   here: ReturnType<typeof useImHere>
   theyAre: string | null
 }) {
-  const texts = useTexts()
-  const { dates } = texts
+  const { dates } = useTexts()
   const { problem, looking, tap } = here
-  const said =
-    problem === null
-      ? null
-      : { far: dates.notThere, notAllowed: dates.notAllowed, notSure: dates.notSure }[problem]
   return (
     <View style={{ gap: 14 }}>
       {theyAre !== null && <Text look="label">{theyAre}</Text>}
-      {said !== null && !looking && (
-        <On surface="paper">
-          <View
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            style={{
-              paddingVertical: 12,
-              paddingHorizontal: 14,
-              borderRadius: 16,
-              backgroundColor: colors.paper,
-            }}
-          >
-            <Text look="strong">{said.title}</Text>
-            <Text style={{ marginTop: 2, fontSize: 15, lineHeight: 22 }}>{said.text}</Text>
-            {problem === "notAllowed" && (
-              <LinkButton
-                label={texts.face.openSettings}
-                onPress={() => void Linking.openSettings()}
-                style={{ paddingHorizontal: 0, alignSelf: "flex-start" }}
-              />
-            )}
-          </View>
-        </On>
-      )}
+      {problem !== null && !looking && <NotHere problem={problem} />}
       <MainButton
         label={dates.imHere}
         waiting={looking && dates.looking}
         onPress={() => void tap()}
       />
     </View>
+  )
+}
+
+/** Why the phone can't say that they are there. */
+export function NotHere({ problem }: { problem: Exclude<Look, "here"> }) {
+  const texts = useTexts()
+  const { notThere, notAllowed, notSure } = texts.dates
+  const said = { far: notThere, notAllowed, notSure }[problem]
+  return (
+    <On surface="paper">
+      <View
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={{
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+          borderRadius: 16,
+          backgroundColor: colors.paper,
+        }}
+      >
+        <Text look="strong">{said.title}</Text>
+        <Text style={{ marginTop: 2, fontSize: 15, lineHeight: 22 }}>{said.text}</Text>
+        {problem === "notAllowed" && (
+          <LinkButton
+            label={texts.face.openSettings}
+            onPress={() => void Linking.openSettings()}
+            style={{ paddingHorizontal: 0, alignSelf: "flex-start" }}
+          />
+        )}
+      </View>
+    </On>
   )
 }
 

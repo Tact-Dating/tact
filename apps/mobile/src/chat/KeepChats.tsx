@@ -4,6 +4,8 @@ import { AsyncResult } from "effect/reactivity"
 import { useContext, useEffect, useMemo, useRef } from "react"
 import { AppState } from "react-native"
 import { chatsAtom, startedChatsAtom, updateNeededAtom } from "../api.ts"
+import { byItselfAtom } from "../dates/byItself.ts"
+import { WatchArrivals } from "../dates/WatchArrivals.tsx"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { outboxAtom } from "../offline/outbox.ts"
 import { sessionAtom } from "../session.ts"
@@ -44,6 +46,7 @@ function Forget() {
     // Nothing goes out under the account of whoever signs in next.
     registry.set(outboxAtom, [])
     registry.set(copyAtom, null)
+    registry.set(byItselfAtom, null)
     void deleteChats()
   }, [registry])
   return null
@@ -99,7 +102,15 @@ function Keep({ person, canSend }: { person: UserId; canSend: boolean }) {
     return () => subscription.remove()
   }, [])
 
-  return canSend ? unsent(remembered).map((id) => <SendUnsent key={id} id={id} />) : null
+  if (!canSend) return null
+  return (
+    <>
+      {unsent(remembered).map((id) => (
+        <SendUnsent key={id} id={id} />
+      ))}
+      <WatchArrivals chats={remembered} />
+    </>
+  )
 }
 
 /** Connects to a chat that nobody has open, until the server has what was written there. */
