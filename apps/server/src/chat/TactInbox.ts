@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import { SqliteClient } from "@effect/sql-sqlite-do"
 import {
   CHAT_SUBPROTOCOL,
+  ChatClose,
   type ChatId,
   ChatNews,
   INBOX_PING,
@@ -24,6 +25,8 @@ export class TactInbox extends Cloudflare.DurableObject<
     /** Only the chat itself calls this. An older number than the last one is ignored. */
     readonly tell: (news: ChatNews, number: number) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
+    /** Closes all connections. A phone that is still signed in connects again. */
+    readonly disconnect: () => Effect.Effect<void>
     /** Deletes everything stored here, for when the account is deleted. */
     readonly forget: () => Effect.Effect<void>
   }
@@ -94,6 +97,15 @@ export const tactInbox = TactInbox.make(
             yield* sql`DELETE FROM chats WHERE id = ${id}`
             yield* broadcast({ _tag: "ChatGone", id })
           }).pipe(Effect.orDie),
+
+        disconnect: () =>
+          Effect.gen(function* () {
+            for (const socket of yield* state.getWebSockets()) {
+              yield* socket
+                .close(ChatClose.signedOutElsewhere, "Sign in again")
+                .pipe(Effect.ignoreCause)
+            }
+          }).pipe(Effect.provideContext(runtime)),
 
         forget: () =>
           Effect.gen(function* () {

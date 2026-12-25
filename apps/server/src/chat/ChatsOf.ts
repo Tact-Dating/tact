@@ -43,7 +43,12 @@ export class ChatsOf extends Context.Service<
     readonly loadClip: (
       clip: NonNullable<CopiedMessage["clip"]>,
     ) => Effect.Effect<Uint8Array | null>
-    /** Ends the chats of deleted and closed accounts and of blocked people that could not be reached at the time. */
+    /** Closes every live connection of someone. Phones that are still signed in connect again. */
+    readonly disconnect: (userId: UserId) => Effect.Effect<void>
+    /**
+     * Ends the chats of deleted and closed accounts and of blocked people that could not be
+     * reached at the time, and forgets the chats that ended long ago.
+     */
     readonly endLeftBehind: Effect.Effect<void>
   }
 >()("@tact/server/ChatsOf") {
@@ -70,6 +75,8 @@ export class ChatsOf extends Context.Service<
       part: number,
     ) => Effect.Effect<Uint8Array | null, E6, RuntimeContext>
     readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
+    readonly disconnect: (id: ChatId, who: UserId) => Effect.Effect<void, E1, RuntimeContext>
+    readonly disconnectInbox: (who: UserId) => Effect.Effect<void, E2, RuntimeContext>
   }) =>
     Layer.effect(
       ChatsOf,
@@ -148,6 +155,11 @@ export class ChatsOf extends Context.Service<
             yield* lookAgain(userId)
             yield* tell(objects.forget(userId))
           }),
+          disconnect: Effect.fn("ChatsOf.disconnect")(function* (userId) {
+            const ids = yield* directory.idsFor(userId)
+            yield* tell(objects.disconnectInbox(userId))
+            yield* Effect.forEach(ids, (id) => tell(objects.disconnect(id, userId)), AT_ONCE)
+          }),
           endLeftBehind: Effect.gen(function* () {
             const ids = yield* directory.leftBehind
             const end = (id: ChatId) =>
@@ -156,6 +168,7 @@ export class ChatsOf extends Context.Service<
                 if (yield* tell(objects.lookAgain(id))) yield* directory.remove(id)
               })
             yield* Effect.forEach(ids, end, AT_ONCE)
+            yield* directory.forgetOld
           }).pipe(Effect.withSpan("ChatsOf.endLeftBehind")),
         })
       }),

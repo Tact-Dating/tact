@@ -75,6 +75,11 @@ export const blockedAhead = makeAhead(
 )
 export const blockedAtom = blockedAhead.shown
 
+/** Whom they can still report. A chat can end at any time, so a screen asks again. */
+export const endedChatsAtom = TactApi.query("ListEndedChats", undefined, {
+  reactivityKeys: [BLOCKED_KEY, CHATS_KEY],
+})
+
 export const LOGINS_KEY = "logins"
 
 export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })

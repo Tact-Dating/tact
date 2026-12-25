@@ -236,4 +236,6 @@ export const ChatClose = {
   badCommand: 4001,
   /** Too many requests in a minute. Reconnect later, not at once. */
   tooFast: 4002,
+  /** This person signed out their other phones. The one that is still signed in connects again. */
+  signedOutElsewhere: 4003,
 } as const

@@ -131,9 +131,17 @@ function Chat({ id }: { id: ChatId }) {
     if (goes) router.dismissTo("/chats")
   }, [goes, router])
 
+  const reportIt = () =>
+    router.push({ pathname: "/report/[id]", params: { id: peerId ?? "", over: "yes" } })
+
   if (thread.phase === "goodbye" && thread.goodbye !== null) {
     return (
-      <SaidGoodbye name={name ?? ""} line={thread.goodbye} onClose={() => router.dismissTo("/")} />
+      <SaidGoodbye
+        name={name ?? ""}
+        line={thread.goodbye}
+        onReport={reportIt}
+        onClose={() => router.dismissTo("/")}
+      />
     )
   }
 
@@ -148,7 +156,16 @@ function Chat({ id }: { id: ChatId }) {
             {texts.chat.goneText}
           </Text>
         </View>
-        <MainButton label={texts.chat.back} onPress={goBack} />
+        <View>
+          <MainButton label={texts.chat.back} onPress={goBack} />
+          {peerId !== undefined && (
+            <LinkButton
+              label={texts.report.open}
+              onPress={reportIt}
+              style={{ alignSelf: "center", marginTop: 4 }}
+            />
+          )}
+        </View>
       </Screen>
     )
   }

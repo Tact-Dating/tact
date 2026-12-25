@@ -28,6 +28,7 @@ import {
   AppealNote,
   AppealReason,
   BlockedPerson,
+  EndedChat,
   ReportNote,
   ReportReason,
   SafetyNews,
@@ -60,6 +61,8 @@ class AccountRpcs extends RpcGroup.make(
   /** Works at any time after signing in, and again when a moderator asks for it. */
   Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
   Rpc.make("SignOut"),
+  /** Signs out every phone but the one that asks. */
+  Rpc.make("SignOutOthers"),
   Rpc.make("GetDiamonds", { success: Diamonds }),
 
   /** Hides the profile and stops the feed and chats, until they agree again. */
@@ -176,6 +179,8 @@ class SafetyRpcs extends RpcGroup.make(
   /** Ends the chat with this person, without a goodbye. */
   Rpc.make("Block", { payload: { id: UserId } }),
   Rpc.make("Unblock", { payload: { id: UserId } }),
+  /** Whom they can still report although the chat is over. The last one first. */
+  Rpc.make("ListEndedChats", { success: Schema.Array(EndedChat) }),
   /** Sends us a copy of the profile and the chat, and blocks the person. */
   Rpc.make("Report", { payload: { id: UserId, reason: ReportReason, note: ReportNote } }),
 ).middleware(Authentication) {}
