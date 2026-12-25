@@ -30,6 +30,7 @@ import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
+import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
@@ -103,7 +104,12 @@ export const startAccounts = (
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
         Layer.provideMerge(
-          Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer),
+          Layer.mergeAll(
+            Invites.layer.pipe(Layer.provideMerge(Feeds.layer)),
+            Likes.layer,
+            safetyLayer,
+            DemoAccount.layer,
+          ),
         ),
         Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
         Layer.provide([
@@ -206,6 +212,7 @@ export const startAccounts = (
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
+      invites: Context.get(services, Invites),
       logins,
       opened,
       phoneProof,

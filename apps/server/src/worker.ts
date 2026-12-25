@@ -14,6 +14,7 @@ import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
+import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PushService } from "./notifications/PushService.ts"
@@ -74,7 +75,14 @@ export default Cloudflare.Worker(
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
-      Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Invites.layer.pipe(Layer.provideMerge(Feeds.layer)),
+          Likes.layer,
+          safetyLayer,
+          DemoAccount.layer,
+        ),
+      ),
       Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer, Notifications.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([

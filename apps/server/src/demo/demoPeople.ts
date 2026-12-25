@@ -174,6 +174,18 @@ export const LIKING = [
   }),
 ]
 
+/** Joined with the link of the demo account, says hello, and waits in the chats. */
+export const JOINED = demoPerson(11, {
+  name: "Demo Jan",
+  born: "1968-06-21",
+  sex: "man",
+  picture: "jan",
+  look: "smoke",
+  line: "Retired sailor, not retired from dancing.",
+  tastes: ["dancing", "conversation"],
+  place: [52.21, 21.11],
+})
+
 /** A heart for one of them stays without an answer, as it often does. */
 const OTHERS = [
   demoPerson(10, {
@@ -187,16 +199,6 @@ const OTHERS = [
     // The app says that the photos come after a match.
     seenBy: "withoutPhotos",
     place: [52.4, 20.93],
-  }),
-  demoPerson(11, {
-    name: "Demo Jan",
-    born: "1968-06-21",
-    sex: "man",
-    picture: "jan",
-    look: "smoke",
-    line: "Retired sailor, not retired from dancing.",
-    tastes: ["dancing", "conversation"],
-    place: [52.21, 21.11],
   }),
 ]
 
@@ -288,6 +290,6 @@ export const DEMO_CHATS: ReadonlyArray<DemoChat> = [
   },
 ]
 
-export const DEMO_PEOPLE = [kinga, tomek, lena, adam, iga, hania, ...LIKING, ...OTHERS]
+export const DEMO_PEOPLE = [kinga, tomek, lena, adam, iga, hania, ...LIKING, JOINED, ...OTHERS]
 
 export const squareFor = ({ place }: DemoPerson) => (place === null ? null : squareOf(...place))

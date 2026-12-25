@@ -81,6 +81,11 @@ export class Feeds extends Context.Service<
       /** Nobody has answered the note that opened the chat, which is not a match yet. */
       chat: { readonly unanswered: boolean },
     ) => Effect.Effect<FeedPerson | null>
+    /** Those among them who may be shown now, in this order, whatever the filters say. */
+    readonly among: (
+      id: UserId,
+      others: ReadonlyArray<UserId>,
+    ) => Effect.Effect<ReadonlyArray<FeedPerson>>
     readonly setFilters: (id: UserId, filters: Filters) => Effect.Effect<void>
     /** Keeps only the last place, or none. */
     readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
@@ -130,6 +135,22 @@ export class Feeds extends Context.Service<
         AND EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
           AND passed_at IS NOT NULL AND asked_again_at IS NULL))`
 
+      /** On a row of `profiles`: someone who can be shown to this person, and is still new. */
+      const isThere = (id: UserId, viewer: typeof Viewer.Type) => sql`(
+        profiles.user_id <> ${id}
+        AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
+        AND demo = ${viewer.demo}
+        AND ${isReady}
+        AND seen_by <> 'nobody'
+        AND NOT EXISTS (SELECT 1 FROM blocks
+          WHERE (blocks.user_id = ${id} AND blocked_id = profiles.user_id)
+            OR (blocks.user_id = profiles.user_id AND blocked_id = ${id}))
+        AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id AND kind = 'photo'
+          AND state IN ('shown', 'blurred'))
+        AND NOT EXISTS (SELECT 1 FROM matches
+          WHERE (person_a = ${id} AND person_b = profiles.user_id)
+            OR (person_b = ${id} AND person_a = profiles.user_id)))`
+
       /**
        * Everyone who may be shown to someone now, as a condition on `profiles`. It is
        * asked again each time, so nobody stays in a feed after hiding or leaving.
@@ -148,26 +169,18 @@ export class Feeds extends Context.Service<
             AND ${north} * ${north} + ${east} * ${east} < ${(viewer.max_distance + 0.5) ** 2}`
         }
         return sql`
-          profiles.user_id <> ${id}
-          AND set_up_at IS NOT NULL AND sex IS NOT NULL AND closed_by IS NULL
-          AND demo = ${viewer.demo}
+          ${isThere(id, viewer)}
           AND (last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)} OR demo = 1)
           AND sex IN ${sql.in(viewer.wants_to_meet)}
           AND EXISTS (SELECT 1 FROM json_each(wants_to_meet) WHERE value = ${viewer.sex})
           AND birth_date <= ${born.latest}
           ${born.earliest === null ? sql`` : sql`AND birth_date > ${born.earliest}`}
-          AND ${isReady}
-          AND seen_by <> 'nobody'
-          AND NOT EXISTS (SELECT 1 FROM blocks
-            WHERE (blocks.user_id = ${id} AND blocked_id = profiles.user_id)
-              OR (blocks.user_id = profiles.user_id AND blocked_id = ${id}))
           ${near()}
-          AND EXISTS (SELECT 1 FROM photos WHERE photos.user_id = profiles.user_id AND kind = 'photo'
-            AND state IN ('shown', 'blurred'))
           AND NOT EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = profiles.user_id)
-          AND NOT EXISTS (SELECT 1 FROM matches
-            WHERE (person_a = ${id} AND person_b = profiles.user_id)
-              OR (person_b = ${id} AND person_a = profiles.user_id))`
+          -- Who joined with someone's link meets them there or not at all, see Invites.
+          AND NOT EXISTS (SELECT 1 FROM invited
+            WHERE (invited.user_id = ${id} AND inviter_id = profiles.user_id)
+              OR (invited.user_id = profiles.user_id AND inviter_id = ${id}))`
       }
 
       /** What someone sees of others. */
@@ -279,6 +292,18 @@ export class Feeds extends Context.Service<
             (each: typeof PersonRow.Type) => !(unanswered && each.seen_by === "withoutPhotos"),
           )
           return person ?? null
+        }),
+        among: Effect.fn("Feeds.among")(function* (id, others) {
+          if (others.length === 0) return []
+          const viewer = yield* viewerOf(id)
+          const rows = yield* sql`
+            SELECT profiles.* FROM profiles
+            WHERE ${sql.in("user_id", others)} AND ${isThere(id, viewer)}`.pipe(
+            Effect.flatMap(decodePeople),
+            Effect.orDie,
+          )
+          const people = yield* look(viewer, rows, yield* Clock.currentTimeMillis)
+          return others.flatMap((other) => people.filter((person) => person.id === other))
         }),
         setFilters: Effect.fn("Feeds.setFilters")(function* (id, filters) {
           yield* sql`

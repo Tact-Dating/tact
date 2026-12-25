@@ -14,7 +14,7 @@ import { Clock, ConfigProvider, Effect, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { REVIEWER_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { demoPhotos, demoVoices } from "../src/demo/demoChatFiles.ts"
-import { DEMO_CHATS, DEMO_PEOPLE, LIKING, REVIEWER } from "../src/demo/demoPeople.ts"
+import { DEMO_CHATS, DEMO_PEOPLE, JOINED, LIKING, REVIEWER } from "../src/demo/demoPeople.ts"
 import { cleanJpeg } from "../src/profiles/jpeg.ts"
 import { cleanMp4 } from "../src/profiles/mp4.ts"
 import { releaseConfig } from "../src/releaseConfig.ts"
@@ -142,8 +142,18 @@ describe("the demo account", () => {
 
   it.effect("is ready to use, and never meets real people", () =>
     Effect.gen(function* () {
-      const { accounts, badges, likes, opened, photos, played, realPerson, review, seenIn } =
-        yield* start
+      const {
+        accounts,
+        badges,
+        invites,
+        likes,
+        opened,
+        photos,
+        played,
+        realPerson,
+        review,
+        seenIn,
+      } = yield* start
       const ania = yield* realPerson
       const me = yield* review
       assert.deepStrictEqual(yield* seenIn(ania), [])
@@ -155,11 +165,16 @@ describe("the demo account", () => {
       assert.strictEqual((yield* accounts.look(me.id)).faceCheck.state, "passed")
       assert.lengthOf([...opened], DEMO_CHATS.length)
       assert.lengthOf([...played], DEMO_CHATS.length)
-      const met = DEMO_CHATS.map((chat) => chat.with.id)
+      const met = [...DEMO_CHATS.map((chat) => chat.with.id), JOINED.id]
       const feed = yield* seenIn(me.id)
       assert.sameMembers(
         feed,
         DEMO_PEOPLE.map(({ id }) => id).filter((id) => !met.includes(id)),
+      )
+      const waiting = yield* invites.waiting(me.id)
+      assert.deepEqual(
+        waiting.map(({ id }) => id),
+        [JOINED.id],
       )
       // Whoever likes them comes first.
       assert.sameMembers(

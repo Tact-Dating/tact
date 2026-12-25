@@ -38,6 +38,7 @@ import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
+import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
@@ -72,6 +73,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const likes = yield* Likes
+    const invites = yield* Invites
     const demo = yield* DemoAccount
     const purse = yield* Purse
     const blocks = yield* Blocks
@@ -144,6 +146,7 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentAccount, ({ sessionId }) =>
           notifications.setAddress(sessionId, address),
         ),
+      UseInvite: ({ code }) => Effect.flatMap(CurrentAccount, ({ me }) => invites.use(me.id, code)),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
       SignOutOthers: () =>
         Effect.flatMap(CurrentAccount, (account) =>
@@ -220,7 +223,9 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.gen(function* () {
           const me = yield* CurrentUser
           const chat = yield* directory.openWith(me.id, id)
-          return chat === null ? null : yield* feeds.person(me.id, id, chat)
+          return chat === null
+            ? yield* invites.person(me.id, id)
+            : yield* feeds.person(me.id, id, chat)
         }),
       GetFeed: () => Effect.flatMap(CurrentUser, (me) => feeds.open(me.id)),
       SetFilters: ({ filters }) =>
@@ -246,6 +251,14 @@ export const TactHandlers = TactRpcs.toLayer(
           const [chat = null] = yield* summariesFor(chats.filter((chat) => chat.id === chatId))
           return { chatId, chat }
         }),
+
+      GetInvite: () => Effect.flatMap(CurrentUser, (me) => invites.mine(me.id)),
+      SetInvite: ({ on }) => Effect.flatMap(CurrentUser, (me) => invites.set(me.id, on)),
+      GetInviter: () => Effect.flatMap(CurrentUser, (me) => invites.inviter(me.id)),
+      AnswerInviter: ({ hello }) =>
+        Effect.flatMap(CurrentUser, (me) => invites.answer(me.id, hello)),
+      ListInvited: () => Effect.flatMap(CurrentUser, (me) => invites.waiting(me.id)),
+      DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>

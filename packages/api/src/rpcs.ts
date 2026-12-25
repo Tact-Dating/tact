@@ -20,6 +20,7 @@ import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
+import { Invite, InviteCode } from "./invites.ts"
 import { Language } from "./language.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
@@ -62,6 +63,11 @@ class AccountRpcs extends RpcGroup.make(
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
   /** Works at any time after signing in, and again when a moderator asks for it. */
   Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
+  /**
+   * Remembers whose link they joined with. Only the first code counts, and only until the
+   * profile is finished. It doesn't say whether there is such a code.
+   */
+  Rpc.make("UseInvite", { payload: { code: InviteCode } }),
   Rpc.make("SignOut"),
   /** Signs out every phone but the one that asks. */
   Rpc.make("SignOutOthers"),
@@ -140,11 +146,25 @@ class ChatRpcs extends RpcGroup.make(
 
 class PersonRpcs extends RpcGroup.make(
   /**
-   * The profile of someone they have an open chat with. Null without one, and while the
-   * other person is hidden from everyone, for example without the consent.
+   * The profile of someone they have an open chat with, or who waits for an answer because
+   * of a link, see InviteRpcs. Null for everyone else, and while the other person is hidden from everyone, for example without the consent.
    */
   Rpc.make("GetPerson", { payload: { id: UserId }, success: Schema.NullOr(FeedPerson) }),
 ).middleware(CheckedAuthentication) {}
+
+/** Links to people who are not in Tact yet, and whoever joined with one. */
+class InviteRpcs extends RpcGroup.make(
+  /** The own link. The first call makes it, and a later one replaces a link that has ended. */
+  Rpc.make("GetInvite", { success: Invite }),
+  /** Switches the link off for good, or makes a new one. */
+  Rpc.make("SetInvite", { payload: { on: Schema.Boolean }, success: Invite }),
+  /** Whose link they joined with. Null once they have answered, and while nobody can be shown. */
+  Rpc.make("GetInviter", { success: Schema.NullOr(FeedPerson) }),
+  /** Who joined with the own link and says hello. `Like` answers them. */
+  Rpc.make("ListInvited", { success: Schema.Array(FeedPerson) }),
+  /** Not this one. They are not told. */
+  Rpc.make("DismissInvited", { payload: { id: UserId } }),
+).middleware(Authentication) {}
 
 /** Calls about others, and about who sees whom. */
 class FeedRpcs extends RpcGroup.make(
@@ -158,6 +178,11 @@ class FeedRpcs extends RpcGroup.make(
 
 class LikeRpcs extends RpcGroup.make(
   Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+  /**
+   * To whoever sent the link they joined with. Either it counts as a like, or the other
+   * person never learns that they joined.
+   */
+  Rpc.make("AnswerInviter", { payload: { hello: Schema.Boolean } }),
   /**
    * Spends a diamond and opens a chat that starts with the note. Sent again with the
    * same id, it costs nothing more.
@@ -208,5 +233,6 @@ export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(PersonRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
+  .merge(InviteRpcs)
   .merge(DiamondRpcs)
   .merge(SafetyRpcs) {}
