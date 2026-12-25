@@ -7,7 +7,11 @@ import { REGION } from "./region.ts"
  * Pictures, videos and voice messages, in Cloudflare's R2. Nobody can reach the bucket from
  * outside: phones get files only from our server. The region can't be changed later.
  */
-export const Files = Cloudflare.R2.Bucket("files", { jurisdiction: REGION })
+export const Files = Cloudflare.R2.Bucket("files", {
+  jurisdiction: REGION,
+  // The test server starts anew with another bucket. This one then goes with what is in it.
+  forceDestroy: true,
+})
 
 /** Part `at` of a file that is read in parts of `size` bytes. */
 export interface Part {
