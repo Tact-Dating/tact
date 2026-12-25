@@ -226,8 +226,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **What moderation keeps:** copies in a report for 90 days after the case and any appeal, decisions and the log
   for three years. Sexual material with someone under 18 is locked: nobody sees it on the page, and nothing
   deletes it, because the police may need it.
-- **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
-  `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
+- **Feed:** nothing limits how many people someone sees in a day. They come ten at once: near the end the app says
+  whom they went past and asks again. Everyone comes once a day at most, and after the last one the app says that
+  this is everyone for now. The rules for who is shown to whom are in `mayBeShown` in
+  `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. One of them, `MOST_A_DAY`, is far
+  above what a person looks at, and stops a changed app that collects all profiles. Whoever
   liked someone comes first in that person's feed, until they are skipped. Then come people who were not in it
   yet, in a random order with a head start for new ones (`NEW_AHEAD`). The app tells the server whom someone went
   past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says

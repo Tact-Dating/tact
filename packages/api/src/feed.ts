@@ -10,8 +10,23 @@ import { Sign } from "./sign.ts"
 import { Square } from "./square.ts"
 import { Video } from "./video.ts"
 
-/** So many people a day. They stay for that day, unless they leave or stop fitting. */
-export const FEED_SIZE = 10
+/** So many people come at once. Nothing limits how many someone sees in a day. */
+export const FEED_STEP = 10
+
+/** More come when only so many are left that someone has not gone past. */
+export const FEED_LOW = 5
+
+/** The app asks for more when so many follow the person in front. Less than `FEED_LOW`. */
+export const ASK_AT = 3
+
+/** So many of those someone went past are still there to go back to. */
+export const FEED_BEHIND = 10
+
+/**
+ * Far more than anyone looks at in a day. It only stops a changed app that collects everyone,
+ * and keeps it from using up the database.
+ */
+export const MOST_A_DAY = 500
 
 /** Someone who has not been here for longer is not shown to others. */
 export const ACTIVE_FOR = Duration.days(3)
@@ -33,7 +48,7 @@ export const SKIPS_STAY = Duration.days(30)
 
 /**
  * People whom someone has not seen come in a random order, so that not everyone gets the
- * same ten. Someone who joined within `ACTIVE_FOR` is so many times closer to the top.
+ * same ones first. Someone who joined within `ACTIVE_FOR` is so many times closer to the top.
  */
 export const NEW_AHEAD = 3
 
@@ -83,6 +98,8 @@ export type Filters = typeof Filters.Type
 
 export const Feed = Schema.Struct({
   people: Schema.Array(FeedPerson),
+  /** Those among them whom someone went past already. The app opens with the first of the others. */
+  gonePast: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   filters: Filters,
   /** We know roughly where the person asking is. */
   hasLocation: Schema.Boolean,
