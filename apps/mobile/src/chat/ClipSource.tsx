@@ -14,6 +14,8 @@ export interface ClipSourceProps {
   /** Becomes true when it is enough. */
   readonly stop: boolean
   readonly facing: "front" | "back"
+  /** Turns on the lamp next to the camera, if it has one. */
+  readonly lamp?: boolean
   readonly onStarted: () => void
   /** From 0 to 1, about ten times a second. Only for a voice message. */
   readonly onLevel: (level: number) => void
