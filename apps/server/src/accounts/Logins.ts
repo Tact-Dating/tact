@@ -89,6 +89,11 @@ export class Logins extends Context.Service<
      */
     readonly ban: (userId: UserId) => Effect.Effect<void>
     readonly unban: (userId: UserId) => Effect.Effect<void>
+    /**
+     * Whose phone number or email address this is, for a legal request. Also of deleted accounts,
+     * for as long as their logins rest or are banned.
+     */
+    readonly peopleWith: (phoneOrEmail: string) => Effect.Effect<ReadonlyArray<UserId>>
     /** Forgets the logins that have rested, or were banned, long enough. */
     readonly cleanUp: Effect.Effect<void>
   }
@@ -209,6 +214,29 @@ export class Logins extends Context.Service<
         )
       const release = Effect.fnUntraced(function* (userId: UserId, login: Known) {
         for (const key of yield* keysOf(login)) yield* rest(userId, key)
+      })
+
+      const peopleWith = Effect.fn("Logins.peopleWith")(function* (phoneOrEmail: string) {
+        const typed = phoneOrEmail.trim().toLowerCase()
+        const isEmail = typed.includes("@")
+        const phone = typed.replaceAll(/[\s()-]/g, "")
+        const emailHash = yield* scramble("email", typed)
+        const key = isEmail
+          ? releasedEmail(emailHash)
+          : yield* released({ kind: "phone", id: phone })
+        const now = yield* Clock.currentTimeMillis
+        const found = yield* sql`
+          SELECT "userId" FROM "account" WHERE ${
+            isEmail
+              ? sql`"emailHash" = ${emailHash}`
+              : sql`"providerId" = 'phone' AND "accountId" = ${phone}`
+          }
+          UNION SELECT user_id FROM released_logins WHERE login = ${key} AND until > ${now}
+          UNION SELECT user_id FROM banned_logins WHERE login = ${key} AND until > ${now}`.pipe(
+          Effect.flatMap(decodeOwners),
+          Effect.orDie,
+        )
+        return found.map(({ userId }) => userId)
       })
 
       const restAll = Effect.fn("Logins.restAll")(function* (userId: UserId) {
@@ -356,6 +384,7 @@ export class Logins extends Context.Service<
       })
 
       return Logins.of({
+        peopleWith,
         prove,
         ownerOf,
         checkFree,

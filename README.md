@@ -172,8 +172,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
-  for a case. Nobody can look through copies: whatever opens or holds one needs a report or a case, and writes it into
-  `moderation_log`. Reviewers' demo chats have none.
+  for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
+  copies: "Ended chats" on the moderators' page (`apps/server/src/safety/KeptChats.ts`) finds them only by a phone
+  number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
+  load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
+  don't open there. Reviewers' demo chats have none.
 - **Copies of deleted profiles** (`apps/server/src/profiles/ProfileCopies.ts`) follow the same rules, with the same key
   and switch, in the same bucket. Deleting an account first copies what others could see, which is the name, the age,
   the line, the photos and the video, and how the person signed in. Left out are what they like, who they want to

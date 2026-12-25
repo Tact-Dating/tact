@@ -16,13 +16,16 @@ export function File({
   file,
   large = false,
   second = 0,
+  startsClear = false,
 }: {
   file: Omit<ShownFile, "id" | "captions"> & Partial<Pick<ShownFile, "captions">>
   large?: boolean
   /** Where a video starts. */
   second?: number
+  /** When somebody has just asked for it. */
+  startsClear?: boolean
 }) {
-  const [clear, setClear] = useState(false)
+  const [clear, setClear] = useState(startsClear)
   const size = large ? "max-h-[70dvh] min-h-60 max-w-full" : "h-52"
   const look = cn("rounded-lg bg-muted object-contain transition", size, !clear && "blur-2xl")
   const what = file.isVideo ? "video" : "photo"

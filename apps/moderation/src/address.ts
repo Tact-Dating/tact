@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react"
 
 export type Place =
   | { readonly at: "queue" | "log" }
+  /** Kept copies of ended chats. With an id, that person is filled in already. */
+  | { readonly at: "kept"; readonly id?: UserId }
   | { readonly at: "case"; readonly id: UserId }
   | { readonly at: "photo"; readonly id: PhotoId }
 
@@ -14,13 +16,14 @@ const isPhotoId = Schema.is(PhotoId)
 export const placeOf = (hash: string): Place => {
   const [, at, id] = /^#\/([a-z]+)(?:\/([^/]+))?$/.exec(hash) ?? []
   if (at === "log") return { at }
+  if (at === "kept") return isUserId(id) ? { at, id } : { at }
   if (at === "case" && isUserId(id)) return { at, id }
   if (at === "photo" && isPhotoId(id)) return { at, id }
   return { at: "queue" }
 }
 
 export const addressOf = (place: Place) =>
-  "id" in place ? `#/${place.at}/${place.id}` : `#/${place.at}`
+  "id" in place && place.id ? `#/${place.at}/${place.id}` : `#/${place.at}`
 
 export const goTo = (place: Place) => {
   location.hash = addressOf(place)

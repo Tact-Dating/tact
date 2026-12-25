@@ -44,6 +44,7 @@ import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
+import { KeptChats } from "../src/safety/KeptChats.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
@@ -99,7 +100,6 @@ export const startAccounts = (
       Effect.flatMap(Ref.get(picturesDown), (down) =>
         down ? Effect.die("The pictures are out of reach") : Effect.sync(work),
       )
-    const copyFiles = copyFilesInMemory()
     const chatsDown = yield* Ref.make(false)
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
@@ -107,6 +107,8 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
+    const copyFiles = copyFilesInMemory()
+    const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
         Layer.provideMerge(
@@ -121,8 +123,8 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
-            ChatCopies.layer([]),
-            ProfileCopies.layer(yield* readCopyKeys(TEST_COPY_KEYS)),
+            ChatCopies.layer(copyKeys),
+            ProfileCopies.layer(copyKeys),
           ),
         ),
         Layer.provide([
@@ -193,6 +195,15 @@ export const startAccounts = (
         Layer.provideMerge(SqliteClient.layer({ filename })),
       ),
     )
+    // The same bucket and database, for tests that need a chat to have ended.
+    const copyServices = yield* Layer.build(
+      ChatCopies.layer(copyKeys).pipe(
+        Layer.provide([
+          Layer.succeed(CopyFiles, copyFiles.service),
+          SqliteClient.layer({ filename }),
+        ]),
+      ),
+    )
     const sql = Context.get(services, SqlClient.SqlClient)
     const accounts = Context.get(services, Accounts)
     const logins = Context.get(services, Logins)
@@ -221,7 +232,9 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
+      copies: Context.get(copyServices, ChatCopies),
       copyFiles,
+      kept: Context.get(services, KeptChats),
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),

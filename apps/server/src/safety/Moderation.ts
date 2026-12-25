@@ -42,6 +42,7 @@ import {
 } from "../profiles/Photos.ts"
 import { runAll } from "../runAll.ts"
 import { Reports } from "./Reports.ts"
+import { writeDownWith } from "./writeDown.ts"
 
 /** The privacy policy promises both. */
 export const COPIES_STAY = Duration.days(90)
@@ -217,17 +218,7 @@ export class Moderation extends Context.Service<
       const files = yield* PhotoFiles
       const reports = yield* Reports
 
-      const writeDown = Effect.fnUntraced(function* (
-        moderator: string,
-        did: LogEntry["did"],
-        about: UserId,
-        outcome = "",
-      ) {
-        const now = yield* Clock.currentTimeMillis
-        yield* sql`
-          INSERT INTO moderation_log (at, moderator, did, about_id, outcome)
-          VALUES (${now}, ${moderator}, ${did}, ${about}, ${outcome})`.pipe(Effect.orDie)
-      })
+      const writeDown = writeDownWith(sql)
 
       const exists = (rows: Statement.Statement<SqlConnection.Row>) =>
         rows.pipe(
@@ -427,6 +418,15 @@ export class Moderation extends Context.Service<
         yield* sql`DELETE FROM chat_files WHERE id = ${id}`.pipe(Effect.orDie)
       })
 
+      /** Also of chats that ended because the account was closed. Those are copied a bit later. */
+      const holdLocked = Effect.gen(function* () {
+        const locked = sql`(SELECT about_id FROM reports WHERE locked_at IS NOT NULL)`
+        yield* sql`
+          UPDATE chat_copies SET held_at = ${yield* Clock.currentTimeMillis},
+            held_by = ${"Tact"}, held_because = ${"Locked for the police"}
+          WHERE held_at IS NULL AND (person_a IN ${locked} OR person_b IN ${locked})`
+      }).pipe(Effect.orDie)
+
       const lockMaterial = Effect.fn("Moderation.lockMaterial")(function* (
         by: string,
         id: DecisionId,
@@ -458,6 +458,7 @@ export class Moderation extends Context.Service<
             decision_id = COALESCE(decision_id, ${id})
           -- Not what is left of a try that failed. The clean-up deletes it.
           WHERE about_id = ${about} AND closed_at IS NOT 0`.pipe(Effect.orDie)
+        yield* holdLocked
       })
 
       const queue = Effect.gen(function* () {
@@ -587,6 +588,7 @@ export class Moderation extends Context.Service<
         cleanUp: Effect.gen(function* () {
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(DECISIONS_STAY)
           yield* runAll([
+            holdLocked,
             deleteCopies,
             deleteClosedAccounts,
             sql`

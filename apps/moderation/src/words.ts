@@ -7,7 +7,7 @@ import type {
   ReportReason,
   Taste,
 } from "@tact/api"
-import type { CopiedDate, LogEntry } from "@tact/api/moderation"
+import type { CopiedDate, LogEntry, WhyKeptChat } from "@tact/api/moderation"
 
 export const reasons: Record<ReportReason, string> = {
   threats: "Threats or insults",
@@ -99,9 +99,19 @@ export const deeds: Record<LogEntry["did"], string> = {
   decidedPhoto: "Decided about a photo or video",
   decidedAppeal: "Answered an appeal",
   lockedMaterial: "Locked material for the police",
+  searchedChats: "Looked for ended chats",
+  openedChat: "Opened an ended chat",
+  heldChat: "Put an ended chat on hold",
+  releasedChat: "Ended the hold of a chat",
 }
 
-export const outcomes: Record<string, string> = {
+export const whys: Record<WhyKeptChat, string> = {
+  report: "A report",
+  order: "A written order from a court or prosecutor",
+  danger: "Someone's life is in danger",
+}
+
+const outcomes: Record<string, string> = {
   nothing: "Nothing was wrong",
   warning: measures.warning,
   faceCheck: measures.faceCheck,
@@ -111,6 +121,13 @@ export const outcomes: Record<string, string> = {
   refused: "Refused",
   reversed: "Taken back",
   rejected: "Stays as it was",
+}
+
+/** What the log says after a deed. A reason starts with one of `whys`. */
+export const outcomeOf = (outcome: string) => {
+  const [, why, because] = /^(report|order|danger): (.*)$/s.exec(outcome) ?? []
+  if (why === "report" || why === "order" || why === "danger") return `${whys[why]}. ${because}`
+  return outcomes[outcome] ?? outcome
 }
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" })
