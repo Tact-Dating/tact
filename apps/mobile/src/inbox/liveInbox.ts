@@ -10,7 +10,7 @@ import { Duration, Effect, Ref, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
 import { readEvent } from "../readEvent.ts"
-import { emptyInbox, type Inbox, receive } from "./news.ts"
+import { type Inbox, receive } from "./news.ts"
 
 /** How often the app asks whether the server is still there, and how long that may take. */
 const ASK_EVERY = Duration.seconds(30)
@@ -26,10 +26,12 @@ export interface LiveInbox {
 export const connectInbox = Effect.fnUntraced(function* (options: {
   readonly serverUrl: string
   readonly token: string
+  /** What the phone kept of it. */
+  readonly start: Inbox
   /** The account's other phones were signed out. This one may be among them. */
   readonly onSignedOutElsewhere: Effect.Effect<void>
 }) {
-  const inbox = yield* SubscriptionRef.make(emptyInbox)
+  const inbox = yield* SubscriptionRef.make(options.start)
   const socket = yield* Socket.makeWebSocket(options.serverUrl + INBOX_PATH, {
     protocols: [CHAT_SUBPROTOCOL, options.token],
   })

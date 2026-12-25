@@ -6,9 +6,9 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
 import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, notifyAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { notifyAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
-import { liveChatAtom, threadAtom, useRemember } from "../../chat/atoms.ts"
+import { liveChatAtom, threadAtom, useRemember, useShown } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { ChatShapes } from "../../chat/ChatShapes.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
@@ -21,6 +21,7 @@ import { NewChat } from "../../chat/NewChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, isWaiting, keeping, silenceSoFar, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
+import { useChats } from "../../chat/useChats.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
@@ -72,7 +73,7 @@ function Chat({ id }: { id: ChatId }) {
   const [blocking, setBlocking] = useState<"no" | "asked" | "done">("no")
   // The list of chats knows who this is before the chat is open.
   const started = useAtomValue(startedChatsAtom)
-  const { value: chats = [] } = useLoaded(chatsAtom)
+  const { value: chats = [] } = useChats()
   const inList = [...chats, ...started].find((chat) => chat.id === id)
 
   // After their own goodbye or a block the chat is over, and this screen slides away with
@@ -91,6 +92,7 @@ function Chat({ id }: { id: ChatId }) {
   // A chat connects each time it opens. That is worth a word only when it takes long.
   const lost = useLasting(newest.phase === "connecting", CONNECTS_WITHIN)
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
+  useShown(id, live)
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
 
   const field = useRef<ComponentRef<typeof TextInput>>(null)

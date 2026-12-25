@@ -13,7 +13,6 @@ import {
   startedChatsAtom,
   TactApi,
 } from "./api.ts"
-import { rememberedAtom } from "./chat/atoms.ts"
 import { KeepNotified } from "./notifications/KeepNotified.tsx"
 import { NOTIFIES } from "./notifications/phone.ts"
 import { SERVER_URL } from "./server.ts"
@@ -48,7 +47,6 @@ function Always() {
 function WithConsent() {
   useAtomMount(chatsAtom)
   useAtomMount(startedChatsAtom)
-  useAtomMount(rememberedAtom)
   useAtomMount(seenByAtom)
   useAtomMount(blockedAtom)
   useAtomMount(endedChatsAtom)

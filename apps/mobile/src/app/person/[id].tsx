@@ -5,7 +5,8 @@ import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-ro
 import { useState } from "react"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { useChats } from "../../chat/useChats.ts"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { OnePerson } from "../../feed/OnePerson.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
@@ -42,7 +43,7 @@ function Person({ id }: { id: UserId }) {
   const { value: loaded, failed, again } = useLoaded(personAtom(id), { fresh: true })
   const { value: profile } = useLoaded(profileAtom)
   const started = useAtomValue(startedChatsAtom)
-  const { value: chats = [] } = useLoaded(chatsAtom)
+  const { value: chats = [] } = useChats()
   const shared = [...chats, ...started].filter(({ peer }) => peer.id === id)
   const listed = shared[0] && shown(shared[0].peer.name)
   // The other person can say goodbye or block while this is open.
