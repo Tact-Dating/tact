@@ -64,6 +64,7 @@ const startWith = Effect.fnUntraced(function* (begin: Thread) {
   const files = {
     answer: null as ChatPhotoRefusal | null | "no network",
     sent: [] as Array<MessageId>,
+    asksPerson: false,
     forgotten: [] as Array<string>,
     words: null as string | null,
   }
@@ -74,9 +75,10 @@ const startWith = Effect.fnUntraced(function* (begin: Thread) {
     start: begin,
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
-    uploadFile: async (id) => {
+    uploadFile: async (id, _, asksPerson) => {
       if (files.answer === "no network") throw new Error("No network")
       files.sent.push(id)
+      files.asksPerson = asksPerson
       return files.answer
     },
     wordsIn: async () => files.words,
@@ -342,6 +344,27 @@ it.effect("says why a photo was not sent, and tries again only when asked", () =
     yield* live.dropFile(lost.id)
     assert.isUndefined(yield* waiting)
     assert.deepStrictEqual(files.forgotten, [picture.uri])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("asks a person about a refused photo, also after the network was gone", () =>
+  Effect.gen(function* () {
+    const { live, open, files } = yield* start
+    yield* open
+    const waiting = Effect.map(SubscriptionRef.get(live.thread), ({ pending }) => pending[0])
+    files.answer = "refused"
+    yield* live.sendFile(picture)
+    assert.isFalse(files.asksPerson)
+    const refused = yield* waiting
+    if (refused === undefined) return assert.fail("The photo is gone")
+
+    files.answer = "no network"
+    yield* live.askPerson(refused.id)
+    assert.strictEqual((yield* waiting)?.trouble, "unreachable")
+    files.answer = "notNow"
+    yield* live.retryFile(refused.id)
+    assert.isTrue(files.asksPerson)
+    assert.deepStrictEqual(files.sent, [refused.id, refused.id])
   }).pipe(Effect.scoped),
 )
 

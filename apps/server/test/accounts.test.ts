@@ -8,6 +8,7 @@ import { networkOf } from "../src/accounts/network.ts"
 import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { dayInCountry } from "../src/country.ts"
 import { testProof } from "../src/dev/testProof.ts"
+import { newDecisionId } from "../src/region.ts"
 import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 
 const ADULT = "1995-04-23"
@@ -46,6 +47,47 @@ describe("signing in", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("a test code closes the account like a moderator would, and another opens it", () =>
+    Effect.gen(function* () {
+      const { accounts, count, decisions, moderation, signInWith, sql } = yield* startAccounts({
+        clientIds: { google: [], apple: [] },
+        testNumbers: true,
+      })
+      const signIn = (code: string) =>
+        Effect.map(
+          signInWith({ _tag: "Phone", phone: PhoneNumber.make("+48100000007"), code }),
+          ({ me }) => me,
+        )
+      const me = yield* signIn("700001")
+      const first = (yield* signIn("700002")).decision
+      assert.deepInclude(first, { measure: "closed", appeal: "possible" })
+      assert.strictEqual((yield* signIn("700002")).decision?.id, first?.id)
+      if (!first) return assert.fail("No decision")
+      yield* decisions.appeal(me.id, first.id, "joke", "")
+      assert.strictEqual((yield* signIn("700002")).decision?.appeal, "waiting")
+      assert.lengthOf((yield* moderation.queue).appeals, 1)
+
+      const open = yield* signIn("700001")
+      assert.strictEqual(open.id, me.id)
+      assert.isNull(open.decision)
+      assert.lengthOf((yield* moderation.queue).appeals, 0)
+      assert.strictEqual(yield* count("banned_logins"), 0)
+
+      const second = (yield* signIn("700002")).decision
+      if (!second) return assert.fail("No decision")
+      yield* decisions.appeal(me.id, second.id, "joke", "")
+      yield* moderation.decideAppeal("Ola", second.id, true)
+      assert.isNull((yield* signIn("700001")).decision)
+      assert.lengthOf((yield* decisions.newsFor(me.id)).decisions, 1)
+
+      // What a moderator decided stays.
+      const real = newDecisionId()
+      yield* accounts.close(me.id, real)
+      yield* signIn("700001")
+      assert.deepInclude((yield* sql`SELECT closed_by FROM profiles`)[0], { closed_by: real })
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("a test number needs no text, and its code decides what happens", () =>
     Effect.gen(function* () {
       const { accounts, codes, count, signInWith, texts } = yield* startAccounts({
@@ -63,10 +105,10 @@ describe("signing in", () => {
       // No limit: testers sign in again and again.
       for (let n = 0; n < 10; n++) yield* codes.send(proof(7, "").phone, "en", undefined)
       assert.lengthOf(yield* Ref.get(texts), 0)
-      assert.strictEqual(yield* reason(7, "700002"), "banned")
+      assert.strictEqual(yield* reason(7, "700005"), "banned")
       assert.strictEqual(yield* reason(7, "700003"), "resting")
       assert.strictEqual(yield* reason(7, "700004"), "codeExpired")
-      for (const code of ["700000", "700005", "800001", "710001"]) {
+      for (const code of ["700000", "700006", "800001", "710001"]) {
         assert.strictEqual(yield* reason(7, code), "wrongCode", code)
       }
       assert.strictEqual(yield* count("user"), 0)

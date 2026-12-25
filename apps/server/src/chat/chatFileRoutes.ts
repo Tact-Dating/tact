@@ -1,4 +1,5 @@
 import {
+  ASKS_PERSON,
   type ChatPhotoRefusal,
   ChatPhotoRefused,
   CLIP_SECONDS,
@@ -71,6 +72,7 @@ const addPhoto = Effect.fnUntraced(function* <E, R>(
   chat: ChatWithFiles<E, R>,
   id: MessageId,
   blur: string | null,
+  asksPerson: boolean,
   me: UserId,
   original: Uint8Array,
 ) {
@@ -78,7 +80,7 @@ const addPhoto = Effect.fnUntraced(function* <E, R>(
   if (jpeg === null) return "unreadable"
   const { bytes, width, height } = jpeg
   if (Math.min(width, height) < SHORTEST_SIDE) return "tooSmall"
-  const state = yield* orUnsure((yield* PhotoCheck).look(bytes))
+  const state = asksPerson ? "checking" : yield* orUnsure((yield* PhotoCheck).look(bytes))
   if (state === "refused") return "refused"
   return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state, blur })
 })
@@ -89,6 +91,7 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   kind: ClipKind,
   bars: string,
   blur: string | null,
+  asksPerson: boolean,
   me: UserId,
   original: Uint8Array,
 ) {
@@ -96,7 +99,8 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   if (clean === null) return "unreadable"
   const { bytes, seconds } = clean
   // Nothing listens to voice messages. The rules are about what can be seen.
-  const state = kind === "voice" ? "shown" : yield* orUnsure((yield* PhotoCheck).watch(bytes))
+  const look = Effect.flatMap(PhotoCheck, (check) => orUnsure(check.watch(bytes, seconds)))
+  const state = kind === "voice" ? "shown" : asksPerson ? "checking" : yield* look
   if (state === "refused") return "refused"
   return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes, blur })
 })
@@ -150,9 +154,13 @@ export const chatFileRoute = <E, R>(
   const bars = url.searchParams.get("bars") ?? ""
   if (files === "clips" && !(isClipKind(kind) && isLoudness(bars))) return undefined
   const blur = blurIn(url)
+  // The check refused it, and whoever sends it wants a moderator to look.
+  const asksPerson = url.searchParams.has(ASKS_PERSON)
   const adding = isClipKind(kind)
-    ? upload(MAX_CLIP_BYTES[kind], (me, mp4) => addClip(chat, id, kind, bars, blur, me, mp4))
-    : upload(MAX_PHOTO_BYTES, (me, jpeg) => addPhoto(chat, id, blur, me, jpeg))
+    ? upload(MAX_CLIP_BYTES[kind], (me, mp4) =>
+        addClip(chat, id, kind, bars, blur, asksPerson, me, mp4),
+      )
+    : upload(MAX_PHOTO_BYTES, (me, jpeg) => addPhoto(chat, id, blur, asksPerson, me, jpeg))
   return adding.pipe(
     Effect.catchTag(["HttpServerError", "HttpBodyError"], () =>
       Effect.succeed(HttpServerResponse.empty({ status: 400 })),

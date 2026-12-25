@@ -485,7 +485,12 @@ export class Photos extends Context.Service<
         if (added.state !== "checking") return yield* videoOf(added, "owner")
         if (added.length !== bytes.length) return yield* new PhotoNotAdded({ reason: "noRoom" })
 
-        const state = yield* keep(owner, id, files.putVideo(owner, id, bytes), check.watch(bytes))
+        const state = yield* keep(
+          owner,
+          id,
+          files.putVideo(owner, id, bytes),
+          check.watch(bytes, seconds),
+        )
         const others = yield* sql`
           SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video' AND id <> ${id}
             AND added_at <= ${now}`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
