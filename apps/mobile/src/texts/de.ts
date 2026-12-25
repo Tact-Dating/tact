@@ -315,8 +315,14 @@ export const de: Texts = {
     needsCheck: "Mach den Gesichtscheck, damit andere dich sehen",
     needsPhoto: "Füg ein Foto hinzu, damit andere dich sehen",
     photoChecked: "Wir prüfen dein Foto noch",
-    checked: "Gesichtscheck bestanden",
-    scanStayed: "Der Scan hat dein Handy nie verlassen",
+    hereFor: {
+      date: "Ich suche ein Date",
+      longTerm: "Ich suche etwas Festes",
+      casual: "Ich suche etwas Lockeres",
+      friends: "Ich suche neue Freunde",
+      talking: "Ich möchte einfach reden",
+      letsSee: "Ich schaue, was passiert",
+    },
     edit: "Profil bearbeiten",
   },
   edit: {
@@ -988,6 +994,7 @@ export const de: Texts = {
       title: "Dieser Chat ist gerade zu",
       hint: "Mach den Gesichtscheck, um ihn wieder zu öffnen.",
     },
+    scanStayed: "Der Scan hat dein Handy nie verlassen",
     onlyResult: "Der Scan bleibt auf deinem Handy. Wir erfahren nur, ob du bestanden hast.",
   },
   consent: {
