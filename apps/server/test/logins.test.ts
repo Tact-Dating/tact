@@ -53,10 +53,10 @@ describe("how you sign in", () => {
       assert.strictEqual(yield* reasonOf(logins.connect(ania, apple)), "confirmFirst")
       yield* confirmWithGoogle
       yield* TestClock.adjust("15 minutes")
-      assert.strictEqual(yield* reasonOf(logins.disconnect(ania, "phone")), "confirmFirst")
+      assert.strictEqual(yield* reasonOf(logins.connect(ania, apple)), "confirmFirst")
       yield* confirmWithGoogle
       yield* logins.connect(ania, apple)
-      assert.strictEqual(yield* reasonOf(logins.disconnect(ania, "phone")), "confirmFirst")
+      assert.strictEqual(yield* reasonOf(logins.disconnect(ania, "apple")), "confirmFirst")
       assert.deepStrictEqual(yield* kinds, ["google", "apple", "phone"])
     }).pipe(Effect.scoped),
   )
@@ -81,18 +81,34 @@ describe("how you sign in", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("the last login stays, also when both are removed at once", () =>
+  it.effect("the phone number stays, but can be another one", () =>
     Effect.gen(function* () {
-      const { logins, ania, sql, now, kinds } = yield* startAnia
+      const { logins, ania, confirmWithGoogle, phoneProof } = yield* startAnia
+      yield* confirmWithGoogle
+      assert.strictEqual(yield* reasonOf(logins.disconnect(ania, "phone")), "lastWay")
+      yield* logins.connect(ania, yield* phoneProof(phoneOf(2)))
+      assert.deepInclude(yield* logins.list(ania.userId), {
+        kind: "phone",
+        label: "+48 ••• ••• 002",
+      })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("without a number the last login stays, also when both are removed at once", () =>
+    Effect.gen(function* () {
+      const { logins, ania, sql, now, kinds, confirmWithGoogle } = yield* startAnia
+      yield* confirmWithGoogle
+      yield* logins.connect(ania, yield* testProof("apple", EMAIL))
+      yield* sql`DELETE FROM "account" WHERE "providerId" = 'phone'`
       // Two phones with the same account, each with its own confirmation.
       const expires = (yield* now) + 60_000
       yield* sql`INSERT INTO "session" SELECT 'other', "expiresAt", 'other', "createdAt",
         "updatedAt", NULL, NULL, "userId" FROM "session" LIMIT 1`
       yield* sql`INSERT INTO confirmations VALUES (${ania.sessionId}, 'google', ${expires}),
-        ('other', 'phone', ${expires})`
+        ('other', 'apple', ${expires})`
       const results = yield* Effect.all(
         [
-          Effect.exit(logins.disconnect(ania, "phone")),
+          Effect.exit(logins.disconnect(ania, "apple")),
           Effect.exit(logins.disconnect({ ...ania, sessionId: "other" }, "google")),
         ],
         { concurrency: 2 },
@@ -124,34 +140,31 @@ describe("a disconnected login", () => {
 
   it.effect("opens no new account for 30 days", () =>
     Effect.gen(function* () {
-      const { accounts, logins, ania, confirmWithGoogle, phoneProof } = yield* startAnia
-      yield* confirmWithGoogle
-      yield* logins.disconnect(ania, "phone")
+      const { accounts, logins, ania, confirmWithPhone, google } = yield* startAnia
+      yield* confirmWithPhone
+      yield* logins.disconnect(ania, "google")
       yield* TestClock.adjust("1 minute")
-      const refused = yield* Effect.flip(accounts.signIn(yield* phoneProof(phoneOf(1))))
+      const refused = yield* Effect.flip(accounts.signIn(yield* google))
       assert.deepInclude(refused, { reason: "resting", retryAfter: wait - 60_000 })
       yield* TestClock.adjust("30 days")
-      const fresh = yield* accounts.signIn(yield* phoneProof(phoneOf(1)))
+      const fresh = yield* accounts.signIn(yield* google)
       assert.notStrictEqual(fresh.me.id, ania.userId)
     }).pipe(Effect.scoped),
   )
 
   it.effect("can always come back to its own account, but not go to another", () =>
     Effect.gen(function* () {
-      const { logins, ania, signInWith, confirmWithGoogle, phoneProof, kinds } = yield* startAnia
-      yield* confirmWithGoogle
-      yield* logins.disconnect(ania, "phone")
+      const { logins, ania, signInWith, confirmWithPhone, google, kinds } = yield* startAnia
+      yield* confirmWithPhone
+      yield* logins.disconnect(ania, "google")
 
-      const marek = yield* signInWith(yield* testProof("google", "marek@example.com"))
-      const proof = yield* testProof("google", "marek@example.com")
+      const marek = yield* signInWith(yield* testProof("apple", "marek@example.com"))
+      const proof = yield* testProof("apple", "marek@example.com")
       if (proof._tag === "Provider") yield* logins.confirm(marek, proof)
-      yield* TestClock.adjust("1 minute")
-      const number = yield* phoneProof(phoneOf(1))
-      assert.strictEqual(yield* reasonOf(logins.connect(marek, number)), "resting")
+      assert.strictEqual(yield* reasonOf(logins.connect(marek, yield* google)), "resting")
 
-      yield* confirmWithGoogle
-      yield* TestClock.adjust("1 minute")
-      yield* logins.connect(ania, yield* phoneProof(phoneOf(1)))
+      yield* confirmWithPhone
+      yield* logins.connect(ania, yield* google)
       assert.deepStrictEqual(yield* kinds, ["google", "phone"])
     }).pipe(Effect.scoped),
   )

@@ -59,6 +59,8 @@ export class PhoneCodes extends Context.Service<
     ) => Effect.Effect<void, AccountError>
     /** Succeeds once for each code. */
     readonly check: (phone: PhoneNumber, code: string) => Effect.Effect<void, AccountError>
+    /** Lets the code that was just checked work once more, for as long as it would have. */
+    readonly allowAgain: (phone: PhoneNumber) => Effect.Effect<void>
     /** Deletes the codes that no limit counts anymore. */
     readonly cleanUp: Effect.Effect<void>
   }
@@ -167,6 +169,13 @@ export class PhoneCodes extends Context.Service<
         Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
       )
 
+      const allowAgain = Effect.fn("PhoneCodes.allowAgain")(function* (number: PhoneNumber) {
+        const phone = yield* scramble("phone", number)
+        yield* sql`
+          UPDATE phone_codes SET used_at = NULL
+          WHERE id = (SELECT id FROM phone_codes WHERE phone = ${phone} ORDER BY id DESC LIMIT 1)`
+      }, Effect.orDie)
+
       const cleanUp = Effect.gen(function* () {
         const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(KEEP_FOR)
         yield* sql`DELETE FROM phone_codes WHERE sent_at <= ${before}`
@@ -177,6 +186,7 @@ export class PhoneCodes extends Context.Service<
         send: (phone, language, address) =>
           isTest(phone) ? Effect.void : send(phone, language, address),
         check: (phone, code) => (isTest(phone) ? checkTestCode(phone, code) : check(phone, code)),
+        allowAgain,
         cleanUp,
       })
     }),

@@ -13,10 +13,12 @@ import { formatPhone, retypePhone } from "./phoneFormat.ts"
 
 export function NumberStep({
   title,
+  text,
   onBack,
   onDone,
 }: {
   title?: string
+  text?: string
   onBack: () => void
   onDone: (phone: PhoneNumber) => Promise<string | null>
 }) {
@@ -39,7 +41,7 @@ export function NumberStep({
           {title ?? texts.number.title}
         </Text>
         <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
-          {texts.number.text}
+          {text ?? texts.number.text}
         </Text>
         <Missing
           gap={gapOf("number")}
