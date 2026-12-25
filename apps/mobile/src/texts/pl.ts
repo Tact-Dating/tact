@@ -672,6 +672,10 @@ export const pl: Texts = {
       text: "Moderacja uznała, że nie może być na Tact. O ponowne sprawdzenie poprosisz w swoich zdjęciach.",
       action: "Zobacz moje zdjęcia",
     },
+    chatPhoto: {
+      title: "Usunęliśmy coś z czatu",
+      text: "Moderacja uznała, że to zdjęcie lub wideo nie może być na Tact. Usunęliśmy je, a druga osoba go nie widziała. Nie możemy sprawdzić go ponownie. Jeśli się nie zgadzasz, możesz złożyć skargę do urzędu lub pójść do sądu.",
+    },
     answer: {
       title: "Mamy odpowiedź na twoje zgłoszenie",
       about: (name) => `Zgłoszona osoba: ${name}.`,
@@ -727,6 +731,7 @@ export const pl: Texts = {
     theirs: "Zdjęcie",
     closePhoto: "Zamknij zdjęcie",
     checking: "Sprawdzamy to zdjęcie",
+    refused: "To zdjęcie nie może być na Tact",
     drop: "Usuń",
     problems: {
       unreadable: "To zdjęcie się nie udało. Zrób inne.",
@@ -905,6 +910,7 @@ export const pl: Texts = {
     all: "Czytaj całość",
     less: "Pokaż mniej",
     checking: "Sprawdzamy to wideo",
+    refused: "To wideo nie może być na Tact",
     problems: {
       unreadable: "To nagranie się nie udało. Zrób inne.",
       tooSmall: "To nagranie się nie udało. Zrób inne.",

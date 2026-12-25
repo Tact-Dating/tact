@@ -18,12 +18,19 @@ export function PhotoPage({ id }: { id: PhotoId }) {
   const refresh = useAtomRefresh(atom)
   return (
     <Loaded result={result} onRetry={refresh}>
-      {({ about, file }) => (
+      {({ about, file, isInChat }) => (
         <div className="grid items-start gap-6 md:grid-cols-[3fr_2fr]">
           <File large file={file} />
           <div className="flex flex-col gap-6">
             <Card>
               <CardTitle>What should happen?</CardTitle>
+              {isInChat && (
+                <p className="text-sm text-muted-foreground">
+                  Someone sent this in a chat, and the other person can't see it yet. If you refuse
+                  it, it is deleted at once. Don't refuse sexual material with someone under 18:
+                  lock it, or the police can't get it any more.
+                </p>
+              )}
               <DecideFile about={about} file={file} />
             </Card>
             <LockMaterial about={about} />

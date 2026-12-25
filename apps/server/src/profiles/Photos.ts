@@ -1,4 +1,5 @@
 import {
+  APPEAL_WITHIN,
   type Caption,
   Captions,
   MAX_PHOTO_BYTES,
@@ -21,7 +22,7 @@ import { dayInCountry } from "../country.ts"
 import { runAll } from "../runAll.ts"
 import { cleanJpeg } from "./jpeg.ts"
 import { cleanMp4 } from "./mp4.ts"
-import { PhotoCheck } from "./PhotoCheck.ts"
+import { orUnsure, PhotoCheck, type Verdict } from "./PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
 
 /** Below this, a photo looks bad on every phone. */
@@ -306,6 +307,9 @@ export class Photos extends Context.Service<
 
       const isMine = (owner: UserId, id: PhotoId) => sql`id = ${id} AND user_id = ${owner}`
 
+      const stateIs = (state: PhotoState, now: number) =>
+        sql`state = ${state}, refused_at = ${state === "refused" ? now : null}`
+
       const isChecking = (owner: UserId, id: PhotoId) =>
         sql`${isMine(owner, id)} AND state = 'checking'`
       const removeWhere = Effect.fnUntraced(function* (
@@ -347,6 +351,22 @@ export class Photos extends Context.Service<
         )
       })
 
+      /** Refused ones, once it is too late to ask for another look. */
+      const removeRefused = Effect.gen(function* () {
+        const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(APPEAL_WITHIN)
+        const isOld = sql`state = 'refused' AND refused_at <= ${before}`
+        const owners = yield* sql`
+          SELECT DISTINCT user_id AS owner FROM photos WHERE ${isOld} LIMIT 100`.pipe(
+          Effect.flatMap(decodeOwners),
+        )
+        yield* runAll(
+          owners.map(({ owner }) =>
+            removeWhere(UserId.make(owner), sql`user_id = ${owner} AND ${isOld}`),
+          ),
+          { concurrency: 5 },
+        )
+      })
+
       /** False once they have added too many today. */
       const countToday = Effect.fnUntraced(function* (owner: UserId) {
         const today = dayInCountry(yield* Clock.currentTimeMillis)
@@ -374,15 +394,16 @@ export class Photos extends Context.Service<
         owner: UserId,
         id: PhotoId,
         store: Effect.Effect<boolean>,
-        look: Effect.Effect<PhotoState>,
+        look: Effect.Effect<Verdict>,
       ) {
         const isStored = yield* store.pipe(
           Effect.onError(() => removeWhere(owner, isChecking(owner, id))),
         )
         if (!isStored) return yield* new PhotoNotAdded({ reason: "noRoom" })
-        const state = yield* look
+        const state = yield* orUnsure(look)
+        const now = yield* Clock.currentTimeMillis
         const kept = yield* sql`
-          UPDATE photos SET state = ${state} WHERE ${isChecking(owner, id)}
+          UPDATE photos SET ${stateIs(state, now)} WHERE ${isChecking(owner, id)}
           RETURNING id`.pipe(Effect.orDie)
         if (kept.length === 0) {
           const [decided] = yield* sql`
@@ -556,7 +577,7 @@ export class Photos extends Context.Service<
         copyTo,
         pathFor: ({ id, isVideo }, viewer) => pathTo(isVideo ? "videos" : "photos", id, viewer),
         deleteFiles,
-        cleanUp: runAll([removeBroken, deleteWaiting("everyone")]).pipe(
+        cleanUp: runAll([removeBroken, removeRefused, deleteWaiting("everyone")]).pipe(
           Effect.withSpan("Photos.cleanUp"),
         ),
         makeMain: Effect.fn("Photos.makeMain")(function* (owner, id) {
@@ -590,11 +611,12 @@ export class Photos extends Context.Service<
         }),
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`
-            UPDATE photos SET state = 'asked'
+            UPDATE photos SET state = 'asked', refused_at = NULL
             WHERE ${isMine(owner, id)} AND state = 'refused'`.pipe(Effect.orDie)
         }),
         decide: Effect.fn("Photos.decide")(function* (id, state) {
-          yield* sql`UPDATE photos SET state = ${state} WHERE id = ${id}`.pipe(Effect.orDie)
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`UPDATE photos SET ${stateIs(state, now)} WHERE id = ${id}`.pipe(Effect.orDie)
         }),
         open: Effect.fn("Photos.open")(function* (id, query) {
           const owner = yield* ownerFor(id, query)

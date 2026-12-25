@@ -155,6 +155,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
   The released server takes these calls only from that Worker (`MODERATION_HOST`).
+- **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
+  check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
+  are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
+  within six months, and is then deleted. A refused one in a chat is deleted at once, and only its message
+  stays. The table `chat_files` lists those from chats, with an address that works only for moderators until they
+  decide. A chat takes its rows along when it ends.
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
@@ -394,7 +400,8 @@ Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server w
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
-Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through.
+Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through, until a moderator
+clicks "Look at them myself" on their page. That button is only there with the stand-in, and it is for everyone.
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
@@ -477,7 +484,7 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
   phones, and set `ios.usesAppleSignIn`. Apple's sign-in needs the paid developer membership.
 - Write the real check of photos and videos, in place of the stand-in in `apps/server/src/profiles/PhotoCheck.ts`.
-  Until then all of them stay hidden from others.
+  Until then all of them wait for a moderator.
 - Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the

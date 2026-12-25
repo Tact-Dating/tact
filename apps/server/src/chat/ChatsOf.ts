@@ -3,7 +3,7 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { type Cause, Context, Effect, Layer, Schema } from "effect"
 import { runAll } from "../runAll.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
-import { type ChatCopy, CLIP_PART, type CopiedMessage } from "./ChatRoom.ts"
+import { type ChatCopy, CLIP_PART, type CopiedMessage, type DecidedState } from "./ChatRoom.ts"
 
 /** Cloudflare allows six connections at the same time. */
 const AT_ONCE = { concurrency: 5, discard: true } as const
@@ -44,6 +44,8 @@ export class ChatsOf extends Context.Service<
     readonly loadClip: (
       clip: NonNullable<CopiedMessage["clip"]>,
     ) => Effect.Effect<Uint8Array | null>
+    /** What a moderator decided about a photo or round video. Fails when the chat isn't reached. */
+    readonly decideFile: (id: ChatId, file: MessageId, state: DecidedState) => Effect.Effect<void>
     /** Closes every live connection of someone. Phones that are still signed in connect again. */
     readonly disconnect: (userId: UserId) => Effect.Effect<void>
     /**
@@ -75,6 +77,11 @@ export class ChatsOf extends Context.Service<
       key: string,
       part: number,
     ) => Effect.Effect<Uint8Array | null, E6, RuntimeContext>
+    readonly decideFile: (
+      id: ChatId,
+      file: MessageId,
+      state: DecidedState,
+    ) => Effect.Effect<void, E3, RuntimeContext>
     readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
     readonly disconnect: (id: ChatId, who: UserId) => Effect.Effect<void, E1, RuntimeContext>
     readonly disconnectInbox: (who: UserId) => Effect.Effect<void, E2, RuntimeContext>
@@ -152,6 +159,10 @@ export class ChatsOf extends Context.Service<
             }
             return bytes
           }, Effect.provideContext(runtime)),
+          decideFile: (id, file, state) =>
+            objects
+              .decideFile(id, file, state)
+              .pipe(Effect.timeout("10 seconds"), Effect.orDie, Effect.provideContext(runtime)),
           leave: Effect.fn("ChatsOf.leave")(function* (userId) {
             yield* lookAgain(userId)
             yield* tell(objects.forget(userId))

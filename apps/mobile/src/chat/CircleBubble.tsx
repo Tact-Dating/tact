@@ -52,11 +52,11 @@ export function CircleBubble({
   const label = `${mine ? texts.clips.yours.circle : texts.clips.theirs.circle}, ${clock(seconds)}`
   const side = mine ? "flex-end" : "flex-start"
 
-  if (state === "checking") {
+  if (state === "checking" || state === "refused") {
     return (
       <Disc side={side}>
         <Text look="small" color="soft" style={{ padding: 20, textAlign: "center" }}>
-          {texts.clips.checking}
+          {texts.clips[state]}
         </Text>
       </Disc>
     )

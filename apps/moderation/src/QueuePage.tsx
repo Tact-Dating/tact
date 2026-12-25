@@ -1,13 +1,14 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { APPEAL_ANSWERED_WITHIN } from "@tact/api"
 import type { Queue, WaitingAppeal, WaitingCase, WaitingPhoto } from "@tact/api/moderation"
 import { Duration } from "effect"
 import { type ReactNode, useEffect } from "react"
 import { addressOf, type Place } from "./address.ts"
-import { queueAtom } from "./api.ts"
+import { Moderation, QUEUE, queueAtom } from "./api.ts"
 import { Loaded } from "./Loaded.tsx"
 import { Button } from "./ui/button.tsx"
-import { Badge, Card, CardTitle } from "./ui/parts.tsx"
+import { Badge, Card, CardTitle, Problem } from "./ui/parts.tsx"
+import { useDecision } from "./useDecision.ts"
 import { dayOf, measures, reasons, shortId, waitingFor } from "./words.ts"
 
 /** Everything that waits for someone, the most urgent first. */
@@ -21,7 +22,12 @@ export function QueuePage() {
   }, [refresh])
   return (
     <Loaded result={result} onRetry={refresh}>
-      {({ queue }) => <Waiting queue={queue} onRefresh={refresh} />}
+      {({ queue, byHand }) => (
+        <div className="flex flex-col gap-6">
+          {byHand !== null && <WhoLooks byHand={byHand} />}
+          <Waiting queue={queue} onRefresh={refresh} />
+        </div>
+      )}
     </Loaded>
   )
 }
@@ -69,6 +75,12 @@ function Waiting({ queue, onRefresh }: { queue: Queue; onRefresh: () => void }) 
             <span className="font-medium">
               {each.isVideo ? "Video" : "Photo"} {shortId(each.id)}
             </span>
+            {each.chat !== null && <Badge>In a chat</Badge>}
+            {each.chat?.endsAt != null && (
+              <Badge urgent={each.chat.endsAt - now < 3 * HOUR}>
+                Gone in {waitingFor(now, each.chat.endsAt)}
+              </Badge>
+            )}
             <Badge>
               {each.state === "asked" ? "The owner asks for a person" : "Not checked yet"}
             </Badge>
@@ -83,8 +95,34 @@ function Waiting({ queue, onRefresh }: { queue: Queue; onRefresh: () => void }) 
   )
 }
 
+const HOUR = Duration.toMillis(Duration.hours(1))
 const DAY = Duration.toMillis(Duration.days(1))
 const answerBy = ({ since }: WaitingAppeal) => since + Duration.toMillis(APPEAL_ANSWERED_WITHIN)
+
+/** Only on a test server, where nothing checks photos before moderators do. */
+function WhoLooks({ byHand }: { byHand: boolean }) {
+  const save = useAtomSet(Moderation.mutation("SetByHand"), { mode: "promiseExit" })
+  const { waiting, problem, decide } = useDecision()
+  return (
+    <Card>
+      <CardTitle>Test server: new photos and videos</CardTitle>
+      <p className="text-sm text-muted-foreground">
+        {byHand
+          ? "They wait here until you decide. Nobody else sees them before that."
+          : "Everyone sees them at once, and nobody looks at them first."}
+      </p>
+      <Problem text={problem} />
+      <Button
+        variant="outline"
+        className="self-start"
+        disabled={waiting}
+        onClick={() => void decide(save({ payload: { byHand: !byHand }, reactivityKeys: [QUEUE] }))}
+      >
+        {byHand ? "Show them without a look" : "Look at them myself"}
+      </Button>
+    </Card>
+  )
+}
 
 function Part<A>({
   title,

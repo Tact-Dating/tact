@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
+  APPEAL_WITHIN,
   Blur,
   MATCHING_CONSENT,
   MAX_PHOTOS,
@@ -7,7 +8,7 @@ import {
   PhotoId,
   type PhotoRefusal,
 } from "@tact/api"
-import { Clock, Effect, Ref, Schema } from "effect"
+import { Clock, Duration, Effect, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { cleanJpeg, LONGEST_SIDE } from "../src/profiles/jpeg.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
@@ -237,6 +238,27 @@ describe("photos", () => {
       yield* photos.askPerson(ania.id, id)
       assert.deepStrictEqual(yield* states("owner"), ["asked"])
       assert.deepStrictEqual(yield* states("others"), [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a refused one goes once it is too late to ask for another look", () =>
+    Effect.gen(function* () {
+      const { photos, ania, verdict, pictures } = yield* start
+      const [refused, asked] = [newPhotoId(), newPhotoId()]
+      yield* Ref.set(verdict, "refused")
+      for (const id of [refused, asked]) yield* photos.add(ania.id, id, testJpeg())
+      yield* photos.askPerson(ania.id, asked)
+      yield* TestClock.adjust(Duration.subtract(APPEAL_WITHIN, Duration.minutes(1)))
+      yield* photos.cleanUp
+      assert.lengthOf(yield* photos.listFor(ania.id, "owner"), 2)
+      yield* TestClock.adjust("1 minute")
+      yield* photos.cleanUp
+      const left = yield* photos.listFor(ania.id, "owner")
+      assert.deepStrictEqual(
+        left.map(({ id }) => id),
+        [asked],
+      )
+      assert.isFalse(pictures.has(refused))
     }).pipe(Effect.scoped),
   )
 

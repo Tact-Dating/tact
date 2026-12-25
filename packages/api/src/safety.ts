@@ -64,6 +64,8 @@ export const Measure = Schema.Literals([
   "faceCheck",
   /** One of their photos or their video was refused. */
   "photo",
+  /** The same for something they sent in a chat. It is deleted, so nobody can look again. */
+  "chatPhoto",
   /** They can only ask for another look, sign out, or delete the account. */
   "closed",
 ])

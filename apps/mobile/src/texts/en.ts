@@ -728,6 +728,10 @@ export const en = {
       text: "A moderator found that it can't be on Tact. You can ask for another look in your photos.",
       action: "See my photos",
     },
+    chatPhoto: {
+      title: "We took down something from a chat",
+      text: "A moderator found that this photo or video can't be on Tact. We deleted it, and the other person never saw it. We can't look at it again. If you disagree, you can complain to the authorities or go to court.",
+    },
     answer: {
       title: "We read your report",
       about: (name: string) => `Your report about ${name}.`,
@@ -789,6 +793,7 @@ export const en = {
     theirs: "A photo",
     closePhoto: "Close the photo",
     checking: "This photo is being checked",
+    refused: "This photo can't be on Tact",
     drop: "Delete",
     problems: {
       unreadable: "This photo didn't work. Take another one.",
@@ -969,6 +974,7 @@ export const en = {
     all: "Read all",
     less: "Show less",
     checking: "This video is being checked",
+    refused: "This video can't be on Tact",
     problems: {
       unreadable: "This recording didn't work. Make another one.",
       tooSmall: "This recording didn't work. Make another one.",

@@ -10,6 +10,6 @@ export default defineConfig({
     port: 1338,
     strictPort: true,
     // Online, the page's own Worker passes these on. See src/worker.ts.
-    proxy: { "/moderation/rpc": server, "/photos": server, "/videos": server },
+    proxy: { "/moderation/rpc": server, "/photos": server, "/videos": server, "/chats": server },
   },
 })

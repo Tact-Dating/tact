@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { MessageId, PhotoId, type UserId } from "@tact/api"
-import { Context, Effect, Layer, Redacted, Ref } from "effect"
+import { ChatId, MessageId, PhotoId, type UserId } from "@tact/api"
+import { Context, Effect, Exit, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { personOf } from "../src/accounts/Accounts.ts"
@@ -469,6 +469,84 @@ describe("a photo that waits", () => {
       const [photo] = yield* photos.listFor(marek.id as UserId, "owner")
       const refused = yield* Effect.flip(moderation.openPhoto("Ola", photo?.id as PhotoId))
       assert.strictEqual(refused._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("a photo from a chat that waits", () => {
+  const CHAT = ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01")
+
+  /** Ania sent it to Marek. */
+  const sendPhoto = Effect.gen(function* () {
+    const all = yield* start
+    const { ania, directory, marek, now } = all
+    const people = [ania, marek] as const
+    const endsAt = (yield* now) + 3_600_000
+    yield* directory.add({ id: CHAT, people }, yield* now, endsAt)
+    const id = MessageId.make(crypto.randomUUID())
+    const path = `/chats/${CHAT}/photos/${id}?key=for-moderators`
+    const photo = { state: "checking", width: 900, height: 1200, blur: null, path } as const
+    const sentAt = yield* now
+    const message = { id, seq: 1, from: ania.id, text: "", photo, clip: null, sentAt }
+    yield* directory.askModerator(CHAT, message)
+    const decision = {
+      id: PhotoId.make(id),
+      decision: newDecisionId(),
+      rule: "sexual",
+      note: "No",
+    } as const
+    return { ...all, decision, endsAt, id, path }
+  })
+
+  it.effect("is in the same list, and its sender hears why it was refused", () =>
+    Effect.gen(function* () {
+      const { ania, chatsDown, decidedInChat, decision, decisions, did, endsAt, id, path, ...all } =
+        yield* sendPhoto
+      const { moderation } = all
+      const queued = (yield* moderation.queue).photos
+      assert.lengthOf(queued, 1)
+      assert.deepInclude(queued[0], { id: decision.id, isVideo: false, chat: { endsAt } })
+      const opened = yield* moderation.openPhoto("Ola", decision.id)
+      assert.deepInclude(opened, { about: ania.id, isInChat: true })
+      assert.strictEqual(opened.file.path, path)
+
+      const refuse = moderation.decidePhoto("Ola", { ...decision, state: "refused" })
+      yield* Ref.set(chatsDown, true)
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(refuse)))
+      assert.lengthOf((yield* moderation.queue).photos, 1)
+      yield* Ref.set(chatsDown, false)
+      yield* refuse
+      assert.deepStrictEqual(decidedInChat, [[CHAT, id, "refused"]])
+      assert.lengthOf((yield* moderation.queue).photos, 0)
+      const news = yield* decisions.newsFor(ania.id)
+      assert.deepInclude(news.decisions[0], { measure: "chatPhoto", rule: "sexual", note: "No" })
+      assert.deepStrictEqual(yield* did, ["decidedPhoto", "openedPhoto"])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes with its chat", () =>
+    Effect.gen(function* () {
+      const { decision, directory, moderation } = yield* sendPhoto
+      yield* TestClock.adjust("2 hours")
+      assert.lengthOf((yield* moderation.queue).photos, 0)
+      yield* directory.remove(CHAT)
+      const gone = yield* Effect.flip(moderation.openPhoto("Ola", decision.id))
+      assert.strictEqual(gone._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is copied for the authorities before the chat ends", () =>
+    Effect.gen(function* () {
+      const { ania, count, id, moderation, pictures, picturesDown, me } = yield* sendPhoto
+      const lock = moderation.lockMaterial("Ola", newDecisionId(), ania.id)
+      yield* Ref.set(picturesDown, true)
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(lock)))
+      assert.isNull((yield* me).decision)
+      yield* Ref.set(picturesDown, false)
+      yield* lock
+      assert.strictEqual((yield* me).decision?.measure, "closed")
+      assert.isTrue([...pictures.keys()].some((key) => key.includes(id)))
+      assert.strictEqual(yield* count("chat_files"), 0)
     }).pipe(Effect.scoped),
   )
 })
