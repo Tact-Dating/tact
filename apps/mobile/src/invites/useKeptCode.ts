@@ -1,8 +1,9 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { Me } from "@tact/api"
-import { useEffect } from "react"
+import type { InviteCode, Me } from "@tact/api"
+import { useEffect, useState } from "react"
 import { INVITED_KEY, TactApi } from "../api.ts"
 import { keepCode, keptCode } from "./keptCode.ts"
+import { useLinkedCode } from "./linkedCode.ts"
 
 /** In milliseconds. Until then the code waits on the phone. */
 const AGAIN_AFTER = 5000
@@ -13,7 +14,13 @@ const AGAIN_AFTER = 5000
  */
 export const useKeptCode = (me: Me) => {
   const use = useAtomSet(TactApi.mutation("UseInvite"), { mode: "promiseExit" })
+  const [linked, setLinked] = useState<InviteCode | null>(null)
+  useLinkedCode((code) => {
+    keepCode(code)
+    setLinked(code)
+  })
   const isReady = me.next === null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new code has to be sent too
   useEffect(() => {
     if (!isReady) return
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -30,5 +37,5 @@ export const useKeptCode = (me: Me) => {
       isOver = true
       clearTimeout(timer)
     }
-  }, [isReady, use])
+  }, [isReady, linked, use])
 }

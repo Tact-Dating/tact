@@ -71,6 +71,8 @@ jobs:
           # The app sends people to exactly this address.
           site=$(node -p 'require("./packages/api/src/site.ts").SITE_ADDRESS')
           curl --fail --silent --show-error --output /dev/null --retry 10 --retry-all-errors --retry-delay 3 "$site/en/i/"
+          # Android reads here that invitations belong to the app.
+          curl --fail --silent --show-error "$site/.well-known/assetlinks.json" | grep -q dating.tact
           echo "The landing page is at $site" >> "$GITHUB_STEP_SUMMARY"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

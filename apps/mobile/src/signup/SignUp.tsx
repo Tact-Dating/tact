@@ -16,6 +16,7 @@ import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheck } from "../face/FaceCheck.tsx"
 import { InvitationStep } from "../invites/InvitationStep.tsx"
 import { keepCode, keptCode } from "../invites/keptCode.ts"
+import { useLinkedCode } from "../invites/linkedCode.ts"
 import { useKeptCode } from "../invites/useKeptCode.ts"
 import { ProfileSetup } from "../profile/ProfileSetup.tsx"
 import { BannedLogin } from "../safety/BannedLogin.tsx"
@@ -120,6 +121,13 @@ function BeforeSignIn({
   const signIn = useAtomSet(TactApi.mutation("SignIn"), { mode: "promiseExit" })
   const sendCode = useAtomSet(TactApi.mutation("SendCode"), { mode: "promiseExit" })
 
+  useLinkedCode((code) => {
+    keepCode(code)
+    // Whoever is signing in already goes on with that, and the code goes along.
+    const isEarly = step.at === "welcome" || step.at === "invitation" || step.at === "born"
+    if (isEarly) setStep({ at: "invitation" })
+  })
+
   const enter = async (proof: LoginProof) => {
     onProof(proof)
     const exit = await signIn({ payload: { proof } })
@@ -169,6 +177,8 @@ function BeforeSignIn({
       case "invitation":
         return (
           <InvitationStep
+            // A link can bring another code while this is open.
+            key={keptCode()}
             onBack={back}
             onDone={(code) => {
               keepCode(code)

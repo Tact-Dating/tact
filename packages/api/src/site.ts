@@ -6,3 +6,9 @@ export const SITE_WORKER_NAME = "tact-eu-site"
  * the old one has to go on working for the links that people have sent already.
  */
 export const SITE_ADDRESS = `https://${SITE_WORKER_NAME}.bv-shulha.workers.dev`
+
+/**
+ * With a code after it, this opens the app wherever it is installed. The landing page has it on
+ * a button, for phones that show the page although they have the app.
+ */
+export const APP_INVITATION = "tact://i/"
