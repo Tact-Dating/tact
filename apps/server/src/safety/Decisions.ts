@@ -56,7 +56,8 @@ export class Decisions extends Context.Service<
           // A refused photo on a profile has its own way: its owner asks a person to look at
           // it. One from a chat is deleted, so nobody could look again.
           const appealed = sql`
-            UPDATE decisions SET appealed_at = ${now}, appeal_reason = ${reason},
+            UPDATE decisions SET appealed_at = ${now}, known_at = COALESCE(known_at, ${now}),
+              appeal_reason = ${reason},
               appeal_note = ${note.trim()},
               -- They can write until somebody has answered. The rest of a pause comes after that.
               pause_left = IIF(paused_until > ${now}, paused_until - ${now}, pause_left),
@@ -86,7 +87,7 @@ export class Decisions extends Context.Service<
           const isIn = (ids: ReadonlyArray<string>) =>
             sql`id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`
           yield* sql`
-            UPDATE decisions SET read_at = ${now}
+            UPDATE decisions SET read_at = ${now}, known_at = COALESCE(known_at, ${now})
             WHERE about_id = ${me} AND ${isIn(decisions)}`.pipe(Effect.orDie)
           yield* sql`
             UPDATE reports SET read_at = ${now}

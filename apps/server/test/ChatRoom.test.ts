@@ -1464,6 +1464,28 @@ describe("a date", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("doesn't keep who missed it in a chat that both keep", () =>
+    Effect.gen(function* () {
+      const { room, id, missed, sql } = yield* agreeOnDate
+      for (const { id: person } of [ania, marek]) yield* room.handle(person, keep(true))
+      yield* TestClock.adjust("48 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      yield* TestClock.adjust("20 minutes")
+      yield* room.handle(ania.id, { _tag: "TheyDidNotCome", id })
+      const notes = Effect.all([
+        sql`SELECT 1 FROM date_missed`,
+        sql`SELECT 1 FROM told WHERE who = 'missed'`,
+      ])
+      assert.deepStrictEqual(
+        (yield* notes).map((rows) => rows.length),
+        [1, 1],
+      )
+      yield* TestClock.adjust("24 hours")
+      assert.deepStrictEqual(yield* notes, [[], []])
+      assert.strictEqual(missed.size, 1)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("can't be left with a goodbye once the other one is there", () =>
     Effect.gen(function* () {
       const goodbye = { _tag: "Goodbye", line: "badTime" } as const

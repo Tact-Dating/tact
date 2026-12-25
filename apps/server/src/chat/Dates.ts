@@ -367,6 +367,15 @@ export const makeDates = (
     ([row]): (SaidMissed & { readonly cameAfterAll: boolean }) | undefined => row,
   )
 
+  /** The database has it, and nobody can arrive any more. Says whether anything was forgotten. */
+  const forgetMissed = (now: number) =>
+    Effect.map(
+      sql`
+        DELETE FROM date_missed WHERE starts_at <= ${now - Duration.toMillis(OPEN_AFTER_DATE)}
+        RETURNING date`,
+      (rows) => rows.length > 0,
+    )
+
   /** Forgets where dates were, once they are over or don't take place. */
   const tidy = (now: number) => {
     const needed = sql`SELECT id FROM dates WHERE state IN ('asked', 'agreed')
@@ -446,6 +455,7 @@ export const makeDates = (
     arrive,
     sayMissed,
     missed,
+    forgetMissed,
     tidy,
     sayHowItWent,
     mayPick,

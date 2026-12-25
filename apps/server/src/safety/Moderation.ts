@@ -399,7 +399,7 @@ export class Moderation extends Context.Service<
       ) {
         const now = yield* Clock.currentTimeMillis
         const [row] = yield* sql`
-          UPDATE decisions SET appealed_at = ${now},
+          UPDATE decisions SET appealed_at = ${now}, known_at = COALESCE(known_at, ${now}),
             appeal_reason = 'other', appeal_note = ${note.trim()},
             pause_left = IIF(paused_until > ${now}, paused_until - ${now}, pause_left),
             paused_until = NULL

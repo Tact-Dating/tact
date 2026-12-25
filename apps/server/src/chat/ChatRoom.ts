@@ -1232,6 +1232,10 @@ export class ChatRoom extends Context.Service<
             yield* tellIfNew(MISSED, missed, () =>
               cameAfterAll ? missedDates.takeBack(said.date) : missedDates.note(said),
             )
+            // Who, when and where stands in both.
+            if (yield* dates.forgetMissed(yield* Clock.currentTimeMillis)) {
+              yield* sql`DELETE FROM told WHERE who = ${MISSED}`
+            }
           }
           // After a goodbye it is only there for whoever waited, on the screen with the line.
           const date = leftBy === null ? yield* dates.current : null

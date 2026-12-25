@@ -3,7 +3,8 @@
 CREATE TABLE missed_dates (
   date_id TEXT PRIMARY KEY,
   about_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
-  said_by TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+  -- NULL once they have deleted their account. That someone was missing stays true.
+  said_by TEXT REFERENCES "user" ("id") ON DELETE SET NULL,
   starts_at INTEGER NOT NULL,
   place TEXT NOT NULL,
   -- When the phone of the one who waited was at the place: at first, and when they said it.
@@ -28,5 +29,7 @@ ALTER TABLE decisions ADD COLUMN pause_left INTEGER;
 ALTER TABLE decisions ADD COLUMN paused_until INTEGER;
 -- When the date began, for 'missedDate' and 'noMessages'.
 ALTER TABLE decisions ADD COLUMN missed_at INTEGER;
+-- When the person first knew of it. Unlike read_at and appealed_at, it never moves.
+ALTER TABLE decisions ADD COLUMN known_at INTEGER;
 CREATE INDEX decisions_paused_until ON decisions (about_id, paused_until)
   WHERE paused_until IS NOT NULL;

@@ -237,6 +237,73 @@ describe("a missed date", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("still counts after a late appeal, or when it is read again", () =>
+    Effect.gen(function* () {
+      for (const late of ["appeal", "rejected", "read"] as const) {
+        const all = yield* start
+        const { ania, decisions, marek, missedDates, moderation, ola, waitsInVain } = all
+        yield* all.missesDate(ania.id, "missed")
+        const [warning] = (yield* all.news).decisions
+        assert.exists(warning)
+        yield* all.readAll
+        yield* TestClock.adjust("2 days")
+        const date = yield* waitsInVain(ola.id)
+        yield* TestClock.adjust("1 day")
+        if (late === "read") yield* decisions.markRead(marek.id, [warning.id], [])
+        else yield* moderation.writeDownAppeal("Ola", warning.id, "I was ill")
+        if (late === "rejected") yield* moderation.decideAppeal("Marta", warning.id, false)
+        yield* missedDates.answer(marek.id, date, "missed")
+        assert.nestedPropertyVal(yield* missedDates.factsAbout(marek.id), "0.next", "day", late)
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("still counts when the one who waited deletes the account", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, marek, missedDates, missesDate, ola, readAll } = yield* start
+      yield* missesDate(ania.id, "missed")
+      yield* readAll
+      yield* accounts.deleteAccount(ania.id)
+      yield* missesDate(ola.id, "missed")
+      const [second, first] = yield* missedDates.factsAbout(marek.id)
+      assert.deepInclude(second, { saidBy: ola.id, next: "day" })
+      assert.deepInclude(first, { saidBy: null, counts: true })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is forgotten when nobody decides, or nobody reads the decision", () =>
+    Effect.gen(function* () {
+      const { ania, count, missedDates, missesDate, ola } = yield* start
+      yield* missesDate(ania.id, "missed")
+      yield* missesDate(ola.id, "wasThere")
+      assert.strictEqual((yield* missedDates.waiting).length, 1)
+      yield* TestClock.adjust("29 days")
+      yield* missedDates.cleanUp
+      assert.strictEqual(yield* count("missed_dates"), 2)
+      yield* TestClock.adjust("1 day")
+      yield* missedDates.cleanUp
+      assert.strictEqual(yield* count("missed_dates"), 1)
+      yield* TestClock.adjust("154 days")
+      yield* missedDates.cleanUp
+      assert.strictEqual(yield* count("missed_dates"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("waits for a moderator again when what follows was never stored", () =>
+    Effect.gen(function* () {
+      const { ania, decide, marek, missedDates, missesDate, news, ola, readAll, sql } = yield* start
+      yield* missesDate(ania.id, "missed")
+      yield* readAll
+      const date = yield* missesDate(ola.id, "missed")
+      yield* sql`UPDATE missed_dates SET counts = 1, decision_id = 'lost' WHERE date_id = ${date}`
+      assert.strictEqual((yield* missedDates.waiting).length, 1)
+      assert.nestedPropertyVal(yield* missedDates.factsAbout(marek.id), "0.next", "day")
+      yield* decide(date, true)
+      assert.deepStrictEqual(yield* missedDates.waiting, [])
+      assert.nestedPropertyVal(yield* news, "decisions.0.measure", "noMessages")
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("is nothing for the demo account, and while it is switched off", () =>
     Effect.gen(function* () {
       const { ania, count, marek, ola, sql, waitsInVain } = yield* start

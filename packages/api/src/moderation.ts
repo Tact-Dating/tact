@@ -184,8 +184,8 @@ export const MissedFacts = Schema.Struct({
   date: DateId,
   startsAt: Schema.Int,
   place: Schema.String,
-  /** Who waited. An id, so that several dates with one person can be noticed. */
-  saidBy: UserId,
+  /** Who waited. An id, so that several dates with one person can be noticed. Null without account. */
+  saidBy: Schema.NullOr(UserId),
   /** When their phone was at the place, the first and the second time. */
   hereAt: Schema.Int,
   saidAt: Schema.Int,

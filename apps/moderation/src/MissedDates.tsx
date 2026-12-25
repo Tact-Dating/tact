@@ -76,8 +76,8 @@ function Missed({ about, facts }: { about: UserId; facts: MissedFacts }) {
         <Badge urgent={next !== null}>{stateOf(facts)}</Badge>
       </div>
       <p>
-        Person {shortId(saidBy)} was there at {timeOf(hereAt)}, and still at {timeOf(saidAt)}, when
-        they said that nobody came.
+        {saidBy === null ? "Someone with a deleted account" : `Person ${shortId(saidBy)}`} was there
+        at {timeOf(hereAt)}, and still at {timeOf(saidAt)}, when they said that nobody came.
       </p>
       {leftAt !== null && <p>This person left the chat at {timeOf(leftAt)}, after the start.</p>}
       {answer !== null && answeredAt !== null && (

@@ -37,7 +37,7 @@ export interface SaidMissed {
 const MissedRow = Schema.Struct({
   date_id: DateId,
   about_id: UserId,
-  said_by: UserId,
+  said_by: Schema.NullOr(UserId),
   starts_at: Schema.Int,
   place: Schema.String,
   here_at: Schema.Int,
@@ -47,6 +47,7 @@ const MissedRow = Schema.Struct({
   answered_at: Schema.NullOr(Schema.Int),
   counts: Schema.NullOr(Schema.BooleanFromBit),
   decision_id: Schema.NullOr(Schema.String),
+  waits: Schema.BooleanFromBit,
   /** How many warnings and pauses they had read before this date, within the month before it. */
   before: Schema.Int,
 })
@@ -101,16 +102,21 @@ export class MissedDates extends Context.Service<
         const ASKED_AFTER = Duration.toMillis(options.askedAfter ?? MISSED_ASKED_AFTER)
 
         /**
-         * Only what they had read before this date began. Whoever misses two dates on one weekend
-         * hasn't been warned before the second. An appeal shows as well that they have read it.
+         * Whether a moderator has to decide. Also when it counts and what follows was never stored,
+         * because the server stopped in between.
          */
-        const columns = sql`missed_dates.*, (
-          SELECT COUNT(*) FROM missed_dates AS earlier
-          JOIN decisions ON decisions.id = earlier.decision_id
-          WHERE earlier.about_id = missed_dates.about_id AND earlier.counts = 1
-            AND decisions.reversed IS NOT 1
-            AND earlier.starts_at > missed_dates.starts_at - ${MONTH}
-            AND COALESCE(appealed_at, read_at) <= missed_dates.starts_at) AS before`
+        const waits = sql`(answer IS NOT NULL AND (counts IS NULL OR (counts = 1 AND NOT EXISTS (
+          SELECT 1 FROM decisions WHERE decisions.id = decision_id))))`
+
+        /**
+         * Only what they knew before this date began. Whoever misses two dates on one weekend
+         * hasn't been warned before the second.
+         */
+        const columns = sql`missed_dates.*, ${waits} AS waits, (
+          SELECT COUNT(*) FROM decisions
+          WHERE decisions.about_id = missed_dates.about_id AND reversed IS NOT 1
+            AND missed_at > missed_dates.starts_at - ${MONTH}
+            AND known_at <= missed_dates.starts_at) AS before`
 
         const rowsOf = (which: Statement.Fragment) =>
           sql`SELECT ${columns} FROM missed_dates WHERE ${which} ORDER BY starts_at DESC`.pipe(
@@ -122,15 +128,16 @@ export class MissedDates extends Context.Service<
         const waitedForTwice = Effect.fnUntraced(function* (row: MissedRow) {
           const others = yield* sql`
             SELECT 1 FROM missed_dates WHERE about_id = ${row.about_id}
-              AND said_by <> ${row.said_by} AND answer IN ('missed', 'wasThere')
+              AND date_id <> ${row.date_id} AND (said_by IS NULL OR said_by IS NOT ${row.said_by})
+              AND answer IN ('missed', 'wasThere')
               AND ABS(starts_at - ${row.starts_at}) < ${MONTH} LIMIT 1`.pipe(Effect.orDie)
           return others.length > 0
         })
 
         /** The same id again changes nothing. */
         const store = Effect.fnUntraced(function* (by: string, id: string, row: MissedRow) {
-          const step = stepOf(row)
-          const pause = PAUSE_OF[step] && Duration.toMillis(PAUSE_OF[step])
+          const lasts = PAUSE_OF[stepOf(row)]
+          const pause = lasts && Duration.toMillis(lasts)
           const now = yield* Clock.currentTimeMillis
           yield* sql`
             INSERT INTO decisions (id, about_id, measure, rule, note, decided_at, decided_by,
@@ -138,7 +145,6 @@ export class MissedDates extends Context.Service<
             VALUES (${id}, ${row.about_id}, ${pause === null ? "missedDate" : "noMessages"},
               'missedDate', '', ${now}, ${by}, ${row.starts_at}, ${pause}, ${pause})
             ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
-          return step
         })
 
         const answer = Effect.fn("MissedDates.answer")(function* (
@@ -178,17 +184,17 @@ export class MissedDates extends Context.Service<
           const decided = yield* sql`
               UPDATE missed_dates SET counts = ${counts ? 1 : 0},
                 decision_id = ${counts ? id : null}
-              WHERE ${which} AND answer IS NOT NULL AND counts IS NULL RETURNING date_id`.pipe(
-            Effect.orDie,
-          )
+              WHERE ${which} AND ${waits} RETURNING date_id`.pipe(Effect.orDie)
           const [row] = yield* rowsOf(which)
           // The page sends it again when it did not hear back.
           const isAgain = counts ? row?.decision_id === id : row?.counts === false
           if (row === undefined || (decided.length === 0 && !isAgain)) {
             return yield* new NothingToDecide()
           }
-          const outcome = counts ? yield* store(by, id, row) : "nothing"
-          if (decided.length > 0) yield* writeDown(by, "decidedMissed", row.about_id, outcome)
+          if (decided.length > 0) {
+            yield* writeDown(by, "decidedMissed", row.about_id, counts ? stepOf(row) : "nothing")
+          }
+          if (counts) yield* store(by, id, row)
         })
 
         return MissedDates.of({
@@ -222,7 +228,7 @@ export class MissedDates extends Context.Service<
           answer,
           waiting: sql`
             SELECT about_id AS about, COUNT(*) AS dates, MIN(answered_at) AS since
-            FROM missed_dates WHERE answer IS NOT NULL AND counts IS NULL
+            FROM missed_dates WHERE ${waits}
             GROUP BY about_id ORDER BY since LIMIT 200`.pipe(
             Effect.flatMap(decodeWaiting),
             Effect.orDie,
@@ -240,26 +246,28 @@ export class MissedDates extends Context.Service<
                   leftAt: row.left_at,
                   answer: row.answer,
                   answeredAt: row.answered_at,
-                  counts: row.counts,
-                  next: row.answer !== null && row.counts === null ? stepOf(row) : null,
+                  counts: row.waits ? null : row.counts,
+                  next: row.waits ? stepOf(row) : null,
                 })),
               ),
             ),
           decide,
           /**
-           * What led to a decision stays for as long as someone can ask for another look at it, and
-           * until that is answered. The rest is of no use after a month.
+           * What led to a decision stays for six months after they read it, or after it was made if
+           * they never do, and until an appeal is answered. The rest goes after a month, also what
+           * no moderator has decided by then.
            */
           cleanUp: Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis
+            const old = now - MONTH
             yield* sql`
-              DELETE FROM missed_dates WHERE starts_at <= ${now - MONTH}
-                AND decision_id IS NULL AND (answer IS NULL OR counts = 0)`
+              DELETE FROM missed_dates WHERE starts_at <= ${old}
+                AND IIF(${waits}, answered_at <= ${old}, decision_id IS NULL)`
             yield* sql`
-              DELETE FROM missed_dates WHERE decision_id IS NOT NULL AND NOT EXISTS (
+              DELETE FROM missed_dates WHERE decision_id IS NOT NULL AND NOT ${waits} AND NOT EXISTS (
                 SELECT 1 FROM decisions WHERE decisions.id = decision_id AND (
                   (appealed_at IS NOT NULL AND reversed IS NULL)
-                  OR COALESCE(answered_at, read_at, ${now})
+                  OR COALESCE(decisions.answered_at, read_at, decided_at)
                     > ${now - Duration.toMillis(APPEAL_WITHIN)}))`
           }).pipe(Effect.orDie, Effect.withSpan("MissedDates.cleanUp")),
         })

@@ -386,7 +386,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
     and they can still answer, confirm and cancel dates and say that they are there. While they wait for an answer to
     an appeal, they can write.
   - Moderators see the times, the place and the answers, but no messages. What was not decided is deleted after 30
-    days, and the rest 6 months after the decision.
+    days, for a moderator 30 days after the answer. The rest goes 6 months after they read the decision, or after it
+    was made if they never do. The chat forgets its own note a day after the date.
+  - When the one who waited deletes their account, the missed date still counts, without their id.
   - A block or a deleted account after the start has no consequence. That is a way around all this, but nobody
     should have to think about it when they want to get away from someone.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
