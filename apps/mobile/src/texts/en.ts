@@ -565,7 +565,7 @@ export const en = {
     end: "That's everyone for\u00a0now",
     endText: "New people show up here as they join.",
     goBack: "Swipe down to go back.",
-    toFirst: "Back to the first person",
+    toFirst: "Look through them again",
     changeFilters: "Change filters",
     /** Instead of `hereFor`, when both picked the same. */
     bothHereFor: {

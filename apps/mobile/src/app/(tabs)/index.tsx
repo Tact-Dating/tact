@@ -34,6 +34,7 @@ import {
 } from "../../api.ts"
 import { untilText } from "../../chat/timeLeft.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { isNearEnd } from "../../feed/isNearEnd.ts"
 import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
@@ -119,12 +120,20 @@ function People({ checked }: { checked: boolean }) {
   )
   const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
+  /** Whom the feed opens with. Null for its end, when they went past everyone already. */
+  const [opening, setOpening] = useState<UserId | null>(null)
+  /** Since they came close to the end, until the answer is there. */
+  const [asksForMore, setAsksForMore] = useState(false)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
   if (answer !== null && answer !== newest) {
     setNewest(answer)
     const still = stillLiked(liked, answer.people, waitingLikes(outbox), Date.now())
     setLiked(still)
     setPeople(mergeFeed(everyone ?? [], answer.people, still))
+    setAsksForMore(false)
+    if (everyone === null) {
+      setOpening(answer.people.find(({ id }) => !answer.gonePast.includes(id))?.id ?? null)
+    }
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
   const blocked = useAtomValue(blockedAtom)
@@ -144,18 +153,31 @@ function People({ checked }: { checked: boolean }) {
   const { width, height } = size
 
   const inFront = useRef<UserId | null>(null)
-  const [front, setFront] = useState<UserId | null>(null)
-  const skip = useSkips()
+  /** Undefined until the row says it. Null at the end. */
+  const [front, setFront] = useState<UserId | null | undefined>(undefined)
+  const { skip, tellNow } = useSkips()
+  const askForMore = useCallback(async () => {
+    setAsksForMore(true)
+    await tellNow()
+    refresh()
+  }, [tellNow, refresh])
+  /** The last person when they asked for more, so that they don't ask again if nobody came. */
+  const askedAfter = useRef<UserId | null>(null)
   const latest = useRef({ people, liked })
   latest.current = { people, liked }
   const onFront = useCallback(
     (id: UserId | null) => {
       const { people, liked } = latest.current
       skip(passed(people ?? [], inFront.current, id, liked))
+      const last = people?.at(-1)?.id ?? null
+      if (isNearEnd(people ?? [], inFront.current, id) && askedAfter.current !== last) {
+        askedAfter.current = last
+        void askForMore()
+      }
       inFront.current = id
       setFront(id)
     },
-    [skip],
+    [skip, askForMore],
   )
   // The people next to this one are drawn already, with all their photos.
   useEffect(() => {
@@ -273,6 +295,8 @@ function People({ checked }: { checked: boolean }) {
     tell(null)
     // Whoever was there may not fit any more.
     setPeople(null)
+    setFront(undefined)
+    askedAfter.current = null
     const exit = await saveFilters({
       payload: { filters },
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
@@ -303,7 +327,8 @@ function People({ checked }: { checked: boolean }) {
   )
 
   const isEmpty = people?.length === 0
-  const endHeight = isEmpty ? height : Math.round(height * (1 - LAST_PART))
+  // The next person takes this place, so it is as high as they are.
+  const endHeight = isEmpty || asksForMore ? height : Math.round(height * (1 - LAST_PART))
   return (
     <View
       style={{ flex: 1 }}
@@ -332,7 +357,7 @@ function People({ checked }: { checked: boolean }) {
             people={people}
             height={height}
             endHeight={endHeight}
-            start={front}
+            start={front === undefined ? opening : front}
             onFront={onFront}
             renderPerson={(person, moves) => (
               <PersonPages
@@ -349,7 +374,7 @@ function People({ checked }: { checked: boolean }) {
                 onFilters={openFilters}
                 onSafety={openSafety}
                 note={
-                  person === people[0] &&
+                  person.id === opening &&
                   location.invites && (
                     <LocationInvitation
                       top={insets.top + 60}
@@ -360,12 +385,22 @@ function People({ checked }: { checked: boolean }) {
               />
             )}
             end={
-              <End
-                height={endHeight}
-                empty={isEmpty}
-                onFirst={() => row.current?.toFirst()}
-                onFilters={openFilters}
-              />
+              asksForMore ? (
+                <LoadingFeed
+                  width={width}
+                  height={endHeight}
+                  failed={AsyncResult.isFailure(result) && !result.waiting}
+                  onAgain={() => void askForMore()}
+                  onFilters={openFilters}
+                />
+              ) : (
+                <End
+                  height={endHeight}
+                  empty={isEmpty}
+                  onFirst={() => row.current?.toFirst()}
+                  onFilters={openFilters}
+                />
+              )
             }
           />
         </Animated.View>

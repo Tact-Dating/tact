@@ -1,7 +1,9 @@
 import {
   ACTIVE_FOR,
   ageOn,
-  FEED_SIZE,
+  FEED_BEHIND,
+  FEED_LOW,
+  FEED_STEP,
   type Feed,
   type FeedPerson,
   FILTER_DISTANCE,
@@ -9,6 +11,7 @@ import {
   kilometersBetween,
   LIKES_STAY,
   MAX_BADGES,
+  MOST_A_DAY,
   NEW_AHEAD,
   ONLINE_FOR,
   SeenBy,
@@ -65,16 +68,20 @@ const PersonRow = Schema.Struct({
   last_active_at: Schema.NullOr(Schema.Int),
   /** Only asked for the feed. Elsewhere nobody can send a note. */
   only_by_likes: Schema.optionalKey(Schema.BooleanFromBit),
+  /** Only asked for the feed: this person went past them today. */
+  is_past: Schema.optionalKey(Schema.BooleanFromBit),
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
-const decodeCount = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ taken: Schema.Int })))
+const decodeCount = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ ahead: Schema.Int, today: Schema.Int })),
+)
 
 /** Who sees whom. */
 export class Feeds extends Context.Service<
   Feeds,
   {
-    /** The people of today. Fills the places of those who left with others. */
+    /** Those who come next, and the last ones they went past. Adds others when few are left. */
     readonly open: (id: UserId) => Effect.Effect<Feed>
     /**
      * Someone behind an open chat, whether or not they would fit into the feed. Null
@@ -235,18 +242,24 @@ export class Feeds extends Context.Service<
         const shown = mayBeShown(id, viewer, now)
         const today = now - DAY
 
-        // Someone they liked or blocked keeps the place, so that this doesn't bring more people.
+        /** On a row of `feed`. A skip from an earlier time doesn't count. */
+        const isPast = sql`(COALESCE(skipped_at, 0) >= added_at)`
         const [row] = yield* sql`
-          SELECT COUNT(*) AS taken FROM feed JOIN profiles ON profiles.user_id = shown_id
-          WHERE feed.user_id = ${id} AND added_at > ${today} AND ((${shown})
-            OR EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id)
-            OR EXISTS (SELECT 1 FROM blocks
-              WHERE blocks.user_id = ${id} AND blocked_id = shown_id))`.pipe(
+          SELECT
+            (SELECT COUNT(*) FROM feed JOIN profiles ON profiles.user_id = shown_id
+              WHERE feed.user_id = ${id} AND added_at > ${today} AND NOT ${isPast}
+                AND (${shown})) AS ahead,
+            (SELECT COUNT(*) FROM feed
+              WHERE user_id = ${id} AND added_at > ${today}) AS today`.pipe(
           Effect.flatMap(decodeCount),
           Effect.orDie,
         )
-        const free = FEED_SIZE - (row?.taken ?? 0)
-        if (free > 0) {
+        // Looking for others reads everyone who fits, so it happens for several at once.
+        const more =
+          row === undefined || row.ahead > FEED_LOW
+            ? 0
+            : Math.min(FEED_STEP, MOST_A_DAY - row.today)
+        if (more > 0) {
           // First whoever liked them, which the app never says, unless they went past them
           // since. Then those they have not skipped, first the ones who were never in their
           // feed. Chance decides among these, because an order by the last visit gave everyone
@@ -271,24 +284,28 @@ export class Feeds extends Context.Service<
             )
             WHERE seen_at <= ${today}
             ORDER BY likes_them DESC, skipped, seen_at, turn, person
-            LIMIT ${free}
+            LIMIT ${more}
             ON CONFLICT (user_id, shown_id)
               DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
         }
 
         const rows = yield* sql`
-          SELECT profiles.*, ${onlyByLikes(sql, id, sql`profiles.user_id`)} AS only_by_likes
+          SELECT profiles.*, ${onlyByLikes(sql, id, sql`profiles.user_id`)} AS only_by_likes,
+            ${isPast} AS is_past
           FROM feed JOIN profiles ON profiles.user_id = shown_id
-          WHERE feed.user_id = ${id} AND added_at > ${today} AND (${shown})
-          ORDER BY added_at, place LIMIT ${FEED_SIZE}`.pipe(
-          Effect.flatMap(decodePeople),
-          Effect.orDie,
-        )
+          WHERE feed.user_id = ${id} AND added_at > ${today}
+            AND (NOT ${isPast} OR shown_id IN (
+              SELECT shown_id FROM feed
+              WHERE user_id = ${id} AND added_at > ${today} AND ${isPast}
+              ORDER BY skipped_at DESC, added_at DESC, place DESC LIMIT ${FEED_BEHIND}))
+            AND (${shown})
+          ORDER BY added_at, place`.pipe(Effect.flatMap(decodePeople), Effect.orDie)
         const people = yield* look(viewer, rows, now)
         const { min_age: minAge, max_age: maxAge, wants_to_meet: wantsToMeet } = viewer
         const filters = { minAge, maxAge, maxDistance: viewer.max_distance, wantsToMeet }
         const square = squareIn(viewer)
-        return { people, filters, hasLocation: square !== null, square }
+        const gonePast = rows.filter((each) => each.is_past).map((each) => each.user_id)
+        return { people, gonePast, filters, hasLocation: square !== null, square }
       })
 
       return Feeds.of({

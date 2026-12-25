@@ -490,7 +490,7 @@ export const de: Texts = {
     end: "Das sind vorerst alle",
     endText: "Neue Leute erscheinen hier, sobald sie dazukommen.",
     goBack: "Wische nach unten, um zurückzugehen.",
-    toFirst: "Zurück zur ersten Person",
+    toFirst: "Noch einmal ansehen",
     changeFilters: "Filter ändern",
     bothHereFor: {
       date: "Ihr sucht beide ein Date",

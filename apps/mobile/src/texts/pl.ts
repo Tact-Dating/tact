@@ -488,7 +488,7 @@ export const pl: Texts = {
     end: "To na razie wszyscy",
     endText: "Nowe osoby pojawią się tu, gdy dołączą.",
     goBack: "Przesuń w dół, żeby wrócić.",
-    toFirst: "Wróć do pierwszej osoby",
+    toFirst: "Przejrzyj jeszcze raz",
     changeFilters: "Zmień filtry",
     bothHereFor: {
       date: "Szukacie tego samego: randki",
