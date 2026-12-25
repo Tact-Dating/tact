@@ -629,6 +629,7 @@ export const de: Texts = {
     title: "Chats",
     titleNew: "Chats, es gibt Neues",
     new: (n) => `${n} neu`,
+    match: "Ihr mögt euch",
     yourTurn: "Du bist dran",
     newMessages: (n) => `${n} ${oneOrMore(n, "neue Nachricht", "neue Nachrichten")}`,
     kept: "Ihr behaltet beide diesen Chat",
