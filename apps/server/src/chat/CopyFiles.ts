@@ -3,10 +3,13 @@ import type { ReadWriteBucketClient } from "@alchemy.run/cloudflare/R2"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Layer } from "effect"
 import { readFile } from "../Files.ts"
+import { protectInProduction } from "../production.ts"
 import { REGION } from "../region.ts"
 
 /** Copies of ended chats, apart from everything the app shows. The region can't be changed later. */
-export const CopyBucket = Cloudflare.R2.Bucket("chat-copies", { jurisdiction: REGION })
+export const CopyBucket = Cloudflare.R2.Bucket("chat-copies", { jurisdiction: REGION }).pipe(
+  protectInProduction,
+)
 
 /** The encrypted files of the copies. Names are sorted. */
 export class CopyFiles extends Context.Service<

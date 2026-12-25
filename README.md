@@ -489,8 +489,9 @@ It isn't there yet. It will be the stage `prod`, next to the test server and apa
 other secrets. Nothing deploys it by itself. Someone starts "Deploy the real server" under Actions, and it waits until
 it is approved. It takes only a commit of `main` whose checks passed.
 
-- Alchemy refuses to delete its database, its chats and its photos (`apps/server/src/production.ts`), and to deploy it
-  with test numbers or the stand-ins.
+- Alchemy refuses to delete its database, its chats, its photos and the copies of ended chats
+  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers or the stand-ins, or without
+  `TACT_CHAT_COPY_KEYS`.
 - Before the first time, make the environment `production` in the repository's settings, with a required reviewer and
   only the branch `main`. Its secrets start with `PRODUCTION_` and are all in `.github/workflows/production.yml`.
   Put them in the environment and not in the repository. They must differ from those of the test server.

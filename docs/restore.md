@@ -10,10 +10,11 @@ first release, and correct whatever is different.
 | Accounts, profiles, matches, reports (D1) | Any minute of the last 30 days, or 7 on Cloudflare's free plan                                             |
 | Chats (Durable Objects)                   | Cloudflare keeps 30 days, but only code inside the object can go back. We have none, so count them as gone |
 | Photos, videos and voice messages (R2)    | R2 keeps no old versions, so what is deleted is gone. The bucket itself can't be deleted by a deploy       |
-| `TACT_AUTH_SECRET`                        | Not at all. GitHub never shows a secret again                                                              |
+| `TACT_AUTH_SECRET`, `TACT_CHAT_COPY_KEYS` | Not at all. GitHub never shows a secret again                                                              |
 
-Keep a second copy of `TACT_AUTH_SECRET` in a password manager. Another value signs everyone out, and bans and
-resting logins no longer find the people they are about.
+Keep a second copy of both secrets in a password manager. Another `TACT_AUTH_SECRET` signs everyone out, and bans and
+resting logins no longer find the people they are about. Without its key, nobody can open a copy of an ended chat
+again.
 
 Never delete the database, or the Workers `tact-eu-api-...` and `tact-eu-state`. Alchemy refuses to delete the first
 two of the real server. The dashboard doesn't.
@@ -42,8 +43,9 @@ back, so nobody loses what happened since then. Deleted accounts, blocks and wit
 1. Turn off the address of the server, as above. Look up the bookmark of now and write it down: `pnpm dlx wrangler d1 time-travel info <name>`
 2. If it still works, make a copy: `pnpm dlx wrangler d1 export <name> --remote --output=before.sql`
 3. Go back: `pnpm dlx wrangler d1 time-travel restore <name> --timestamp=<the last good minute>`
-4. The past brings back what people wanted gone. From `before.sql`, do these again before Tact opens: deleted accounts,
-   blocks, withdrawn consents, reports and what moderators decided.
+4. The past brings back what people wanted gone. From `before.sql`, do these again before Tact opens: the rows of
+   `chat_copies`, deleted accounts, blocks, withdrawn consents, reports and what moderators decided. Start with
+   `chat_copies`, and before minute 17: the hourly clean-up goes on, and deletes old copies that no row holds for a case.
 5. Without a copy, nobody knows who deleted their account since then. Tell people what happened. Ask the authority within
    72 hours whether it counts as a breach.
 6. Turn the address on again, and look at `/health/clean-up` an hour later.
