@@ -1,3 +1,6 @@
+/** Phones send at most 1600. A small file can claim far more, and use up a phone's memory. */
+export const LONGEST_SIDE = 4096
+
 const SOI = 0xd8
 const EOI = 0xd9
 const SOS = 0xda
@@ -54,6 +57,7 @@ export const cleanJpeg = (bytes: Uint8Array) => {
     }
     if (marker === EOI) {
       if (size === null || size.width === 0 || size.height === 0) return null
+      if (Math.max(size.width, size.height) > LONGEST_SIDE) return null
       kept.push(Uint8Array.of(0xff, EOI))
       return { ...size, bytes: joined(kept) }
     }
@@ -61,7 +65,8 @@ export const cleanJpeg = (bytes: Uint8Array) => {
     if (end < at + 4 || end > bytes.length) return null
     const content = bytes.subarray(at + 4, end)
     if (isFrame(marker)) {
-      if (content.length < 5) return null
+      // With a second one, phones could take another size than we do.
+      if (content.length < 5 || size !== null) return null
       size = { height: view.getUint16(at + 5), width: view.getUint16(at + 7) }
     }
     const next = marker === SOS ? endOfScan(bytes, end) : end

@@ -1,12 +1,13 @@
-import { StatusBar } from "expo-status-bar"
 import { createContext, type ReactNode, useContext } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
+import { Clock } from "./Clock.tsx"
 import { BackButton, PictureButton } from "./icons.tsx"
+import { Glow, useLit } from "./light.tsx"
 import { EDGE, Hills, TornEdge } from "./Paper.tsx"
 import { Scene, type SceneName } from "./Scene.tsx"
-import { On, useSurface } from "./surface.tsx"
+import { On } from "./surface.tsx"
 import { colors, litColors, type SurfaceName, surfaces } from "./theme.ts"
 
 /** What every screen inside shows at the top right, next to the way back. */
@@ -78,12 +79,15 @@ interface ScreenProps {
  * One step on its own screen: content at the top and in the middle, the way
  * forward at the bottom. On a small phone it scrolls instead of being cut off.
  */
-export const Screen = ({ surface = "pine", ...props }: ScreenProps) => (
-  <On surface={props.lit ? "white" : surface}>
-    <StatusBar style={!props.lit && surfaces[surface].dark ? "light" : "dark"} />
-    <Page {...props} />
-  </On>
-)
+export function Screen({ surface = "pine", lit: glows = false, ...props }: ScreenProps) {
+  const lit = useLit(glows)
+  return (
+    <On surface={lit ? "white" : surface}>
+      <Clock color={!lit && surfaces[surface].dark ? "light" : "dark"} />
+      <Page {...props} ground={surfaces[surface].ground} glows={glows} lit={lit} />
+    </On>
+  )
+}
 
 /** A white arrow can be read there without a button around it. */
 const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "lantern", "night"]
@@ -92,7 +96,9 @@ const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "lantern", "night"]
 const DRAWN = 844
 
 function Page({
-  lit = false,
+  ground,
+  glows,
+  lit,
   scene,
   top,
   topHeight = 300,
@@ -100,11 +106,10 @@ function Page({
   progress,
   onBack,
   children,
-}: Omit<ScreenProps, "surface">) {
+}: Omit<ScreenProps, "surface"> & { ground: string; glows: boolean }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const corner = useContext(ScreenCorner)
-  const { ground } = useSurface()
   const window = useWindowDimensions()
   const onPicture = top !== undefined || (scene !== undefined && !DARK_SCENES.includes(scene))
   const hasTop = scene !== undefined || top !== undefined
@@ -135,6 +140,7 @@ function Page({
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
       {behind ?? (!hasTop && <Hills />)}
+      <Glow on={glows} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}

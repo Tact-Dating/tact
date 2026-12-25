@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactNode } from "react"
 import { View } from "react-native"
-import { LightButton, useBrightScreen } from "../ui/light.tsx"
+import { LightButton, useBrightScreen, useLit } from "../ui/light.tsx"
 import { Screen, ScreenCorner } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { litColors } from "../ui/theme.ts"
 import { FaceWindow } from "./FaceWindow.tsx"
 
 /** What is around the window has one color, so nothing may lie behind it. */
@@ -29,18 +28,14 @@ export function ScanLayout({
   onLight?: (on: boolean) => void
 }) {
   useBrightScreen(light)
+  const lit = useLit(light)
   const screen = (
     <Screen behind={PLAIN} lit={light} {...(onBack && { onBack })}>
       <View accessibilityLiveRegion="polite" style={{ minHeight: 92, gap: 8 }}>
-        <Text
-          look="step"
-          accessibilityRole="header"
-          color={light ? litColors.text : "text"}
-          style={{ textAlign: "center" }}
-        >
+        <Text look="step" accessibilityRole="header" style={{ textAlign: "center" }}>
           {title}
         </Text>
-        <Text color={light ? litColors.text : "soft"} style={{ textAlign: "center" }}>
+        <Text color={lit ? "text" : "soft"} style={{ textAlign: "center" }}>
           {hint}
         </Text>
       </View>

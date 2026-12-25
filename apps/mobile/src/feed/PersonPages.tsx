@@ -213,7 +213,7 @@ export const PersonPages = memo(function PersonPages({
   const last = (place: number) => (
     <Page key={place} width={width} hidden={place === 0 || page !== count - 1} above>
       <Loose place={place} width={width} offset={offset}>
-        <Details person={person} own={own} top={top + 48} height={height} />
+        <Details person={person} own={own} top={top + 48} width={width} height={height} />
         <TornSide side="left" seed={6} />
         <TornSide side="right" seed={7} />
       </Loose>

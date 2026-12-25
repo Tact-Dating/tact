@@ -149,6 +149,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
+  The released server takes these calls only from that Worker (`MODERATION_HOST`).
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
@@ -293,6 +294,8 @@ what people add, so they stay real pictures and never get a paper look of their 
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
+- **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
+  phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
 
 ## Texts and languages

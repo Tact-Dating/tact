@@ -93,7 +93,7 @@ export function LineStep({
         ))}
       </View>
       <Paper
-        surface="butter"
+        surface={lookSurfaces[look]}
         seed={9}
         tilt={-1}
         style={{ marginTop: 22, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 14 }}
@@ -110,8 +110,8 @@ export function LineStep({
           onBlur={() => setTyping(false)}
           maxLength={MAX_LINE_LENGTH}
           placeholder={example}
-          placeholderTextColor="rgba(23,48,47,0.5)"
-          selectionColor={colors.pine}
+          placeholderTextColor="rgba(255,255,255,0.65)"
+          selectionColor={colors.butter}
           keyboardAppearance="light"
           textAlignVertical="top"
           style={{
@@ -120,7 +120,7 @@ export function LineStep({
             height: 196,
             marginTop: 4,
             padding: 0,
-            color: colors.ink,
+            color: colors.white,
             fontFamily: titleFont(typed || example),
             fontSize: 32,
             lineHeight: 38,

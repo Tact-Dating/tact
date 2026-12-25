@@ -130,7 +130,7 @@ export class Logins extends Context.Service<
       const released = (login: { readonly kind: LoginKind; readonly id: string }) =>
         scramble("login", `${login.kind}:${login.id}`)
 
-      /** The email of a deleted account rests too. It would open one at another provider. */
+      /** The email of a login rests with it. It would open an account at another provider. */
       const releasedEmail = (emailHash: string) => `email:${emailHash}`
 
       /** A disconnected login rests for everyone but the person it came from. */
@@ -192,22 +192,25 @@ export class Logins extends Context.Service<
           VALUES (${login}, ${userId}, ${until})
           ON CONFLICT (login) DO UPDATE SET user_id = excluded.user_id, until = excluded.until`
       }, Effect.orDie)
-      const release = (userId: UserId, login: { readonly kind: LoginKind; readonly id: string }) =>
-        Effect.flatMap(released(login), (key) => rest(userId, key))
+      type Known = Pick<ProvenLogin, "kind" | "id" | "emailHash">
+      const keysOf = (login: Known) =>
+        Effect.map(released(login), (key) =>
+          login.emailHash === null ? [key] : [key, releasedEmail(login.emailHash)],
+        )
+      const release = Effect.fnUntraced(function* (userId: UserId, login: Known) {
+        for (const key of yield* keysOf(login)) yield* rest(userId, key)
+      })
 
       const restAll = Effect.fn("Logins.restAll")(function* (userId: UserId) {
         for (const login of yield* loginsOf(userId)) {
           yield* release(userId, login)
-          if (login.emailHash !== null) yield* rest(userId, releasedEmail(login.emailHash))
         }
       })
 
       const ban = Effect.fn("Logins.ban")(function* (userId: UserId) {
         const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(BAN_LASTS)
         for (const login of yield* loginsOf(userId)) {
-          const keys = [yield* released(login)]
-          if (login.emailHash !== null) keys.push(releasedEmail(login.emailHash))
-          for (const key of keys) {
+          for (const key of yield* keysOf(login)) {
             yield* sql`
               INSERT INTO banned_logins (login, user_id, until) VALUES (${key}, ${userId}, ${until})
               ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
@@ -221,9 +224,9 @@ export class Logins extends Context.Service<
         yield* sql`DELETE FROM banned_logins WHERE until <= ${now}`
       }).pipe(Effect.orDie)
 
-      const endRest = (login: { readonly kind: LoginKind; readonly id: string }) =>
-        released(login).pipe(
-          Effect.flatMap((key) => sql`DELETE FROM released_logins WHERE login = ${key}`),
+      const endRest = (login: Known) =>
+        keysOf(login).pipe(
+          Effect.flatMap((keys) => sql`DELETE FROM released_logins WHERE login IN ${sql.in(keys)}`),
           Effect.orDie,
         )
 

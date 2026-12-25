@@ -3,10 +3,10 @@ import { isRunningInExpoGo } from "expo"
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react"
 import { Linking, Platform, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { Choice, LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
+import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
 import { LightButton } from "../ui/light.tsx"
 import { Text } from "../ui/Text.tsx"
-import { colors, litColors } from "../ui/theme.ts"
+import { colors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { clock } from "./cut.ts"
 import type { FilmSourceProps, FilmTrouble } from "./FilmCamera.tsx"
@@ -51,9 +51,6 @@ export function Film({
   /** The take that is kept. The file of any other one is thrown away. */
   const wanted = useRef<number | null>(null)
   const filming = startedAt !== null
-  const ink = light ? litColors.text : "text"
-  const LargeButton = light ? SecondButton : MainButton
-  const dark = light && { backgroundColor: litColors.text }
 
   /** It always stops at once. With too little to use, it says so and is ready again. */
   const end = useCallback((take: number) => {
@@ -127,10 +124,10 @@ export function Film({
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 12 }}>
-        <Text look="step" accessibilityRole="header" color={ink} style={{ flex: 1 }}>
+        <Text look="step" accessibilityRole="header" style={{ flex: 1 }}>
           {texts.video.film}
         </Text>
-        <Text look="label" color={ink} style={{ fontVariant: ["tabular-nums"] }}>
+        <Text look="label" style={{ fontVariant: ["tabular-nums"] }}>
           {`${clock(seconds)} / ${clock(VIDEO_SECONDS.filmed)}`}
         </Text>
       </View>
@@ -173,14 +170,9 @@ export function Film({
       </VideoFrame>
       <View style={{ gap: 4, marginTop: 18 }}>
         {trouble === "notAllowed" ? (
-          <LargeButton
-            style={dark}
-            label={texts.face.openSettings}
-            onPress={() => void Linking.openSettings()}
-          />
+          <MainButton label={texts.face.openSettings} onPress={() => void Linking.openSettings()} />
         ) : filming ? (
-          <LargeButton
-            style={dark}
+          <MainButton
             label={texts.video.stop}
             icon={
               <View
@@ -195,19 +187,9 @@ export function Film({
             onPress={stop}
           />
         ) : (
-          <LargeButton
-            style={dark}
-            label={texts.video.start}
-            disabled={finishing}
-            onPress={start}
-          />
+          <MainButton label={texts.video.start} disabled={finishing} onPress={start} />
         )}
-        <LinkButton
-          color={ink}
-          label={texts.video.cancel}
-          onPress={onClose}
-          style={{ alignSelf: "center" }}
-        />
+        <LinkButton label={texts.video.cancel} onPress={onClose} style={{ alignSelf: "center" }} />
       </View>
     </>
   )

@@ -43,6 +43,7 @@ export default Cloudflare.Worker(
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const { chatsOf, database, fetch, photoFiles } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
+      moderationThroughPage: true,
     })
 
     const settings = Layer.succeed(SignInSettings, {

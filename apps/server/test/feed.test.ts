@@ -4,6 +4,7 @@ import {
   type Filters,
   kilometersBetween,
   LIKES_STAY,
+  PhotoId,
   type SeenBy,
   squareOf,
   type UserId,
@@ -11,7 +12,9 @@ import {
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { bornBetween } from "../src/feed/bornBetween.ts"
+import { COUNTS_AFTER } from "../src/profiles/Badges.ts"
 import { startFeed } from "./startFeed.ts"
+import { testVideo } from "./testVideo.ts"
 
 describe("the feed", () => {
   it("counts ages from birthdays", () => {
@@ -244,6 +247,40 @@ describe("likes", () => {
       for (const table of ["likes", "matches", "feed"]) assert.strictEqual(yield* count(table), 0)
     }),
   )
+
+  it.effect("people with a kept chat don't come back into the feed", () =>
+    Effect.gen(function* () {
+      const { feeds, join, likes, seenIn, marek, sql } = yield* startFeed
+      const ania = yield* join("woman", ["man"])
+      yield* seenIn(marek.id)
+      yield* seenIn(ania.id)
+      yield* likes.like(marek, ania.id)
+      const match = yield* likes.like(ania, marek.id)
+      const chat = match?.id ?? assert.fail("No match")
+      yield* sql`
+        INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at)
+        VALUES (${chat}, ${marek.id}, 'Marek', ${ania.id}, 'Ania', 0)`
+      yield* TestClock.adjust(LIKES_STAY)
+      yield* feeds.cleanUp
+      yield* feeds.wasHere(ania.id)
+      assert.notInclude(yield* seenIn(marek.id), ania.id)
+
+      yield* sql`DELETE FROM chats`
+      yield* feeds.cleanUp
+      yield* TestClock.adjust("1 day")
+      assert.include(yield* seenIn(marek.id), ania.id)
+    }),
+  )
+
+  it.effect("a video alone is not a photo", () =>
+    Effect.gen(function* () {
+      const { join, likes, marek, photos } = yield* startFeed
+      const bare = yield* join("woman", ["man"], { photo: false })
+      yield* photos.addVideo(bare.id, PhotoId.make(crypto.randomUUID()), "aboutMe", testVideo())
+      const refused = yield* Effect.flip(likes.like(bare, marek.id))
+      assert.strictEqual(refused.reason, "noPhoto")
+    }),
+  )
 })
 
 describe("badges", () => {
@@ -268,7 +305,8 @@ describe("badges", () => {
       yield* TestClock.adjust("23 hours")
       yield* feeds.wasHere(ola.id)
       assert.deepStrictEqual(yield* shown, [])
-      yield* TestClock.adjust("3 days")
+      // Every pick counts by now, whatever wait it got.
+      yield* TestClock.adjust(COUNTS_AFTER.max)
       yield* feeds.wasHere(ola.id)
       assert.include(yield* seenIn(marek.id), ola.id)
       assert.deepStrictEqual(yield* shown, ["funny"])
