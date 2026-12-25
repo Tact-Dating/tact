@@ -8,6 +8,7 @@ import {
   LikeRefused,
   MessageId,
   NoteRefused,
+  type ReportedPage,
   type UserId,
 } from "@tact/api"
 import { Cause } from "effect"
@@ -45,6 +46,7 @@ import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
+import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -116,8 +118,9 @@ function People({ checked }: { checked: boolean }) {
     return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
   }, [everyone, blocked])
   const people = held ?? allowed
-  const [leaving, setLeaving] = useState<FeedPerson | null>(null)
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
   const { block, ...asking } = useLeaving()
+  const openReport = useOpenReport()
 
   const location = useLocation(newest?.hasLocation ?? null)
   const row = useRef<PeopleHandle>(null)
@@ -258,6 +261,10 @@ function People({ checked }: { checked: boolean }) {
   const pressDiamond = useCallback((person: FeedPerson) => onDiamondNow.current(person), [])
   const note = writingTo === null ? undefined : notes.get(writingTo.id)
   const openFilters = useCallback(() => setFiltering(true), [])
+  const openSafety = useCallback(
+    (person: FeedPerson, open: ReportedPage) => setLeaving({ person, open }),
+    [],
+  )
 
   const isEmpty = people?.length === 0
   const endHeight = isEmpty ? height : Math.round(height * (1 - LAST_PART))
@@ -304,7 +311,7 @@ function People({ checked }: { checked: boolean }) {
                 onLike={pressLike}
                 onDiamond={pressDiamond}
                 onFilters={openFilters}
-                onSafety={setLeaving}
+                onSafety={openSafety}
                 note={
                   person === people[0] &&
                   location.invites && (
@@ -366,10 +373,10 @@ function People({ checked }: { checked: boolean }) {
       {leaving !== null && (
         <SafetySheet
           {...asking}
-          onBlock={() => void onBlock(leaving)}
+          onBlock={() => void onBlock(leaving.person)}
           onReport={() => {
             setLeaving(null)
-            router.push({ pathname: "/report/[id]", params: { id: leaving.id } })
+            openReport(leaving.person.id, leaving.open)
           }}
           onClose={() => setLeaving(null)}
         />
@@ -386,6 +393,12 @@ function People({ checked }: { checked: boolean }) {
       )}
     </View>
   )
+}
+
+/** Whom someone may block or report, and the page of the profile they did it from. */
+interface Leaving {
+  readonly person: FeedPerson
+  readonly open: ReportedPage
 }
 
 /** What someone writes to go with a diamond. */

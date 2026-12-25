@@ -240,8 +240,8 @@ export const TactHandlers = TactRpcs.toLayer(
       Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
       Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
       ListEndedChats: () => Effect.flatMap(CurrentUser, (me) => directory.endedFor(me.id)),
-      Report: ({ id, reason, note }) =>
-        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
+      Report: ({ id, ...report }) =>
+        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, ...report })),
     }
   }),
 )

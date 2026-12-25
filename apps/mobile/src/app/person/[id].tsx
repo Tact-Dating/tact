@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { hasWithdrawn, UserId } from "@tact/api"
+import { hasWithdrawn, type ReportedPage, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
@@ -11,6 +11,7 @@ import { OnePerson } from "../../feed/OnePerson.tsx"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
+import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
@@ -40,7 +41,9 @@ function Person({ id }: { id: UserId }) {
   const started = useAtomValue(startedChatsAtom)
   const { value: chats = [] } = useLoaded(chatsAtom)
   const listed = [...chats, ...started].find(({ peer }) => peer.id === id)?.peer.name
-  const [choosing, setChoosing] = useState(false)
+  /** The page they were on when they opened the sheet. Null without a sheet. */
+  const [choosing, setChoosing] = useState<ReportedPage | null>(null)
+  const openReport = useOpenReport()
   const { block, ...asking } = useLeaving()
   const [blocking, setBlocking] = useState(false)
 
@@ -96,26 +99,26 @@ function Person({ id }: { id: UserId }) {
             width={width}
             height={height}
             inset={insets.top}
-            active={focused && !choosing}
+            active={focused && choosing === null}
             onBack={goBack}
-            onSafety={() => setChoosing(true)}
+            onSafety={(_, open) => setChoosing(open)}
           />
         ))}
-      {choosing && (
+      {choosing !== null && (
         <SafetySheet
           {...asking}
           hasChat
           onBlock={async () => {
             setBlocking(true)
             if (!(await block(id))) return setBlocking(false)
-            setChoosing(false)
+            setChoosing(null)
             router.dismissTo("/chats")
           }}
           onReport={() => {
-            setChoosing(false)
-            router.push({ pathname: "/report/[id]", params: { id } })
+            setChoosing(null)
+            openReport(id, choosing)
           }}
-          onClose={() => setChoosing(false)}
+          onClose={() => setChoosing(null)}
         />
       )}
     </View>

@@ -29,6 +29,15 @@ export const Caption = Schema.Struct({
 })
 export type Caption = typeof Caption.Type
 
+/** In seconds. How long a caption stays when nothing follows, so that slow readers get to its end. */
+const CAPTION_STAYS = 1
+
+/** What stands on the video at this moment. */
+export const captionAt = (captions: ReadonlyArray<Caption>, seconds: number): string | null => {
+  const last = captions.findLast(({ from }) => from <= seconds)
+  return last !== undefined && seconds < last.to + CAPTION_STAYS ? last.text : null
+}
+
 /** Together, because a number can go on in the next caption. */
 export const captionsHideContact = (captions: ReadonlyArray<{ readonly text: string }>) =>
   hidesContact(captions.map(({ text }) => text).join(" "))

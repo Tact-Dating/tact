@@ -1,4 +1,10 @@
-import { type Caption, captionsHideContact, Language, MAX_CAPTION_LENGTH } from "@tact/api"
+import {
+  type Caption,
+  captionAt,
+  captionsHideContact,
+  Language,
+  MAX_CAPTION_LENGTH,
+} from "@tact/api"
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useEffect, useState } from "react"
@@ -17,7 +23,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { CaptionText } from "./CaptionText.tsx"
-import { captionAt, cleanCaptions } from "./captions.ts"
+import { cleanCaptions } from "./captions.ts"
 import { clock } from "./cut.ts"
 
 /** Lines come from the phone, or from last time. Otherwise people type one text for all of it. */

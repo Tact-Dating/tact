@@ -132,6 +132,47 @@ describe("the queue and a case", () => {
   )
 })
 
+describe("the page that was open", () => {
+  it.effect("comes with the report, and goes with the other copies", () =>
+    Effect.gen(function* () {
+      const { join, marek, moderation, photos, profiles, reports, seenIn, sql } = yield* start
+      const ola = yield* join("woman", ["man"])
+      const id = PhotoId.make(crypto.randomUUID())
+      yield* photos.addVideo(ola.id, id, "aboutMe", longVideo())
+      yield* photos.caption(ola.id, id, [
+        { text: "I like rain", from: 0, to: 1 },
+        { text: "and records", from: 1, to: 2 },
+      ])
+      yield* profiles.save(ola.id, { height: 170, tastes: ["music"], languages: ["pl"] })
+      yield* TestClock.adjust("1 minute")
+      yield* seenIn(marek.id)
+      const page = { page: "video", video: id, second: 1.4 } as const
+      yield* reports.add(marek.id, { about: ola.id, reason: "fake", note: "", page })
+      // Changed right after it was reported.
+      yield* photos.remove(ola.id, id)
+      yield* profiles.save(ola.id, { height: null, tastes: [], languages: [] })
+      const { reports: found } = yield* moderation.openCase("Ola", ola.id)
+      const copy = found[0]?.copy
+      assert.deepStrictEqual(copy?.page, { open: page, caption: "and records" })
+      assert.deepInclude(copy?.profile.details, { height: 170, tastes: ["music"] })
+      assert.isTrue(copy?.files.some((file) => file.id === id))
+
+      yield* moderation.decideCase("Ola", {
+        id: newDecisionId(),
+        about: ola.id,
+        rule: "fake",
+        note: "",
+        reports: found.map((report) => report.id),
+        measure: null,
+      })
+      yield* TestClock.adjust("91 days")
+      yield* moderation.cleanUp
+      const kept = yield* sql`SELECT id FROM reports WHERE page IS NOT NULL`
+      assert.lengthOf(kept, 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
 describe("a video in a report", () => {
   it.effect("is a copy that stays after the account", () =>
     Effect.gen(function* () {
