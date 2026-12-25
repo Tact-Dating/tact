@@ -13,11 +13,11 @@ import { BACK_TOP, bottomSpace } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
-import { nameAt, type Suggestion } from "./findPlaces.ts"
+import type { Suggestion } from "./findPlaces.ts"
 import { hasMap } from "./hasMap.ts"
 import { asPlace, type PickedPlace } from "./pickedPlace.ts"
 import type { PlaceMapHandle, PlaceMapProps } from "./placeMapProps.ts"
-import { useSearch } from "./useSearch.ts"
+import { useNameAt, useSearch } from "./useSearch.ts"
 
 // Expo Go doesn't have what it needs and would stop at the start.
 const PhoneMap: ComponentType<PlaceMapProps> | null =
@@ -84,6 +84,7 @@ function Picker({
   const [place, setPlace] = useState(before?.spot ? before : null)
   const [text, setText] = useState(before?.spot ? "" : (before?.name ?? ""))
   const [searching, setSearching] = useState(false)
+  const nameAt = useNameAt()
   const found = useSearch(searching ? text : "", middle)
 
   useEffect(() => {
@@ -267,20 +268,27 @@ function Picker({
 const MAP_GROUND = "#F1E5CB"
 const SHADOW = "0 3px 8px rgba(10,30,27,0.3)"
 
-/** Geoapify asks for its name next to what it found, and OpenStreetMap for theirs. */
+/** Both ask to be named next to what was found, with these links. */
 function Credit() {
   return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => void Linking.openURL("https://www.geoapify.com/")}
-      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 18 }}
-    >
-      <Text look="small" color="soft" style={{ fontSize: 13 }}>
-        Powered by Geoapify © OpenStreetMap
-      </Text>
-    </Pressable>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, paddingHorizontal: 18 }}>
+      <CreditLink text="Powered by Geoapify" to="https://www.geoapify.com/" />
+      <CreditLink text="© OpenStreetMap" to="https://www.openstreetmap.org/copyright" />
+    </View>
   )
 }
+
+const CreditLink = ({ text, to }: { text: string; to: string }) => (
+  <Pressable
+    accessibilityRole="link"
+    onPress={() => void Linking.openURL(to)}
+    style={{ minHeight: 44, justifyContent: "center" }}
+  >
+    <Text look="small" color="soft" style={{ fontSize: 13 }}>
+      {text}
+    </Text>
+  </Pressable>
+)
 
 function Found({
   name,

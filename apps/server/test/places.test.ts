@@ -65,7 +65,20 @@ it.effect("finds places near what the map shows, and says only what they are", (
   }),
 )
 
-it.effect("leaves it to the phone when it is refused, after too many, and without a key", () =>
+it.effect("knows what stands at the pin, or that nobody does", () =>
+  Effect.gen(function* () {
+    const spot = { latitude: 52.25, longitude: 21.02 }
+    const { asked, run } = start(() => ({
+      results: [{ address_line1: "Mostowa 1", lat: 52.25, lon: 21.02 }],
+    }))
+    assert.strictEqual(yield* run((places) => places.nameAt(ania, spot, "de")), "Mostowa 1")
+    assert.match(asked[0] ?? "", /^https:\/\/api-eu\.geoapify\.com\/v1\/geocode\/reverse\?/)
+    const nowhere = start(() => ({ results: [] }))
+    assert.isNull(yield* nowhere.run((places) => places.nameAt(ania, spot, "de")))
+  }),
+)
+
+it.effect("finds nothing when it is refused, after too many, and without a key", () =>
   Effect.gen(function* () {
     const refused = start(() => null)
     assert.isNull(yield* refused.run((places) => places.find(ania, search)))

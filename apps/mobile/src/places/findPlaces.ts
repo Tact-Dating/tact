@@ -8,7 +8,7 @@ export interface Suggestion {
   readonly spot: Spot
 }
 
-/** Our own small native part, in modules/places. Browsers have none. */
+/** Apple's, by our own small native part in modules/places. Only iPhones have it. */
 const phone = requireOptionalNativeModule<{
   find: (
     text: string,
@@ -18,8 +18,8 @@ const phone = requireOptionalNativeModule<{
   nameAt: (latitude: number, longitude: number) => Promise<string | null>
 }>("TactPlaces")
 
-/** With what the phone can do alone. Free, and nothing of it goes through our server. */
-export const findOnPhone = async (
+/** Free, and nothing of it goes through our server. */
+export const findWithApple = async (
   text: string,
   { latitude, longitude }: Spot,
 ): Promise<ReadonlyArray<Suggestion>> => {
@@ -31,6 +31,6 @@ export const findOnPhone = async (
   }))
 }
 
-/** What stands at the pin, or null. */
-export const nameAt = async ({ latitude, longitude }: Spot) =>
+/** What stands there, or null. */
+export const nameByApple = async ({ latitude, longitude }: Spot) =>
   (await phone?.nameAt(latitude, longitude).catch(() => null)) ?? null

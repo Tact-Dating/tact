@@ -1,4 +1,11 @@
-import { FoundPlace, type PlaceSearch, spotIn, type UserId } from "@tact/api"
+import {
+  FoundPlace,
+  type Language,
+  type PlaceSearch,
+  type Spot,
+  spotIn,
+  type UserId,
+} from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Cause, Context, Effect, Layer, Redacted, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
@@ -8,6 +15,8 @@ export class PlaceService extends Context.Service<
   PlaceService,
   {
     readonly find: (search: PlaceSearch) => Effect.Effect<ReadonlyArray<FoundPlace>, unknown>
+    /** What stands there. */
+    readonly nameAt: (spot: Spot, language: Language) => Effect.Effect<string | null, unknown>
   } | null
 >()("@tact/server/PlaceService") {
   static readonly none = Layer.succeed(PlaceService, null)
@@ -22,24 +31,26 @@ export class PlaceService extends Context.Service<
       PlaceService,
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient
+        const ask = (path: string, params: Record<string, string | number>) =>
+          HttpClientRequest.get(`${GEOAPIFY}/${path}`).pipe(
+            HttpClientRequest.setUrlParams({
+              ...params,
+              format: "json",
+              apiKey: Redacted.value(key),
+            }),
+            http.execute,
+            Effect.flatMap(HttpClientResponse.filterStatusOk),
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(Found)),
+            Effect.timeout("5 seconds"),
+            Effect.map(({ results }) => results),
+          )
         return PlaceService.of({
           find: ({ text, near, language }) => {
             const { latitude, longitude } = spotIn(near)
-            return HttpClientRequest.get(GEOAPIFY).pipe(
-              HttpClientRequest.setUrlParams({
-                text,
-                lang: language,
-                bias: `proximity:${longitude},${latitude}`,
-                limit: 5,
-                format: "json",
-                apiKey: Redacted.value(key),
-              }),
-              http.execute,
-              Effect.flatMap(HttpClientResponse.filterStatusOk),
-              Effect.flatMap(HttpClientResponse.schemaBodyJson(Found)),
-              Effect.timeout("5 seconds"),
-              Effect.map(({ results }) =>
-                results.map(({ address_line1, address_line2 = "", lat, lon }) => ({
+            const bias = `proximity:${longitude},${latitude}`
+            return ask("autocomplete", { text, lang: language, bias, limit: 5 }).pipe(
+              Effect.map((found) =>
+                found.map(({ address_line1, address_line2 = "", lat, lon }) => ({
                   name: address_line1,
                   address: address_line2,
                   spot: { latitude: lat, longitude: lon },
@@ -47,12 +58,17 @@ export class PlaceService extends Context.Service<
               ),
             )
           },
+          nameAt: ({ latitude, longitude }, language) =>
+            ask("reverse", { lat: latitude, lon: longitude, lang: language, limit: 1 }).pipe(
+              Effect.map(([found]) => found?.address_line1 ?? null),
+            ),
         })
       }),
     )
 }
 
-const GEOAPIFY = "https://api.geoapify.com/v1/geocode/autocomplete"
+/** This address stays in the EU. The usual one goes through a network all over the world. */
+const GEOAPIFY = "https://api-eu.geoapify.com/v1/geocode"
 
 const Found = Schema.Struct({
   results: Schema.Array(
@@ -77,11 +93,13 @@ const inShort = (cause: Cause.Cause<unknown>) => {
 export class Places extends Context.Service<
   Places,
   {
-    /** Null when it is switched off, doesn't work or was asked too often. The phone goes on alone. */
+    /** Null when it is switched off, doesn't work or was asked too often. People can type then. */
     readonly find: (
       who: UserId,
       search: PlaceSearch,
     ) => Effect.Effect<ReadonlyArray<FoundPlace> | null>
+    /** The same goes for what stands somewhere. */
+    readonly nameAt: (who: UserId, spot: Spot, language: Language) => Effect.Effect<string | null>
   }
 >()("@tact/server/Places") {
   static readonly layer = <E>(
@@ -93,17 +111,22 @@ export class Places extends Context.Service<
       Effect.gen(function* () {
         const service = yield* PlaceService
         const runtime = yield* Effect.context<RuntimeContext>()
-        const find = Effect.fnUntraced(
-          function* (who: UserId, search: PlaceSearch) {
-            if (service === null) return null
+        const ask = Effect.fnUntraced(
+          function* <A>(who: UserId, work: Effect.Effect<A, unknown>) {
             const wait = yield* count(who).pipe(Effect.provideContext(runtime))
-            return wait > 0 ? null : yield* service.find(search)
+            return wait > 0 ? null : yield* work
           },
-          Effect.catchCause((cause) =>
-            Effect.as(Effect.logError("The search for places failed", inShort(cause)), null),
-          ),
+          (work) =>
+            Effect.catchCause(work, (cause) =>
+              Effect.as(Effect.logError("The search for places failed", inShort(cause)), null),
+            ),
         )
-        return Places.of({ find })
+        const off = Effect.succeed(null)
+        return Places.of({
+          find: (who, search) => (service === null ? off : ask(who, service.find(search))),
+          nameAt: (who, spot, language) =>
+            service === null ? off : ask(who, service.nameAt(spot, language)),
+        })
       }),
     )
 }

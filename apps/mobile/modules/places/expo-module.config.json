@@ -1,5 +1,4 @@
 {
-  "platforms": ["apple", "android"],
-  "apple": { "modules": ["TactPlacesModule"] },
-  "android": { "modules": ["dating.tact.places.PlacesModule"] }
+  "platforms": ["apple"],
+  "apple": { "modules": ["TactPlacesModule"] }
 }

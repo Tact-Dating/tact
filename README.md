@@ -349,8 +349,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. iPhones show
   Apple's map and ask Apple for places, from iOS 17 on. Android shows Google's map, and our server asks Geoapify for
   places (`apps/server/src/places/Places.ts`), so it doesn't learn who searches or from which address. It gets the words
-  and the square, about a kilometer wide, around the middle of the map. Without a key for that search, or when it
-  fails, Android looks up addresses by itself. Without a key for the map, people write down where to meet, as on older
+  and the square, about a kilometer wide, around the middle of the map, or the point that was picked, to name it.
+  Without a key for that search, or when it fails, people move the map or type a name. Without a key for the map, people write down where to meet, as on older
   iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
   Copies for moderators don't have it.
 - **"I'm here"** can be said from 30 minutes before a date until 90 minutes after its start, if it has a point on the
@@ -672,11 +672,13 @@ The map is Google's and free, but its project in Google Cloud needs a billing ac
 The search is by [Geoapify](https://www.geoapify.com/), with places from OpenStreetMap. Make an account and a project
 there, and give its key to the server as `TACT_GEOAPIFY_KEY`. On 2026-12-25 it was free for 3,000 searches a day,
 without a card, and $59 a month for 10,000 a day ([prices](https://geoapify.com/pricing)). Every pause while someone
-types is one search. Our server stops anyone after 60 in a minute or 400 in a day. Its name has to stand under what it
-finds. iPhones need no key and cost nothing.
+types is one search. Our server stops anyone after 60 in a minute or 400 in a day. Its name and
+OpenStreetMap's have to stand under what it finds. It processes data for us, so accept its
+[agreement](https://www.geoapify.com/data-processing-agreement/) in the account, or ask Geoapify how to. iPhones need no key and cost nothing.
 
 Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
-the names it finds together with a map, and nobody may keep them.
+the names it finds together with a map, and nobody may keep them. The same goes for its "Android Geocoder SDK", which may
+mean what Android looks up by itself, so the app doesn't use that either.
 
 ### What costs money
 
@@ -684,7 +686,7 @@ Decide for each before a release whether it is on. All but the last two can be t
 
 | Service                                          | Turned on by                               | Without it                                                   |
 | ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------ |
-| Geoapify's place search, Android                 | `TACT_GEOAPIFY_KEY`                        | Android finds addresses, but few names of places             |
+| Geoapify's place search, Android                 | `TACT_GEOAPIFY_KEY`                        | Android has the map, but no search and no names              |
 | Texts with codes, SMSAPI                         | `TACT_SMSAPI_TOKEN`                        | Nobody can confirm a phone number                            |
 | AI that looks at photos, Cloudflare              | `TACT_PHOTO_CHECK_AI`                      | Moderators look at every photo                               |
 | Cloudflare itself, above the free amounts        | The account's plan                         | The server stops for the day at the free limits              |

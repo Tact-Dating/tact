@@ -4,13 +4,16 @@ import { type RefObject, useEffect, useState } from "react"
 import { Platform } from "react-native"
 import { TactApi } from "../api.ts"
 import { useLanguage } from "../texts/useTexts.ts"
-import { findOnPhone, type Suggestion } from "./findPlaces.ts"
+import { findWithApple, nameByApple, type Suggestion } from "./findPlaces.ts"
 
 /** Asks only after a short pause, because each question counts. */
 const PAUSE = 350
 
-/** iPhones search with Apple's map. The others ask our server first, which may be switched off. */
-const ASKS_SERVER = Platform.OS !== "ios"
+/**
+ * iPhones search with Apple's map. The others ask our server, where it may be switched off. Not
+ * what Android knows by itself: that is Google's, and may not stand next to a map in the EU.
+ */
+const ASKS_APPLE = Platform.OS === "ios"
 
 export interface Found {
   readonly places: ReadonlyArray<Suggestion>
@@ -32,14 +35,11 @@ export const useSearch = (text: string, near: RefObject<Spot>): Found => {
     let isOld = false
     const ask = async (): Promise<Found> => {
       const spot = near.current
-      if (ASKS_SERVER) {
-        const square = squareOf(spot.latitude, spot.longitude)
-        const exit = await find({ payload: { text: wanted, near: square, language } })
-        if (exit._tag === "Success" && exit.value !== null) {
-          return { places: exit.value, fromServer: true }
-        }
-      }
-      return { places: await findOnPhone(wanted, spot), fromServer: false }
+      if (ASKS_APPLE) return { places: await findWithApple(wanted, spot), fromServer: false }
+      const square = squareOf(spot.latitude, spot.longitude)
+      const exit = await find({ payload: { text: wanted, near: square, language } })
+      const places = exit._tag === "Success" ? exit.value : null
+      return places === null ? NOTHING : { places, fromServer: true }
     }
     const timer = setTimeout(() => void ask().then((found) => !isOld && setFound(found)), PAUSE)
     return () => {
@@ -49,4 +49,15 @@ export const useSearch = (text: string, near: RefObject<Spot>): Found => {
   }, [wanted, isLongEnough, language, find, near])
 
   return isLongEnough ? found : NOTHING
+}
+
+/** Tells what stands at a point that they picked, or null. */
+export const useNameAt = () => {
+  const language = useLanguage()
+  const ask = useAtomSet(TactApi.mutation("NameSpot"), { mode: "promiseExit" })
+  return async (spot: Spot) => {
+    if (ASKS_APPLE) return nameByApple(spot)
+    const exit = await ask({ payload: { spot, language } })
+    return exit._tag === "Success" ? exit.value : null
+  }
 }
