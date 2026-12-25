@@ -6,7 +6,7 @@ import { TactApi } from "../api.ts"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
 import { PhoneIcon, Shield } from "../ui/icons.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
@@ -139,8 +139,8 @@ function Intro({
           <FaceDrawing />
         </FaceWindow>
       )}
-      <View>
-        <View style={{ gap: 10, marginBottom: 20 }}>
+      <View style={{ gap: 8 }}>
+        <View style={{ gap: 10, marginBottom: 12 }}>
           <Point
             icon={<PhoneIcon color={colors.butter} />}
             text={again ? texts.face.onlyResult : texts.face.privacy}
@@ -148,11 +148,7 @@ function Intro({
           {!again && <Point icon={<Shield color={colors.butter} />} text={texts.face.shows} />}
         </View>
         <MainButton label={texts.face.start} onPress={onStart} />
-        <LinkButton
-          label={texts.face.later}
-          onPress={onLater}
-          style={{ alignSelf: "center", marginTop: 4, marginBottom: -8 }}
-        />
+        <BottomLink label={texts.face.later} onPress={onLater} />
       </View>
     </Screen>
   )

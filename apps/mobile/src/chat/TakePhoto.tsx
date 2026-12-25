@@ -3,9 +3,9 @@ import { type ComponentType, useCallback, useRef, useState } from "react"
 import { Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Clock } from "../ui/Clock.tsx"
-import { PictureButton } from "../ui/icons.tsx"
+import { CloseCorner, CornerPlace, PictureButton } from "../ui/icons.tsx"
 import { Frame, Hills, TornEdge } from "../ui/Paper.tsx"
 import { On } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -168,7 +168,7 @@ function LookFirst({
       }
     >
       <MainButton label={texts.chat.send} onPress={onSend} />
-      <LinkButton label={texts.chatPhoto.again} onPress={onAgain} style={{ alignSelf: "center" }} />
+      <BottomLink label={texts.chatPhoto.again} onPress={onAgain} />
     </Layout>
   )
 }
@@ -191,21 +191,6 @@ function Layout({
 }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
-  const buttons = (
-    <View
-      style={{
-        position: "absolute",
-        top: insets.top + 8,
-        left: 16,
-        right: 16,
-        flexDirection: "row",
-        justifyContent: "space-between",
-      }}
-    >
-      <PictureButton light icon="close" label={texts.chatPhoto.close} onPress={onClose} />
-      {corner}
-    </View>
-  )
   return (
     <On surface="pine">
       <Clock color="light" />
@@ -262,7 +247,8 @@ function Layout({
           )}
           {children}
         </View>
-        {buttons}
+        <CloseCorner label={texts.chatPhoto.close} onPress={onClose} />
+        <CornerPlace right>{corner}</CornerPlace>
       </View>
     </On>
   )

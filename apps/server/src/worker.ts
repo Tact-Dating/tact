@@ -15,10 +15,12 @@ import { Purse } from "./diamonds/Purse.ts"
 import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
+import { Notifications } from "./notifications/Notifications.ts"
+import { PushService } from "./notifications/PushService.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { tactPhotos } from "./profiles/TactPhotos.ts"
-import { releaseConfig } from "./releaseConfig.ts"
+import { pushConfig, releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
@@ -68,7 +70,7 @@ export default Cloudflare.Worker(
       RpcSerialization.layerJson,
     ).pipe(
       Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
-      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer, Notifications.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([
         ChatDirectory.layer,
@@ -86,7 +88,17 @@ export default Cloudflare.Worker(
     const rpc = Effect.flatten(RpcServer.toHttpEffect(TactRpcs))
     return { fetch: fetch(rpc).pipe(Effect.provide(services)) }
   }).pipe(
-    Effect.provide([tactChat(CHAT_LIFETIME), tactPhotos]),
+    Effect.provide([
+      Layer.unwrap(
+        Effect.map(pushConfig, (keys) =>
+          tactChat(
+            CHAT_LIFETIME,
+            PushService.layer(keys).pipe(Layer.provide(FetchHttpClient.layer)),
+          ),
+        ),
+      ),
+      tactPhotos,
+    ]),
     Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
   ),
 )

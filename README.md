@@ -158,7 +158,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
-  is deleted when the time for an appeal is over, or 30 days after we said no. Whatever shows someone to
+  is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
+  somebody who has deleted the account bans the logins that still rest (`released_logins`). Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.
@@ -255,6 +256,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
   can hide their badges, and others see at most three.
+- **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell only that someone wrote,
+  never what. People choose between the name, only that there is a message, and nothing. One comes per chat until
+  the chat is opened, and none shows while the app is open. The address of a phone belongs to its sign-in and goes
+  with it.
+- **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
+  messages. The server never learns it.
+- **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
@@ -302,10 +310,21 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+- **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
+  `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
+  `Modal` that fades. Fading is only for people who turned movement off.
+- **The way back:** the arrow is always in the same place, from `apps/mobile/src/ui/space.ts`. `Screen`,
+  `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
+  on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
+- **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
+  loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
+  is missing. Never switch between a shape and the real thing directly.
+- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`): only in memory, never stored on the phone,
+  and gone as soon as the chat is over, the person says goodbye, or someone signs out.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
@@ -434,12 +453,22 @@ a way to sign in is off, and only the secret is required.
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
+| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                            |
+| `TACT_APNS_KEY_ID`          | The id of that key                                                       |
+| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
+| `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
+| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
 
 A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
 what the log shows. To replace a key or take one away, change the setting and deploy again.
 
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
+
+Notifications are off until the app is built with `EXPO_PUBLIC_NOTIFICATIONS=yes`. Until then nothing in the app
+mentions them. An iPhone build with it needs the paid developer membership and fails without it. For Android,
+`TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
+four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.

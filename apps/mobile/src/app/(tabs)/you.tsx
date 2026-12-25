@@ -10,10 +10,12 @@ import { useTexts } from "../../texts/useTexts.ts"
 import { Clock } from "../../ui/Clock.tsx"
 import { Diamond, Pencil, PictureButton, Shield, ShieldDone } from "../../ui/icons.tsx"
 import { Breathing, TextBar } from "../../ui/Loading.tsx"
+import { Loads } from "../../ui/Loads.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
 import { Nobody } from "../../ui/Person.tsx"
 import { PhotoView } from "../../ui/PhotoView.tsx"
 import { Scene } from "../../ui/Scene.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, type SurfaceName } from "../../ui/theme.ts"
@@ -108,20 +110,23 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const standing = <Standing me={me} profile={loaded.value} />
   return (
     <>
-      {details === undefined ? (
-        <WhileLoading loaded={loaded}>
+      <Loads
+        loaded={loaded}
+        shapes={
           <View style={{ gap: 12, paddingVertical: 4 }}>
             <TextBar width="94%" height={22} />
             <TextBar width="66%" height={22} after={150} />
           </View>
-        </WhileLoading>
-      ) : (
-        details.line !== "" && (
-          <Text look="step" style={{ fontSize: 28, lineHeight: 32 }}>
-            {details.line}
-          </Text>
-        )
-      )}
+        }
+      >
+        {({ details }) =>
+          details.line !== "" && (
+            <Text look="step" style={{ fontSize: 28, lineHeight: 32 }}>
+              {details.line}
+            </Text>
+          )
+        }
+      </Loads>
       <View style={{ gap: 14, marginTop: details?.line === "" ? 0 : 18 }}>
         {!seen && standing}
         <TornRow
@@ -179,6 +184,8 @@ function TornRow({
   /** Without it there is nothing behind the row. */
   onPress?: () => void
 }) {
+  const titleWaits = useShapes(title === undefined)
+  const textWaits = useShapes(text === undefined)
   return (
     <Pressable
       accessibilityRole={onPress && "button"}
@@ -200,14 +207,14 @@ function TornRow({
       >
         {icon}
         <View style={{ flex: 1 }}>
-          {title === undefined ? (
+          {title === undefined || titleWaits ? (
             <View style={{ height: 26, justifyContent: "center" }}>
               <TextBar width={110} height={16} />
             </View>
           ) : (
             <Text look="heading">{title}</Text>
           )}
-          {text === undefined ? (
+          {text === undefined || textWaits ? (
             <View style={{ height: 22, justifyContent: "center" }}>
               <TextBar width={150} height={12} />
             </View>

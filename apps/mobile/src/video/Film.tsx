@@ -3,7 +3,7 @@ import { isRunningInExpoGo } from "expo"
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react"
 import { Linking, Platform, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { Choice, LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, Choice, MainButton } from "../ui/Button.tsx"
 import { LightButton } from "../ui/light.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -168,7 +168,7 @@ export function Film({
           </Text>
         </View>
       </VideoFrame>
-      <View style={{ gap: 4, marginTop: 18 }}>
+      <View style={{ gap: 8, marginTop: 18 }}>
         {trouble === "notAllowed" ? (
           <MainButton label={texts.face.openSettings} onPress={() => void Linking.openSettings()} />
         ) : filming ? (
@@ -189,7 +189,7 @@ export function Film({
         ) : (
           <MainButton label={texts.video.start} disabled={finishing} onPress={start} />
         )}
-        <LinkButton label={texts.video.cancel} onPress={onClose} style={{ alignSelf: "center" }} />
+        <BottomLink label={texts.video.cancel} onPress={onClose} />
       </View>
     </>
   )

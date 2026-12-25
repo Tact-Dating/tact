@@ -2,14 +2,15 @@ import type { ChatPhoto, MessageId } from "@tact/api"
 import { type ReactNode, useState } from "react"
 import { Modal, Pressable, StyleSheet, View } from "react-native"
 import Animated from "react-native-reanimated"
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
+import { SafeAreaProvider } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
-import { PictureButton } from "../ui/icons.tsx"
+import { CloseCorner } from "../ui/icons.tsx"
 import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { bubble } from "./Bubble.tsx"
 import type { LocalPhoto } from "./thread.ts"
 
@@ -149,8 +150,9 @@ function WholePhoto({
   label: string
   onClose: () => void
 }) {
+  const fades = useReducedMotion()
   return (
-    <Modal animationType="fade" onRequestClose={onClose}>
+    <Modal animationType={fades ? "fade" : "slide"} onRequestClose={onClose}>
       <SafeAreaProvider>
         <Whole photo={photo} label={label} onClose={onClose} />
       </SafeAreaProvider>
@@ -160,13 +162,10 @@ function WholePhoto({
 
 function Whole({ photo, label, onClose }: Parameters<typeof WholePhoto>[0]) {
   const texts = useTexts()
-  const insets = useSafeAreaInsets()
   return (
     <View accessibilityLabel={label} style={{ flex: 1, backgroundColor: colors.pine }}>
       <PhotoView inMemory photo={photo} fit="contain" />
-      <View style={{ position: "absolute", top: insets.top + 18, left: 24 }}>
-        <PictureButton light icon="close" label={texts.chatPhoto.closePhoto} onPress={onClose} />
-      </View>
+      <CloseCorner label={texts.chatPhoto.closePhoto} onPress={onClose} />
     </View>
   )
 }

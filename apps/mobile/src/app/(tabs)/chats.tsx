@@ -3,12 +3,13 @@ import type { ChatSummary } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
 import type { ComponentType, ReactNode } from "react"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
+import { useForgetEnded } from "../../chat/atoms.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
-import { countOf, endOf, lineOf, listChats, notListed } from "../../inbox/news.ts"
+import { countOf, endOf, type ListedChat, lineOf, listChats, notListed } from "../../inbox/news.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
@@ -16,6 +17,7 @@ import { LinkButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { TextBar } from "../../ui/Loading.tsx"
 import { PersonPhoto } from "../../ui/Person.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { TactPhoto } from "../../ui/TactPicture.tsx"
 import { Text } from "../../ui/Text.tsx"
@@ -31,6 +33,7 @@ const StartTestChat: ComponentType | null =
     : null
 
 const NONE: ReadonlyArray<ChatSummary> = []
+const NOBODY: ReadonlyArray<ListedChat> = []
 
 export default function ChatsTab() {
   const session = useAtomValue(sessionAtom)
@@ -62,7 +65,9 @@ function Chats() {
     if (missing !== "") refresh()
   }, [missing, refresh])
 
-  const open = listChats(chats, inbox, now)
+  const open = useMemo(() => listChats(chats, inbox, now), [chats, inbox, now])
+  useForgetEnded(AsyncResult.isSuccess(result) ? open : null)
+  const waits = useShapes(loaded.value === undefined && !loaded.failed)
   const lost = loaded.value !== undefined && AsyncResult.isFailure(result)
   const closed = useAtomValue(sessionAtom)?.me.faceCheck.state === "neededAgain"
   const tactCount = welcomeRead ? 0 : 1
@@ -79,7 +84,7 @@ function Chats() {
           {texts.chats.title}
         </Text>
         <FlatList
-          data={open}
+          data={waits ? NOBODY : open}
           keyExtractor={({ chat }) => chat.id}
           contentContainerStyle={{ paddingVertical: 24, paddingHorizontal: 24 }}
           refreshing={false}
@@ -112,7 +117,7 @@ function Chats() {
             ) : undefined
           }
           ListEmptyComponent={
-            loaded.value === undefined ? (
+            loaded.value === undefined || waits ? (
               <WhileLoading loaded={loaded}>
                 {[0, 1, 2].map((at) => (
                   <PlaceOfChat key={at} at={at} />

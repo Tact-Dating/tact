@@ -8,6 +8,7 @@ import {
   LikeRefused,
   MessageId,
   NoteRefused,
+  type ReportedPage,
   type UserId,
 } from "@tact/api"
 import { Cause } from "effect"
@@ -45,6 +46,7 @@ import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
+import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
@@ -52,6 +54,7 @@ import { Clock } from "../../ui/Clock.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
 import { loadAhead } from "../../ui/PhotoView.tsx"
 import { Scene } from "../../ui/Scene.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
 import { surfaces } from "../../ui/theme.ts"
@@ -116,8 +119,9 @@ function People({ checked }: { checked: boolean }) {
     return everyone?.filter(({ id }) => !gone.includes(id)) ?? null
   }, [everyone, blocked])
   const people = held ?? allowed
-  const [leaving, setLeaving] = useState<FeedPerson | null>(null)
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
   const { block, ...asking } = useLeaving()
+  const openReport = useOpenReport()
 
   const location = useLocation(newest?.hasLocation ?? null)
   const row = useRef<PeopleHandle>(null)
@@ -136,7 +140,9 @@ function People({ checked }: { checked: boolean }) {
     loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
   }, [people, front])
   const fades = useReducedMotion()
-  const isLoading = useLinger(people === null, APPEAR)
+  const failed = people === null && AsyncResult.isFailure(result) && !result.waiting
+  const waits = useShapes(people === null && !failed)
+  const isLoading = useLinger(people === null || waits, APPEAR)
 
   const focused = useIsFocused()
   const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
@@ -258,6 +264,10 @@ function People({ checked }: { checked: boolean }) {
   const pressDiamond = useCallback((person: FeedPerson) => onDiamondNow.current(person), [])
   const note = writingTo === null ? undefined : notes.get(writingTo.id)
   const openFilters = useCallback(() => setFiltering(true), [])
+  const openSafety = useCallback(
+    (person: FeedPerson, open: ReportedPage) => setLeaving({ person, open }),
+    [],
+  )
 
   const isEmpty = people?.length === 0
   const endHeight = isEmpty ? height : Math.round(height * (1 - LAST_PART))
@@ -274,13 +284,13 @@ function People({ checked }: { checked: boolean }) {
           <LoadingFeed
             width={width}
             height={height}
-            failed={people === null && AsyncResult.isFailure(result) && !result.waiting}
+            failed={failed}
             onAgain={refresh}
             onFilters={newest && openFilters}
           />
         </View>
       )}
-      {people !== null && height > 0 && (
+      {people !== null && !waits && height > 0 && (
         <Animated.View entering={FadeIn.duration(APPEAR)} style={{ flex: 1 }}>
           <PeopleRow
             // The pages are made for one size.
@@ -304,7 +314,7 @@ function People({ checked }: { checked: boolean }) {
                 onLike={pressLike}
                 onDiamond={pressDiamond}
                 onFilters={openFilters}
-                onSafety={setLeaving}
+                onSafety={openSafety}
                 note={
                   person === people[0] &&
                   location.invites && (
@@ -366,10 +376,10 @@ function People({ checked }: { checked: boolean }) {
       {leaving !== null && (
         <SafetySheet
           {...asking}
-          onBlock={() => void onBlock(leaving)}
+          onBlock={() => void onBlock(leaving.person)}
           onReport={() => {
             setLeaving(null)
-            router.push({ pathname: "/report/[id]", params: { id: leaving.id } })
+            openReport(leaving.person.id, leaving.open)
           }}
           onClose={() => setLeaving(null)}
         />
@@ -386,6 +396,12 @@ function People({ checked }: { checked: boolean }) {
       )}
     </View>
   )
+}
+
+/** Whom someone may block or report, and the page of the profile they did it from. */
+interface Leaving {
+  readonly person: FeedPerson
+  readonly open: ReportedPage
 }
 
 /** What someone writes to go with a diamond. */

@@ -132,6 +132,47 @@ describe("the queue and a case", () => {
   )
 })
 
+describe("the page that was open", () => {
+  it.effect("comes with the report, and goes with the other copies", () =>
+    Effect.gen(function* () {
+      const { join, marek, moderation, photos, profiles, reports, seenIn, sql } = yield* start
+      const ola = yield* join("woman", ["man"])
+      const id = PhotoId.make(crypto.randomUUID())
+      yield* photos.addVideo(ola.id, id, "aboutMe", longVideo())
+      yield* photos.caption(ola.id, id, [
+        { text: "I like rain", from: 0, to: 1 },
+        { text: "and records", from: 1, to: 2 },
+      ])
+      yield* profiles.save(ola.id, { height: 170, tastes: ["music"], languages: ["pl"] })
+      yield* TestClock.adjust("1 minute")
+      yield* seenIn(marek.id)
+      const page = { page: "video", video: id, second: 1.4 } as const
+      yield* reports.add(marek.id, { about: ola.id, reason: "fake", note: "", page })
+      // Changed right after it was reported.
+      yield* photos.remove(ola.id, id)
+      yield* profiles.save(ola.id, { height: null, tastes: [], languages: [] })
+      const { reports: found } = yield* moderation.openCase("Ola", ola.id)
+      const copy = found[0]?.copy
+      assert.deepStrictEqual(copy?.page, { open: page, caption: "and records" })
+      assert.deepInclude(copy?.profile.details, { height: 170, tastes: ["music"] })
+      assert.isTrue(copy?.files.some((file) => file.id === id))
+
+      yield* moderation.decideCase("Ola", {
+        id: newDecisionId(),
+        about: ola.id,
+        rule: "fake",
+        note: "",
+        reports: found.map((report) => report.id),
+        measure: null,
+      })
+      yield* TestClock.adjust("91 days")
+      yield* moderation.cleanUp
+      const kept = yield* sql`SELECT id FROM reports WHERE page IS NOT NULL`
+      assert.lengthOf(kept, 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
 describe("a video in a report", () => {
   it.effect("is a copy that stays after the account", () =>
     Effect.gen(function* () {
@@ -270,6 +311,40 @@ describe("a closed account", () => {
       assert.deepInclude(news.decisions[0], { id, appeal: "reversed" })
       const twice = yield* Effect.flip(moderation.decideAppeal("Ewa", id, false))
       assert.strictEqual(twice._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is no less closed when the person had deleted it before we decided", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, count, decide, logins, phoneProof } = yield* start
+      yield* accounts.deleteAccount(ania.id)
+      const rests = yield* count("released_logins")
+      yield* TestClock.adjust("20 days")
+      yield* decide("closed")
+      // Nothing but the scrambled logins that were already kept.
+      assert.strictEqual(yield* count("banned_logins"), rests)
+      yield* TestClock.adjust("20 days")
+      yield* accounts.cleanUp
+      assert.strictEqual(yield* count("released_logins"), 0)
+      const comesBack = Effect.flatMap(phoneProof(phoneOf(2)), (proof) =>
+        Effect.flatMap(logins.prove(proof), logins.checkFree),
+      )
+      assert.strictEqual(yield* reasonOf(comesBack), "banned")
+      yield* TestClock.adjust(`${3 * 366} days`)
+      yield* accounts.cleanUp
+      yield* comesBack
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets the logins go when an appeal is right, also after the account was deleted", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, count, decide, decisions, moderation } = yield* start
+      const id = yield* decide("closed")
+      yield* decisions.appeal(ania.id, id, "joke", "")
+      yield* accounts.deleteAccount(ania.id)
+      assert.isAbove(yield* count("banned_logins"), 0)
+      yield* moderation.decideAppeal("Ewa", id, true)
+      assert.strictEqual(yield* count("banned_logins"), 0)
     }).pipe(Effect.scoped),
   )
 

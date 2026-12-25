@@ -8,6 +8,8 @@ import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { SeenByRow } from "../feed/SeenByRow.tsx"
+import { NotifyRow } from "../notifications/NotifyRow.tsx"
+import { NOTIFIES } from "../notifications/phone.ts"
 import { BlockedRow } from "../safety/BlockedRow.tsx"
 import { sessionAtom } from "../session.ts"
 import { languageNames } from "../texts/languages.ts"
@@ -28,6 +30,8 @@ export default function Settings() {
   const withdrawn = session !== null && hasWithdrawn(session.me)
   return (
     <SettingsScreen title={texts.settings.title}>
+      {!withdrawn && <SeenByRow />}
+      {!withdrawn && NOTIFIES && <NotifyRow />}
       <Row
         title={texts.logins.title}
         loading={logins === undefined && !failed}
@@ -35,7 +39,6 @@ export default function Settings() {
         onPress={() => router.push("/logins")}
       />
       <FaceCheckRow />
-      {!withdrawn && <SeenByRow />}
       {!withdrawn && <BlockedRow />}
       <Row
         title={texts.consent.title}

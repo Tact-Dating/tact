@@ -22,8 +22,11 @@ import { SqlClient } from "effect/sql"
 export class TactInbox extends Cloudflare.DurableObject<
   TactInbox,
   {
-    /** Only the chat itself calls this. An older number than the last one is ignored. */
-    readonly tell: (news: ChatNews, number: number) => Effect.Effect<void>
+    /**
+     * Only the chat itself calls this. An older number than the last one is ignored. Says if
+     * there is something new after they had seen everything: that is when a phone is told.
+     */
+    readonly tell: (news: ChatNews, number: number) => Effect.Effect<boolean>
     readonly remove: (id: ChatId) => Effect.Effect<void>
     /** Closes all connections. A phone that is still signed in connects again. */
     readonly disconnect: () => Effect.Effect<void>
@@ -39,8 +42,8 @@ const encodeEvent = Schema.encodeSync(InboxEventJson)
 const NewsJson = Schema.fromJsonString(ChatNews)
 const encodeNews = Schema.encodeSync(NewsJson)
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ news: NewsJson })))
-const decodeNumbers = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ number: Schema.Int })),
+const decodeKnown = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ number: Schema.Int, news: NewsJson })),
 )
 
 /** Two phones and a tablet are plenty. More than this is not a person. */
@@ -82,13 +85,14 @@ export const tactInbox = TactInbox.make(
           Effect.gen(function* () {
             yield* sql`CREATE TABLE IF NOT EXISTS chats (
               id TEXT PRIMARY KEY, news TEXT NOT NULL, number INTEGER NOT NULL, ends_at INTEGER)`
-            const [known] = yield* sql`SELECT number FROM chats WHERE id = ${news.id}`.pipe(
-              Effect.flatMap(decodeNumbers),
+            const [known] = yield* sql`SELECT number, news FROM chats WHERE id = ${news.id}`.pipe(
+              Effect.flatMap(decodeKnown),
             )
-            if (known !== undefined && known.number >= number) return
+            if (known !== undefined && known.number >= number) return false
             yield* sql`INSERT OR REPLACE INTO chats (id, news, number, ends_at)
               VALUES (${news.id}, ${encodeNews(news)}, ${number}, ${news.endsAt})`
             yield* broadcast({ _tag: "ChatChanged", chat: news })
+            return news.unread > 0 && (known?.news.unread ?? 0) === 0
           }).pipe(Effect.orDie),
 
         remove: (id: ChatId) =>
