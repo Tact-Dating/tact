@@ -52,7 +52,7 @@ interface PersonPagesProps {
   readonly onBack?: () => void
   /** To block or report them. */
   readonly onSafety: (person: FeedPerson) => void
-  /** Lies on the first page only, so that it hides nothing about the person. */
+  /** Lies on the first page and moves with it, so that it hides nothing about the person. */
   readonly note?: ReactNode
 }
 
@@ -207,6 +207,7 @@ export const PersonPages = memo(function PersonPages({
           upTo={PICTURE}
           onPress={() => press(main)}
         />
+        {note}
       </Page>
     )
   }
@@ -335,7 +336,6 @@ export const PersonPages = memo(function PersonPages({
             </View>
           )}
         </View>
-        {page === 0 && note}
         <View
           style={{
             position: "absolute",

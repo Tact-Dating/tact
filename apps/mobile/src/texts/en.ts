@@ -144,6 +144,7 @@ export const en = {
     length: (min: number, max: number) => `Use ${min} to ${max} characters.`,
     contact: "Leave out numbers, links and other apps. You can share them in a chat.",
     staff: "This name sounds like someone who works at Tact. Pick another one.",
+    insult: "This name can hurt people. Pick another one.",
   },
   who: {
     title: "You, and who\u00a0you\u00a0like",
@@ -197,7 +198,7 @@ export const en = {
     },
     tip: "Film up to a minute, keep 30 seconds",
     filming: "Filming",
-    goOn: "A little longer. Three seconds at least.",
+    tooShort: "That was too short. Try once more.",
     start: "Start filming",
     stop: "Stop",
     cancel: "Cancel",
@@ -216,14 +217,9 @@ export const en = {
     captions: {
       title: "What you say",
       note: "Videos start without sound, so people read along.",
-      writing: "Writing down what you say",
-      wait: "The first time can take a minute.",
-      myself: "Type it myself",
       cant: "Type what you say. We spread it over the video.",
       placeholder: "Hi, I'm…",
-      spoken: "You speak",
       at: (time: string) => `At ${time}`,
-      put: "Put it on my profile",
       none: "No captions",
       edit: "Captions",
     },
@@ -266,6 +262,7 @@ export const en = {
       },
     },
     contact: "Leave out numbers, links and other apps. You can share them in a chat.",
+    insult: "This can hurt people. Say it another way.",
     length: "That's a bit too long.",
   },
   attracts: {
@@ -506,6 +503,8 @@ export const en = {
     howChats:
       "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
+    howReport:
+      'Something wasn\'t right? You can report someone for 30 days after your chat ended, in the settings under "Blocked people".',
     faceCheck:
       "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
     noReply: "You can't write back here.",
@@ -576,6 +575,9 @@ export const en = {
   report: {
     title: "What happened?",
     text: "We get a copy of their profile, and of your chat if you had one. They don't find out that it was you.",
+    /** The same when there is no chat any more. */
+    over: "Your chat is gone, so please tell us below what happened. We get a copy of their profile. They don't find out that it was you.",
+    open: "Report this person",
     reasons: {
       threats: "Threats or insults",
       sexual: "Sexual content I didn't want",
@@ -672,6 +674,11 @@ export const en = {
     /** For screen readers. `who` is a name or an age. */
     unblockWho: (who: string) => `Unblock: ${who}`,
     footer: "They can't see you, and you can't see them.",
+    ended: "Chats that ended",
+    endedText:
+      "You can report someone for 30 days after your chat ended. Then the name goes from here too.",
+    report: "Report",
+    reportWho: (who: string) => `Report: ${who}`,
   },
   /** The profile behind a chat. */
   person: {
@@ -1044,6 +1051,10 @@ export const en = {
       "One number opens one account. If the other account is yours, sign out here and sign in with this number.",
     otherNumber: "Use another number",
     leaveIt: "Leave it as it was",
+    others: "Sign out other phones",
+    askOthers: "Sign out your other phones?",
+    othersText: "Whoever uses your account there has to sign in again. You stay signed in here.",
+    othersOut: "Your other phones are signed out.",
   },
 }
 

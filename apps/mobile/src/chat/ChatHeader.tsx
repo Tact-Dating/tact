@@ -5,6 +5,7 @@ import { useTexts } from "../texts/useTexts.ts"
 import { Clock } from "../ui/Clock.tsx"
 import { BackButton } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { BACK_LEFT, BACK_TOP } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -41,6 +42,7 @@ function Header({
 }) {
   const texts = useTexts()
   const { ground } = useSurface()
+  const waits = useShapes(name === undefined)
   const insets = useSafeAreaInsets()
   return (
     <View
@@ -75,7 +77,7 @@ function Header({
       >
         {picture}
         <View style={{ flex: 1 }}>
-          {name === undefined ? (
+          {name === undefined || waits ? (
             <View style={{ height: 26, justifyContent: "center" }}>
               <TextBar width={96} />
             </View>

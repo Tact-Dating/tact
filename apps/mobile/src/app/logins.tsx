@@ -31,6 +31,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
@@ -40,7 +41,7 @@ import { useLoaded } from "../useLoaded.ts"
 
 /** Asking first, then confirming it's them, then the new login if there is one. */
 type Step =
-  | { readonly at: "list" }
+  | { readonly at: "list" | "others" }
   | { readonly at: "ask" | "ownCode" | "newProvider" | "newNumber"; readonly change: Change }
   | { readonly at: "newCode"; readonly change: Change; readonly phone: PhoneNumber }
   | { readonly at: "taken"; readonly change: Change }
@@ -64,6 +65,7 @@ export default function Logins() {
   const confirm = useAtomSet(TactApi.mutation("ConfirmItsMe"), { mode: "promiseExit" })
   const sendCode = useAtomSet(TactApi.mutation("SendCode"), { mode: "promiseExit" })
   const connect = useAtomSet(TactApi.mutation("ConnectLogin"), { mode: "promiseExit" })
+  const signOutOthers = useAtomSet(TactApi.mutation("SignOutOthers"), { mode: "promiseExit" })
   const disconnect = useAtomSet(TactApi.mutation("DisconnectLogin"), { mode: "promiseExit" })
 
   const stop = () => {
@@ -156,23 +158,56 @@ export default function Logins() {
         {loaded.value === undefined ? (
           <WhileLoading loaded={loaded} />
         ) : (
-          <Text look="small" color="soft" style={{ marginTop: 18 }}>
-            {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
-          </Text>
+          <>
+            <Text look="small" color="soft" style={{ marginTop: 18 }}>
+              {logins.length > 1 ? texts.logins.onlyYou : texts.logins.onlyWay}
+            </Text>
+            <LinkButton
+              label={texts.logins.others}
+              onPress={() => {
+                forget()
+                setDone(null)
+                setStep({ at: "others" })
+              }}
+              style={{ alignSelf: "flex-start", marginTop: 14, marginLeft: -8 }}
+            />
+          </>
         )}
       </SettingsScreen>
     )
   }
 
-  const change = step.at === "list" ? null : step.change
+  const change = "change" in step ? step.change : null
   const confirming = change && confirmingLogin(logins, change)
-  // These two are sheets over the list.
-  const at = step.at === "ask" || step.at === "newProvider" ? "list" : step.at
+  // These are sheets over the list.
+  const isSheet = step.at === "ask" || step.at === "newProvider" || step.at === "others"
+  const at = isSheet ? "list" : step.at
   return (
     <>
       <Slides order={ORDER} at={at}>
         {screen()}
       </Slides>
+      {step.at === "others" && (
+        <Sheet
+          title={texts.logins.askOthers}
+          action={texts.logins.others}
+          keep={texts.logins.notNow}
+          waiting={waiting}
+          problem={problem}
+          onClose={stop}
+          onAction={() =>
+            ask(async () => {
+              const exit = await signOutOthers({ payload: undefined })
+              if (exit._tag === "Success") {
+                setDone(texts.logins.othersOut)
+                setStep(LIST)
+              }
+              return problemOf(exit, texts)
+            })
+          }
+          text={texts.logins.othersText}
+        />
+      )}
       {step.at === "ask" && change && confirming && (
         <Sheet
           title={questionFor(change, texts)}
@@ -256,6 +291,7 @@ function LoginRow({
 }) {
   const texts = useTexts()
   const login = logins?.find((each) => each.kind === kind)
+  const waits = useShapes(logins === undefined)
   // Without its key a provider can't be connected in this build.
   const canConnect = kind === "phone" || providers.some((provider) => provider === kind)
   if (login === undefined && !canConnect) return null
@@ -274,7 +310,7 @@ function LoginRow({
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
         <Text look="item">{name}</Text>
-        {logins === undefined ? (
+        {logins === undefined || waits ? (
           <View style={{ height: 20, justifyContent: "center" }}>
             <TextBar width={140} height={11} />
           </View>

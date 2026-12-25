@@ -141,6 +141,7 @@ export const de: Texts = {
     length: (min, max) => `Nimm ${min} bis ${max} Zeichen.`,
     contact: "Bitte ohne Nummern, Links und andere Apps. Die kannst du im Chat teilen.",
     staff: "Das klingt nach jemandem aus dem Tact-Team. Nimm einen anderen Namen.",
+    insult: "Dieser Name kann andere verletzen. Nimm einen anderen.",
   },
   who: {
     title: "Du und wen du magst",
@@ -191,7 +192,7 @@ export const de: Texts = {
     },
     tip: "Film bis zu einer Minute, behalte 30 Sekunden",
     filming: "Aufnahme läuft",
-    goOn: "Noch ein bisschen. Mindestens drei Sekunden.",
+    tooShort: "Das war zu kurz. Versuch es noch einmal.",
     start: "Aufnahme starten",
     stop: "Stopp",
     cancel: "Abbrechen",
@@ -210,14 +211,9 @@ export const de: Texts = {
     captions: {
       title: "Was du sagst",
       note: "Videos starten ohne Ton, deshalb lesen die Leute mit.",
-      writing: "Wir schreiben auf, was du sagst",
-      wait: "Beim ersten Mal kann das eine Minute dauern.",
-      myself: "Selbst eintippen",
       cant: "Schreib auf, was du sagst. Wir verteilen es auf das Video.",
       placeholder: "Hi, ich bin…",
-      spoken: "Du sprichst",
       at: (time) => `Bei ${time}`,
-      put: "In mein Profil",
       none: "Ohne Untertitel",
       edit: "Untertitel",
     },
@@ -259,6 +255,7 @@ export const de: Texts = {
       },
     },
     contact: "Bitte keine Nummern, Links und anderen Apps. Die kannst du im Chat teilen.",
+    insult: "Das kann andere verletzen. Sag es anders.",
     length: "Das ist etwas zu lang.",
   },
   attracts: {
@@ -462,6 +459,8 @@ export const de: Texts = {
       "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet.",
     howGoodbye:
       "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
+    howReport:
+      "War etwas nicht in Ordnung? Du kannst jemanden bis zu 30 Tage nach dem Ende des Chats melden, in den Einstellungen unter „Blockierte Personen“.",
     faceCheck:
       "Eins fehlt noch: der Gesichtscheck. Bis dahin sieht dich niemand, und du kannst weder liken noch schreiben.",
     noReply: "Hier kannst du nicht antworten.",
@@ -526,6 +525,9 @@ export const de: Texts = {
   report: {
     title: "Was ist passiert?",
     text: "Wir bekommen eine Kopie des Profils und eures Chats, falls es einen gab. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    /** The same when there is no chat any more. */
+    over: "Euer Chat ist gelöscht, also schreib uns bitte unten, was passiert ist. Wir bekommen eine Kopie des Profils. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    open: "Diese Person melden",
     reasons: {
       threats: "Drohungen oder Beleidigungen",
       sexual: "Unerwünschte sexuelle Inhalte",
@@ -621,6 +623,11 @@ export const de: Texts = {
     unblock: "Freigeben",
     unblockWho: (who) => `Freigeben: ${who}`,
     footer: "Diese Personen sehen dich nicht, und du siehst sie nicht.",
+    ended: "Beendete Chats",
+    endedText:
+      "Du kannst jemanden bis zu 30 Tage nach dem Ende des Chats melden. Danach verschwindet der Name auch hier.",
+    report: "Melden",
+    reportWho: (who) => `Melden: ${who}`,
   },
   person: {
     open: (name) => `Profil von ${name} öffnen`,
@@ -992,5 +999,9 @@ export const de: Texts = {
       "Eine Nummer öffnet ein Konto. Wenn das andere Konto deins ist, melde dich hier ab und mit dieser Nummer wieder an.",
     otherNumber: "Andere Nummer nehmen",
     leaveIt: "Alles beim Alten lassen",
+    others: "Andere Telefone abmelden",
+    askOthers: "Deine anderen Telefone abmelden?",
+    othersText: "Wer dein Konto dort benutzt, muss sich neu anmelden. Hier bleibst du angemeldet.",
+    othersOut: "Deine anderen Telefone sind abgemeldet.",
   },
 }

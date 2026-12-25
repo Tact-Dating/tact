@@ -1,6 +1,8 @@
+import { isInsultingName } from "./insults.ts"
+
 export const NAME_LENGTH = { min: 2, max: 20 } as const
 
-export type NameProblem = "length" | "contact" | "staff"
+export type NameProblem = "length" | "contact" | "staff" | "insult"
 
 const CONTACT = [
   /@\w/,
@@ -22,5 +24,6 @@ export const nameProblem = (name: string): NameProblem | null => {
   if (name !== name.trim() || length < NAME_LENGTH.min || length > NAME_LENGTH.max) return "length"
   if (/[@/\\]/.test(name) || hidesContact(name)) return "contact"
   if (STAFF.test(name)) return "staff"
+  if (isInsultingName(name)) return "insult"
   return null
 }

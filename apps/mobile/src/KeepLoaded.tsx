@@ -6,12 +6,14 @@ import {
   blockedAtom,
   chatsAtom,
   diamondsAtom,
+  endedChatsAtom,
   loginsAtom,
   profileAtom,
   seenByAtom,
   startedChatsAtom,
   TactApi,
 } from "./api.ts"
+import { rememberedAtom } from "./chat/atoms.ts"
 import { SERVER_URL } from "./server.ts"
 import { sessionAtom } from "./session.ts"
 import { blurOf, blurOfVideo } from "./ui/blurOf.ts"
@@ -43,8 +45,10 @@ function Always() {
 function WithConsent() {
   useAtomMount(chatsAtom)
   useAtomMount(startedChatsAtom)
+  useAtomMount(rememberedAtom)
   useAtomMount(seenByAtom)
   useAtomMount(blockedAtom)
+  useAtomMount(endedChatsAtom)
   useMissingBlurs()
   return null
 }

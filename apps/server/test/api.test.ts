@@ -52,6 +52,55 @@ it("keeps contacts out of the line on a profile, but not ordinary sentences", ()
   expect(lineProblem("a\nb\nc\nd\ne\nf")).toBe("length")
 })
 
+it("keeps insults out of names and lines, however they are spelled", () => {
+  const names = [
+    "Kurwa",
+    "KURW4",
+    "k.u.r.w.a",
+    "Kuuurwa",
+    "Skurwysyn",
+    "Сука",
+    "Пі́зда",
+    "Hurensohn",
+  ]
+  names.push(
+    "Arschlöcher",
+    "Maricón",
+    "b1tch",
+    "F u c k",
+    "N1gger",
+    "Adolf Hitler",
+    "Gandon гандон",
+  )
+  for (const name of names) expect(nameProblem(name), name).toBe("insult")
+  for (const line of [
+    "no sluts",
+    "Spierdalajcie stąd",
+    "ты шлюха",
+    "¡Hijo de puta!",
+    "Fick dich",
+  ]) {
+    expect(lineProblem(line), line).toBe("insult")
+  }
+})
+
+it("leaves names and sentences alone that only look like insults", () => {
+  const names = ["Dick", "Kike", "Nazim", "Shitij", "Cuntz", "Sukanya", "Żydrunas", "Жидков"]
+  names.push("Slutsky", "Pedro", "Concha", "Fanny", "Mia 27", "Kutasi", "Нигер", "Debi")
+  for (const name of names) expect(nameProblem(name), name).toBeNull()
+  const lines = [
+    "Coffee, fuck yes",
+    "Mam sukę Lunę i dwa koty",
+    "Kręcę pedałami do 100 km",
+    "Débil por el chocolate",
+    "жидкий азот и хохлома",
+    "Hurra, endlich Wochenende",
+    "gay, queer & proud",
+    "a b c 1 2 3",
+  ]
+  for (const line of lines) expect(lineProblem(line), line).toBeNull()
+})
+
 it("knows the sign of a birthday, also around New Year", () => {
   expect(signOf("1995-03-20")).toBe("pisces")
   expect(signOf("1995-03-21")).toBe("aries")

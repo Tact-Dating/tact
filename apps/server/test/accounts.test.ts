@@ -163,6 +163,21 @@ describe("signing in", () => {
       yield* Effect.flip(accounts.verify(token))
     }).pipe(Effect.scoped),
   )
+
+  it.effect("ends on every other phone at once, but only for the same person", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof } = yield* startAccounts()
+      const other = yield* signInWith(yield* phoneProof(phoneOf(2)))
+      const lost = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      yield* TestClock.adjust("2 minutes")
+      const here = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      assert.strictEqual(here.userId, lost.userId)
+      yield* accounts.signOutOthers(yield* accounts.verify(here.token))
+      assert.strictEqual((yield* Effect.flip(accounts.verify(lost.token)))._tag, "Unauthorized")
+      yield* accounts.verify(here.token)
+      yield* accounts.verify(other.token)
+    }).pipe(Effect.scoped),
+  )
 })
 
 describe("phone codes", () => {

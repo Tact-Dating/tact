@@ -145,6 +145,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   voices and videos, because the chat is deleted right after. The files are kept under the report's own id. Reports
   stay when either account is deleted, so nobody gets rid of one by leaving. They hold random ids and a chosen
   name, no login. Never show anyone who reported them.
+- **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
+  what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+- **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
+  moderators see. It is checked only when something new is saved, so what is stored can always be read.
+- **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
 - **Moderators** work on a page of their own (`apps/moderation`), with a Worker of its own that passes calls and
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
@@ -167,8 +172,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
-- **Captions** are saved with the video, not drawn into it, so people can put them right later. The phone writes
-  them down, and where it can't, people type them. The server refuses numbers, links and names of other apps.
+- **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
+- **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
+  asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
+  understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile.
@@ -195,6 +202,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **Whether someone can write** is known before a chat has connected: the inbox says it (`silence` in
+  `packages/api/src/inbox.ts`), and `silenceSoFar` in the app decides. While nobody knows, the buttons are blocked.
+  A recording that is finished while its sender can't write waits in the field.
 - **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
   or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
   everyone still shows it to people they chat with, but without the distance and "online".
@@ -298,6 +308,11 @@ what people add, so they stay real pictures and never get a paper look of their 
   until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
+- **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
+  loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
+  is missing. Never switch between a shape and the real thing directly.
+- **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`): only in memory, never stored on the phone,
+  and gone as soon as the chat is over, the person says goodbye, or someone signs out.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
@@ -447,8 +462,6 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
-- Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
-  it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
   the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
   on the day of a date, blocking and reporting.

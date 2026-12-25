@@ -142,6 +142,7 @@ export const es: Texts = {
     length: (min, max) => `Usa entre ${min} y ${max} caracteres.`,
     contact: "Sin números, enlaces ni otras apps. Puedes compartirlos en un chat.",
     staff: "Suena a alguien del equipo de Tact. Elige otro.",
+    insult: "Este nombre puede ofender a alguien. Elige otro.",
   },
   who: {
     title: "Tú y quien te gusta",
@@ -192,7 +193,7 @@ export const es: Texts = {
     },
     tip: "Graba hasta un minuto, quédate con 30 segundos",
     filming: "Grabando",
-    goOn: "Un poco más. Tres segundos como mínimo.",
+    tooShort: "Ha sido muy corto. Inténtalo otra vez.",
     start: "Empezar a grabar",
     stop: "Parar",
     cancel: "Cancelar",
@@ -211,14 +212,9 @@ export const es: Texts = {
     captions: {
       title: "Lo que dices",
       note: "Los vídeos empiezan sin sonido, así que la gente lee.",
-      writing: "Escribiendo lo que dices",
-      wait: "La primera vez puede tardar un minuto.",
-      myself: "Escribirlo yo",
       cant: "Escribe lo que dices. Lo repartimos por el vídeo.",
       placeholder: "Hola, soy…",
-      spoken: "Hablas",
       at: (time) => `En ${time}`,
-      put: "Ponerlo en mi perfil",
       none: "Sin subtítulos",
       edit: "Subtítulos",
     },
@@ -260,6 +256,7 @@ export const es: Texts = {
       },
     },
     contact: "Sin números, enlaces ni otras apps. Puedes compartirlos en un chat.",
+    insult: "Esto puede ofender a alguien. Dilo de otra forma.",
     length: "Es un poco largo.",
   },
   attracts: {
@@ -462,6 +459,8 @@ export const es: Texts = {
       "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis.",
     howGoodbye:
       "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando.",
+    howReport:
+      "¿Algo no estuvo bien? Puedes denunciar a alguien hasta 30 días después de que termine el chat, en los ajustes, en «Personas bloqueadas».",
     faceCheck:
       "Falta una cosa: la prueba facial. Hasta entonces nadie te ve, y no puedes dar me gusta ni escribir.",
     noReply: "Aquí no se puede responder.",
@@ -526,6 +525,9 @@ export const es: Texts = {
   report: {
     title: "¿Qué ha pasado?",
     text: "Recibimos una copia de su perfil y de vuestro chat, si lo hubo. No sabrá que la denuncia es tuya.",
+    /** The same when there is no chat any more. */
+    over: "Vuestro chat ya no existe, así que cuéntanos abajo qué ha pasado. Recibimos una copia de su perfil. No sabrá que la denuncia es tuya.",
+    open: "Denunciar a esta persona",
     reasons: {
       threats: "Amenazas o insultos",
       sexual: "Contenido sexual no deseado",
@@ -620,6 +622,11 @@ export const es: Texts = {
     unblock: "Desbloquear",
     unblockWho: (who) => `Desbloquear: ${who}`,
     footer: "No te ven, y tú no las ves.",
+    ended: "Chats terminados",
+    endedText:
+      "Puedes denunciar a alguien hasta 30 días después de que termine el chat. Luego su nombre desaparece también de aquí.",
+    report: "Denunciar",
+    reportWho: (who) => `Denunciar: ${who}`,
   },
   person: {
     open: (name) => `Abrir el perfil de ${name}`,
@@ -986,5 +993,10 @@ export const es: Texts = {
       "Un número abre una sola cuenta. Si la otra cuenta es tuya, cierra sesión aquí y entra con este número.",
     otherNumber: "Usar otro número",
     leaveIt: "Dejarlo como estaba",
+    others: "Cerrar sesión en otros teléfonos",
+    askOthers: "¿Cerrar sesión en tus otros teléfonos?",
+    othersText:
+      "Quien use tu cuenta allí tendrá que volver a entrar. Aquí sigues con la sesión abierta.",
+    othersOut: "Se ha cerrado la sesión en tus otros teléfonos.",
   },
 }

@@ -1,5 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { BlockedPerson } from "@tact/api"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
 import Animated, {
@@ -9,20 +10,28 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import { useAhead } from "../ahead.ts"
-import { BLOCKED_KEY, blockedAhead, blockedAtom, FEED_KEY, TactApi } from "../api.ts"
+import {
+  BLOCKED_KEY,
+  blockedAhead,
+  blockedAtom,
+  endedChatsAtom,
+  FEED_KEY,
+  TactApi,
+} from "../api.ts"
+import { dayText } from "../texts/dayText.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { SmallButton } from "../ui/Button.tsx"
+import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { Loads } from "../ui/Loads.tsx"
 import { PersonPhoto } from "../ui/Person.tsx"
+import { Row } from "../ui/Row.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useLoaded } from "../useLoaded.ts"
 
 export default function BlockedPeople() {
   const texts = useTexts()
   const blocked = useLoaded(blockedAtom)
-  const people = blocked.value
   const unblock = useAtomSet(TactApi.mutation("Unblock"), { mode: "promiseExit" })
   const change = useAhead(blockedAhead)
   const free = ({ id }: BlockedPerson) =>
@@ -32,28 +41,62 @@ export default function BlockedPeople() {
     )
   return (
     <SettingsScreen title={texts.blocked.title}>
-      {people !== undefined ? (
-        <>
-          {people.map((person, at) => (
-            <Person key={person.id} at={at} person={person} onUnblock={() => free(person)} />
-          ))}
-          <Animated.View layout={MOVE_UP}>
-            <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
-              {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
-            </Text>
-          </Animated.View>
-        </>
-      ) : (
-        <WhileLoading loaded={blocked}>
-          {[0, 1, 2].map((at) => (
-            <View key={at} style={row}>
-              <PersonPhoto width={86} height={102} loading at={at} />
-              <TextBar width={120} after={at * 150} />
-            </View>
-          ))}
-        </WhileLoading>
-      )}
+      <Loads
+        loaded={blocked}
+        shapes={[0, 1, 2].map((at) => (
+          <View key={at} style={row}>
+            <PersonPhoto width={86} height={102} loading at={at} />
+            <TextBar width={120} after={at * 150} />
+          </View>
+        ))}
+      >
+        {(people) => (
+          <>
+            {people.map((person, at) => (
+              <Person key={person.id} at={at} person={person} onUnblock={() => free(person)} />
+            ))}
+            <Animated.View layout={MOVE_UP}>
+              <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
+                {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
+              </Text>
+              <EndedChats />
+            </Animated.View>
+          </>
+        )}
+      </Loads>
     </SettingsScreen>
+  )
+}
+
+/** Whoever says goodbye can still tell us about the other one. The names are all that is left. */
+function EndedChats() {
+  const texts = useTexts()
+  const router = useRouter()
+  const { value: chats = [] } = useLoaded(endedChatsAtom, { fresh: true })
+  if (chats.length === 0) return null
+  return (
+    <View style={{ marginTop: 40 }}>
+      <Text look="heading" accessibilityRole="header">
+        {texts.blocked.ended}
+      </Text>
+      <Text color="soft" style={{ fontSize: 15, marginTop: 6, marginBottom: 6 }}>
+        {texts.blocked.endedText}
+      </Text>
+      {chats.map(({ id, name, endedAt }) => (
+        <Row
+          key={id}
+          title={name}
+          value={dayText(endedAt, texts)}
+          end={
+            <LinkButton
+              label={texts.blocked.report}
+              accessibilityLabel={texts.blocked.reportWho(name)}
+              onPress={() => router.push({ pathname: "/report/[id]", params: { id, over: "yes" } })}
+            />
+          }
+        />
+      ))}
+    </View>
   )
 }
 

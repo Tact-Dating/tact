@@ -1,5 +1,5 @@
 import { assert, describe, it } from "vitest"
-import { type Piece, phrasesOf, phrasesOfText, textOf } from "../src/speech/phrases.ts"
+import { bestHeard, type Piece, phrasesOf, phrasesOfText, textOf } from "../src/speech/phrases.ts"
 
 /** Words of half a second each, one right after the other. */
 const spoken = (text: string, start = 0): Piece[] =>
@@ -56,5 +56,17 @@ describe("phrases", () => {
     assert.strictEqual(phrases[1]?.from, phrases[0]?.to)
     assert.closeTo(phrases[2]?.to ?? 0, 10, 0.001)
     assert.deepStrictEqual(phrasesOfText("  ", 10), [])
+  })
+
+  it("come from the language that fits, or not at all", () => {
+    const heard = (text: string, sure: number | null) =>
+      spoken(text).map((piece) => ({ ...piece, sure }))
+    const right = heard("Lubię długie spacery", 0.9)
+    const wrong = heard("Lube the dog space", 0.3)
+    assert.deepStrictEqual(bestHeard([wrong, right]), right)
+    assert.deepStrictEqual(bestHeard([[], right]), right)
+    assert.deepStrictEqual(bestHeard([wrong]), [])
+    assert.deepStrictEqual(bestHeard([heard("no idea", null)]), [])
+    assert.deepStrictEqual(bestHeard([]), [])
   })
 })

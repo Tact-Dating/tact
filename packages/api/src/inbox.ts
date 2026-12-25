@@ -2,6 +2,13 @@ import { Effect, Schema } from "effect"
 import { DateQuestion } from "./dates.ts"
 import { ChatId } from "./ids.ts"
 
+/**
+ * Why someone can't write in a chat. "paused" is for both people. "waiting" is for
+ * whoever sent a note, until the other person has said something.
+ */
+export const Silence = Schema.Literals(["paused", "waiting"])
+export type Silence = typeof Silence.Type
+
 /** What one person needs to know about one of their chats without opening it. */
 export const ChatNews = Schema.Struct({
   id: ChatId,
@@ -11,6 +18,8 @@ export const ChatNews = Schema.Struct({
   isNew: Schema.Boolean,
   /** The other person wrote last, and an answer is possible. */
   yourTurn: Schema.Boolean,
+  /** Null when this person can write. Missing in what was stored before we had it. */
+  silence: Schema.optionalKey(Schema.NullOr(Silence)),
   /** The other person left. Opening the chat shows their last line. */
   saidGoodbye: Schema.Boolean,
   /** A date that is ahead, or that wants to know something. */
