@@ -13,6 +13,7 @@ import {
   isClosed,
   type Language,
   type LoginProof,
+  MATCHING_CONSENT,
   type Matching,
   type MatchingConsent,
   type Me,
@@ -48,6 +49,7 @@ const ProfileRow = Schema.Struct({
   set_up_at: Schema.NullOr(Schema.Int),
   closed_by: Schema.NullOr(Schema.String),
   has_phone: Schema.Literals([0, 1]),
+  version: Schema.NullOr(Schema.Int),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
 })
@@ -131,7 +133,7 @@ export class Accounts extends Context.Service<
 
       const profileOf = (id: UserId) =>
         sql`
-          SELECT birth_date, name, sex, given_at, withdrawn_at, passed_at, asked_again_at,
+          SELECT birth_date, name, sex, version, given_at, withdrawn_at, passed_at, asked_again_at,
             set_up_at, closed_by, EXISTS (SELECT 1 FROM "account"
               WHERE "userId" = profiles.user_id AND "providerId" = 'phone') AS has_phone
           FROM profiles
@@ -164,7 +166,8 @@ export class Accounts extends Context.Service<
         const profile = yield* profileOf(id)
         if (profile === undefined) return yield* Effect.die("An account without a profile")
         const { name, given_at: givenAt, withdrawn_at: withdrawnAt } = profile
-        const consent = givenAt === null ? null : { givenAt, withdrawnAt }
+        const isOld = (profile.version ?? 0) < MATCHING_CONSENT.version
+        const consent = givenAt === null ? null : { givenAt, withdrawnAt, isOld }
         const faceCheck = faceCheckOf(profile)
         const hasProfile = profile.set_up_at !== null
         const decision = yield* decisionThatHolds(id, profile)

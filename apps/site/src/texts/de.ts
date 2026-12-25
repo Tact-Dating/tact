@@ -61,7 +61,7 @@ export const de: Texts = {
   goodbyeText: "Ein kurzer Satz, und die andere Person weiß, woran sie ist.",
   day: "Ein Tag, um Hallo zu sagen",
   dayText:
-    "Danach sind der Chat und seine Fotos weg, außer ihr verabredet euch oder wollt ihn beide behalten.",
+    "Danach verschwindet der Chat für euch beide, außer ihr verabredet euch oder wollt ihn beide behalten. Für Meldungen bewahren wir 90 Tage lang eine gesperrte Kopie auf.",
   block: "Blockieren ohne ein Wort",
   blockText:
     "Wenn sich etwas falsch anfühlt, schuldest du niemandem einen Abschied. Blockiere oder melde die Person. Den Grund erfährt sie nicht.",

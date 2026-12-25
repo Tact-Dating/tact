@@ -49,7 +49,6 @@ describe("the copy of a deleted profile", () => {
         name: "Ania",
         age: (kept as { age: number }).age,
         line: LINE,
-        logins: [{ kind: "phone", id: phoneOf(1), label: "+48 ••• ••• 001" }],
         files: [
           { id: photo, length: null, captions: [] },
           {
@@ -59,6 +58,9 @@ describe("the copy of a deleted profile", () => {
           },
         ],
       })
+      assert.deepStrictEqual(yield* profileCopies.loginsOf(me.id), [
+        { kind: "phone", id: phoneOf(1), label: "+48 ••• ••• 001" },
+      ])
       for (const [id, was] of [
         [photo, shown.photo],
         [video, shown.video],

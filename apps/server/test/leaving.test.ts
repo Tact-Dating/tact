@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { MATCHING_CONSENT, type Me } from "@tact/api"
+import { hasToAgreeAgain, hasWithdrawn, MATCHING_CONSENT, type Me } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
@@ -126,6 +126,30 @@ describe("the consent", () => {
           ["pl", true],
         ],
       )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is asked for again when the words have changed, and both are on record", () =>
+    Effect.gen(function* () {
+      const { accounts, signInWith, phoneProof, finish, rows, sql } = yield* start
+      const { me, token } = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      assert.isFalse(hasToAgreeAgain(yield* finish(me)))
+      yield* sql`UPDATE consents SET version = 1 WHERE about = 'matching'`
+      const asked = yield* accounts.look(me.id)
+      assert.isTrue(hasToAgreeAgain(asked))
+      // Apps from before don't know about it, so the server lets them go on.
+      yield* personOf(yield* accounts.verify(token))
+
+      yield* TestClock.adjust("1 minute")
+      assert.isFalse(hasToAgreeAgain(yield* accounts.agreeAgain(asked, consent)))
+      const given = (yield* rows("consents")).filter((row) => row.about === "matching")
+      assert.deepStrictEqual(
+        given.map((row) => row.version),
+        [1, MATCHING_CONSENT.version],
+      )
+      const withdrawn = yield* accounts.withdrawConsent(asked)
+      assert.isTrue(hasWithdrawn(withdrawn))
+      assert.isFalse(hasToAgreeAgain(withdrawn))
     }).pipe(Effect.scoped),
   )
 

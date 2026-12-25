@@ -622,11 +622,11 @@ export const de: Texts = {
     first: "Wie Chats beginnen, bleiben und enden",
     welcome: "Willkommen bei Tact.",
     howChats:
-      "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet.",
+      "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet. Wenn er endet, seht ihr ihn beide nicht mehr. Wir bewahren 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, falls jemand etwas meldet oder das Gesetz es verlangt.",
     howGoodbye:
       "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
     howReport:
-      "War etwas nicht in Ordnung? Du kannst jemanden bis zu 30 Tage nach dem Ende des Chats melden, in den Einstellungen unter „Blockierte Personen“.",
+      "War etwas nicht in Ordnung? Du kannst jemanden bis zu 90 Tage nach dem Ende des Chats melden, in den Einstellungen unter „Blockierte Personen“.",
     faceCheck:
       "Eins fehlt noch: der Gesichtscheck. Bis dahin sieht dich niemand, und du kannst weder liken noch schreiben.",
     noReply: "Hier kannst du nicht antworten.",
@@ -662,7 +662,7 @@ export const de: Texts = {
   goodbye: {
     title: (name) => `Abschied von ${name}`,
     text: (name) =>
-      `${name} bekommt einen Satz und muss nicht warten. Dann wird der Chat für euch beide gelöscht.`,
+      `${name} bekommt einen Satz und muss nicht warten. Dann verschwindet der Chat für euch beide. Eine gesperrte Kopie bewahren wir 90 Tage auf.`,
     lines: {
       noMatch: "War nett mit dir, aber es passt für mich nicht.",
       metSomeone: "Ich habe jemanden kennengelernt. Danke für den Chat.",
@@ -671,7 +671,7 @@ export const de: Texts = {
     send: "Senden und Chat beenden",
     back: "Zurück zum Chat",
     gotTitle: (name) => `${name} verabschiedet sich`,
-    gotText: "Der Chat ist für euch beide gelöscht.",
+    gotText: "Der Chat ist für euch beide weg. Eine gesperrte Kopie bewahren wir 90 Tage auf.",
     toPeople: "Zurück zu Leuten in der Nähe",
   },
   safety: {
@@ -801,7 +801,7 @@ export const de: Texts = {
     footer: "Diese Personen sehen dich nicht, und du siehst sie nicht.",
     ended: "Beendete Chats",
     endedText:
-      "Du kannst jemanden bis zu 30 Tage nach dem Ende des Chats melden. Danach verschwindet der Name auch hier.",
+      "Du kannst jemanden bis zu 90 Tage nach dem Ende des Chats melden. Danach verschwindet der Name auch hier.",
     report: "Melden",
     reportWho: (who) => `Melden: ${who}`,
   },
@@ -819,7 +819,7 @@ export const de: Texts = {
     today: "heute",
     tomorrow: "morgen",
     goneTitle: "Diesen Chat gibt es nicht mehr",
-    goneText: "Er wurde für euch beide gelöscht.",
+    goneText: "Er ist für euch beide zu Ende.",
     keep: "Diesen Chat behalten",
     undoKeep: "Anfrage zum Behalten läuft. Zurücknehmen",
     theyKeep: (name) => `${name} möchte diesen Chat behalten. Behalten`,
@@ -1152,6 +1152,12 @@ export const de: Texts = {
     agree: "Ich willige wieder ein",
     answer: "Noch mal antworten",
   },
+  newConsent: {
+    title: "Wir haben die Einwilligung geändert",
+    text: "Neu: Wenn ein Chat endet, bewahren wir 90 Tage lang eine gesperrte Kopie auf, damit Meldungen geprüft werden können. Ohne deine Einwilligung bleibt dein Profil verborgen.",
+    agree: "Ich willige ein",
+    decline: "Ich willige nicht ein",
+  },
   hidden: {
     title: "Dein Profil ist verborgen",
     text: "Du hast deine Einwilligung widerrufen. Feed und Chats gehen weiter, sobald du wieder einwilligst.",
@@ -1159,9 +1165,9 @@ export const de: Texts = {
   },
   deleting: {
     title: "Mein Konto löschen",
-    short: "Profil, Fotos und Chats sind dann für immer weg",
+    short: "Profil, Fotos und Chats verschwinden",
     question: "Konto löschen?",
-    text: "Dein Profil und deine Chats werden für immer gelöscht, auch bei den Leuten, mit denen du schreibst. Mit derselben Anmeldung kannst du 30 Tage lang kein neues Konto eröffnen.",
+    text: "Dein Profil und deine Chats verschwinden sofort, auch bei den Leuten, mit denen du schreibst. Eine gesperrte Kopie von Profil und Anmeldung bewahren wir 90 Tage auf, Kopien beendeter Chats 90 Tage ab ihrem Ende. Wir öffnen sie nur für eine Meldung oder wenn das Gesetz es verlangt. Mit derselben Anmeldung kannst du 30 Tage lang kein neues Konto eröffnen.",
     diamonds: "Auch deine übrigen Diamanten sind dann weg.",
     apple:
       "Um Tact auch aus deinem Apple Account zu entfernen, such in deinen Apple-Einstellungen nach „Mit Apple anmelden“.",
@@ -1169,7 +1175,7 @@ export const de: Texts = {
     action: "Für immer löschen",
     sure: "Bist du wirklich sicher?",
     sureText: (diamonds) =>
-      `Dein Profil, deine Fotos${diamonds ? ", Chats und Diamanten" : " und Chats"} sind sofort weg, wenn du löschst. Niemand kann sie zurückholen, auch wir nicht.`,
+      `Dein Profil, deine Fotos${diamonds ? ", Chats und Diamanten" : " und Chats"} sind sofort weg, wenn du löschst. Du bekommst sie nicht zurück.`,
     blocked: (seconds) => `Löschen geht in ${seconds} s`,
   },
   language: {

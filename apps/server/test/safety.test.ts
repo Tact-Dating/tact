@@ -272,11 +272,11 @@ describe("after a chat has ended", () => {
     }),
   )
 
-  it.effect("for 30 days, and not when the account is gone", () =>
+  it.effect("for 90 days, and not when the account is gone", () =>
     Effect.gen(function* () {
       const { accounts, ania, count, directory, marek, openChat } = yield* start
       yield* directory.remove(yield* openChat)
-      yield* TestClock.adjust("29 days")
+      yield* TestClock.adjust("89 days")
       yield* directory.forgetOld
       assert.lengthOf(yield* directory.endedFor(marek.id), 1)
       yield* TestClock.adjust("1 day")

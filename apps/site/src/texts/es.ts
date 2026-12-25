@@ -60,7 +60,7 @@ export const es: Texts = {
   goodbyeText: "Una frase corta, y la otra persona sabe a qué atenerse.",
   day: "Un día para saludarse",
   dayText:
-    "Después, el chat y sus fotos desaparecen, salvo que quedéis para una cita o ambas partes queráis conservarlo.",
+    "Después, el chat desaparece en ambos lados, salvo que quedéis para una cita o ambas partes queráis conservarlo. Guardamos una copia bloqueada durante 90 días, por si hay denuncias.",
   block: "Bloquear sin decir nada",
   blockText:
     "Si algo no te gusta, no le debes una despedida a nadie. Bloquea o denuncia, y no sabrá por qué.",

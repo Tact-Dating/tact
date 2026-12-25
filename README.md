@@ -142,6 +142,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
   about sex, who to meet and what attracts them are deleted. Whatever shows someone to others must leave out people whose
   consent is withdrawn, or who have not finished their profile (`profiles.set_up_at`).
+- **New words for the consent** need a higher `MATCHING_CONSENT.version`. The app then shows nothing but the new words
+  until the person agrees or withdraws (`NewConsent.tsx`). `MatchingConsent` goes on taking the old version, for apps
+  from before.
 - **Photos:** three at most, set in `packages/api/src/photo.ts`. The server takes out everything that
   isn't the picture, like the place where it was taken. Others get only those that passed the check
   (`Photos.listFor(id, "others")`), and revealing ones are blurred by the app. Before a row in
@@ -160,15 +163,14 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   voices and videos, because the chat is deleted right after. The files are kept under the report's own id. Reports
   stay when either account is deleted, so nobody gets rid of one by leaving. They hold random ids and a chosen
   name, no login. Never show anyone who reported them.
-- **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
+- **After a chat has ended,** both can still report each other for 90 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
 - **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
   (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
   app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
 - **Copies of ended chats** (`apps/server/src/chat/ChatCopies.ts`) are there so that a report can still be checked
-  when the chat is gone. They are **off** until the app and the privacy policy say so: without `TACT_CHAT_COPY_KEYS`
-  nothing is kept, and the deploy doesn't pass that secret on yet. Development has them on, with a key that protects
-  nothing. However a chat ends, its alarm copies the messages, dates, photos, voice messages and round videos of its
+  when the chat is gone. Without `TACT_CHAT_COPY_KEYS` nothing is kept. Development has them on, with a key that protects
+  nothing. Only chats that began after both had agreed to the words about copies get one (`COPIES_SINCE_CONSENT`). However a chat ends, its alarm copies the messages, dates, photos, voice messages and round videos of its
   last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
@@ -183,7 +185,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
   account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
   anyone from leaving. `withLogin` finds the copy of a phone number. The
-  moderators' page shows it next to the person's ended chats, but never how they signed in.
+  moderators' page shows it next to the person's ended chats. Moderators never see logins: `open` leaves them out, and
+  `loginsOf` is only for an order of an authority.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.
@@ -581,6 +584,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
+| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |

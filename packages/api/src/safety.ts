@@ -14,8 +14,8 @@ export const BlockedPerson = Schema.Struct({
 })
 export type BlockedPerson = typeof BlockedPerson.Type
 
-/** How long someone can still be reported after the chat with them has ended. */
-export const ENDED_CHATS_STAY = Duration.days(30)
+/** How long someone can still be reported after the chat with them has ended: as long as its copy stays. */
+export const ENDED_CHATS_STAY = Duration.days(90)
 
 /** Someone from a chat that is over. It isn't said how it ended, or who ended it. */
 export const EndedChat = Schema.Struct({

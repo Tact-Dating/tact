@@ -58,14 +58,14 @@ export const ProfileName = Schema.String.check(
  * languages, and everyone has to be asked again.
  */
 export const MATCHING_CONSENT = {
-  version: 1,
+  version: 2,
   text: {
-    pl: "Zgadzam się, aby Tact używał informacji o mojej płci, o tym, kogo chcę poznać, oraz wrażliwych informacji, które z własnej woli podam w profilu i na czacie. Tact używa ich, aby dopasowywać mnie do innych osób, pokazywać im mój profil, dostarczać moje wiadomości i dbać o bezpieczeństwo w aplikacji. Mogą one ujawniać moją orientację seksualną lub życie seksualne. Mogę wycofać tę zgodę w ustawieniach w każdej chwili.",
-    en: "I agree that Tact uses my sex, who I want to meet, and anything sensitive I choose to share in my profile and chats. Tact uses it to match me with people, show them my profile, deliver my messages and keep the app safe. It can reveal my sexual orientation or sex life. I can withdraw this consent in Settings at any time.",
-    uk: "Я даю згоду на те, щоб Tact використовував відомості про мою стать, про те, з ким я хочу познайомитися, і будь-які чутливі відомості, якими я вирішу поділитися у профілі та чатах. Tact використовує їх, щоб підбирати мені людей, показувати їм мій профіль, доставляти мої повідомлення та дбати про безпеку застосунку. Вони можуть розкривати мою сексуальну орієнтацію або статеве життя. Я можу будь-коли відкликати цю згоду в налаштуваннях.",
-    ru: "Я даю согласие на то, чтобы Tact использовал сведения о моём поле, о том, с кем я хочу познакомиться, и любые чувствительные сведения, которыми я решу поделиться в профиле и чатах. Tact использует их, чтобы подбирать мне людей, показывать им мой профиль, доставлять мои сообщения и заботиться о безопасности приложения. Они могут раскрывать мою сексуальную ориентацию или половую жизнь. Я могу в любой момент отозвать это согласие в настройках.",
-    de: "Ich willige ein, dass Tact mein Geschlecht, wen ich kennenlernen möchte und alle sensiblen Angaben verwendet, die ich freiwillig in meinem Profil und in Chats teile. Tact verwendet sie, um mich mit Menschen zusammenzubringen, ihnen mein Profil zu zeigen, meine Nachrichten zuzustellen und die App sicher zu halten. Sie können meine sexuelle Orientierung oder mein Sexualleben offenbaren. Ich kann diese Einwilligung jederzeit in den Einstellungen widerrufen.",
-    es: "Acepto que Tact use mi sexo, a quién quiero conocer y cualquier dato sensible que yo decida compartir en mi perfil y en los chats. Tact los usa para ponerme en contacto con otras personas, mostrarles mi perfil, entregar mis mensajes y mantener segura la app. Pueden revelar mi orientación sexual o mi vida sexual. Puedo retirar este consentimiento en Ajustes en cualquier momento.",
+    pl: "Zgadzam się, aby Tact używał informacji o mojej płci, o tym, kogo chcę poznać, oraz wrażliwych informacji, które z własnej woli podam w profilu i na czacie. Tact używa ich, aby dopasowywać mnie do innych osób, pokazywać im mój profil, dostarczać moje wiadomości i dbać o bezpieczeństwo w aplikacji. Po zakończeniu czatu Tact przechowuje przez 90 dni zablokowaną kopię, razem ze zdjęciami i filmami, żeby można było sprawdzić zgłoszenia. Wszystko to może ujawniać moją orientację seksualną lub życie seksualne. Mogę wycofać tę zgodę w ustawieniach w każdej chwili.",
+    en: "I agree that Tact uses my sex, who I want to meet, and anything sensitive I choose to share in my profile and chats. Tact uses it to match me with people, show them my profile, deliver my messages and keep the app safe. After a chat ends, Tact keeps a locked copy, with its photos and videos, for 90 days, so that reports can be checked. All this can reveal my sexual orientation or sex life. I can withdraw this consent in Settings at any time.",
+    uk: "Я даю згоду на те, щоб Tact використовував відомості про мою стать, про те, з ким я хочу познайомитися, і будь-які чутливі відомості, якими я вирішу поділитися у профілі та чатах. Tact використовує їх, щоб підбирати мені людей, показувати їм мій профіль, доставляти мої повідомлення та дбати про безпеку застосунку. Після завершення чату Tact 90 днів зберігає заблоковану копію разом із фото та відео, щоб можна було перевірити скарги. Усе це може розкривати мою сексуальну орієнтацію або статеве життя. Я можу будь-коли відкликати цю згоду в налаштуваннях.",
+    ru: "Я даю согласие на то, чтобы Tact использовал сведения о моём поле, о том, с кем я хочу познакомиться, и любые чувствительные сведения, которыми я решу поделиться в профиле и чатах. Tact использует их, чтобы подбирать мне людей, показывать им мой профиль, доставлять мои сообщения и заботиться о безопасности приложения. После завершения чата Tact 90 дней хранит заблокированную копию вместе с фото и видео, чтобы можно было проверить жалобы. Всё это может раскрывать мою сексуальную ориентацию или половую жизнь. Я могу в любой момент отозвать это согласие в настройках.",
+    de: "Ich willige ein, dass Tact mein Geschlecht, wen ich kennenlernen möchte und alle sensiblen Angaben verwendet, die ich freiwillig in meinem Profil und in Chats teile. Tact verwendet sie, um mich mit Menschen zusammenzubringen, ihnen mein Profil zu zeigen, meine Nachrichten zuzustellen und die App sicher zu halten. Wenn ein Chat endet, bewahrt Tact 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, damit Meldungen geprüft werden können. All das kann meine sexuelle Orientierung oder mein Sexualleben offenbaren. Ich kann diese Einwilligung jederzeit in den Einstellungen widerrufen.",
+    es: "Acepto que Tact use mi sexo, a quién quiero conocer y cualquier dato sensible que yo decida compartir en mi perfil y en los chats. Tact los usa para ponerme en contacto con otras personas, mostrarles mi perfil, entregar mis mensajes y mantener segura la app. Cuando termina un chat, Tact guarda durante 90 días una copia bloqueada, con sus fotos y vídeos, para poder revisar las denuncias. Todo esto puede revelar mi orientación sexual o mi vida sexual. Puedo retirar este consentimiento en Ajustes en cualquier momento.",
   },
 } as const
 
@@ -74,7 +74,8 @@ export const TERMS_VERSION = 1
 
 /** The words someone agreed to. The language shows which of them they saw. */
 export const MatchingConsent = Schema.Struct({
-  version: Schema.Literal(MATCHING_CONSENT.version),
+  // Apps from before the words changed still send the first one. They ask again after the update.
+  version: Schema.Literals([1, MATCHING_CONSENT.version]),
   language: Language,
 })
 export type MatchingConsent = typeof MatchingConsent.Type
@@ -109,6 +110,8 @@ export const WITHDRAWN_ANSWERS_STAY = Duration.days(30)
 export const ConsentTimes = Schema.Struct({
   givenAt: Schema.Int,
   withdrawnAt: Schema.NullOr(Schema.Int),
+  /** The words have changed since, so the app asks again. */
+  isOld: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 })
 
 export const Me = Schema.Struct({
@@ -134,6 +137,10 @@ export type Me = typeof Me.Type
 /** They can only use the settings until they agree again. */
 export const hasWithdrawn = ({ consent }: Pick<Me, "consent">) =>
   consent !== null && consent.withdrawnAt !== null
+
+/** They agreed to words that have changed since. The app shows nothing else before they answer. */
+export const hasToAgreeAgain = (me: Pick<Me, "consent">) =>
+  me.consent?.isOld === true && !hasWithdrawn(me)
 
 /** A moderator closed the account. */
 export const isClosed = ({ decision }: Pick<Me, "decision">) => decision?.measure === "closed"

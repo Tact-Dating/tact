@@ -13,6 +13,7 @@ import {
   type HereFor,
   LikeRefused,
   type Look,
+  MATCHING_CONSENT,
   MAX_PHOTOS,
   type Matching,
   MessageId,
@@ -213,7 +214,7 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   }
   yield* client.SetName({ name: person.name })
   if (me.next !== null) {
-    const consent = { version: 1, language: "en" } as const
+    const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
     const wantsToMeet = ["woman", "man", "non-binary"] as const
     yield* client.SetMatching({ matching: { sex: person.sex, wantsToMeet, consent } })
   }
