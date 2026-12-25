@@ -171,7 +171,6 @@ function SlidingSheet({
               flexShrink: 1,
               alignSelf: "center",
               backgroundColor: colors.paper,
-              boxShadow: "0 -4px 10px rgba(10,30,27,0.24)",
             },
             sheet,
           ]}
