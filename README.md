@@ -184,6 +184,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed. The app never says so, never says how many people fit
   the filters, and never says how long someone has been away.
+- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever joins with
+  it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
+  themselves. The sender hears only of a hello, never of how many joined. Until then, and for good without a hello,
+  the two don't meet in the feed (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
+  chose each other, so filters don't count here. Blocks, closed accounts, consent and the demo account do. There is
+  no reward for inviting, because that would bring made-up accounts.
+- **The code of an invitation** ends after 30 days, after 50 people, or when it is switched off
+  (`packages/api/src/invites.ts`). The stores forget which link someone came from, so the page behind it copies the
+  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. The server never says
+  whether a code is right, and takes ten of them per account. The link has the code after a `#`, so web servers don't see it.
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
@@ -418,6 +428,9 @@ its own folder, like `/en/`. It isn't online yet, and no deploy includes it.
   pieces of paper, and no picture has other words in it, because it can't be translated.
 - **Headings:** Newsreader has no Cyrillic letters, so Ukrainian and Russian use Source Serif 4.
 - **Promises:** only what Tact does. Never that everyone is real or that nobody is left without an answer.
+- **Invitations** lead to `/i/` in each language, the only pages with a script (`src/invitation.js`). Once the app is
+  in the stores, build with `TACT_APP_STORE` and `TACT_GOOGLE_PLAY`, or the page only says that it comes. The app needs
+  `EXPO_PUBLIC_SITE_ADDRESS` to send links. Without it, people send only the code.
 - **Address:** once there is one, build with `TACT_SITE_ADDRESS=https://...`. Search engines then learn about the
   languages, and shared links get a picture.
 
@@ -488,6 +501,7 @@ fine, the next sign-in makes a new one.
   drawings of ours. Never use photos of real people there.
 - **Badges** of demo people are set there too, and "Demo Adam" asks for a date. The account has five free
   diamonds, also while the shop is closed.
+- **"Demo Jan"** joined with the link of the account and says hello, so the invitations can be tried too.
 - **The photo and the voice message** in the chats are in `demoChatFiles.ts`: a drawing and a computer voice.
 - **A new kind of chat** needs an entry in `DEMO_CHATS` in `demoPeople.ts`. It is made with the same commands
   that phones send.

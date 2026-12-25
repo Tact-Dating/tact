@@ -122,7 +122,7 @@ export const en = {
     hello: "Say hello",
     keep: "Keep it to myself",
     /** For whoever sent the link. */
-    joined: "Joined with your link",
+    joined: "Joined with your\u00a0link",
     joinedText: "They'd like to say hello. Like them back, and you have a day to talk.",
     notNow: "Not now",
     joinedWith: (name: string) => `${name} joined with your link.`,

@@ -2,7 +2,15 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, extname, join } from "node:path"
-import { DRAWINGS, type Drawing, folderOf, page } from "./page.ts"
+import {
+  DRAWINGS,
+  type Drawing,
+  folderOf,
+  INVITATION,
+  invitationPage,
+  type Made,
+  page,
+} from "./page.ts"
 import { languages } from "./texts/all.ts"
 
 const ROOT = join(import.meta.dirname, "..")
@@ -10,7 +18,7 @@ const require = createRequire(import.meta.url)
 
 /** What Cloudflare sends with every file. The page loads nothing from anyone else. */
 const HEADERS = `/*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 /files/*
@@ -18,7 +26,7 @@ const HEADERS = `/*
 `
 
 /** Writes the whole site into `out`, which is emptied first. */
-export const build = async (out: string, address?: string) => {
+export const build = async (out: string, address?: string, stores?: Made["stores"]) => {
   await rm(out, { recursive: true, force: true })
   await mkdir(join(out, "files"), { recursive: true })
 
@@ -65,14 +73,24 @@ export const build = async (out: string, address?: string) => {
     drawings,
     icon: await addFrom("icon.png", "assets"),
     picture: await addFrom("picture.png", "assets"),
+    script: await addFrom("invitation.js", "src"),
+    stores,
     address: address?.replace(/\/+$/, ""),
   }
 
   for (const [language, texts] of languages) {
     await mkdir(join(out, folderOf(language)), { recursive: true })
     await writeFile(join(out, folderOf(language), "index.html"), page(language, texts, made))
+    const invitation = join(out, folderOf(language), INVITATION)
+    await mkdir(invitation, { recursive: true })
+    await writeFile(join(invitation, "index.html"), invitationPage(language, texts, made))
   }
   await writeFile(join(out, "_headers"), HEADERS)
 }
 
-if (import.meta.main) await build(join(ROOT, "dist"), process.env.TACT_SITE_ADDRESS)
+const { TACT_SITE_ADDRESS, TACT_APP_STORE, TACT_GOOGLE_PLAY } = process.env
+const stores =
+  TACT_APP_STORE && TACT_GOOGLE_PLAY
+    ? { iphone: TACT_APP_STORE, android: TACT_GOOGLE_PLAY }
+    : undefined
+if (import.meta.main) await build(join(ROOT, "dist"), TACT_SITE_ADDRESS, stores)

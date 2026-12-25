@@ -66,6 +66,17 @@ export type Texts = Readonly<{
   who: string
   whoText: string
   adults: string
+
+  /** The page behind an invitation. */
+  invited: string
+  invitedText: string
+  yourCode: string
+  iphone: string
+  android: string
+  copies: string
+  /** Instead of the two buttons, as long as the app is in no store. */
+  copy: string
+  copied: string
 }>
 
 export const en: Texts = {
@@ -135,4 +146,14 @@ export const en: Texts = {
   who: "Who would you like to get to know?",
   whoText: "Tact isn't in the App Store or on Google Play yet. When it is, Warsaw goes first.",
   adults: "Tact is for adults, 18 and over.",
+
+  invited: "You're invited to Tact",
+  invitedText:
+    "A dating app for adults where people agree to meet. Someone who uses it sent you this link.",
+  yourCode: "Your code",
+  iphone: "For iPhone",
+  android: "For Android",
+  copies: "The button copies the code. The app asks for it once.",
+  copy: "Copy the code",
+  copied: "Copied",
 }

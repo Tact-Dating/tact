@@ -9,7 +9,7 @@ import {
 } from "@tact/api"
 import { Cause, Exit } from "effect"
 import { Redirect, useIsFocused, useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Pressable, View } from "react-native"
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated"
 import { useAhead } from "../ahead.ts"
@@ -60,10 +60,14 @@ function Invited() {
   const [match, setMatch] = useState<ChatSummary | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
-  // Nobody is left, so there is nothing to see here either.
+  // Nobody is left, so there is nothing to see here either. The way to a chat leads out too.
+  const left = useRef(false)
   const isEmpty = loaded.value?.length === 0 && match === null && liking === null
   useEffect(() => {
-    if (isEmpty && focused) router.canGoBack() ? router.back() : router.replace("/chats")
+    if (!isEmpty || !focused || left.current) return
+    left.current = true
+    if (router.canGoBack()) router.back()
+    else router.replace("/chats")
   }, [isEmpty, focused, router])
 
   const onLike = async ({ id }: FeedPerson) => {
@@ -112,30 +116,29 @@ function Invited() {
             <Problem text={problem} />
           </View>
         )}
-        <View style={{ gap: 30, marginTop: 28 }}>
-          <Loads
-            loaded={loaded}
-            shapes={
-              <View style={row}>
-                <PersonPhoto {...PHOTO} loading />
-                <TextBar width={140} height={20} />
-              </View>
-            }
-          >
-            {(people) =>
-              people.map((person, at) => (
-                <Waiting
-                  key={person.id}
-                  person={person}
-                  at={at}
-                  liked={liking === person.id}
-                  onLike={() => void onLike(person)}
-                  onDismiss={() => onDismiss(person)}
-                />
-              ))
-            }
-          </Loads>
-        </View>
+        <Loads
+          loaded={loaded}
+          style={{ gap: 30, marginTop: 28 }}
+          shapes={
+            <View style={row}>
+              <PersonPhoto {...PHOTO} loading />
+              <TextBar width={140} height={20} />
+            </View>
+          }
+        >
+          {(people) =>
+            people.map((person, at) => (
+              <Waiting
+                key={person.id}
+                person={person}
+                at={at}
+                liked={liking === person.id}
+                onLike={() => void onLike(person)}
+                onDismiss={() => onDismiss(person)}
+              />
+            ))
+          }
+        </Loads>
       </SettingsScreen>
       {match !== null && (
         <Match
@@ -143,6 +146,7 @@ function Invited() {
           line={texts.invite.joinedWith(shown(match.peer.name))}
           onClose={() => setMatch(null)}
           onTalk={() => {
+            left.current = true
             setMatch(null)
             router.replace({ pathname: "/chat/[id]", params: { id: match.id } })
           }}

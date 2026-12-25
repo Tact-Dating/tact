@@ -7,9 +7,6 @@ export const INVITE_FOR = 50
 /** So many of those who joined with a link are shown at once. */
 export const INVITED_SHOWN = 10
 
-/** The page behind the links, like "https://example.com/i". Null as long as there is none. */
-export const INVITE_PAGE: string | null = null
-
 /** Without I, O, 0 and 1, which look alike. */
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const LENGTH = 6

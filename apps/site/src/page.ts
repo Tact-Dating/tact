@@ -36,10 +36,14 @@ export type Made = Readonly<{
   /** The names of the files, which change with what is in them. */
   styles: string
   drawings: Readonly<Record<Drawing, string>>
+  /** Reads the code of an invitation from the address. */
+  script: string
   icon: string
   picture: string
   /** Like `https://example.com`. Without it, nothing that needs a whole address is on the page. */
   address: string | undefined
+  /** Where the app is in the stores. Without them, the invitation only says that it comes. */
+  stores: Readonly<{ iphone: string; android: string }> | undefined
 }>
 
 /** An own picture, from `assets`. It is decoration, unless `alt` says what it shows. */
@@ -88,8 +92,82 @@ const again = ({ phone: say }: Texts, draw: Draw) => {
 const step = (title: string, text: string, screen: Html) => html`
   <li><h3>${title}</h3><p>${text}</p>${screen}</li>`
 
+/** Leads from the folder of a page to the first one. */
+const upFrom = (folder: string) => "../".repeat(folder.split("/").length - 1)
+
+/** Everything over the first words. `at` is where a page is in the folder of its language. */
+const header = (language: string, texts: Texts, at: string, draw: Draw) => {
+  const up = upFrom(folderOf(language) + at)
+  return html`
+  ${draw("warsaw")}
+  <header>
+    <a href="${`${up}${folderOf(language)}` || "./"}">${draw("tact", "Tact")}</a>
+    <nav aria-label="${texts.languages}">
+      ${[...languages].map(
+        ([other, { language: name }]) =>
+          html`<a href="${`${up}${folderOf(other)}${at}` || "./"}" lang="${other}" hreflang="${other}" aria-label="${name}"${language === other ? html` aria-current="page"` : html``}>${other.toUpperCase()}</a>`,
+      )}
+    </nav>
+  </header>`
+}
+
+/** The folder of the page behind invitations, in the one of each language. */
+export const INVITATION = "i/"
+
+/**
+ * What someone sees who got an invitation. The code comes after the "#" of the address,
+ * which browsers send to nobody, so the page is the same file for everyone.
+ */
+export const invitationPage = (language: string, texts: Texts, made: Made) => {
+  const up = upFrom(folderOf(language) + INVITATION)
+  const draw: Draw = (name, alt = "") => html`<img src="${up}${made.drawings[name]}" alt="${alt}">`
+  return html`<!doctype html>
+<html lang="${language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${texts.invited}</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="${texts.invitedText}">
+<meta name="theme-color" content="#E9A27E">
+<meta property="og:title" content="${texts.invited}">
+<meta property="og:description" content="${texts.invitedText}">
+<meta property="og:type" content="website">${
+    made.address
+      ? html`
+<meta property="og:image" content="${`${made.address}/${made.picture}`}">`
+      : html``
+  }
+<link rel="icon" type="image/png" href="${up}${made.icon}">
+<link rel="stylesheet" href="${up}${made.styles}">
+<script src="${up}${made.script}" defer></script>
+</head>
+<body>
+<div class="first invitation">
+  ${header(language, texts, INVITATION, draw)}
+  <section>
+    <h1>${texts.invited}</h1>
+    <p>${texts.invitedText}</p>
+    <div class="code torn" hidden>
+      <span>${texts.yourCode}</span><strong></strong>
+      <p>${texts.copies}</p>
+    </div>
+    ${
+      made.stores
+        ? html`<div class="stores"><a class="copies" href="${made.stores.iphone}">${texts.iphone}</a><a class="copies" href="${made.stores.android}">${texts.android}</a></div>`
+        : html`<div class="stores"><button type="button" class="copies" data-done="${texts.copied}" hidden>${texts.copy}</button></div>`
+    }
+    ${made.stores ? html`` : html`<p class="soon torn">${texts.soon}</p>`}
+  </section>
+</div>
+<footer>${texts.adults}</footer>
+</body>
+</html>
+`.text
+}
+
 export const page = (language: string, texts: Texts, made: Made) => {
-  const up = language === FIRST ? "" : "../"
+  const up = upFrom(folderOf(language))
   const draw: Draw = (name, alt = "") => html`<img src="${up}${made.drawings[name]}" alt="${alt}">`
   const elsewhere = made.address
     ? html`
@@ -115,16 +193,7 @@ ${[...languages.keys()].map((other) => html`<link rel="alternate" hreflang="${ot
 </head>
 <body>
 <div class="first">
-  ${draw("warsaw")}
-  <header>
-    <a href="${up || "./"}${language === FIRST ? "" : folderOf(language)}">${draw("tact", "Tact")}</a>
-    <nav aria-label="${texts.languages}">
-      ${[...languages].map(
-        ([other, { language: name }]) =>
-          html`<a href="${`${up}${folderOf(other)}` || "./"}" lang="${other}" hreflang="${other}" aria-label="${name}"${language === other ? html` aria-current="page"` : html``}>${other.toUpperCase()}</a>`,
-      )}
-    </nav>
-  </header>
+  ${header(language, texts, "", draw)}
   <section>
     <h1>${texts.title} <br>${texts.title2}</h1>
     <p>${texts.lead}</p>

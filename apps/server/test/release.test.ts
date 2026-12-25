@@ -186,7 +186,8 @@ test(
         expect(me).toMatchObject({ name: "Sam", next: null, hasProfile: true })
 
         const { people } = await call("GetFeed", null, token)
-        expect(people).toHaveLength(6)
+        expect(people).toHaveLength(5)
+        expect(await call("ListInvited", null, token)).toHaveLength(1)
         const picture = await fetch(`${url}${people[0].photos[0].path}`)
         expect(picture.headers.get("content-type")).toBe("image/jpeg")
         expect((await picture.arrayBuffer()).byteLength).toBeGreaterThan(10_000)
