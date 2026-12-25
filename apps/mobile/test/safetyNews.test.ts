@@ -7,7 +7,7 @@ const decision = (
   measure: Decision["measure"],
   appeal: Decision["appeal"] = "possible",
 ): Decision => ({
-  id: DecisionId.make(`eu_00000000-0000-4000-8000-00000000000${id}`),
+  id: DecisionId.make(`eu_decision_00000000-0000-4000-8000-00000000000${id}`),
   measure,
   appeal,
   rule: "threats",
@@ -15,7 +15,7 @@ const decision = (
   decidedAt: 0,
 })
 const answer = {
-  id: ReportId.make("eu_00000000-0000-4000-8000-000000000009"),
+  id: ReportId.make("eu_report_00000000-0000-4000-8000-000000000009"),
   name: null,
   acted: true,
 }

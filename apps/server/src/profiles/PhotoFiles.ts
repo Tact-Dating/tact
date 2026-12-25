@@ -15,19 +15,6 @@ const keyOf = (owner: FileOwner, id: PhotoId) => `photos/${owner}/${id}`
 const isSame = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, at) => byte === b[at])
 
-/**
- * The Durable Object that held someone's files before there was R2. What is still there is
- * read and deleted there. Nothing new goes in.
- */
-export interface OldFiles<E> {
-  readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
-  readonly getVideoPart: (
-    id: PhotoId,
-    part: number,
-  ) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
-  readonly remove: (ids: ReadonlyArray<PhotoId>) => Effect.Effect<void, E, RuntimeContext>
-}
-
 /** Where the pictures and videos of profiles are, and the copies of them in reports. */
 export class PhotoFiles extends Context.Service<
   PhotoFiles,
@@ -49,10 +36,7 @@ export class PhotoFiles extends Context.Service<
     readonly remove: (owner: FileOwner, ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
   }
 >()("@tact/server/PhotoFiles") {
-  static readonly layer = <E>(
-    bucket: ReadWriteBucketClient,
-    oldFilesOf: (owner: FileOwner) => OldFiles<E>,
-  ) =>
+  static readonly layer = (bucket: ReadWriteBucketClient) =>
     Layer.effect(
       PhotoFiles,
       Effect.gen(function* () {
@@ -72,26 +56,10 @@ export class PhotoFiles extends Context.Service<
 
         return PhotoFiles.of({
           put: (owner, id, jpeg) => run(store(keyOf(owner, id), jpeg)),
-          get: (owner, id) =>
-            run(
-              Effect.flatMap(read(keyOf(owner, id)), (jpeg) =>
-                jpeg === null ? oldFilesOf(owner).get(id) : Effect.succeed(jpeg),
-              ),
-            ),
+          get: (owner, id) => run(read(keyOf(owner, id))),
           putVideo: (owner, id, mp4) => run(store(keyOf(owner, id), mp4)),
-          getVideoPart: (owner, id, part) =>
-            run(
-              Effect.flatMap(read(keyOf(owner, id), part), (bytes) =>
-                bytes === null ? oldFilesOf(owner).getVideoPart(id, part) : Effect.succeed(bytes),
-              ),
-            ),
-          remove: (owner, ids) =>
-            run(
-              Effect.andThen(
-                bucket.delete(ids.map((id) => keyOf(owner, id))),
-                oldFilesOf(owner).remove(ids),
-              ),
-            ),
+          getVideoPart: (owner, id, part) => run(read(keyOf(owner, id), part)),
+          remove: (owner, ids) => run(bucket.delete(ids.map((id) => keyOf(owner, id)))),
         })
       }),
     )

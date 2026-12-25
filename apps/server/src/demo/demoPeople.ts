@@ -58,7 +58,7 @@ const demoPerson = (n: number, person: Omit<DemoPerson, keyof typeof base> & Par
   ({
     ...base,
     ...person,
-    id: UserId.make(`eu_de300000-0000-4000-8000-${String(n).padStart(12, "0")}`),
+    id: UserId.make(`eu_user_de300000-0000-4000-8000-${String(n).padStart(12, "0")}`),
   }) satisfies DemoPerson & { readonly id: UserId }
 
 const kinga = demoPerson(1, {

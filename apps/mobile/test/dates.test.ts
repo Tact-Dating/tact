@@ -6,8 +6,8 @@ import { isLoadedAt, isShown, placeOf } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
 import { en } from "../src/texts/en.ts"
 
-const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
-const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
+const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
+const them = UserId.make("eu_user_a0000000-0000-4000-8000-000000000002")
 const idOf = (n: number) => DateId.make(`00000000-0000-4000-8000-00000000000${n}`)
 
 const date = (more: Partial<ChatDate> = {}): ChatDate => ({

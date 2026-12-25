@@ -25,7 +25,7 @@ import {
 import { en } from "../src/texts/en.ts"
 
 const HOUR = 3_600_000
-const idOf = (n: number) => ChatId.make(`eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a0${n}`)
+const idOf = (n: number) => ChatId.make(`eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a0${n}`)
 const news = (n: number, more: Partial<ChatNews> = {}): ChatNews => ({
   id: idOf(n),
   unread: 0,
@@ -39,7 +39,7 @@ const news = (n: number, more: Partial<ChatNews> = {}): ChatNews => ({
 })
 const summary = (n: number, endsAt: number | null = 24 * HOUR) => ({
   id: idOf(n),
-  peer: { id: UserId.make(`eu_a0000000-0000-4000-8000-00000000000${n}`), name: `Person ${n}` },
+  peer: { id: UserId.make(`eu_user_a0000000-0000-4000-8000-00000000000${n}`), name: `Person ${n}` },
   photo: null,
   about: null,
   endsAt,

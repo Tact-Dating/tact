@@ -11,9 +11,9 @@ import {
 } from "../src/chat/thread.ts"
 import { emptyInbox, type Inbox, type ListedChat } from "../src/inbox/news.ts"
 
-const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
-const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
-const id = ChatId.make("eu_a0000000-0000-4000-8000-000000000003")
+const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
+const them = UserId.make("eu_user_a0000000-0000-4000-8000-000000000002")
+const id = ChatId.make("eu_chat_a0000000-0000-4000-8000-000000000003")
 const peer = { id: them, name: "Marek" }
 const message = (seq: number) => ({
   id: MessageId.make(`00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`),

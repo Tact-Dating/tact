@@ -3,10 +3,10 @@
  * sends its level with every call. It goes up with each store release that says or reads
  * something else than the release before, see "Before a release" in the README.
  */
-export const APP_LEVEL = 1
+export const APP_LEVEL = 2
 
 /** To apps below this the server only answers `UPDATE_NEEDED`, and they ask for the update. */
-export const OLDEST_LEVEL = 1
+export const OLDEST_LEVEL = 2
 
 export const APP_LEVEL_HEADER = "tact-app-level"
 
