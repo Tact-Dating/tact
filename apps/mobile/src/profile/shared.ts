@@ -17,9 +17,11 @@ const MOST_SHOWN = 6
 
 /** Someone can pick as many as they like. Of a long list, what both like is shown first. */
 export const tastesToShow = (own: InCommon, theirs: InCommon) => {
-  const both = theirs.tastes.filter((taste) => own.tastes.includes(taste))
-  const others = theirs.tastes.filter((taste) => !own.tastes.includes(taste))
-  return [...both, ...others].slice(0, MOST_SHOWN)
+  const all = theirs.tastes.map((taste) => ({ taste, isShared: own.tastes.includes(taste) }))
+  return [...all.filter((each) => each.isShared), ...all.filter((each) => !each.isShared)].slice(
+    0,
+    MOST_SHOWN,
+  )
 }
 
 /** Both in one line, like "You both hope for long term, and you both like good talks." */

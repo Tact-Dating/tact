@@ -3,12 +3,17 @@ import { longestOf } from "./captionFit.ts"
 /** The font size of the words under drawings that stand in rows. */
 export const WORDS = 14
 
-/** The room on both sides of the words. */
+/** The least room on both sides of the words. */
 export const BESIDE = 2
 
 /** One line if all words of the row fit into it as they are. */
-export const linesOf = (row: ReadonlyArray<string>, width: number, fontScale = 1) => {
-  const needed = row.map((words) => longestOf(words, 1) * WORDS * fontScale + 1 + 2 * BESIDE)
+export const linesOf = (
+  row: ReadonlyArray<string>,
+  width: number,
+  fontScale = 1,
+  beside = BESIDE,
+) => {
+  const needed = row.map((words) => longestOf(words, 1) * WORDS * fontScale + 1 + 2 * beside)
   return needed.reduce((sum, each) => sum + Math.ceil(each), 0) <= width ? 1 : 2
 }
 
@@ -22,10 +27,11 @@ export const cellWidths = (
   inFull: number,
   lines: number,
   fontScale = 1,
+  beside = BESIDE,
 ): ReadonlyArray<number> => {
   const column = Math.floor(width / inFull)
   const needed = row.map(
-    (words) => Math.ceil(longestOf(words, lines) * WORDS * fontScale) + 1 + 2 * BESIDE,
+    (words) => Math.ceil(longestOf(words, lines) * WORDS * fontScale) + 1 + 2 * beside,
   )
   if (needed.every((each) => each <= column)) return row.map(() => column)
   const all = needed.reduce((sum, each) => sum + each, 0)

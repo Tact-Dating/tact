@@ -30,6 +30,11 @@ export const DAY_TASTES = [
   "music",
   "voice",
   "dancing",
+  "cooking",
+  "adventures",
+  "animals",
+  "movies",
+  "cuddles",
 ] as const
 export const NIGHT_TASTES = [
   "singing",
@@ -40,6 +45,13 @@ export const NIGHT_TASTES = [
   "teasing",
   "leading",
   "following",
+  "nightSwims",
+  "massages",
+  "losingAtCards",
+  "blindfolds",
+  "whispering",
+  "knots",
+  "upLate",
 ] as const
 export const Taste = Schema.Literals([...DAY_TASTES, ...NIGHT_TASTES])
 export type Taste = typeof Taste.Type
@@ -101,7 +113,7 @@ export const ProfileDetails = Schema.Struct({
   wantsToMeet: WantsToMeet,
   look: Look,
   line: Line,
-  tastes: several(Taste, Taste.literals.length),
+  tastes: onlyKnown(Taste),
   hereFor: Schema.NullOr(HereFor),
   languages: several(SpokenLanguage, MAX_LANGUAGES),
   drinking: Schema.NullOr(Drinking),
@@ -117,9 +129,11 @@ export const ProfileDetails = Schema.Struct({
 export type ProfileDetails = typeof ProfileDetails.Type
 
 /** Only what someone changed. */
-export const ProfileChange = Schema.Struct({ ...ProfileDetails.fields, line: NewLine }).mapFields(
-  Struct.map(Schema.optionalKey),
-)
+export const ProfileChange = Schema.Struct({
+  ...ProfileDetails.fields,
+  line: NewLine,
+  tastes: several(Taste, Taste.literals.length),
+}).mapFields(Struct.map(Schema.optionalKey))
 export type ProfileChange = typeof ProfileChange.Type
 
 /** Something that others need to see is still missing. */

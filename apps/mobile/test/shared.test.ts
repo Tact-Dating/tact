@@ -1,17 +1,19 @@
 import { assert, it } from "@effect/vitest"
 import { Taste } from "@tact/api"
-import { tastesToShow } from "../src/profile/shared.ts"
+import { type InCommon, tastesToShow } from "../src/profile/shared.ts"
 
 const like = (...tastes: ReadonlyArray<Taste>) => ({ hereFor: null, tastes })
 
+const shown = (own: InCommon, theirs: InCommon) =>
+  tastesToShow(own, theirs).map(({ taste, isShared }) => (isShared ? `both: ${taste}` : taste))
+
 it("shows what both like first, and only as much as fits", () => {
-  const all = like(...Taste.literals)
-  assert.deepStrictEqual(tastesToShow(like("kisses", "humor"), like("music", "kisses")), [
-    "kisses",
+  assert.deepStrictEqual(shown(like("kisses", "humor"), like("music", "kisses")), [
+    "both: kisses",
     "music",
   ])
-  const shown = tastesToShow(like("following", "kisses"), all)
-  assert.deepStrictEqual(shown.slice(0, 2), ["kisses", "following"])
-  assert.strictEqual(shown.length, 6)
-  assert.deepStrictEqual(tastesToShow(like(), like()), [])
+  const all = shown(like("following", "kisses"), like(...Taste.literals))
+  assert.deepStrictEqual(all.slice(0, 2), ["both: kisses", "both: following"])
+  assert.strictEqual(all.length, 6)
+  assert.deepStrictEqual(shown(like(), like()), [])
 })

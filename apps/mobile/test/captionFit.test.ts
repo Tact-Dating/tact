@@ -22,12 +22,12 @@ describe.each([360, 390])("words under drawings on a screen %s wide", (screen) =
     const tastes = all(Taste, texts.attracts.tastes)
     const badges = all(Badge, texts.badges.names)
 
-    // To pick: two in a row for the profile, three for badges.
+    // To pick: two in a row for what they hope for, three for the others.
     const tile = (columns: number) => (screen - 48 - (columns - 1) * 10) / columns - 12
-    for (const words of [...tastes, ...all(HereFor, texts.hereFor.options)]) {
+    for (const words of all(HereFor, texts.hereFor.options)) {
       check(words, tile(2), 15)
     }
-    for (const words of badges) check(words, tile(3), 15)
+    for (const words of [...tastes, ...badges]) check(words, tile(3), 15)
 
     // On the last page of a profile, next to the two longest others.
     const inRow = (options: ReadonlyArray<string>) => {
