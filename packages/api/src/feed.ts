@@ -19,8 +19,14 @@ export const ACTIVE_FOR = Duration.days(3)
 /** Someone counts as online for so long after doing something. */
 export const ONLINE_FOR = Duration.minutes(10)
 
-/** A like is forgotten after this, and two people who met here can see each other again. */
+/** A like is forgotten after this, unless it became a match. */
 export const LIKES_STAY = Duration.days(30)
+
+/**
+ * So long two people don't see each other after their chat has ended. Then both can like the other
+ * again. It is longer after a goodbye, a block or anything else than when the time just ran out.
+ */
+export const RESTS_FOR = { ranOut: Duration.days(1), left: Duration.days(7) } as const
 
 /** So long someone who was skipped comes after everyone else. Then it is forgotten. */
 export const SKIPS_STAY = Duration.days(30)
@@ -48,6 +54,8 @@ export const FeedPerson = Schema.Struct({
   video: Schema.NullOr(Video),
   /** They have photos, but show them and the video only after a match. */
   hidesPhotos: Schema.Boolean,
+  /** False after they said goodbye or left a note without an answer. Then it takes two hearts. */
+  takesNotes: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
 })
 export type FeedPerson = typeof FeedPerson.Type
 

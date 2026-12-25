@@ -13,6 +13,7 @@ import { SqlClient } from "effect/sql"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { Purse } from "../diamonds/Purse.ts"
 import { newChatId } from "../region.ts"
+import { onlyByLikes } from "./onlyByLikes.ts"
 
 /** Someone can still like a person they saw yesterday, with the app open since then. */
 const SHOWN_FOR = Duration.toMillis(Duration.days(2))
@@ -90,7 +91,7 @@ export class Likes extends Context.Service<
         return match
       })
 
-      /** The match of the two. There is only ever one, whoever is first. */
+      /** The match of the two. There is only one at a time, whoever is first. */
       const makeMatch = Effect.fnUntraced(function* (
         me: Person,
         to: UserId,
@@ -123,6 +124,7 @@ export class Likes extends Context.Service<
         // Only someone from their feed, or who joined with their link and says hello.
         // Otherwise a changed app could like everyone.
         const now = yield* Clock.currentTimeMillis
+        const [a, b] = pairOf(me, to)
         yield* sql`
           INSERT INTO likes (from_id, to_id, liked_at)
           SELECT ${me.id}, ${to}, ${now}
@@ -133,6 +135,9 @@ export class Likes extends Context.Service<
             AND NOT EXISTS (SELECT 1 FROM blocks
               WHERE (blocks.user_id = ${me.id} AND blocked_id = ${to})
                 OR (blocks.user_id = ${to} AND blocked_id = ${me.id}))
+            -- Still on the screen from before their chat, which has ended.
+            AND NOT EXISTS (SELECT 1 FROM matches
+              WHERE person_a = ${a} AND person_b = ${b} AND rests_until IS NOT NULL)
           ON CONFLICT (from_id, to_id) DO NOTHING`.pipe(Effect.orDie)
         const both = yield* sql`
           SELECT 1 FROM likes AS mine JOIN likes AS theirs
@@ -162,7 +167,8 @@ export class Likes extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const shown = yield* sql`
           SELECT 1 FROM feed WHERE user_id = ${me.id} AND shown_id = ${to}
-            AND added_at > ${now - SHOWN_FOR}`.pipe(Effect.orDie)
+            AND added_at > ${now - SHOWN_FOR}
+            AND NOT ${onlyByLikes(sql, me.id, sql`shown_id`)}`.pipe(Effect.orDie)
         const peer = shown.length === 0 ? undefined : yield* reachable(me, to)
         if (peer === undefined) return yield* refuse("notPossible")
 

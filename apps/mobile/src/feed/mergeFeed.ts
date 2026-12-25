@@ -1,5 +1,27 @@
 import type { FeedPerson, UserId } from "@tact/api"
 
+/** Whom someone liked since the app was opened, and when. */
+export type Liked = ReadonlyMap<UserId, number>
+
+/** An answer of the server can be so much older than a like, in milliseconds. */
+const LATE = 60_000
+
+/**
+ * Leaves out whoever the server shows again, because their chat has ended and both can choose
+ * anew. A like that is still on its way stays.
+ */
+export const stillLiked = (
+  liked: Liked,
+  newest: ReadonlyArray<FeedPerson>,
+  waiting: ReadonlySet<UserId>,
+  now: number,
+): Liked => {
+  const back = new Set(newest.map(({ id }) => id))
+  return new Map(
+    [...liked].filter(([id, at]) => !back.has(id) || waiting.has(id) || at > now - LATE),
+  )
+}
+
 /**
  * Puts a newer answer of the server into what is on the screen. Nobody changes
  * places, so the person someone looks at stays. Those they liked are not in the
@@ -8,7 +30,7 @@ import type { FeedPerson, UserId } from "@tact/api"
 export const mergeFeed = (
   shown: ReadonlyArray<FeedPerson>,
   newest: ReadonlyArray<FeedPerson>,
-  liked: ReadonlySet<UserId>,
+  liked: Liked,
 ): ReadonlyArray<FeedPerson> => {
   const left = new Map(newest.map((person) => [person.id, person]))
   const stay = shown.flatMap((person) => {

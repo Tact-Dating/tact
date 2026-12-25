@@ -643,7 +643,8 @@ export const pl: Texts = {
     welcome: "Witaj w Tact.",
     howChats:
       "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie. Gdy się skończy, nikt z was już go nie zobaczy. Przez 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, na wypadek zgłoszenia lub gdy wymaga tego prawo.",
-    howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
+    howGoodbye:
+      "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał. Po jakimś czasie możecie znów się zobaczyć, a nowy czat otworzy się tylko, gdy oboje wyślecie serce. Nie chcesz już kogoś widzieć? Zablokuj tę osobę.",
     howReport:
       "Coś było nie w porządku? Możesz zgłosić kogoś do 90 dni po zakończeniu czatu, w ustawieniach w „Zablokowane osoby”.",
     faceCheck:
