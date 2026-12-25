@@ -15,7 +15,7 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { MAP_GROUND, PlaceMap } from "./Map.tsx"
-import { openInMaps } from "./mapsLink.ts"
+import { OpenInMaps } from "./OpenInMaps.tsx"
 import type { PlaceMapHandle } from "./placeMapProps.ts"
 
 /** Where they meet, on a map over the whole screen. Nothing can be changed here. */
@@ -63,11 +63,13 @@ export function PlaceView({
               >
                 {place || texts.dates.pinned}
               </Text>
-              <MainButton label={texts.dates.openMaps} onPress={() => openInMaps(place, spot)} />
+              <OpenInMaps name={place} spot={spot}>
+                {(open) => <MainButton label={texts.dates.openMaps} onPress={open} />}
+              </OpenInMaps>
             </View>
           </View>
           <CornerPlace>
-            <PictureButton light icon="back" label={texts.common.back} onPress={onBack} />
+            <PictureButton strong icon="back" label={texts.common.back} onPress={onBack} />
           </CornerPlace>
         </View>
       </On>

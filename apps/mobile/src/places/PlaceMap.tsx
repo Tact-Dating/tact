@@ -51,7 +51,11 @@ export function PlaceMap({ ref, start, onMove, pin }: PlaceMapProps) {
           markers: [{ ...marker, systemImage: "heart.fill", tintColor: colors.brick }],
         })}
         colorScheme={AppleMaps.MapColorScheme.LIGHT}
-        uiSettings={{ compassEnabled: false, myLocationButtonEnabled: false }}
+        uiSettings={{
+          compassEnabled: false,
+          myLocationButtonEnabled: false,
+          togglePitchEnabled: false,
+        }}
         onCameraMove={move}
         onMapClick={goTo}
       />
