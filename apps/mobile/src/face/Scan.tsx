@@ -4,13 +4,12 @@ import type { ComponentType } from "react"
 import { useCallback, useEffect, useState } from "react"
 import { Linking, Platform } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { MainButton, SecondButton } from "../ui/Button.tsx"
-import { litColors } from "../ui/theme.ts"
+import { MainButton } from "../ui/Button.tsx"
 import { useBack } from "../useBack.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import type { CameraTrouble, FaceSourceProps } from "./FaceCamera.tsx"
 import { FaceDrawing } from "./FaceDrawing.tsx"
-import { begin, type Check, type Look, pickMoves, see, wait } from "./moves.ts"
+import { begin, type Check, isInPlace, type Look, pickMoves, see, wait } from "./moves.ts"
 import { ScanLayout } from "./ScanLayout.tsx"
 
 // Browsers and Expo Go don't have the camera part. Loading it there would crash.
@@ -39,10 +38,17 @@ export function Scan({
   useBack(onBack)
 
   const running = check !== null && check.step !== "passed" && check.step !== "failed"
-  const onLook = useCallback((look: Look) => {
-    const now = Date.now()
-    setCheck((check) => check && see(check, look, now))
-  }, [])
+  const [inPlace, setInPlace] = useState(false)
+  // There it decides whether the check goes on, so the outline has to agree with it.
+  const strict = check?.step === "closer"
+  const onLook = useCallback(
+    (look: Look) => {
+      const now = Date.now()
+      setCheck((check) => check && see(check, look, now))
+      setInPlace((was) => isInPlace(look, was && !strict))
+    },
+    [strict],
+  )
   useEffect(() => {
     if (!running) return
     const timer = setInterval(() => {
@@ -53,7 +59,12 @@ export function Scan({
   }, [running])
 
   // The camera was off while they were away, which is not their fault.
-  useOnReturn(useCallback(() => setCheck(null), []))
+  useOnReturn(
+    useCallback(() => {
+      setCheck(null)
+      setInPlace(false)
+    }, []),
+  )
 
   const passed = check?.step === "passed"
   useEffect(() => {
@@ -61,8 +72,6 @@ export function Scan({
   }, [passed, onPassed])
 
   const start = () => setCheck(begin(pickMoves(), Date.now()))
-  const LargeButton = light ? SecondButton : MainButton
-  const dark = light && { backgroundColor: litColors.text }
   const move = check?.step === "moving" ? check.moves[check.done] : undefined
 
   if (trouble !== null) {
@@ -97,9 +106,7 @@ export function Scan({
         done={0}
         light={light}
         onLight={setLight}
-        footer={
-          <LargeButton style={dark} label={texts.common.tryAgain} onPress={() => setCheck(null)} />
-        }
+        footer={<MainButton label={texts.common.tryAgain} onPress={() => setCheck(null)} />}
       >
         <FaceDrawing sad />
       </ScanLayout>
@@ -121,7 +128,8 @@ export function Scan({
       onBack={onBack}
       light={light}
       onLight={setLight}
-      oval={check?.step === "closer"}
+      // A turned head is not in place either, and has an arrow to follow.
+      oval={move === undefined && check?.step !== "passed" && !inPlace}
       arrow={move}
       done={
         check === null || check.step === "closer" ? 0 : check.done + (move === undefined ? 0 : 1)
@@ -130,7 +138,7 @@ export function Scan({
       footer={
         <>
           {TestFace && <TestFace check={check} onLook={onLook} />}
-          {check === null && <LargeButton style={dark} label={texts.face.ready} onPress={start} />}
+          {check === null && <MainButton label={texts.face.ready} onPress={start} />}
         </>
       }
     >

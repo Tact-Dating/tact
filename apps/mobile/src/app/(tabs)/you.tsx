@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Me, MyProfile } from "@tact/api"
 import { useIsFocused, useRouter } from "expo-router"
-import { StatusBar } from "expo-status-bar"
 import type { ReactNode } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { diamondsAtom, profileAtom } from "../../api.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
+import { Clock } from "../../ui/Clock.tsx"
 import { Diamond, Pencil, PictureButton, Shield, ShieldDone } from "../../ui/icons.tsx"
 import { Breathing, TextBar } from "../../ui/Loading.tsx"
 import { Loads } from "../../ui/Loads.tsx"
@@ -23,8 +23,8 @@ import { WhileLoading } from "../../ui/WhileLoading.tsx"
 import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
 
-/** How high the photo is on a phone like in the design, of its 844 points. */
-const PHOTO = 366 / 844
+/** The photo takes the room that is left, and never less than this part of the phone's height. */
+const PHOTO = 0.34
 
 /** The own profile. */
 export default function You() {
@@ -41,15 +41,21 @@ export default function You() {
   const photo = loaded.value?.photos[0]
   return (
     <On surface="pine">
-      {focused && <StatusBar style="light" />}
+      {focused && <Clock color="light" />}
       <ScrollView
         alwaysBounceVertical={false}
         style={{ backgroundColor: colors.pine }}
         contentContainerStyle={{ flexGrow: 1 }}
       >
-        <View style={{ height: Math.round(window.height * PHOTO), overflow: "hidden" }}>
+        <View
+          style={{
+            flexGrow: 1,
+            minHeight: Math.round(window.height * PHOTO),
+            overflow: "hidden",
+          }}
+        >
           {photo ? (
-            <PhotoView photo={photo} label={texts.photos.main} />
+            <PhotoView photo={photo} faceFirst label={texts.photos.main} />
           ) : (
             <>
               <Scene name="river" />
@@ -67,7 +73,6 @@ export default function You() {
         </View>
         <View
           style={{
-            flex: 1,
             width: "100%",
             maxWidth: 480,
             alignSelf: "center",
@@ -122,8 +127,7 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
           )
         }
       </Loads>
-      <View style={{ flex: 1, minHeight: 18 }} />
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 14, marginTop: details?.line === "" ? 0 : 18 }}>
         {!seen && standing}
         <TornRow
           surface="butter"

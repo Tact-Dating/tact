@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react"
 import type { ChatSummary } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { StatusBar } from "expo-status-bar"
 import type { ComponentType, ReactNode } from "react"
 import { useCallback, useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
@@ -15,6 +14,7 @@ import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton } from "../../ui/Button.tsx"
+import { Clock } from "../../ui/Clock.tsx"
 import { TextBar } from "../../ui/Loading.tsx"
 import { PersonPhoto } from "../../ui/Person.tsx"
 import { useShapes } from "../../ui/shapes.ts"
@@ -74,7 +74,7 @@ function Chats() {
 
   return (
     <On surface="white">
-      {focused && <StatusBar style="dark" />}
+      {focused && <Clock color="dark" />}
       <View style={{ flex: 1, backgroundColor: surfaces.white.ground }}>
         <Text
           look="huge"

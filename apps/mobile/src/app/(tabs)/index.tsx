@@ -14,7 +14,6 @@ import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
-import { StatusBar } from "expo-status-bar"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
@@ -49,6 +48,7 @@ import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { Clock } from "../../ui/Clock.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
 import { loadAhead } from "../../ui/PhotoView.tsx"
 import { Scene } from "../../ui/Scene.tsx"
@@ -271,7 +271,7 @@ function People({ checked }: { checked: boolean }) {
         setSize({ width: layout.width, height: Math.round(layout.height) })
       }
     >
-      {focused && <StatusBar style="light" />}
+      {focused && <Clock color="light" />}
       {isLoading && height > 0 && (
         <View style={StyleSheet.absoluteFill}>
           <LoadingFeed

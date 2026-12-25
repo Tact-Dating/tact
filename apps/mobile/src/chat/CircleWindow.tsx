@@ -2,7 +2,7 @@ import { useState } from "react"
 import { StyleSheet, useWindowDimensions, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { PictureButton } from "../ui/icons.tsx"
-import { LightButton, useBrightScreen } from "../ui/light.tsx"
+import { Glow, LightButton, useBrightScreen, useLit } from "../ui/light.tsx"
 import { colors, litColors } from "../ui/theme.ts"
 import { clipSources } from "./ClipSource.tsx"
 import { Ring } from "./Ring.tsx"
@@ -22,8 +22,9 @@ export function CircleWindow({
   const [facing, setFacing] = useState<"front" | "back">("front")
   const [light, setLight] = useState(false)
   // Once it is filmed, nobody needs the light any more.
-  const lit = light && recording.after === null
-  useBrightScreen(lit)
+  const glows = light && recording.after === null
+  useBrightScreen(glows)
+  const lit = useLit(glows)
   const Source = clipSources.circle
   const size = Math.min(312, width - 48, height * 0.42)
   return (
@@ -34,10 +35,11 @@ export function CircleWindow({
           alignItems: "center",
           justifyContent: "center",
           gap: 22,
-          backgroundColor: lit ? litColors.ground : colors.shade,
+          backgroundColor: colors.shade,
         },
       ]}
     >
+      <Glow on={glows} />
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
         <View
           style={{
