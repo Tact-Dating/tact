@@ -140,7 +140,8 @@ const TimesReported = ({ times }: { times: number }) =>
 const Profile = ({ profile }: { profile: ProfileCopy }) => (
   <div className="flex flex-col gap-1">
     <p className="font-medium">
-      {profile.name}, {profile.age}
+      {profile.name}
+      {profile.age !== null && `, ${profile.age}`}
     </p>
     {profile.details.line !== "" && <p className="text-sm break-words">{profile.details.line}</p>}
     <Facts details={profile.details} />

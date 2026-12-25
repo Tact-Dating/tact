@@ -197,6 +197,10 @@ export class Accounts extends Context.Service<
         sql`
           INSERT OR IGNORE INTO photo_files_to_delete (photo_id, user_id)
           SELECT id, user_id FROM photos WHERE user_id = ${id}`.pipe(
+          // Others can report this person only while there is a copy of the profile.
+          Effect.andThen(sql`
+            DELETE FROM ended_chats WHERE other_id = ${id}
+              AND NOT EXISTS (SELECT 1 FROM profile_copies WHERE user_id = ${id})`),
           Effect.andThen(sql`DELETE FROM "user" WHERE "id" = ${id}`),
           Effect.asVoid,
           Effect.orDie,

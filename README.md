@@ -165,6 +165,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   name, no login. Never show anyone who reported them.
 - **After a chat has ended,** both can still report each other for 90 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+  Neither is deleting the account: while there is a copy of the profile, the report takes the profile and its files
+  from there. Without a copy the name goes with the account.
 - **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
   (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
   app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
