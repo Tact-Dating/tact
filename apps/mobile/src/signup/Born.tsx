@@ -124,6 +124,7 @@ export function Born({
       </View>
       {confirming && date !== null && (
         <Sheet
+          asks
           title={sure.question(ageOn(localDay(), date))}
           text={sure.text(
             texts.time.date(rows.day, texts.born.months[rows.month - 1] ?? "", yearOf(rows)),

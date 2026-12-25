@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton } from "../ui/Button.tsx"
+import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker, type StickerName } from "../ui/Sticker.tsx"
@@ -215,7 +215,6 @@ export function AskDateSheet({
         }
         style={{ marginTop: 8 }}
       />
-      <BottomLink label={texts.dates.notNow} onPress={leave} />
     </BottomSheet>
   )
 }
