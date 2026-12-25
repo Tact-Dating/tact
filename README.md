@@ -185,7 +185,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
   account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
   anyone from leaving. `withLogin` finds the copy of a phone number. The
-  moderators' page shows it next to the person's ended chats, but never how they signed in.
+  moderators' page shows it next to the person's ended chats. Moderators never see logins: `open` leaves them out, and
+  `loginsOf` is only for an order of an authority.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.

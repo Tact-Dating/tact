@@ -1,5 +1,5 @@
 import { ageOn, Caption, LoginKind, PhotoId, UserId } from "@tact/api"
-import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Schema, Struct } from "effect"
 import { SqlClient } from "effect/sql"
 import { Scrambler } from "../accounts/Scrambler.ts"
 import { COPIES_SINCE_CONSENT, COPIES_STAY } from "../chat/ChatCopies.ts"
@@ -81,7 +81,10 @@ export class ProfileCopies extends Context.Service<
      * whose owner never agreed to the words about copies. If it fails, the account still goes.
      */
     readonly keep: (id: UserId) => Effect.Effect<void>
-    readonly open: (id: UserId) => Effect.Effect<KeptProfile | null>
+    /** Without the logins, because moderators never see those. */
+    readonly open: (id: UserId) => Effect.Effect<Omit<KeptProfile, "logins"> | null>
+    /** Only for an order of an authority, never for a report. */
+    readonly loginsOf: (id: UserId) => Effect.Effect<KeptProfile["logins"] | null>
     readonly file: (id: UserId, file: PhotoId) => Effect.Effect<Uint8Array | null>
     /** The deleted accounts that had this login, like a phone number. */
     readonly withLogin: (kind: LoginKind, login: string) => Effect.Effect<ReadonlyArray<UserId>>
@@ -159,7 +162,7 @@ export class ProfileCopies extends Context.Service<
           )
         })
 
-        const open = Effect.fn("ProfileCopies.open")(function* (id: UserId) {
+        const read = Effect.fnUntraced(function* (id: UserId) {
           const folder = yield* shelf.folderOf(id)
           const about = folder && (yield* shelf.getText(aboutIn(folder)))
           return about ? yield* Schema.decodeEffect(ProfileJson)(about) : null
@@ -176,10 +179,16 @@ export class ProfileCopies extends Context.Service<
                   Effect.withSpan("ProfileCopies.keep"),
                 )
               : Effect.void,
-          open,
+          open: Effect.fn("ProfileCopies.open")(function* (id) {
+            const kept = yield* read(id)
+            return kept && Struct.omit(kept, ["logins"])
+          }),
+          loginsOf: Effect.fn("ProfileCopies.loginsOf")(function* (id) {
+            return (yield* read(id))?.logins ?? null
+          }),
           file: Effect.fn("ProfileCopies.file")(function* (id, file) {
             const folder = yield* shelf.folderOf(id)
-            const kept = (yield* open(id))?.files.find((each) => each.id === file)
+            const kept = (yield* read(id))?.files.find((each) => each.id === file)
             if (folder === null || kept === undefined) return null
             const parts: Array<Uint8Array<ArrayBuffer>> = []
             for (let part = 0; part < partsOf(kept.length); part++) {
