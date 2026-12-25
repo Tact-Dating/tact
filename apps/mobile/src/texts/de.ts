@@ -10,7 +10,7 @@ const tastes = {
   conversation: "Gute Gespräche",
   humor: "Humor",
   curiosity: "Neugier",
-  music: "Guter Musikgeschmack",
+  music: "Gute Musik",
   voice: "Eine schöne Stimme",
   dancing: "Tanzen",
   singing: "Gern singen",
@@ -272,9 +272,9 @@ export const de: Texts = {
   },
   attracts: {
     title: "Was zieht dich an?",
-    text: "Such dir ein paar aus. Alle sehen sie.",
-    showHot: "Die heißen zeigen",
-    showCalm: "Zurück zu den ersten",
+    text: "Such dir alles aus, was dir gefällt. Alle sehen es.",
+    byDay: "Am Tag",
+    afterDark: "Nach Einbruch der Nacht",
     tastes,
   },
   hereFor: {

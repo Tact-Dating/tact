@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react"
-import { Pressable, View } from "react-native"
+import { Pressable, type StyleProp, View, type ViewStyle } from "react-native"
 import { Caption } from "./Caption.tsx"
 import { Sticker, type StickerName } from "./Sticker.tsx"
 import { useSurface } from "./surface.tsx"
@@ -65,14 +65,16 @@ export function Tile({
 export function Tiles<Each extends string>({
   offered,
   picked,
-  max = offered.length,
+  max = Number.POSITIVE_INFINITY,
   one = false,
   columns = 2,
   stickers,
   words,
   onPick,
+  style,
 }: {
   offered: ReadonlyArray<Each>
+  /** Also those from another group, when all groups together are one answer. */
   picked: ReadonlyArray<Each>
   /** With so many picked, the others can't be added. */
   max?: number
@@ -82,6 +84,7 @@ export function Tiles<Each extends string>({
   stickers: Readonly<Record<Each, StickerName>>
   words: Readonly<Record<Each, string>>
   onPick: (picked: ReadonlyArray<Each>) => void
+  style?: StyleProp<ViewStyle>
 }) {
   const [width, setWidth] = useState(0)
   const isFull = !one && picked.length >= max
@@ -89,7 +92,7 @@ export function Tiles<Each extends string>({
   return (
     <View
       onLayout={({ nativeEvent }) => setWidth(Math.floor(nativeEvent.layout.width))}
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, marginTop: 24 }}
+      style={[{ flexDirection: "row", flexWrap: "wrap", gap: GAP, marginTop: 24 }, style]}
     >
       {offered.map((offer) => {
         const isPicked = picked.includes(offer)

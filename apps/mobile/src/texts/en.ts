@@ -282,9 +282,9 @@ export const en = {
   },
   attracts: {
     title: "What attracts you?",
-    text: "Pick a few. Everyone sees these.",
-    showHot: "Show the hot ones",
-    showCalm: "Back to the first ones",
+    text: "Pick all you like. Everyone sees these.",
+    byDay: "By day",
+    afterDark: "After dark",
     tastes: {
       conversation: "Good talks",
       humor: "Humor",
