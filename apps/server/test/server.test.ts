@@ -406,6 +406,45 @@ test(
       for (const { socket } of [a, b, inbox, second]) socket.close()
     })
     expect(yield* marek.client.ListChats()).toEqual([])
+    // Nothing is left of the chat, but he can still report her.
+    expect(yield* marek.client.ListEndedChats()).toMatchObject([{ id: ania.id, name: "Ania" }])
+    yield* marek.client.Report({ id: ania.id, reason: "threats", note: "She wrote it before" })
+    expect(yield* marek.client.ListEndedChats()).toEqual([])
+    expect(yield* marek.client.ListBlocked()).toMatchObject([{ name: "Ania" }])
+  }).pipe(Effect.scoped),
+  60_000,
+)
+
+test(
+  "signing out the other phones also closes what they have open",
+  Effect.gen(function* () {
+    const { url = "" } = yield* stack
+    const ania = yield* signUp(url, "Ania")
+    const proof = yield* testProof("google", `person${people}@gmail.com`)
+    const lost = yield* (yield* clientFor(url, "")).SignIn({ proof })
+    expect(lost.me.id).toBe(ania.id)
+    const marek = yield* signUp(url, "Marek")
+    const chat = yield* ania.client.StartTestChat({ with: marek.id })
+    yield* Effect.promise(async () => {
+      const open = await connect(url, chat.id, lost.token)
+      const his = await connect(url, chat.id, marek.token)
+      const inbox = new WebSocket(`${url.replace("http", "ws")}${INBOX_PATH}`, [
+        CHAT_SUBPROTOCOL,
+        lost.token,
+      ])
+      await expect.poll(() => inbox.readyState).toBe(1)
+      for (const each of [open, his]) await each.next("Opened")
+      await Effect.runPromise(ania.client.SignOutOthers())
+      await open.closing()
+      await expect.poll(() => inbox.readyState).toBeGreaterThanOrEqual(2)
+      expect(open.events.some(({ _tag }) => _tag === "Ended")).toBe(false)
+      expect(his.socket.readyState).toBe(1)
+      await expect(connect(url, chat.id, lost.token)).rejects.toThrow()
+      const again = await connect(url, chat.id, ania.token)
+      for (const { socket } of [his, again]) socket.close()
+    })
+    const refused = yield* Effect.flip((yield* clientFor(url, lost.token)).GetMe())
+    expect(refused).toMatchObject({ _tag: "Unauthorized" })
   }).pipe(Effect.scoped),
   60_000,
 )

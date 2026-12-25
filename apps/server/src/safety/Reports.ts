@@ -21,6 +21,21 @@ export interface NewReport {
   readonly note: string
 }
 
+/** The database refuses a row of 2 MB. The rest of the row has to fit too. */
+const MAX_MESSAGES_BYTES = 1_000_000
+
+const bytes = new TextEncoder()
+
+/** The newest messages that fit, still in the order they were sent. */
+const newestThatFit = (messages: ReadonlyArray<CopiedMessage>) => {
+  let left = MAX_MESSAGES_BYTES
+  const before = messages.findLastIndex((message) => {
+    left -= bytes.encode(JSON.stringify(message)).length + 1
+    return left < 0
+  })
+  return messages.slice(before + 1)
+}
+
 /** Stands for a moderator where the sender of a report would be. */
 const BY_MODERATOR = "moderator"
 
@@ -30,7 +45,8 @@ export class Reports extends Context.Service<
   {
     /**
      * Keeps a copy of the profile and of the chat, and then blocks the person. Sent
-     * again, it changes nothing about a report that is still open.
+     * again, it changes nothing about a report that is still open. After the chat has ended there
+     * are no messages to copy, but the report still counts.
      */
     readonly add: (me: UserId, report: NewReport) => Effect.Effect<void>
     /** A moderator's own report. It has the whole profile, also what nobody else sees. */
@@ -90,9 +106,11 @@ export class Reports extends Context.Service<
         from: UserId | typeof BY_MODERATOR,
         { about, reason, note }: NewReport,
         profile: ProfileCopy,
-        { messages, dates }: ChatCopy,
+        copy: ChatCopy,
         shown: ReadonlyArray<ProfileFile>,
       ) {
+        const { dates } = copy
+        const messages = newestThatFit(copy.messages)
         const id = newReportId()
         const now = yield* Clock.currentTimeMillis
         // The row comes first. Pictures without one would never be deleted.
@@ -136,6 +154,11 @@ export class Reports extends Context.Service<
             yield* store(me, report, profile, chat, shown)
           }
           yield* blocks.add(me, about)
+          // Blocking has ended the chat, and once is enough.
+          yield* sql`
+            DELETE FROM ended_chats WHERE user_id = ${me} AND other_id = ${about}`.pipe(
+            Effect.orDie,
+          )
         }),
         keepProfile: Effect.fn("Reports.keepProfile")(function* (about) {
           const profile = yield* look(about)

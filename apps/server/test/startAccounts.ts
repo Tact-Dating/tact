@@ -89,6 +89,7 @@ export const startAccounts = (
     const opened = new Map<ChatId, NewChat>()
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
+    const disconnected: Array<UserId> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const services = yield* Layer.build(
       Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer).pipe(
@@ -110,6 +111,7 @@ export const startAccounts = (
             loadPhoto: () => Effect.succeed(new Uint8Array([1])),
             loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,
+            disconnect: (id) => Effect.sync(() => void disconnected.push(id)),
             endLeftBehind: Effect.void,
           }),
           Layer.succeed(PhotoCheck, {
@@ -195,6 +197,7 @@ export const startAccounts = (
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,
+      disconnected,
       toldAbout,
       pictures,
       picturesDown,
