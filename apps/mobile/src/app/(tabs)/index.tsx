@@ -52,6 +52,7 @@ import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Paper, TornEdge } from "../../ui/Paper.tsx"
 import { loadAhead } from "../../ui/PhotoView.tsx"
 import { Scene } from "../../ui/Scene.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
 import { surfaces } from "../../ui/theme.ts"
@@ -136,7 +137,9 @@ function People({ checked }: { checked: boolean }) {
     loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
   }, [people, front])
   const fades = useReducedMotion()
-  const isLoading = useLinger(people === null, APPEAR)
+  const failed = people === null && AsyncResult.isFailure(result) && !result.waiting
+  const waits = useShapes(people === null && !failed)
+  const isLoading = useLinger(people === null || waits, APPEAR)
 
   const focused = useIsFocused()
   const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
@@ -274,13 +277,13 @@ function People({ checked }: { checked: boolean }) {
           <LoadingFeed
             width={width}
             height={height}
-            failed={people === null && AsyncResult.isFailure(result) && !result.waiting}
+            failed={failed}
             onAgain={refresh}
             onFilters={newest && openFilters}
           />
         </View>
       )}
-      {people !== null && height > 0 && (
+      {people !== null && !waits && height > 0 && (
         <Animated.View entering={FadeIn.duration(APPEAR)} style={{ flex: 1 }}>
           <PeopleRow
             // The pages are made for one size.

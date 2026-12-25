@@ -1,8 +1,15 @@
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated"
 import { useTexts } from "../texts/useTexts.ts"
 import type { Loaded } from "../useLoaded.ts"
 import { SlowNote, useSlow } from "./Loading.tsx"
+import { SHAPES_AFTER, SHAPES_COME } from "./shapes.ts"
+
+/** For what stands around shapes, such as the paper of a photo. It comes with them. */
+export const LATE = FadeIn.delay(SHAPES_AFTER)
+  .duration(SHAPES_COME)
+  .reduceMotion(ReduceMotion.Never)
 
 /**
  * In the place of something that is not there yet. The children show its shape. After a
@@ -20,9 +27,14 @@ export function WhileLoading({
   return (
     <>
       {!failed && children !== undefined && (
-        <View accessible accessibilityLabel={texts.loading.now} accessibilityState={{ busy: true }}>
+        <Animated.View
+          entering={LATE}
+          accessible
+          accessibilityLabel={texts.loading.now}
+          accessibilityState={{ busy: true }}
+        >
           {children}
-        </View>
+        </Animated.View>
       )}
       {(slow || failed) && (
         <View style={{ marginVertical: 24 }}>

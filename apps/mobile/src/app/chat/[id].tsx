@@ -8,8 +8,9 @@ import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
-import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
+import { liveChatAtom, threadAtom, useRemember } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
+import { ChatShapes } from "../../chat/ChatShapes.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
 import { Composer } from "../../chat/Composer.tsx"
 import { Deeper } from "../../chat/Deeper.tsx"
@@ -17,7 +18,6 @@ import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
-import { OpeningChat } from "../../chat/OpeningChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
@@ -35,14 +35,19 @@ import { useTexts } from "../../texts/useTexts.ts"
 import { Appear } from "../../ui/Appear.tsx"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
+import { Loads } from "../../ui/Loads.tsx"
 import { RoundPhoto } from "../../ui/Person.tsx"
 import { Screen } from "../../ui/Screen.tsx"
+import { useLasting } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { surfaces } from "../../ui/theme.ts"
-import { useLoaded } from "../../useLoaded.ts"
+import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
+
+/** In milliseconds. */
+const CONNECTS_WITHIN = 2000
 
 const isChatId = Schema.is(ChatId)
 
@@ -59,6 +64,7 @@ function Chat({ id }: { id: ChatId }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const newest = useAtomValue(threadAtom(id))
+  useRemember(id, newest)
   const [blocking, setBlocking] = useState<"no" | "asked" | "done">("no")
   // The list of chats knows who this is before the chat is open.
   const started = useAtomValue(startedChatsAtom)
@@ -78,6 +84,8 @@ function Chat({ id }: { id: ChatId }) {
 
   const now = useNow(thread.status?.endsAt)
   const connected = useAtomValue(liveChatAtom(id))
+  // A chat connects each time it opens. That is worth a word only when it takes long.
+  const lost = useLasting(newest.phase === "connecting", CONNECTS_WITHIN)
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
 
@@ -102,10 +110,12 @@ function Chat({ id }: { id: ChatId }) {
   const name = thread.peer?.name ?? listed?.peer.name
   const peerId = thread.peer?.id ?? listed?.peer.id
   const endsAt = [thread.status, news, listed].find((each) => each != null)?.endsAt
+  /** The list knows before the chat is open that nobody has written anything. */
+  const isEmpty = news?.isNew === true && news.unread === 0 && news.date === null
   /** Nothing of the chat itself has arrived yet. */
-  const opening = thread.me === null
+  const opening = thread.me === null && !isEmpty && thread.pending.length === 0
   const isNew =
-    thread.phase === "open" &&
+    !opening &&
     thread.messages.length + thread.pending.length === 0 &&
     !isShown(thread.status?.date ?? null, now)
 
@@ -148,6 +158,11 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const messages: Loaded<Thread> = {
+    value: opening ? undefined : thread,
+    failed: false,
+    again: () => live && Effect.runFork(live.reconnect),
+  }
   const lastCall = dates.notice === null && isLastCall(thread, now)
   return (
     <On surface="white">
@@ -170,7 +185,7 @@ function Chat({ id }: { id: ChatId }) {
                 : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
             }
             line={
-              endsAt === undefined || (thread.phase === "connecting" && !opening)
+              endsAt === undefined || lost
                 ? texts.chat.connecting
                 : thread.status?.paused && isOnHold(thread.status.endsAt, now)
                   ? texts.chats.paused
@@ -187,20 +202,33 @@ function Chat({ id }: { id: ChatId }) {
             }
             onBack={goBack}
           />
-          {opening && thread.pending.length === 0 ? (
-            <OpeningChat onAgain={() => live && Effect.runFork(live.reconnect)} />
-          ) : isNew && listed ? (
-            <NewChat chat={listed} own={profile?.details ?? nothing} />
-          ) : (
-            <Messages
-              thread={thread}
-              isNew={isNewRow}
-              live={live}
-              dates={dates.actions}
-              playing={playing}
-              onPlaying={setPlaying}
-            />
-          )}
+          <Loads
+            loaded={messages}
+            shapes={<ChatShapes />}
+            style={{ flex: 1 }}
+            shapesStyle={{
+              flex: 1,
+              justifyContent: "flex-end",
+              overflow: "hidden",
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+            }}
+          >
+            {(thread) =>
+              isNew && listed ? (
+                <NewChat chat={listed} own={profile?.details ?? nothing} />
+              ) : (
+                <Messages
+                  thread={thread}
+                  isNew={isNewRow}
+                  live={live}
+                  dates={dates.actions}
+                  playing={playing}
+                  onPlaying={setPlaying}
+                />
+              )
+            }
+          </Loads>
           {filming !== null && (
             <Appear style={StyleSheet.absoluteFill}>
               <CircleWindow recording={filming} source={recorder.source} />
@@ -240,7 +268,11 @@ function Chat({ id }: { id: ChatId }) {
           ) : dates.ahead ? (
             <View style={{ minHeight: 12 }} />
           ) : (
-            <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+            <Keep
+              thread={thread}
+              lost={lost}
+              onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))}
+            />
           )}
           <Composer
             field={field}
@@ -343,9 +375,17 @@ function Closed() {
   )
 }
 
-function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => void }) {
+function Keep({
+  thread,
+  lost,
+  onKeep,
+}: {
+  thread: Thread
+  lost: boolean
+  onKeep: (keep: boolean) => void
+}) {
   const texts = useTexts()
-  if (thread.phase !== "open") return <View style={{ minHeight: 44 }} />
+  if (thread.status === null || lost) return <View style={{ minHeight: 44 }} />
   const who = keeping(thread)
   if (who === "both") return <View style={{ minHeight: 44 }} />
   const label = {
@@ -354,11 +394,13 @@ function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => v
     them: texts.chat.theyKeep(thread.peer?.name ?? ""),
   }[who]
   return (
-    <LinkButton
-      label={label}
-      onPress={() => onKeep(who !== "me")}
-      style={{ alignSelf: "center" }}
-    />
+    <Appear>
+      <LinkButton
+        label={label}
+        onPress={() => onKeep(who !== "me")}
+        style={{ alignSelf: "center" }}
+      />
+    </Appear>
   )
 }
 

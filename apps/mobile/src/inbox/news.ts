@@ -26,6 +26,10 @@ export const receive = ({ news, gone }: Inbox, event: InboxEvent): Inbox => {
   }
 }
 
+/** The other person can still be there. After a goodbye only their line is left. */
+export const isListed = ({ news, gone }: Inbox, id: ChatId) =>
+  !gone.has(id) && news.get(id)?.saidGoodbye !== true
+
 const isOpen = (endsAt: number | null, now: number) => endsAt === null || endsAt > now
 
 /** The number next to a chat. A new chat, a goodbye or a question about a date count as one. */

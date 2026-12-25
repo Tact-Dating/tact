@@ -99,6 +99,8 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
       return withMessages(
         {
           ...thread,
+          // From the first one that came on, only what the server has counts.
+          messages: thread.messages.filter(({ seq }) => seq < (event.messages[0]?.seq ?? 0)),
           phase: "open",
           me: event.me,
           peer: event.peer,
