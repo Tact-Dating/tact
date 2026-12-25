@@ -17,6 +17,7 @@ import { EDGE, Paper, TornEdge, TornSide } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
+import { BACK_LEFT, BACK_SIZE } from "../ui/space.ts"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookSurfaces, surfaces } from "../ui/theme.ts"
@@ -51,7 +52,7 @@ interface PersonPagesProps {
   readonly onBack?: () => void
   /** To block or report them. */
   readonly onSafety: (person: FeedPerson) => void
-  /** Lies on the first page only, so that it hides nothing about the person. */
+  /** Lies on the first page and moves with it, so that it hides nothing about the person. */
   readonly note?: ReactNode
 }
 
@@ -206,6 +207,7 @@ export const PersonPages = memo(function PersonPages({
           upTo={PICTURE}
           onPress={() => press(main)}
         />
+        {note}
       </Page>
     )
   }
@@ -265,9 +267,9 @@ export const PersonPages = memo(function PersonPages({
           style={{
             position: "absolute",
             top,
-            left: 16,
+            left: BACK_LEFT,
             right: 16,
-            height: 44,
+            height: BACK_SIZE,
             flexDirection: "row",
             justifyContent: "space-between",
             pointerEvents: "box-none",
@@ -334,7 +336,6 @@ export const PersonPages = memo(function PersonPages({
             </View>
           )}
         </View>
-        {page === 0 && note}
         <View
           style={{
             position: "absolute",

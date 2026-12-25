@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { Forward } from "./icons.tsx"
 import { TextBar } from "./Loading.tsx"
+import { useShapes } from "./shapes.ts"
 import { type Color, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
 
@@ -29,6 +30,7 @@ export function Row({
   onPress?: () => void
 }) {
   const { line } = useSurface()
+  const shapes = useShapes(loading)
   const style = {
     minHeight: drawing === undefined ? 64 : 86,
     paddingVertical: 10,
@@ -45,12 +47,12 @@ export function Row({
         <Text look="item" color={titleColor}>
           {title}
         </Text>
-        {loading && (
+        {shapes && (
           <View style={{ height: 20, justifyContent: "center" }}>
             <TextBar width={120} height={11} />
           </View>
         )}
-        {!loading && value !== undefined && (
+        {!shapes && value !== undefined && (
           <Text
             look="small"
             color={valueColor}

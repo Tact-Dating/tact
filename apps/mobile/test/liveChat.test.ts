@@ -13,6 +13,7 @@ import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
 import { connectChat } from "../src/chat/liveChat.ts"
+import { emptyThread } from "../src/chat/thread.ts"
 
 class FakeSocket extends EventTarget {
   readyState = 0
@@ -40,7 +41,7 @@ class FakeSocket extends EventTarget {
   }
 }
 
-const opened: ChatEvent = {
+const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   _tag: "Opened",
   me: UserId.make("eu_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
@@ -69,6 +70,7 @@ const start = Effect.gen(function* () {
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
+    start: emptyThread,
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
     uploadFile: async (id) => {
@@ -80,16 +82,17 @@ const start = Effect.gen(function* () {
     forgetFile: ({ uri }) => files.forgotten.push(uri),
   }).pipe(Effect.provide(webSockets))
   yield* settle
-  const open = Effect.gen(function* () {
+  const openWith = Effect.fnUntraced(function* (messages: typeof opened.messages) {
     const socket = sockets.at(-1) as FakeSocket
     socket.accept()
     yield* settle
-    socket.deliver(opened)
+    socket.deliver({ ...opened, messages })
     yield* settle
     return socket
   })
+  const open = openWith([])
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
-  return { live, sockets, open, phase, screen, files }
+  return { live, sockets, open, openWith, phase, screen, files }
 })
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
@@ -326,7 +329,7 @@ const voice = { kind: "voice", uri: "file://voice.m4a", seconds: 4, bars: "0384"
 
 it.effect("sends what was said in a voice message once it is written down", () =>
   Effect.gen(function* () {
-    const { live, open, files } = yield* start
+    const { live, open, openWith, files } = yield* start
     const first = yield* open
     files.words = "See you there"
     yield* Effect.forkChild(live.sendFile(voice))
@@ -364,7 +367,8 @@ it.effect("sends what was said in a voice message once it is written down", () =
     // They got lost on the way.
     first.close(1006)
     yield* TestClock.adjust("1 second")
-    const second = yield* open
+    const { messages } = yield* SubscriptionRef.get(live.thread)
+    const second = yield* openWith(messages)
     assert.deepStrictEqual(second.commands, [command])
   }).pipe(Effect.scoped),
 )

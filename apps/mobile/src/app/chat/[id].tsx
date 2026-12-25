@@ -8,8 +8,9 @@ import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom, notifyAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
-import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
+import { liveChatAtom, threadAtom, useRemember } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
+import { ChatShapes } from "../../chat/ChatShapes.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
 import { Composer } from "../../chat/Composer.tsx"
 import { Deeper } from "../../chat/Deeper.tsx"
@@ -17,9 +18,8 @@ import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
-import { OpeningChat } from "../../chat/OpeningChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, isWaiting, keeping, silence, type Thread } from "../../chat/thread.ts"
+import { isLastCall, isWaiting, keeping, silenceSoFar, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
@@ -36,16 +36,21 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Appear } from "../../ui/Appear.tsx"
-import { LinkButton, MainButton } from "../../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../../ui/Button.tsx"
 import { ShieldButton } from "../../ui/icons.tsx"
+import { Loads } from "../../ui/Loads.tsx"
 import { RoundPhoto } from "../../ui/Person.tsx"
 import { Screen } from "../../ui/Screen.tsx"
+import { useLasting } from "../../ui/shapes.ts"
 import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { surfaces } from "../../ui/theme.ts"
-import { useLoaded } from "../../useLoaded.ts"
+import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
+
+/** In milliseconds. */
+const CONNECTS_WITHIN = 2000
 
 const isChatId = Schema.is(ChatId)
 
@@ -62,6 +67,7 @@ function Chat({ id }: { id: ChatId }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const newest = useAtomValue(threadAtom(id))
+  useRemember(id, newest)
   const [blocking, setBlocking] = useState<"no" | "asked" | "done">("no")
   // The list of chats knows who this is before the chat is open.
   const started = useAtomValue(startedChatsAtom)
@@ -81,6 +87,8 @@ function Chat({ id }: { id: ChatId }) {
 
   const now = useNow(thread.status?.endsAt)
   const connected = useAtomValue(liveChatAtom(id))
+  // A chat connects each time it opens. That is worth a word only when it takes long.
+  const lost = useLasting(newest.phase === "connecting", CONNECTS_WITHIN)
   const live = AsyncResult.isSuccess(connected) ? connected.value : null
   useOnReturn(useCallback(() => live && Effect.runFork(live.reconnect), [live]))
 
@@ -96,20 +104,28 @@ function Chat({ id }: { id: ChatId }) {
   /** The one message that can be heard right now. */
   const [playing, setPlaying] = useState<MessageId | null>(null)
   const isNewRow = useNewRows(thread)
-  const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
+  const news = useAtomValue(inboxAtom).news.get(id)
+  const begun = started.find((chat) => chat.id === id)?.silence
+  const quiet = silenceSoFar(thread, news, begun, now)
+  const blocked = live === null || quiet !== null || thread.limitedUntil !== null
+  const recorder = useRecorder({
+    canSend: !blocked,
+    onClip: (clip) => live && Effect.runFork(live.sendFile(clip)),
+  })
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
   const { ask: askToNotify, may: mayAskToNotify } = useAskToNotify()
-  const news = useAtomValue(inboxAtom).news.get(id)
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo
   const name = thread.peer?.name ?? listed?.peer.name
   const peerId = thread.peer?.id ?? listed?.peer.id
   const endsAt = [thread.status, news, listed].find((each) => each != null)?.endsAt
+  /** The list knows before the chat is open that nobody has written anything. */
+  const isEmpty = news?.isNew === true && news.unread === 0 && news.date === null
   /** Nothing of the chat itself has arrived yet. */
-  const opening = thread.me === null
+  const opening = thread.me === null && !isEmpty && thread.pending.length === 0
   const isNew =
-    thread.phase === "open" &&
+    !opening &&
     thread.messages.length + thread.pending.length === 0 &&
     !isShown(thread.status?.date ?? null, now)
 
@@ -143,7 +159,6 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
-  const quiet = silence(thread)
   if (thread.phase === "ended") {
     return (
       <Screen surface="night" scene="night" topHeight={360}>
@@ -155,20 +170,19 @@ function Chat({ id }: { id: ChatId }) {
             {texts.chat.goneText}
           </Text>
         </View>
-        <View>
+        <View style={{ gap: 8 }}>
           <MainButton label={texts.chat.back} onPress={goBack} />
-          {peerId !== undefined && (
-            <LinkButton
-              label={texts.report.open}
-              onPress={reportIt}
-              style={{ alignSelf: "center", marginTop: 4 }}
-            />
-          )}
+          {peerId !== undefined && <BottomLink label={texts.report.open} onPress={reportIt} />}
         </View>
       </Screen>
     )
   }
 
+  const messages: Loaded<Thread> = {
+    value: opening ? undefined : thread,
+    failed: false,
+    again: () => live && Effect.runFork(live.reconnect),
+  }
   const lastCall = dates.notice === null && isLastCall(thread, now)
   // Next to the keyboard there is no room for either of the two, and the round window needs it.
   const hasRoom = !lastCall && dates.notice === null && !typing && filming === null
@@ -195,7 +209,7 @@ function Chat({ id }: { id: ChatId }) {
                 : () => router.push({ pathname: "/person/[id]", params: { id: peerId } })
             }
             line={
-              endsAt === undefined || (thread.phase === "connecting" && !opening)
+              endsAt === undefined || lost
                 ? texts.chat.connecting
                 : thread.status?.paused && isOnHold(thread.status.endsAt, now)
                   ? texts.chats.paused
@@ -212,20 +226,33 @@ function Chat({ id }: { id: ChatId }) {
             }
             onBack={goBack}
           />
-          {opening && thread.pending.length === 0 ? (
-            <OpeningChat onAgain={() => live && Effect.runFork(live.reconnect)} />
-          ) : isNew && listed ? (
-            <NewChat chat={listed} own={profile?.details ?? nothing} />
-          ) : (
-            <Messages
-              thread={thread}
-              isNew={isNewRow}
-              live={live}
-              dates={dates.actions}
-              playing={playing}
-              onPlaying={setPlaying}
-            />
-          )}
+          <Loads
+            loaded={messages}
+            shapes={<ChatShapes />}
+            style={{ flex: 1 }}
+            shapesStyle={{
+              flex: 1,
+              justifyContent: "flex-end",
+              overflow: "hidden",
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+            }}
+          >
+            {(thread) =>
+              isNew && listed ? (
+                <NewChat chat={listed} own={profile?.details ?? nothing} />
+              ) : (
+                <Messages
+                  thread={thread}
+                  isNew={isNewRow}
+                  live={live}
+                  dates={dates.actions}
+                  playing={playing}
+                  onPlaying={setPlaying}
+                />
+              )
+            }
+          </Loads>
           {filming !== null && (
             <Appear style={StyleSheet.absoluteFill}>
               <CircleWindow recording={filming} source={recorder.source} />
@@ -252,20 +279,26 @@ function Chat({ id }: { id: ChatId }) {
               onAsk={() => live && Effect.runFork(live.send(question))}
             />
           )}
-          {quiet !== null ? (
+          {quiet === "unknown" ? (
+            <View style={{ minHeight: 44 }} />
+          ) : quiet !== null ? (
             <Text
               color="soft"
               accessibilityLiveRegion="polite"
               style={{ textAlign: "center", paddingVertical: 10 }}
             >
-              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(thread.peer?.name ?? "")}
+              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(name ?? "")}
             </Text>
           ) : thread.limitedUntil !== null ? (
             <LimitNote until={thread.limitedUntil} />
           ) : dates.ahead ? (
             <View style={{ minHeight: 12 }} />
           ) : (
-            <Keep thread={thread} onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))} />
+            <Keep
+              thread={thread}
+              lost={lost}
+              onKeep={(keep) => live && Effect.runFork(live.setKeep(keep))}
+            />
           )}
           <Composer
             field={field}
@@ -276,7 +309,7 @@ function Chat({ id }: { id: ChatId }) {
                 recorder.begin(kind, free)
               },
             }}
-            blocked={thread.limitedUntil !== null || quiet !== null}
+            blocked={blocked}
             onSend={(text) => live && Effect.runFork(live.send(text))}
             onAdd={() => setAdding(true)}
             onTyping={setTyping}
@@ -368,21 +401,28 @@ function Closed() {
           {texts.face.closed.hint}
         </Text>
       </View>
-      <View>
+      <View style={{ gap: 8 }}>
         <MainButton label={texts.face.startShort} onPress={() => router.push("/face-check")} />
-        <LinkButton
+        <BottomLink
           label={texts.chat.back}
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
-          style={{ alignSelf: "center", marginTop: 4 }}
         />
       </View>
     </Screen>
   )
 }
 
-function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => void }) {
+function Keep({
+  thread,
+  lost,
+  onKeep,
+}: {
+  thread: Thread
+  lost: boolean
+  onKeep: (keep: boolean) => void
+}) {
   const texts = useTexts()
-  if (thread.phase !== "open") return <View style={{ minHeight: 44 }} />
+  if (thread.status === null || lost) return <View style={{ minHeight: 44 }} />
   const who = keeping(thread)
   if (who === "both") return <View style={{ minHeight: 44 }} />
   const label = {
@@ -391,11 +431,13 @@ function Keep({ thread, onKeep }: { thread: Thread; onKeep: (keep: boolean) => v
     them: texts.chat.theyKeep(thread.peer?.name ?? ""),
   }[who]
   return (
-    <LinkButton
-      label={label}
-      onPress={() => onKeep(who !== "me")}
-      style={{ alignSelf: "center" }}
-    />
+    <Appear>
+      <LinkButton
+        label={label}
+        onPress={() => onKeep(who !== "me")}
+        style={{ alignSelf: "center" }}
+      />
+    </Appear>
   )
 }
 

@@ -22,17 +22,16 @@ import { dayText } from "../texts/dayText.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
 import { TextBar } from "../ui/Loading.tsx"
+import { Loads } from "../ui/Loads.tsx"
 import { PersonPhoto } from "../ui/Person.tsx"
 import { Row } from "../ui/Row.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Text } from "../ui/Text.tsx"
-import { WhileLoading } from "../ui/WhileLoading.tsx"
 import { useLoaded } from "../useLoaded.ts"
 
 export default function BlockedPeople() {
   const texts = useTexts()
   const blocked = useLoaded(blockedAtom)
-  const people = blocked.value
   const unblock = useAtomSet(TactApi.mutation("Unblock"), { mode: "promiseExit" })
   const change = useAhead(blockedAhead)
   const free = ({ id }: BlockedPerson) =>
@@ -42,28 +41,29 @@ export default function BlockedPeople() {
     )
   return (
     <SettingsScreen title={texts.blocked.title}>
-      {people !== undefined ? (
-        <>
-          {people.map((person, at) => (
-            <Person key={person.id} at={at} person={person} onUnblock={() => free(person)} />
-          ))}
-          <Animated.View layout={MOVE_UP}>
-            <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
-              {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
-            </Text>
-            <EndedChats />
-          </Animated.View>
-        </>
-      ) : (
-        <WhileLoading loaded={blocked}>
-          {[0, 1, 2].map((at) => (
-            <View key={at} style={row}>
-              <PersonPhoto width={86} height={102} loading at={at} />
-              <TextBar width={120} after={at * 150} />
-            </View>
-          ))}
-        </WhileLoading>
-      )}
+      <Loads
+        loaded={blocked}
+        shapes={[0, 1, 2].map((at) => (
+          <View key={at} style={row}>
+            <PersonPhoto width={86} height={102} loading at={at} />
+            <TextBar width={120} after={at * 150} />
+          </View>
+        ))}
+      >
+        {(people) => (
+          <>
+            {people.map((person, at) => (
+              <Person key={person.id} at={at} person={person} onUnblock={() => free(person)} />
+            ))}
+            <Animated.View layout={MOVE_UP}>
+              <Text color="soft" style={{ fontSize: 15, marginTop: 18 }}>
+                {people.length === 0 ? texts.blocked.nobody : texts.blocked.footer}
+              </Text>
+              <EndedChats />
+            </Animated.View>
+          </>
+        )}
+      </Loads>
     </SettingsScreen>
   )
 }

@@ -21,9 +21,6 @@ export function ChangeCaptions({
           uri={`${SERVER_URL}${video.path}`}
           seconds={video.seconds}
           captions={video.captions}
-          waiting={false}
-          sent={0}
-          problem={null}
           onSave={onSave}
           onBack={onClose}
         />

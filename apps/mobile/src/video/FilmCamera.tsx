@@ -4,7 +4,6 @@ import { StyleSheet } from "react-native"
 import {
   Camera,
   CommonResolutions,
-  type Recorder,
   useCameraDevice,
   useCameraPermission,
   useMicrophonePermission,
@@ -14,15 +13,16 @@ import {
 export type FilmTrouble = "notAllowed" | "broken"
 
 export interface FilmSourceProps {
-  /** Starts filming when it becomes true, and stops when it becomes false. */
-  readonly filming: boolean
-  readonly onFilmed: (uri: string) => void
+  /** Films while there is a number, and each new number is a new film. */
+  readonly take: number | null
+  /** Once for every take, a moment after it ends. Without a file when filming failed. */
+  readonly onFilmed: (uri: string | null, take: number) => void
   /** null once the trouble is over. */
   readonly onTrouble: (trouble: FilmTrouble | null) => void
 }
 
 /** The front camera with sound. */
-export function FilmCamera({ filming, onFilmed, onTrouble }: FilmSourceProps) {
+export function FilmCamera({ take, onFilmed, onTrouble }: FilmSourceProps) {
   const camera = useCameraPermission()
   const microphone = useMicrophonePermission()
   const device = useCameraDevice("front")
@@ -47,26 +47,40 @@ export function FilmCamera({ filming, onFilmed, onTrouble }: FilmSourceProps) {
     else latest.current.onTrouble("notAllowed")
   }, [ask, canAsk])
 
+  /** Until the last film is written, the camera can't begin another one. */
+  const written = useRef(Promise.resolve())
   useEffect(() => {
-    if (!filming) return
-    let recorder: Recorder | null = null
-    let left = false
-    const fail = (error: unknown) => {
-      console.warn("Filming failed", error)
-      latest.current.onTrouble("broken")
+    if (take === null) return
+    let ended = false
+    let stop = () => {}
+    const film = async () => {
+      const made = await output.createRecorder({ maxDuration: VIDEO_SECONDS.filmed })
+      if (ended) return null
+      const path = await new Promise<string>((resolve, reject) => {
+        const begin = async () => {
+          await made.startRecording(resolve, reject)
+          stop = () => {
+            if (made.isRecording) made.stopRecording().catch(reject)
+          }
+          // It ended while the camera was still getting ready.
+          if (ended) stop()
+        }
+        begin().catch(reject)
+      })
+      return `file://${path}`
     }
-    const start = async () => {
-      recorder = await output.createRecorder({ maxDuration: VIDEO_SECONDS.filmed })
-      if (left) return
-      await recorder.startRecording((path) => latest.current.onFilmed(`file://${path}`), fail)
-      if (left) await recorder.stopRecording()
-    }
-    start().catch(fail)
+    written.current = written.current
+      .then(() => (ended ? null : film()))
+      .catch((error: unknown) => {
+        console.warn("Filming failed", error)
+        return null
+      })
+      .then((uri) => latest.current.onFilmed(uri, take))
     return () => {
-      left = true
-      if (recorder?.isRecording) recorder.stopRecording().catch(fail)
+      ended = true
+      stop()
     }
-  }, [filming, output])
+  }, [take, output])
 
   if (missing || device === undefined) return null
   return (

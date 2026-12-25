@@ -10,7 +10,7 @@ import { readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.t
 import { Rules } from "../safety/Rules.tsx"
 import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -145,7 +145,7 @@ function Item({
         <Words {...safetyNews[item.kind]} />
         <DecisionFacts decision={item.decision} />
       </View>
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 8 }}>
         <MainButton label={safetyNews.gotIt} onPress={onNext} />
         {item.kind === "warning" && (
           <View
@@ -157,18 +157,12 @@ function Item({
             }}
           >
             {item.decision.appeal === "possible" && (
-              <LinkButton label={texts.decision.askAgain} onPress={onAppeal} />
+              <BottomLink label={texts.decision.askAgain} onPress={onAppeal} />
             )}
-            <LinkButton label={texts.rules.read} onPress={onRules} />
+            <BottomLink label={texts.rules.read} onPress={onRules} />
           </View>
         )}
-        {item.kind === "photo" && (
-          <LinkButton
-            label={safetyNews.photo.action}
-            onPress={onPhotos}
-            style={{ alignSelf: "center" }}
-          />
-        )}
+        {item.kind === "photo" && <BottomLink label={safetyNews.photo.action} onPress={onPhotos} />}
       </View>
     </Screen>
   )

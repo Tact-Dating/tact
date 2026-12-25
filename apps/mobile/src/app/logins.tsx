@@ -23,7 +23,7 @@ import { LOGINS_KEY, loginsAtom, TactApi } from "../api.ts"
 import { CodeStep } from "../signup/CodeStep.tsx"
 import { NumberStep } from "../signup/NumberStep.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { Paper } from "../ui/Paper.tsx"
@@ -31,6 +31,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
@@ -290,6 +291,7 @@ function LoginRow({
 }) {
   const texts = useTexts()
   const login = logins?.find((each) => each.kind === kind)
+  const waits = useShapes(logins === undefined)
   // Without its key a provider can't be connected in this build.
   const canConnect = kind === "phone" || providers.some((provider) => provider === kind)
   if (login === undefined && !canConnect) return null
@@ -308,7 +310,7 @@ function LoginRow({
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
         <Text look="item">{name}</Text>
-        {logins === undefined ? (
+        {logins === undefined || waits ? (
           <View style={{ height: 20, justifyContent: "center" }}>
             <TextBar width={140} height={11} />
           </View>
@@ -368,13 +370,9 @@ function Taken({ onOther, onLeave }: { onOther: () => void; onLeave: () => void 
           {texts.logins.takenText}
         </Text>
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <MainButton label={texts.logins.otherNumber} onPress={onOther} />
-        <LinkButton
-          label={texts.logins.leaveIt}
-          onPress={onLeave}
-          style={{ alignSelf: "center" }}
-        />
+        <BottomLink label={texts.logins.leaveIt} onPress={onLeave} />
       </View>
     </Screen>
   )

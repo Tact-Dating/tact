@@ -2,23 +2,33 @@ import { type ReactNode, useEffect, useState } from "react"
 import { type StyleProp, View, type ViewStyle } from "react-native"
 import Animated, {
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated"
 import Svg, { Path } from "react-native-svg"
 import { useTexts } from "../texts/useTexts.ts"
 import { SecondButton } from "./Button.tsx"
+import { SHAPES_AFTER, SHAPES_COME } from "./shapes.ts"
 import { useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
 import { tornSheet } from "./torn.ts"
 import { useReducedMotion } from "./useReducedMotion.ts"
 
 const BREATH = { duration: 900, easing: Easing.inOut(Easing.ease) }
+const COMES = { duration: SHAPES_COME, reduceMotion: ReduceMotion.Never }
 
-/** Stands where something will be, and shows that it is on its way. */
+/** How visible it is when it doesn't move. */
+const REST = 0.7
+
+/**
+ * Stands where something will be, and shows that it is on its way. It comes only after a
+ * moment, so that nothing flashes when that something is there at once.
+ */
 export function Breathing({
   after = 0,
   still: isStill = false,
@@ -33,13 +43,16 @@ export function Breathing({
   children?: ReactNode
 }) {
   const calm = useReducedMotion()
-  const still = isStill || calm
-  const light = useSharedValue(0.45)
+  const light = useSharedValue(isStill ? REST : 0)
   useEffect(() => {
-    light.value = still
-      ? withTiming(0.7, BREATH)
-      : withDelay(after, withRepeat(withTiming(1, BREATH), -1, true))
-  }, [light, still, after])
+    const breathing = withDelay(after, withRepeat(withTiming(1, BREATH), -1, true))
+    light.value = isStill
+      ? withTiming(REST, BREATH)
+      : withDelay(
+          SHAPES_AFTER,
+          calm ? withTiming(REST, COMES) : withSequence(withTiming(0.45, COMES), breathing),
+        )
+  }, [light, isStill, calm, after])
   const breath = useAnimatedStyle(() => ({ opacity: light.value }))
   return (
     <Animated.View

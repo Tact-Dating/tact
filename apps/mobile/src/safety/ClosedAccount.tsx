@@ -7,7 +7,7 @@ import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { loginsAtom, TactApi } from "../api.ts"
 import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen, ScreenCorner } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -42,11 +42,10 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
         flexWrap: "wrap",
         justifyContent: "center",
         columnGap: 28,
-        marginBottom: -8,
       }}
     >
-      <LinkButton label={texts.rules.read} onPress={() => setReading(true)} />
-      <LinkButton
+      <BottomLink label={texts.rules.read} onPress={() => setReading(true)} />
+      <BottomLink
         label={texts.settings.signOut}
         onPress={() => {
           signOut({ payload: undefined })
@@ -92,7 +91,7 @@ export function ClosedAccount({ decision }: { decision: Decision }) {
           <Words title={texts.closed.title} lines={[texts.closed.text, texts.closed.again]} />
           <DecisionFacts decision={decision} />
         </View>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 8 }}>
           {decision.appeal === "tooLate" ? (
             <Text color="soft" style={{ textAlign: "center" }}>
               {texts.decision.tooLate}

@@ -10,6 +10,7 @@ import {
   LAST_CALL,
   leave,
   receive as receiveAt,
+  silenceSoFar,
   type Thread,
   write,
 } from "../src/chat/thread.ts"
@@ -161,4 +162,36 @@ it("says when more messages can be sent", () => {
   expect(limitNote(40_000, 0, en)).toBe("Too many messages. You can send more in 1 min.")
   expect(limitNote(5 * 3_600_000, 0, en)).toBe("Too many messages. You can send more in 5 h.")
   expect(limitNote(0, 3000, en)).toBe("Too many messages. You can send more in 1 min.")
+})
+
+describe("who can write, from the first moment", () => {
+  const news = { endsAt: 1000, saidGoodbye: false }
+  const paused = { ...status, paused: true }
+
+  it("is unknown until something says it", () => {
+    expect(silenceSoFar(emptyThread, undefined, undefined, 0)).toBe("unknown")
+    // Stored by the server before it knew about this.
+    expect(silenceSoFar(emptyThread, news, undefined, 0)).toBe("unknown")
+  })
+
+  it("comes from the inbox, or from the note that was just sent", () => {
+    expect(silenceSoFar(emptyThread, undefined, "waiting", 0)).toBe("waiting")
+    expect(silenceSoFar(emptyThread, { ...news, silence: null }, "waiting", 0)).toBeNull()
+    expect(silenceSoFar(emptyThread, { ...news, silence: "paused" }, null, 0)).toBe("paused")
+  })
+
+  it("is decided by the chat as soon as it is open", () => {
+    const thread = receive(emptyThread, { ...opened(), status: paused })
+    expect(silenceSoFar(thread, { ...news, silence: null }, null, 0)).toBe("paused")
+    // Without a connection the inbox knows more.
+    const lost = disconnected(thread)
+    expect(silenceSoFar(lost, { ...news, silence: null }, null, 0)).toBeNull()
+    expect(silenceSoFar(lost, undefined, null, 0)).toBe("paused")
+  })
+
+  it("lets nobody begin in a chat that is over", () => {
+    const over = { ...news, silence: null }
+    expect(silenceSoFar(emptyThread, { ...over, saidGoodbye: true }, null, 0)).toBe("unknown")
+    expect(silenceSoFar(emptyThread, over, null, 1000)).toBe("unknown")
+  })
 })

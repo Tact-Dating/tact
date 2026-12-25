@@ -1,6 +1,6 @@
 import type { Language } from "@tact/api"
 import { requireOptionalNativeModule } from "expo"
-import { type Phrase, type Piece, phrasesOf } from "./phrases.ts"
+import { bestHeard, type Phrase, type Piece, phrasesOf } from "./phrases.ts"
 
 /** Our own small native part, in modules/speech. Only iPhones have it so far. */
 const TactSpeech = requireOptionalNativeModule<{
@@ -29,4 +29,22 @@ export const writeDown = async (
 ): Promise<ReadonlyArray<Phrase> | null> => {
   const pieces = (await TactSpeech?.writeDown(uri, locales[language])) ?? null
   return pieces === null ? null : phrasesOf(pieces)
+}
+
+/** Like `writeDown`, for when nobody said which of these languages it is. Never throws. */
+export const writeDownAny = async (
+  uri: string,
+  languages: ReadonlyArray<Language>,
+): Promise<ReadonlyArray<Phrase>> => {
+  if (TactSpeech === null) return []
+  const heard: ReadonlyArray<Piece>[] = []
+  // One after the other, because the phone may have to load each language first.
+  for (const language of languages) {
+    try {
+      heard.push((await TactSpeech.writeDown(uri, locales[language])) ?? [])
+    } catch (error) {
+      console.warn(`The words were not written down in ${language}`, error)
+    }
+  }
+  return phrasesOf(bestHeard(heard))
 }
