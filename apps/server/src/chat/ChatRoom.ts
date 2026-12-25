@@ -903,6 +903,7 @@ export class ChatRoom extends Context.Service<
             unread: (count?.unread ?? 0) + (date?.isNewFor(userId) ? 1 : 0),
             isNew: !saidGoodbye && count?.opened === false,
             yourTurn: !chat.paused && last !== undefined && last.sender !== userId,
+            silence: chat.paused ? "paused" : canAdd(chat, userId) ? null : "waiting",
             saidGoodbye,
             date: date === null || chat.paused ? null : dates.newsFor(date, userId, now),
             changedAt:

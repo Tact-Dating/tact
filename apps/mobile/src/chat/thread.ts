@@ -1,5 +1,6 @@
 import type {
   ChatEvent,
+  ChatNews,
   ChatPhotoRefusal,
   ChatStatus,
   ClipKind,
@@ -10,6 +11,7 @@ import type {
   Message,
   MessageId,
   Person,
+  Silence,
   UserId,
 } from "@tact/api"
 
@@ -183,10 +185,30 @@ export const isLastCall = (thread: Thread, now: number) => {
 }
 
 /** Why nobody or only the other person can write now. Null when this person can. */
-export const silence = ({ status, me }: Pick<Thread, "status" | "me">) => {
+export const silence = ({ status, me }: Pick<Thread, "status" | "me">): Silence | null => {
   if (status === null) return null
   if (status.paused) return "paused"
   return status.waitsFor !== null && status.waitsFor !== me ? "waiting" : null
+}
+
+/**
+ * The same from the first moment, before the chat itself has said anything. The inbox knows
+ * it, or this phone does because it just began the chat. "unknown" when neither does, and
+ * when the chat is probably over. Then nobody should start to record something.
+ */
+export const silenceSoFar = (
+  thread: Pick<Thread, "phase" | "status" | "me">,
+  news: Pick<ChatNews, "silence" | "saidGoodbye" | "endsAt"> | undefined,
+  begun: Silence | null | undefined,
+  now: number,
+): Silence | "unknown" | null => {
+  if (thread.phase === "open") return silence(thread)
+  const isOver = news?.saidGoodbye || (news?.endsAt != null && news.endsAt <= now)
+  if (isOver) return "unknown"
+  // The inbox is connected, so it is newer than what the chat said some time ago.
+  if (news?.silence !== undefined) return news.silence
+  if (thread.status !== null) return silence(thread)
+  return begun === undefined ? "unknown" : begun
 }
 
 export type Keeping = "nobody" | "me" | "them" | "both"
