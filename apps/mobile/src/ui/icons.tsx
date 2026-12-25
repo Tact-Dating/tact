@@ -146,25 +146,28 @@ const ON_PICTURE = {
 
 /**
  * Round, so that it can be seen on any picture. `light` is for what people need there,
- * and the others stay in the background.
+ * `strong` for the same on a map, which is as light as paper itself. The others stay in the
+ * background.
  */
 export const PictureButton = ({
   icon,
   label,
   light = false,
+  strong = false,
   onPress,
-}: OnPictureProps & { light?: boolean }) => (
+}: OnPictureProps & { light?: boolean; strong?: boolean }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
     onPress={onPress}
     style={({ pressed }) => ({
-      width: light ? LIGHT_SIZE : BACK_SIZE,
-      height: light ? LIGHT_SIZE : BACK_SIZE,
+      width: light || strong ? LIGHT_SIZE : BACK_SIZE,
+      height: light || strong ? LIGHT_SIZE : BACK_SIZE,
       borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: light ? colors.paper : colors.label,
+      backgroundColor: strong ? colors.pine : light ? colors.paper : colors.label,
+      ...(strong && { boxShadow: "0 3px 8px rgba(10,30,27,0.3)" }),
       opacity: pressed ? 0.6 : 1,
     })}
   >
@@ -177,7 +180,7 @@ export const PictureButton = ({
   </Pressable>
 )
 
-/** For a `light` button over a picture. On the left, its middle is where the arrow back has its own. */
+/** For a `light` or `strong` button over a picture. On the left, its middle is where the arrow back has its own. */
 export function CornerPlace({ right = false, children }: { right?: boolean; children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const wider = (LIGHT_SIZE - BACK_SIZE) / 2

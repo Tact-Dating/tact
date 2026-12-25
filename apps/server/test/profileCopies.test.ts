@@ -72,7 +72,9 @@ describe("the copy of a deleted profile", () => {
 
       const rows = JSON.stringify(yield* sql`SELECT * FROM profile_copies`)
       const stored = [...copyFiles.files.values()].map((file) => Buffer.from(file).toString())
-      for (const readable of [phoneOf(1), "Ania", LINE]) {
+      assert.notInclude(rows, "Ania")
+      // Four letters alone turn up by chance in ten million encrypted bytes, about once in 450 runs.
+      for (const readable of [phoneOf(1), `"name":"Ania"`, LINE]) {
         for (const text of [rows, ...stored]) assert.notInclude(text, readable)
       }
     }).pipe(Effect.scoped),
