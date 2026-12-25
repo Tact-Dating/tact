@@ -1,5 +1,5 @@
-import type { FeedPerson, Photo } from "@tact/api"
-import { memo, type ReactNode, useCallback, useMemo, useState } from "react"
+import type { FeedPerson, Photo, ReportedPage } from "@tact/api"
+import { memo, type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, {
   Extrapolation,
@@ -12,11 +12,12 @@ import { scheduleOnUI } from "react-native-worklets"
 import type { InCommon } from "../profile/shared.ts"
 import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { Diamond, DotsButton, PictureButton } from "../ui/icons.tsx"
+import { Diamond, PictureButton } from "../ui/icons.tsx"
 import { EDGE, Paper, TornEdge, TornSide } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
+import { BACK_LEFT, BACK_SIZE } from "../ui/space.ts"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookSurfaces, surfaces } from "../ui/theme.ts"
@@ -49,9 +50,9 @@ interface PersonPagesProps {
   readonly onFilters?: () => void
   /** For a profile that is a screen of its own. */
   readonly onBack?: () => void
-  /** To block or report them. */
-  readonly onSafety: (person: FeedPerson) => void
-  /** Lies on the first page only, so that it hides nothing about the person. */
+  /** To block or report them, with the page that is open. */
+  readonly onSafety: (person: FeedPerson, open: ReportedPage) => void
+  /** Lies on the first page and moves with it, so that it hides nothing about the person. */
   readonly note?: ReactNode
 }
 
@@ -83,6 +84,7 @@ export const PersonPages = memo(function PersonPages({
   const { photos, video, details, age, online } = person
   const [page, setPage] = useState(0)
   const [seen, setSeen] = useState<ReadonlyArray<Photo["id"]>>([])
+  const second = useRef(0)
   // The first and the last page are there twice, so that the circle has no end.
   const count = (photos.length === 0 ? 1 : photos.length + 1) + (video ? 1 : 0) + 1
   const places = useMemo(
@@ -135,6 +137,15 @@ export const PersonPages = memo(function PersonPages({
     photo.state === "blurred" && !seen.includes(photo.id)
   const press = (photo: Pick<Photo, "id" | "state"> | undefined) =>
     photo && isHidden(photo) ? setSeen([...seen, photo.id]) : next()
+
+  const openPage = (): ReportedPage => {
+    if (page === 0) return { page: "first", photo: photos[0]?.id ?? null }
+    if (video && page === count - 2) {
+      return { page: "video", video: video.id, second: second.current }
+    }
+    const photo = photos[page - 1]
+    return photo ? { page: "photo", photo: photo.id } : { page: "details" }
+  }
 
   const hasButtons = onLike !== undefined
   const { hereFor } = details
@@ -206,6 +217,7 @@ export const PersonPages = memo(function PersonPages({
           upTo={PICTURE}
           onPress={() => press(main)}
         />
+        {note}
       </Page>
     )
   }
@@ -252,7 +264,12 @@ export const PersonPages = memo(function PersonPages({
                 // Phones can play only a few videos at once, so the others are not even loaded.
                 active &&
                 page === count - 2 && (
-                  <PersonVideo video={video} buttons={hasButtons} onPress={() => press(video)} />
+                  <PersonVideo
+                    video={video}
+                    buttons={hasButtons}
+                    second={second}
+                    onPress={() => press(video)}
+                  />
                 )
               )}
             </Page>
@@ -265,9 +282,9 @@ export const PersonPages = memo(function PersonPages({
           style={{
             position: "absolute",
             top,
-            left: 16,
+            left: BACK_LEFT,
             right: 16,
-            height: 44,
+            height: BACK_SIZE,
             flexDirection: "row",
             justifyContent: "space-between",
             pointerEvents: "box-none",
@@ -328,13 +345,14 @@ export const PersonPages = memo(function PersonPages({
             <PictureButton icon="filter" label={texts.filters.open} onPress={onFilters} />
           )}
           {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
-          {page === count - 1 && (
-            <View style={{ marginLeft: "auto", marginRight: -6 }}>
-              <DotsButton label={texts.safety.more} onPress={() => onSafety(person)} />
-            </View>
-          )}
+          <View style={{ marginLeft: "auto" }}>
+            <PictureButton
+              icon="dots"
+              label={texts.safety.more}
+              onPress={() => onSafety(person, openPage())}
+            />
+          </View>
         </View>
-        {page === 0 && note}
         <View
           style={{
             position: "absolute",

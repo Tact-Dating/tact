@@ -1,6 +1,7 @@
 import { Duration, Schema } from "effect"
 import { DecisionId, ReportId, UserId } from "./ids.ts"
-import { Photo } from "./photo.ts"
+import { Photo, PhotoId } from "./photo.ts"
+import { VIDEO_SECONDS } from "./video.ts"
 
 /** Someone in the list of blocked people. Neither of the two can see the other. */
 export const BlockedPerson = Schema.Struct({
@@ -39,6 +40,22 @@ export type ReportReason = typeof ReportReason.Type
 export const MAX_REPORT_NOTE = 500
 
 export const ReportNote = Schema.String.check(Schema.isMaxLength(MAX_REPORT_NOTE))
+
+/** Which page of a profile was open when someone wanted to report it. Moderators see it marked. */
+export const ReportedPage = Schema.Union([
+  /** The main photo, where there is one, with the words about themselves. */
+  Schema.Struct({ page: Schema.Literal("first"), photo: Schema.NullOr(PhotoId) }),
+  Schema.Struct({ page: Schema.Literal("photo"), photo: PhotoId }),
+  Schema.Struct({
+    page: Schema.Literal("video"),
+    video: PhotoId,
+    /** How far it had played, in seconds. */
+    second: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: VIDEO_SECONDS.max + 1 })),
+  }),
+  /** The last page, with what they picked about themselves. */
+  Schema.Struct({ page: Schema.Literal("details") }),
+])
+export type ReportedPage = typeof ReportedPage.Type
 
 /** What a moderator can do about someone. */
 export const Measure = Schema.Literals([

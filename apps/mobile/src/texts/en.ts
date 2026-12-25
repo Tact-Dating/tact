@@ -198,7 +198,7 @@ export const en = {
     },
     tip: "Film up to a minute, keep 30 seconds",
     filming: "Filming",
-    goOn: "A little longer. Three seconds at least.",
+    tooShort: "That was too short. Try once more.",
     start: "Start filming",
     stop: "Stop",
     cancel: "Cancel",
@@ -217,14 +217,9 @@ export const en = {
     captions: {
       title: "What you say",
       note: "Videos start without sound, so people read along.",
-      writing: "Writing down what you say",
-      wait: "The first time can take a minute.",
-      myself: "Type it myself",
       cant: "Type what you say. We spread it over the video.",
       placeholder: "Hi, I'm…",
-      spoken: "You speak",
       at: (time: string) => `At ${time}`,
-      put: "Put it on my profile",
       none: "No captions",
       edit: "Captions",
     },
@@ -582,6 +577,8 @@ export const en = {
     text: "We get a copy of their profile, and of your chat if you had one. They don't find out that it was you.",
     /** The same when there is no chat any more. */
     over: "Your chat is gone, so please tell us below what happened. We get a copy of their profile. They don't find out that it was you.",
+    /** Added when they came from a profile. */
+    page: "We also see which page of the profile you were on.",
     open: "Report this person",
     reasons: {
       threats: "Threats or insults",

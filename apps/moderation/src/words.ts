@@ -1,4 +1,12 @@
-import type { AppealReason, DateIdea, Measure, ReportReason } from "@tact/api"
+import type {
+  AppealReason,
+  DateIdea,
+  Drinking,
+  HereFor,
+  Measure,
+  ReportReason,
+  Taste,
+} from "@tact/api"
 import type { CopiedDate, LogEntry } from "@tact/api/moderation"
 
 export const reasons: Record<ReportReason, string> = {
@@ -39,6 +47,38 @@ export const dateStates: Record<CopiedDate["state"], string> = {
   takenBack: "Taken back",
 }
 
+export const hopes: Record<HereFor, string> = {
+  date: "A date",
+  longTerm: "Long term",
+  casual: "Something casual",
+  friends: "New friends",
+  talking: "Just talking",
+  letsSee: "Let's see",
+}
+
+export const tasteWords: Record<Taste, string> = {
+  conversation: "Good talks",
+  humor: "Humor",
+  curiosity: "Curiosity",
+  music: "Good music",
+  voice: "A nice voice",
+  dancing: "Dancing",
+  singing: "Loves to sing",
+  hands: "Good with hands",
+  neighbors: "Waking the neighbors",
+  breakfast: "Breakfast",
+  kisses: "Slow kisses",
+  teasing: "Being teased",
+  leading: "Taking the lead",
+  following: "Letting you lead",
+}
+
+export const drinks: Record<Drinking, string> = {
+  never: "Not drinking",
+  sometimes: "Drinks sometimes",
+  often: "Drinks often",
+}
+
 export const deeds: Record<LogEntry["did"], string> = {
   openedCase: "Opened a case",
   openedPhoto: "Opened a photo or video",
@@ -73,6 +113,10 @@ export const waitingFor = (since: number, now: number) => {
   if (hours < 48) return hours === 1 ? "1 hour" : `${hours} hours`
   return `${Math.floor(hours / 24)} days`
 }
+
+/** How far into a video, like 0:07. */
+export const clockOf = (second: number) =>
+  `${Math.floor(second / 60)}:${String(Math.floor(second % 60)).padStart(2, "0")}`
 
 /** Enough of an id to tell two people apart. */
 export const shortId = (id: string) => id.slice(-6)

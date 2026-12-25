@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { hasWithdrawn, UserId } from "@tact/api"
+import { hasWithdrawn, type ReportedPage, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
@@ -8,14 +8,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { OnePerson } from "../../feed/OnePerson.tsx"
+import { inboxAtom } from "../../inbox/atoms.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
+import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { Screen } from "../../ui/Screen.tsx"
+import { useShapes } from "../../ui/shapes.ts"
 import { Text } from "../../ui/Text.tsx"
 import { useLoaded } from "../../useLoaded.ts"
 
@@ -35,12 +38,19 @@ function Person({ id }: { id: UserId }) {
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
   const [size, setSize] = useState({ width: 0, height: 0 })
-  const { value: newest, failed, again } = useLoaded(personAtom(id), { fresh: true })
+  const { value: loaded, failed, again } = useLoaded(personAtom(id), { fresh: true })
   const { value: profile } = useLoaded(profileAtom)
   const started = useAtomValue(startedChatsAtom)
   const { value: chats = [] } = useLoaded(chatsAtom)
-  const listed = [...chats, ...started].find(({ peer }) => peer.id === id)?.peer.name
-  const [choosing, setChoosing] = useState(false)
+  const shared = [...chats, ...started].filter(({ peer }) => peer.id === id)
+  const listed = shared[0]?.peer.name
+  // The other person can say goodbye or block while this is open.
+  const { gone } = useAtomValue(inboxAtom)
+  const isOver = shared.length > 0 && shared.every((chat) => gone.has(chat.id))
+  const newest = isOver ? null : loaded
+  /** The page they were on when they opened the sheet. Null without a sheet. */
+  const [choosing, setChoosing] = useState<ReportedPage | null>(null)
+  const openReport = useOpenReport()
   const { block, ...asking } = useLeaving()
   const [blocking, setBlocking] = useState(false)
 
@@ -50,6 +60,7 @@ function Person({ id }: { id: UserId }) {
     setLast({ person: newest, name: listed })
   }
   const { person, name } = blocking ? last : { person: newest, name: listed }
+  const waits = useShapes(newest === undefined && !failed)
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chats"))
   if (person === null) {
@@ -77,7 +88,7 @@ function Person({ id }: { id: UserId }) {
     >
       <Clock color="light" />
       {height > 0 &&
-        (person === undefined ? (
+        (person === undefined || waits ? (
           <LoadingFeed
             width={width}
             height={height}
@@ -96,26 +107,26 @@ function Person({ id }: { id: UserId }) {
             width={width}
             height={height}
             inset={insets.top}
-            active={focused && !choosing}
+            active={focused && choosing === null}
             onBack={goBack}
-            onSafety={() => setChoosing(true)}
+            onSafety={(_, open) => setChoosing(open)}
           />
         ))}
-      {choosing && (
+      {choosing !== null && (
         <SafetySheet
           {...asking}
           hasChat
           onBlock={async () => {
             setBlocking(true)
             if (!(await block(id))) return setBlocking(false)
-            setChoosing(false)
+            setChoosing(null)
             router.dismissTo("/chats")
           }}
           onReport={() => {
-            setChoosing(false)
-            router.push({ pathname: "/report/[id]", params: { id } })
+            setChoosing(null)
+            openReport(id, choosing)
           }}
-          onClose={() => setChoosing(false)}
+          onClose={() => setChoosing(null)}
         />
       )}
     </View>

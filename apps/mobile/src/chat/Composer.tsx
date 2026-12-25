@@ -41,7 +41,7 @@ const round = {
   justifyContent: "center",
 } as const
 
-/** While blocked, typing still works and the text stays. */
+/** While blocked, typing still works. The text and a finished recording stay. */
 export function Composer({
   field,
   blocked,
@@ -341,7 +341,7 @@ function RecordButton({
       return doing
     }
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => !now.current.disabled || now.current.free,
+      onStartShouldSetPanResponder: () => !now.current.disabled,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         finger.current.doing = "tap"
@@ -371,7 +371,7 @@ function RecordButton({
     })
   }, [])
 
-  const off = disabled && !free
+  const off = disabled
   const ink = off ? colors.ink : colors.white
   return (
     <View>

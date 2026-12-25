@@ -157,6 +157,14 @@ export function LinkButton({
   )
 }
 
+/**
+ * The link under the buttons, last on a screen or a sheet: mostly the way out. The screen
+ * and the sheet keep the space under it. Between it and the button above belong 8 points.
+ */
+export const BottomLink = (props: Omit<ButtonProps, "style"> & { danger?: boolean }) => (
+  <LinkButton {...props} style={{ alignSelf: "center" }} />
+)
+
 /** Something to pick, alone or with others. */
 export function Choice({
   label,

@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { Measure, ReportReason, UserId } from "@tact/api"
-import type { Case, CaseReport, PastDecision, ProfileCopy } from "@tact/api/moderation"
+import type { Measure, ReportedPage, ReportReason, UserId } from "@tact/api"
+import type { Case, CaseReport, CopiedPage, PastDecision, ProfileCopy } from "@tact/api/moderation"
 import { useMemo, useState } from "react"
 import { LOG, Moderation, QUEUE } from "./api.ts"
 import { File } from "./Files.tsx"
@@ -16,12 +16,16 @@ import { Badge, Card, CardTitle, Problem } from "./ui/parts.tsx"
 import { useDecision } from "./useDecision.ts"
 import {
   appealReasons,
+  clockOf,
   dateStates,
   dayOf,
+  drinks,
+  hopes,
   ideas,
   measures,
   reasons,
   shortId,
+  tasteWords,
   timeOf,
 } from "./words.ts"
 
@@ -72,7 +76,11 @@ const Locked = () => (
   </Card>
 )
 
-function Now({ its: { about, now } }: { its: Case }) {
+/** The photo or video that was open when someone reported. */
+const fileOn = (open: ReportedPage) =>
+  open.page === "details" ? null : open.page === "video" ? open.video : open.photo
+
+function Now({ its: { about, now, reports } }: { its: Case }) {
   const [deciding, setDeciding] = useState<string | null>(null)
   if (now === null) {
     return (
@@ -82,6 +90,7 @@ function Now({ its: { about, now } }: { its: Case }) {
       </Card>
     )
   }
+  const reported = reports.flatMap(({ copy }) => (copy?.page ? [fileOn(copy.page.open)] : []))
   const picked = now.files.find(({ id }) => id === deciding)
   return (
     <Card>
@@ -102,6 +111,7 @@ function Now({ its: { about, now } }: { its: Case }) {
         {now.files.map((file) => (
           <div key={file.id} className="flex flex-col items-start gap-1">
             <File file={file} />
+            <TimesReported times={reported.filter((id) => id === file.id).length} />
             <Button
               variant="link"
               className="px-0"
@@ -123,14 +133,68 @@ function Now({ its: { about, now } }: { its: Case }) {
   )
 }
 
-const Profile = ({ profile: { name, age, details } }: { profile: ProfileCopy }) => (
+const TimesReported = ({ times }: { times: number }) =>
+  times > 0 && <Badge urgent>{times === 1 ? "Open in 1 report" : `Open in ${times} reports`}</Badge>
+
+const Profile = ({ profile }: { profile: ProfileCopy }) => (
   <div className="flex flex-col gap-1">
     <p className="font-medium">
-      {name}, {age}
+      {profile.name}, {profile.age}
     </p>
-    {details.line !== "" && <p className="text-sm break-words">{details.line}</p>}
+    {profile.details.line !== "" && <p className="text-sm break-words">{profile.details.line}</p>}
+    <Facts details={profile.details} />
   </div>
 )
+
+/** What they picked about themselves. */
+function Facts({
+  details: { hereFor, tastes = [], languages = [], drinking = null, height = null },
+}: {
+  details: ProfileCopy["details"]
+}) {
+  const facts = [
+    hereFor && `Here for: ${hopes[hereFor]}`,
+    height && `${height} cm`,
+    languages.length > 0 && `Speaks: ${languages.map((each) => each.toUpperCase()).join(", ")}`,
+    drinking && drinks[drinking],
+    tastes.length > 0 && `Likes: ${tastes.map((each) => tasteWords[each]).join(", ")}`,
+  ].filter(Boolean)
+  return facts.length > 0 && <p className="text-sm text-muted-foreground">{facts.join(". ")}.</p>
+}
+
+/** The page of the profile that was open when it was reported, as it was then. */
+function OpenPage({
+  copy: { profile, files },
+  page: { open, caption },
+}: {
+  copy: NonNullable<CaseReport["copy"]>
+  page: CopiedPage
+}) {
+  const id = fileOn(open)
+  const file = files.find((each) => each.id === id)
+  const title = {
+    first: "They were on the first page",
+    photo: "They were looking at this photo",
+    video: `They were watching the video, at ${open.page === "video" ? clockOf(open.second) : ""}`,
+    details: "They were on the last page",
+  }[open.page]
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-gold p-4">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {file && <File file={file} second={open.page === "video" ? open.second : 0} />}
+      {id !== null && !file && (
+        <p className="text-sm text-muted-foreground">
+          It was gone from the profile before the report arrived, so there is no copy.
+        </p>
+      )}
+      {caption !== null && <p className="text-sm break-words">Caption just then: “{caption}”</p>}
+      {open.page === "first" && profile.details.line !== "" && (
+        <p className="text-sm break-words">“{profile.details.line}”</p>
+      )}
+      {open.page === "details" && <Facts details={profile.details} />}
+    </div>
+  )
+}
 
 function Report({
   report: { reason, note, reportedAt, closedAt, from, copy },
@@ -154,6 +218,7 @@ function Report({
         <p className="text-sm text-muted-foreground">The copies are deleted.</p>
       ) : (
         <>
+          {copy.page && <OpenPage copy={copy} page={copy.page} />}
           <details>
             <summary className="cursor-pointer text-sm underline underline-offset-4">
               The profile when it was reported

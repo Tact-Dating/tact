@@ -193,7 +193,7 @@ export const es: Texts = {
     },
     tip: "Graba hasta un minuto, quédate con 30 segundos",
     filming: "Grabando",
-    goOn: "Un poco más. Tres segundos como mínimo.",
+    tooShort: "Ha sido muy corto. Inténtalo otra vez.",
     start: "Empezar a grabar",
     stop: "Parar",
     cancel: "Cancelar",
@@ -212,14 +212,9 @@ export const es: Texts = {
     captions: {
       title: "Lo que dices",
       note: "Los vídeos empiezan sin sonido, así que la gente lee.",
-      writing: "Escribiendo lo que dices",
-      wait: "La primera vez puede tardar un minuto.",
-      myself: "Escribirlo yo",
       cant: "Escribe lo que dices. Lo repartimos por el vídeo.",
       placeholder: "Hola, soy…",
-      spoken: "Hablas",
       at: (time) => `En ${time}`,
-      put: "Ponerlo en mi perfil",
       none: "Sin subtítulos",
       edit: "Subtítulos",
     },
@@ -532,6 +527,7 @@ export const es: Texts = {
     text: "Recibimos una copia de su perfil y de vuestro chat, si lo hubo. No sabrá que la denuncia es tuya.",
     /** The same when there is no chat any more. */
     over: "Vuestro chat ya no existe, así que cuéntanos abajo qué ha pasado. Recibimos una copia de su perfil. No sabrá que la denuncia es tuya.",
+    page: "También vemos en qué página del perfil estabas.",
     open: "Denunciar a esta persona",
     reasons: {
       threats: "Amenazas o insultos",

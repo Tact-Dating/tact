@@ -192,7 +192,7 @@ export const de: Texts = {
     },
     tip: "Film bis zu einer Minute, behalte 30 Sekunden",
     filming: "Aufnahme läuft",
-    goOn: "Noch ein bisschen. Mindestens drei Sekunden.",
+    tooShort: "Das war zu kurz. Versuch es noch einmal.",
     start: "Aufnahme starten",
     stop: "Stopp",
     cancel: "Abbrechen",
@@ -211,14 +211,9 @@ export const de: Texts = {
     captions: {
       title: "Was du sagst",
       note: "Videos starten ohne Ton, deshalb lesen die Leute mit.",
-      writing: "Wir schreiben auf, was du sagst",
-      wait: "Beim ersten Mal kann das eine Minute dauern.",
-      myself: "Selbst eintippen",
       cant: "Schreib auf, was du sagst. Wir verteilen es auf das Video.",
       placeholder: "Hi, ich bin…",
-      spoken: "Du sprichst",
       at: (time) => `Bei ${time}`,
-      put: "In mein Profil",
       none: "Ohne Untertitel",
       edit: "Untertitel",
     },
@@ -532,6 +527,7 @@ export const de: Texts = {
     text: "Wir bekommen eine Kopie des Profils und eures Chats, falls es einen gab. Die Person erfährt nicht, dass die Meldung von dir kommt.",
     /** The same when there is no chat any more. */
     over: "Euer Chat ist gelöscht, also schreib uns bitte unten, was passiert ist. Wir bekommen eine Kopie des Profils. Die Person erfährt nicht, dass die Meldung von dir kommt.",
+    page: "Wir sehen auch, auf welcher Seite des Profils du warst.",
     open: "Diese Person melden",
     reasons: {
       threats: "Drohungen oder Beleidigungen",

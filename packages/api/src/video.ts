@@ -4,7 +4,7 @@ import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
-export const VIDEO_SECONDS = { min: 3, max: 30, filmed: 60 } as const
+export const VIDEO_SECONDS = { min: 1, max: 30, filmed: 60 } as const
 
 /** The phone makes videos smaller. 30 seconds of ours take about 10 MB. */
 export const MAX_VIDEO_BYTES = 16_000_000
@@ -28,6 +28,15 @@ export const Caption = Schema.Struct({
   to: Seconds,
 })
 export type Caption = typeof Caption.Type
+
+/** In seconds. How long a caption stays when nothing follows, so that slow readers get to its end. */
+const CAPTION_STAYS = 1
+
+/** What stands on the video at this moment. */
+export const captionAt = (captions: ReadonlyArray<Caption>, seconds: number): string | null => {
+  const last = captions.findLast(({ from }) => from <= seconds)
+  return last !== undefined && seconds < last.to + CAPTION_STAYS ? last.text : null
+}
 
 /** Together, because a number can go on in the next caption. */
 export const captionsHideContact = (captions: ReadonlyArray<{ readonly text: string }>) =>
