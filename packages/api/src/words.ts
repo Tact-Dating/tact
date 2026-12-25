@@ -15,6 +15,10 @@ export const wordsOf = (text: string): ReadonlyArray<string> =>
 export const oneOf = (list: string): ((word: string) => boolean) => {
   const all = list.split(/\s+/).filter(Boolean).map(plain)
   const whole = new Set(all.filter((word) => !word.endsWith("*")))
-  const starts = all.filter((word) => word.endsWith("*")).map((word) => word.slice(0, -1))
+  const starts = all
+    .filter((word) => word.endsWith("*"))
+    .map((word) => word.slice(0, -1))
+    // An asterisk alone would be every word.
+    .filter((start) => start.length > 1)
   return (word) => whole.has(word) || starts.some((start) => word.startsWith(start))
 }

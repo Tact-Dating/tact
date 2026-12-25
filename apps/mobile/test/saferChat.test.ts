@@ -1,4 +1,5 @@
-import { handleIn, linksIn, MessageId, UserId, withLinks } from "@tact/api"
+import { handleIn, linksIn, MessageId, UserId, WORD_LISTS, WordLists, withLinks } from "@tact/api"
+import { Schema } from "effect"
 import { assert, describe, expect, it } from "vitest"
 import { contactIn, contactToAskAbout, handleToAskAbout } from "../src/chat/contact.ts"
 import { asksForMoney } from "../src/chat/money.ts"
@@ -122,6 +123,36 @@ describe("a link", () => {
       pieces.map((piece) => (typeof piece === "string" ? piece : `<${piece.url}>`)),
       ["See ", "<https://a.com>", ", then ", "<https://b.com>", "!"],
     )
+  })
+})
+
+describe("newer lists from the server", () => {
+  const newer: WordLists = {
+    ...WORD_LISTS,
+    apps: [...WORD_LISTS.apps, { app: "Pigeon", names: "pigeon* голуб*" }],
+    money: `${WORD_LISTS.money} pebbles`,
+    asksForMoney: ["ticket code"],
+  }
+  it("change what is found", () => {
+    assert.isNull(contactIn("my pigeon is annakow"))
+    assert.deepStrictEqual(contactIn("my pigeon is annakow", newer), {
+      kind: "handle",
+      app: "Pigeon",
+      shown: "annakow",
+    })
+    assert.isFalse(asksForMoney("Send me some pebbles"))
+    assert.isTrue(asksForMoney("Send me some pebbles", newer))
+    assert.isTrue(asksForMoney("What is the ticket code?", newer))
+  })
+
+  it("can't match everything by a slip", () => {
+    const slip = { ...WORD_LISTS, money: "* a*", asksToGive: "*" }
+    assert.isFalse(asksForMoney("A photo, please", slip))
+  })
+
+  it("survive the way to the phone", () => {
+    const text = JSON.stringify({ ...newer, added: "later" })
+    assert.deepStrictEqual(Schema.decodeUnknownSync(WordLists)(JSON.parse(text)), newer)
   })
 })
 

@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import { madeUpName, NAME_LENGTH, type NameProblem, nameProblem } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
@@ -10,6 +11,7 @@ import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
+import { wordListsAtom } from "../wordLists.ts"
 
 const words = (wrong: NameProblem, { name }: Texts) =>
   wrong === "length" ? name.length(NAME_LENGTH.min, NAME_LENGTH.max) : name[wrong]
@@ -28,7 +30,8 @@ export function NameStep({
   const { waiting, problem, ask, forget } = useAsk()
   const { blocked, note: needs } = useNeedsInternet()
   const name = typed.trim().replace(/\s+/g, " ")
-  const wrong = nameProblem(name)
+  const lists = useAtomValue(wordListsAtom)
+  const wrong = nameProblem(name, lists)
   // Nobody needs to hear that a name is too short while they start typing it.
   const note = wrong === null || wrong === "length" ? null : words(wrong, texts)
   const { isReady, gapOf } = useMissing({ name: wrong && words(wrong, texts) })

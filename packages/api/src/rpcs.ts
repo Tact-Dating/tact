@@ -38,6 +38,7 @@ import {
 } from "./safety.ts"
 import { Square } from "./square.ts"
 import { NewCaptions } from "./video.ts"
+import { WordLists } from "./wordLists.ts"
 
 /** Calls that work without being signed in. */
 class SignInRpcs extends RpcGroup.make(
@@ -68,6 +69,8 @@ class AccountRpcs extends RpcGroup.make(
    * profile is finished. It doesn't say whether there is such a code.
    */
   Rpc.make("UseInvite", { payload: { code: InviteCode } }),
+  /** The newest words for what the phone alone looks for in chats. */
+  Rpc.make("GetWordLists", { success: WordLists }),
   Rpc.make("SignOut"),
   /** Signs out every phone but the one that asks. */
   Rpc.make("SignOutOthers"),

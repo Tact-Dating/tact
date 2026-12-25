@@ -71,6 +71,7 @@ import { surfaces } from "../../ui/theme.ts"
 import { type Loaded, useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 import { useOnReturn } from "../../useOnReturn.ts"
+import { wordListsAtom } from "../../wordLists.ts"
 
 /** In milliseconds. */
 const CONNECTS_WITHIN = 2000
@@ -91,6 +92,7 @@ function Chat({ id }: { id: ChatId }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const away = useAway()
+  const lists = useAtomValue(wordListsAtom)
   const newest = useAtomValue(threadAtom(id))
   useRemember(id)
   // The list of chats knows who this is before the chat is open.
@@ -366,7 +368,7 @@ function Chat({ id }: { id: ChatId }) {
             }}
             blocked={blocked}
             name={name}
-            contactIn={(text) => contactToAskAbout(text, newest)}
+            contactIn={(text) => contactToAskAbout(text, newest, lists)}
             onSend={(text) => live && Effect.runFork(live.send(text))}
             onAdd={() => setAdding(true)}
             onTyping={setTyping}

@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import { Look, lineProblem, MAX_LINE_LENGTH } from "@tact/api"
 import { useState } from "react"
 import { Pressable, TextInput, View } from "react-native"
@@ -6,6 +7,7 @@ import { Choice } from "../ui/Button.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, lookSurfaces, surfaces, titleFont } from "../ui/theme.ts"
+import { wordListsAtom } from "../wordLists.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import { rememberStarter, STARTERS, starterBefore } from "./starters.ts"
 import type { StepProps } from "./steps.ts"
@@ -24,7 +26,8 @@ export function LineStep({
   const { start, example } = texts.line.starters[starter]
   const [typing, setTyping] = useState(false)
   const line = typed.trim().replace(/\n{2,}/g, "\n")
-  const wrong = lineProblem(line)
+  const lists = useAtomValue(wordListsAtom)
+  const wrong = lineProblem(line, lists)
 
   return (
     <StepScreen

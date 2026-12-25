@@ -1,4 +1,4 @@
-import { type Handle, handleIn } from "@tact/api"
+import { type Handle, handleIn, type WordLists } from "@tact/api"
 import { numberToAskAbout, phoneNumbersIn } from "./phoneNumber.ts"
 import type { Thread } from "./thread.ts"
 
@@ -10,12 +10,13 @@ export type Contact =
 export const handleToAskAbout = (
   draft: string,
   { me, messages, pending }: Pick<Thread, "me" | "messages" | "pending">,
+  lists?: WordLists,
 ): Handle | null => {
   const all = [
     ...messages.map(({ text, from }) => ({ text, mine: from === me })),
     ...pending.map(({ text }) => ({ text, mine: true })),
   ]
-  const found = handleIn(draft, all)
+  const found = handleIn(draft, all, lists)
   if (found === null) return null
   const name = found.shown.replace("@", "").toLowerCase()
   return all.some(({ text }) => text.toLowerCase().includes(name)) ? null : found
@@ -28,11 +29,12 @@ const contactOf = (number: string | null, handle: () => Handle | null): Contact 
 }
 
 /** For a text that begins a chat. */
-export const contactIn = (text: string) =>
-  contactOf(phoneNumbersIn(text)[0]?.shown ?? null, () => handleIn(text))
+export const contactIn = (text: string, lists?: WordLists) =>
+  contactOf(phoneNumbersIn(text)[0]?.shown ?? null, () => handleIn(text, [], lists))
 
 /** What this draft would share for the first time in this chat. */
 export const contactToAskAbout = (
   draft: string,
   thread: Pick<Thread, "me" | "messages" | "pending">,
-) => contactOf(numberToAskAbout(draft, thread), () => handleToAskAbout(draft, thread))
+  lists?: WordLists,
+) => contactOf(numberToAskAbout(draft, thread), () => handleToAskAbout(draft, thread, lists))
