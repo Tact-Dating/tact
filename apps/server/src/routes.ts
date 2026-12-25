@@ -130,6 +130,11 @@ export const TactHandlers = TactRpcs.toLayer(
           ),
         ),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
+      SignOutOthers: () =>
+        Effect.flatMap(CurrentAccount, (account) =>
+          // The other phones may have a chat open, which nobody checks again by itself.
+          Effect.andThen(accounts.signOutOthers(account), chatsOf.disconnect(account.me.id)),
+        ),
 
       WithdrawConsent: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -234,6 +239,7 @@ export const TactHandlers = TactRpcs.toLayer(
       ListBlocked: () => Effect.flatMap(CurrentUser, (me) => blocks.list(me.id)),
       Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
       Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
+      ListEndedChats: () => Effect.flatMap(CurrentUser, (me) => directory.endedFor(me.id)),
       Report: ({ id, reason, note }) =>
         Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
     }
@@ -351,6 +357,8 @@ export const makeFetch = (options: {
       play: (id, steps) => here.getByName(id).play(steps),
       end: (id) => here.getByName(id).end(),
       lookAgain: (id) => here.getByName(id).lookAgain(),
+      disconnect: (id, who) => here.getByName(id).disconnect(who),
+      disconnectInbox: (who) => inboxes.jurisdiction(REGION).getByName(who).disconnect(),
       copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),
       clipPart: (id, clip, key, part) => here.getByName(id).clipPart(clip, key, part),

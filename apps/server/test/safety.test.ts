@@ -191,4 +191,119 @@ describe("reporting", () => {
       for (const secret of ["1995-04-23", "wantsToMeet"]) assert.notInclude(profile, secret)
     }),
   )
+
+  it.effect("keeps the newest messages of a chat that is too long for one row", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, marek, openChat, reports, said, stored } = yield* start
+      yield* openChat
+      const messages = Array.from({ length: 200 }, (_, at) => ({
+        id: MessageId.make(crypto.randomUUID()),
+        seq: at + 1,
+        from: ania.id,
+        // Two bytes for each letter.
+        text: "ї".repeat(8000),
+        photo: null,
+        clip: null,
+        sentAt: at,
+      }))
+      yield* Ref.set(said, { messages, dates: [] })
+      yield* reports.add(marek.id, { about: ania.id, reason: "other", note: "" })
+      const [row] = yield* stored
+      const kept = String(row?.messages)
+      assert.isBelow(new TextEncoder().encode(kept).length, 1_000_100)
+      const numbers = (JSON.parse(kept) as typeof messages).map(({ seq }) => seq)
+      assert.isAbove(numbers.length, 50)
+      assert.deepStrictEqual(
+        numbers,
+        messages.slice(-numbers.length).map(({ seq }) => seq),
+      )
+      assert.lengthOf(yield* blocks.list(marek.id), 1)
+    }),
+  )
+})
+
+describe("after a chat has ended", () => {
+  it.effect("both can still report each other, but only once, and without what was said", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, directory, marek, openChat, reports, stored } = yield* start
+      const id = yield* openChat
+      assert.deepStrictEqual(yield* directory.endedFor(marek.id), [])
+      yield* directory.remove(id)
+      // The chat can ask again when it did not hear back.
+      yield* directory.remove(id)
+      const [ended] = yield* directory.endedFor(marek.id)
+      assert.deepInclude(ended, { id: ania.id, name: "Ania" })
+      assert.lengthOf(yield* directory.endedFor(ania.id), 1)
+
+      yield* reports.add(marek.id, { about: ania.id, reason: "threats", note: "Before she left" })
+      assert.deepInclude((yield* stored)[0], { about_id: ania.id, messages: "[]" })
+      assert.deepStrictEqual(yield* directory.endedFor(marek.id), [])
+      const [blocked] = yield* blocks.list(marek.id)
+      assert.deepInclude(blocked, { id: ania.id, name: "Ania" })
+      // Ania sees no difference.
+      assert.lengthOf(yield* directory.endedFor(ania.id), 1)
+    }),
+  )
+
+  it.effect("also when the other person blocked them first", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, directory, marek, openChat, reports, stored } = yield* start
+      const id = yield* openChat
+      yield* blocks.add(ania.id, marek.id)
+      yield* directory.remove(id)
+      assert.lengthOf(yield* directory.endedFor(marek.id), 1)
+      yield* reports.add(marek.id, { about: ania.id, reason: "threats", note: "" })
+      assert.lengthOf(yield* stored, 1)
+    }),
+  )
+
+  it.effect("whoever said goodbye can do it at once, the other one after reading it", () =>
+    Effect.gen(function* () {
+      const { ania, directory, marek, now, openChat } = yield* start
+      const id = yield* openChat
+      yield* directory.leave(id, ania.id, (yield* now) + 1000)
+      assert.lengthOf(yield* directory.endedFor(ania.id), 1)
+      assert.lengthOf(yield* directory.endedFor(marek.id), 0)
+      yield* directory.remove(id)
+      assert.lengthOf(yield* directory.endedFor(marek.id), 1)
+      // They have met again.
+      yield* openChat
+      for (const { id } of [ania, marek]) assert.lengthOf(yield* directory.endedFor(id), 0)
+    }),
+  )
+
+  it.effect("for 30 days, and not when the account is gone", () =>
+    Effect.gen(function* () {
+      const { accounts, ania, count, directory, marek, openChat } = yield* start
+      yield* directory.remove(yield* openChat)
+      yield* TestClock.adjust("29 days")
+      yield* directory.forgetOld
+      assert.lengthOf(yield* directory.endedFor(marek.id), 1)
+      yield* TestClock.adjust("1 day")
+      assert.lengthOf(yield* directory.endedFor(marek.id), 0)
+      yield* directory.forgetOld
+      assert.strictEqual(yield* count("ended_chats"), 0)
+
+      const id = yield* openChat
+      yield* directory.remove(id)
+      const next = yield* openChat
+      yield* accounts.deleteAccount(ania.id)
+      yield* directory.remove(next)
+      assert.strictEqual(yield* count("ended_chats"), 0)
+    }),
+  )
+
+  it.effect("no hidden photo comes out when a note was never answered", () =>
+    Effect.gen(function* () {
+      const { ania, blocks, directory, feeds, marek, now } = yield* start
+      yield* feeds.setSeenBy(ania.id, "withoutPhotos")
+      const note = { id: MessageId.make(crypto.randomUUID()), from: marek.id, text: "hello?" }
+      const chat = { id: newChatId(), people: [ania, marek], note } as const
+      yield* directory.add(chat, yield* now, (yield* now) + 1000)
+      yield* directory.remove(chat.id)
+      yield* blocks.add(marek.id, ania.id)
+      const [first] = yield* blocks.list(marek.id)
+      assert.deepInclude(first, { id: ania.id, name: null, photo: null })
+    }),
+  )
 })

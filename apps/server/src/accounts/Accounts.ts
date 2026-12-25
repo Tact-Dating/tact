@@ -67,6 +67,8 @@ export class Accounts extends Context.Service<
   {
     readonly signIn: (proof: LoginProof) => Effect.Effect<SignedIn, AccountError>
     readonly signOut: (token: string) => Effect.Effect<void>
+    /** Signs out every phone except the one with this session. */
+    readonly signOutOthers: (account: Account) => Effect.Effect<void>
     /** Turns the token a phone sends into the account it belongs to. */
     readonly verify: (token: string) => Effect.Effect<Account, Unauthorized>
     /** The account as it is now. */
@@ -243,6 +245,12 @@ export class Accounts extends Context.Service<
       return Accounts.of({
         signIn,
         signOut: auth.closeSession,
+        signOutOthers: Effect.fn("Accounts.signOutOthers")(function* ({ me, sessionId }) {
+          yield* sql`
+            DELETE FROM "session" WHERE "userId" = ${me.id} AND "id" <> ${sessionId}`.pipe(
+            Effect.orDie,
+          )
+        }),
         verify: Effect.fn("Accounts.verify")(function* (token) {
           const session = yield* auth.readSession(token)
           if (session === null) return yield* new Unauthorized()

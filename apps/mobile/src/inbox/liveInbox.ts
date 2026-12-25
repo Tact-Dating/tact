@@ -1,4 +1,11 @@
-import { CHAT_SUBPROTOCOL, INBOX_PATH, INBOX_PING, INBOX_PONG, InboxEventJson } from "@tact/api"
+import {
+  CHAT_SUBPROTOCOL,
+  ChatClose,
+  INBOX_PATH,
+  INBOX_PING,
+  INBOX_PONG,
+  InboxEventJson,
+} from "@tact/api"
 import { Duration, Effect, Ref, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
@@ -18,6 +25,8 @@ export interface LiveInbox {
 export const connectInbox = Effect.fnUntraced(function* (options: {
   readonly serverUrl: string
   readonly token: string
+  /** The account's other phones were signed out. This one may be among them. */
+  readonly onSignedOutElsewhere: Effect.Effect<void>
 }) {
   const inbox = yield* SubscriptionRef.make(emptyInbox)
   const socket = yield* Socket.makeWebSocket(options.serverUrl + INBOX_PATH, {
@@ -48,7 +57,15 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
         yield* Effect.sleep(ASK_EVERY)
       }).pipe(Effect.forever)
 
-      yield* Effect.raceFirst(readAll, askAgain)
+      yield* Effect.raceFirst(readAll, askAgain).pipe(
+        Effect.tapError((error) =>
+          error._tag === "SocketError" &&
+          error.reason._tag === "SocketCloseError" &&
+          error.reason.code === ChatClose.signedOutElsewhere
+            ? options.onSignedOutElsewhere
+            : Effect.void,
+        ),
+      )
     }),
   )
   return { inbox, reconnect } satisfies LiveInbox

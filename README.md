@@ -145,6 +145,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   voices and videos, because the chat is deleted right after. The files are kept under the report's own id. Reports
   stay when either account is deleted, so nobody gets rid of one by leaving. They hold random ids and a chosen
   name, no login. Never show anyone who reported them.
+- **After a chat has ended,** both can still report each other for 30 days. `ended_chats` keeps only the name, never
+  what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+- **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
+  moderators see. It is checked only when something new is saved, so what is stored can always be read.
+- **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
 - **Moderators** work on a page of their own (`apps/moderation`), with a Worker of its own that passes calls and
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
@@ -441,8 +446,6 @@ The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for 
   store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
-- Replace `apps/mobile/assets/welcome.jpg`, the photo on the first screens. We don't know who owns it, so
-  it must not reach a store.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
   the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
   on the day of a date, blocking and reporting.
