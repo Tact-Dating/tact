@@ -12,6 +12,7 @@ import {
   isClosed,
   type LoginProof,
   OLDEST_LEVEL,
+  type Person,
   type PhotoId,
   PROVIDER_RETURN_PATH,
   type SignedIn,
@@ -91,6 +92,14 @@ export const TactHandlers = TactRpcs.toLayer(
     const decisions = yield* Decisions
     const notifications = yield* Notifications
     const places = yield* Places
+
+    const likeWithLook = Effect.fnUntraced(function* (me: Person, id: UserId) {
+      const match = yield* likes.like(me, id)
+      if (match === null) return null
+      const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
+      const about = (yield* profiles.aboutAll([id])).get(id) ?? null
+      return { ...match, photo, about }
+    })
 
     /** Someone with a closed account must not free the logins that are banned with it. */
     const openCaller = Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -266,13 +275,9 @@ export const TactHandlers = TactRpcs.toLayer(
       SetSeenBy: ({ seenBy }) =>
         Effect.flatMap(CurrentUser, (me) => Effect.as(feeds.setSeenBy(me.id, seenBy), seenBy)),
       Like: ({ id }) =>
-        Effect.gen(function* () {
-          const match = yield* likes.like(yield* CurrentUser, id)
-          if (match === null) return { match }
-          const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
-          const about = (yield* profiles.aboutAll([id])).get(id) ?? null
-          return { match: { ...match, photo, about } }
-        }),
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.map(likeWithLook(me, id), (match) => ({ match })),
+        ),
       SendNote: ({ id, to, text }) =>
         Effect.gen(function* () {
           const me = yield* CurrentUser
@@ -285,8 +290,20 @@ export const TactHandlers = TactRpcs.toLayer(
       GetInvite: () => Effect.flatMap(CurrentUser, (me) => invites.mine(me.id)),
       SetInvite: ({ on }) => Effect.flatMap(CurrentUser, (me) => invites.set(me.id, on)),
       GetInviter: () => Effect.flatMap(CurrentUser, (me) => invites.inviter(me.id)),
-      AnswerInviter: ({ hello }) =>
-        Effect.flatMap(CurrentUser, (me) => invites.answer(me.id, hello)),
+      OpenInvite: ({ code }) => Effect.flatMap(CurrentUser, (me) => invites.open(me.id, code)),
+      AnswerInviter: ({ id, hello }) =>
+        Effect.gen(function* () {
+          const me = yield* CurrentUser
+          const inviter = id ?? (yield* invites.inviter(me.id))?.id
+          if (inviter === undefined) return null
+          const isHello = yield* invites.answer(me.id, inviter, hello)
+          if (!isHello) return null
+          // They may have liked each other's profile in the feed before. Without a photo yet,
+          // the hello waits, and the heart of the other one makes the match.
+          return yield* likeWithLook(me, inviter).pipe(
+            Effect.catchTag("LikeRefused", () => Effect.succeed(null)),
+          )
+        }),
       ListInvited: () => Effect.flatMap(CurrentUser, (me) => invites.waiting(me.id)),
       DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 

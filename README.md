@@ -229,18 +229,20 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   yet, in a random order with a head start for new ones (`NEW_AHEAD`). The app tells the server whom someone went
   past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
   who liked them, never says how many people fit the filters, and never says how long someone has been away.
-- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever joins with
-  it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
-  themselves. The sender hears only of a hello, never of how many joined. Until then, and for good without a hello,
-  the two don't meet in the feed (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
+- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
+  opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
+  themselves. The sender hears only of a hello, never of how many came. Someone who joined with the link and says no
+  hello never meets the sender in the feed. For someone who had an account before, the feed stays as it was (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
   chose each other, so filters don't count here. Blocks, closed accounts, consent and the demo account do. There is
   no reward for inviting, because that would bring made-up accounts.
 - **The code of an invitation** ends after 30 days, after 50 people, or when it is switched off
   (`packages/api/src/invites.ts`). The stores forget which link someone came from, so the page behind it copies the
-  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. The server never says
-  whether a code is right, and takes ten of them per account. The link has the code after a `#`, so web servers don't see it.
+  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. During
+  sign-up the server never says whether a code is right, and nobody can try more than ten wrong ones in a day. The link has the code after a `#`, so web servers don't see it.
 - **Invitations open the app** where it is installed (`apps/mobile/src/invites/linkedCode.ts`), with the code filled in.
-  Whoever has an account only reads that invitations are for new people. Android opens the app from the link itself,
+  With an account they see at once who sent it (`OpenInvite`, `apps/mobile/src/invites/Invitations.tsx`). The own link
+  only says that it is that, and one from someone they chat with opens the chat. A link that has ended says the same as
+  one from someone who blocked them, hides, or whose chat with them has just ended. Android opens the app from the link itself,
   because the landing page names the key that the app is signed with (`ANDROID_KEY` in `apps/site/src/build.ts`). iPhones
   do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
   membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
