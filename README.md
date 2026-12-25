@@ -455,6 +455,8 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
   loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
   is missing. Never switch between a shape and the real thing directly.
+- **Every chat begins with the person** (`apps/mobile/src/chat/Beginning.tsx`): the photo, their line and what both picked
+  stand above the first message for as long as the chat is open, and each new message pushes them up.
 - **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
   was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
   that was opened there, and what the server doesn't have yet: texts, decisions about the chat or a date, where an unsent
