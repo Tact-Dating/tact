@@ -5,7 +5,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
-import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
+import { profileAhead, profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
@@ -233,7 +233,7 @@ const usePhotoChanges = () => {
   const askPerson = useAtomSet(TactApi.mutation("AskAboutPhoto"), CHANGES)
   const order = useAtomSet(TactApi.mutation("OrderPhotos"), CHANGES)
   const caption = useAtomSet(TactApi.mutation("CaptionVideo"), CHANGES)
-  const what = (id: PhotoId) => ({ payload: { id }, reactivityKeys: [PROFILE_KEY] })
+  const what = (id: PhotoId) => ({ payload: { id } })
   return {
     remove: (id: PhotoId) =>
       change(
@@ -264,7 +264,7 @@ const usePhotoChanges = () => {
             ...profile.photos.filter((photo) => !ids.includes(photo.id)),
           ],
         }),
-        () => order({ payload: { ids }, reactivityKeys: [PROFILE_KEY] }),
+        () => order({ payload: { ids } }),
       ),
     caption: (id: PhotoId, captions: ReadonlyArray<Caption>) =>
       change(
@@ -272,7 +272,7 @@ const usePhotoChanges = () => {
           ...rest,
           video: video?.id === id ? { ...video, captions } : video,
         }),
-        () => caption({ payload: { id, captions }, reactivityKeys: [PROFILE_KEY] }),
+        () => caption({ payload: { id, captions } }),
       ),
     askPerson: (id: PhotoId) => {
       const asked = <P extends Photo | Video>(each: P): P =>

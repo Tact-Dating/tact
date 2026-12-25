@@ -20,8 +20,8 @@ import { On } from "../../ui/surface.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, type SurfaceName } from "../../ui/theme.ts"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
+import { useKeepFresh } from "../../useKeepFresh.ts"
 import { type Loaded, useLoaded } from "../../useLoaded.ts"
-import { useOnReturn } from "../../useOnReturn.ts"
 
 /** The photo takes the room that is left, and never less than this part of the phone's height. */
 const PHOTO = 0.34
@@ -36,7 +36,7 @@ export default function You() {
   const session = useAtomValue(sessionAtom)
   const loaded = useLoaded(profileAtom)
   // A photo can be through its check by now.
-  useOnReturn(loaded.again)
+  useKeepFresh(profileAtom)
   if (session === null) return null
   const photo = loaded.value?.photos[0]
   return (

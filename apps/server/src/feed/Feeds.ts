@@ -257,7 +257,8 @@ export class Feeds extends Context.Service<
         const people = yield* look(viewer, rows, now)
         const { min_age: minAge, max_age: maxAge, wants_to_meet: wantsToMeet } = viewer
         const filters = { minAge, maxAge, maxDistance: viewer.max_distance, wantsToMeet }
-        return { people, filters, hasLocation: squareIn(viewer) !== null }
+        const square = squareIn(viewer)
+        return { people, filters, hasLocation: square !== null, square }
       })
 
       return Feeds.of({

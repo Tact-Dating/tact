@@ -1,9 +1,9 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { ChatSummary } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
-import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
+import { useIsFocused, useRouter } from "expo-router"
 import type { ComponentType, ReactNode } from "react"
-import { useCallback, useEffect, useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
@@ -23,9 +23,9 @@ import { TactPhoto } from "../../ui/TactPicture.tsx"
 import { Text } from "../../ui/Text.tsx"
 import { colors, surfaces } from "../../ui/theme.ts"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
+import { useKeepFresh } from "../../useKeepFresh.ts"
 import { useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
-import { useOnReturn } from "../../useOnReturn.ts"
 
 const StartTestChat: ComponentType | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
@@ -51,8 +51,7 @@ function Chats() {
   const refresh = loaded.again
   const focused = useIsFocused()
   const now = useNow()
-  useFocusEffect(useCallback(() => refresh(), [refresh]))
-  useOnReturn(refresh)
+  useKeepFresh(chatsAtom)
   useNoticeClosed(result)
 
   const inbox = useAtomValue(inboxAtom)

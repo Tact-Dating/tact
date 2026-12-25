@@ -43,7 +43,7 @@ export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: S
       showName(name)
       return behind(
         () => saveName({ payload: { name } }),
-        (saved) => saved || showName(known),
+        (saved) => saved ?? showName(known),
       )
     },
     onTakenBack,

@@ -265,6 +265,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
+- **Requests:** what screens ask for at the same moment goes in one request (`batch` in `apps/mobile/src/api.ts`).
+  A tab asks again when someone opens it or comes back to it, but not within a minute (`useKeepFresh`), and
+  the inbox tells what changes in chats. When a call answers with what it changed, show that answer
+  (`useAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
+  stays (`sourceOf` in `PhotoView.tsx`), because the rest changes every day.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
   time. Every job runs, also when another one fails. `/health/clean-up` says "late" when they haven't all
   worked for three hours, and `.github/workflows/watch.yml` asks for it every three hours. GitHub mails whoever

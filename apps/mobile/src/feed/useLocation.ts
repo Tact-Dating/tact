@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react"
-import { type Square, squareOf } from "@tact/api"
+import { type Feed, type Square, squareOf } from "@tact/api"
 import * as Location from "expo-location"
 import { useFocusEffect } from "expo-router"
 import { useCallback, useRef, useState } from "react"
@@ -21,9 +21,11 @@ const findSquare = async (): Promise<Square | null> => {
 
 /**
  * Keeps the server up to date about roughly where someone is, only while the feed
- * is open. `hasLocation` is what the server knows, or null before it answered.
+ * is open. The last `feed` says what the server knows. It is null before the first one.
  */
-export const useLocation = (hasLocation: boolean | null) => {
+export const useLocation = (feed: Pick<Feed, "hasLocation" | "square"> | null) => {
+  const hasLocation = feed?.hasLocation ?? null
+  const known = feed?.square ?? null
   const send = useAtomSet(TactApi.mutation("SetSquare"), { mode: "promiseExit" })
   const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null)
   const sent = useRef<Square | null>(null)
@@ -39,14 +41,14 @@ export const useLocation = (hasLocation: boolean | null) => {
       }
       const square = await findSquare()
       if (square === null) return false
-      const { north, east } = sent.current ?? {}
+      const { north, east } = sent.current ?? known ?? {}
       if (hasLocation && square.north === north && square.east === east) return true
       const exit = await send({ payload: { square }, reactivityKeys: [FEED_KEY] })
       if (exit._tag !== "Success") return false
       sent.current = square
       return true
     },
-    [hasLocation, send],
+    [hasLocation, known, send],
   )
 
   const look = useCallback(() => {

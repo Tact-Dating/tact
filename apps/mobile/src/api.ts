@@ -13,6 +13,8 @@ export const rpcProtocol = (get: Atom.AtomContext) => {
   return RpcClient.layerProtocolHttp({
     url: `${SERVER_URL}/rpc`,
     transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+    // What screens ask for at the same moment travels together, like when the app opens.
+    batch: { window: "10 millis" },
   }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))
 }
 

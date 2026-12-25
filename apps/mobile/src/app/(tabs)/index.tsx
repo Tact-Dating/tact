@@ -14,7 +14,7 @@ import {
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Crypto from "expo-crypto"
-import { useFocusEffect, useIsFocused, useRouter } from "expo-router"
+import { useIsFocused, useRouter } from "expo-router"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
@@ -23,6 +23,7 @@ import { notSavedAtom } from "../../ahead.ts"
 import {
   blockedAtom,
   CHATS_KEY,
+  chatsAtom,
   DIAMONDS_KEY,
   diamondsAtom,
   FEED_KEY,
@@ -59,8 +60,8 @@ import { On } from "../../ui/surface.tsx"
 import { Problem, Text } from "../../ui/Text.tsx"
 import { surfaces } from "../../ui/theme.ts"
 import { useReducedMotion } from "../../ui/useReducedMotion.ts"
+import { useKeepFresh } from "../../useKeepFresh.ts"
 import { useLinger } from "../../useLinger.ts"
-import { useOnReturn } from "../../useOnReturn.ts"
 
 /** How long the first people take to come through the drawing, in milliseconds. */
 const APPEAR = 400
@@ -84,6 +85,7 @@ function People({ checked }: { checked: boolean }) {
   const insets = useSafeAreaInsets()
   const result = useAtomValue(feedAtom)
   const refresh = useAtomRefresh(feedAtom)
+  const refreshChats = useAtomRefresh(chatsAtom)
   const profile = useAtomValue(profileAtom)
   const like = useAtomSet(TactApi.mutation("Like"), { mode: "promiseExit" })
   const sendNote = useAtomSet(TactApi.mutation("SendNote"), { mode: "promiseExit" })
@@ -92,8 +94,7 @@ function People({ checked }: { checked: boolean }) {
   const setStarted = useAtomSet(startedChatsAtom)
   const saveFilters = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
   const tell = useAtomSet(notSavedAtom)
-  useFocusEffect(useCallback(() => refresh(), [refresh]))
-  useOnReturn(refresh)
+  useKeepFresh(feedAtom)
   useNoticeClosed(result)
   const askWhoIAm = useAtomSet(askWhoIAmAtom)
 
@@ -123,7 +124,7 @@ function People({ checked }: { checked: boolean }) {
   const { block, ...asking } = useLeaving()
   const openReport = useOpenReport()
 
-  const location = useLocation(newest?.hasLocation ?? null)
+  const location = useLocation(newest)
   const row = useRef<PeopleHandle>(null)
   const { width, height } = size
 
@@ -153,12 +154,13 @@ function People({ checked }: { checked: boolean }) {
     setProblem(null)
     setLiked((now) => new Set(now).add(person.id))
     const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
-    const exit = await like({ payload: { id: person.id }, reactivityKeys: [CHATS_KEY] })
+    const exit = await like({ payload: { id: person.id } })
     if (exit._tag === "Success") {
       await seen
       const { match } = exit.value
       if (match) {
         setStarted((all) => [...all, { ...match, silence: null }])
+        refreshChats()
         return setMatch(match)
       }
       // Only if they are still looking at the same person.

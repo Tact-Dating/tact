@@ -1,11 +1,20 @@
 import type { ChatPhoto, Photo } from "@tact/api"
 import { Image, type ImageProps } from "expo-image"
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
+import { Platform, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { colors } from "./theme.ts"
 
 /** Not for one that was there already, so nothing flickers on the way back. */
 const APPEAR = { duration: 280, effect: "cross-dissolve", skipOnCacheHit: "all" } as const
+
+/**
+ * The address changes every day, but the picture behind it never does. So the phone knows
+ * it by the part that stays, and doesn't load and store it again.
+ */
+const sourceOf = ({ path }: Pick<Photo | ChatPhoto, "path">) => ({
+  uri: `${SERVER_URL}${path}`,
+  cacheKey: path.replace(/\?.*/, ""),
+})
 
 /**
  * A picture from our server. Until it is there, its own colors are, very blurred. The
@@ -68,7 +77,7 @@ export function PhotoView({
         <Image
           {...shared}
           {...named}
-          source={{ uri: `${SERVER_URL}${photo.path}` }}
+          source={sourceOf(photo)}
           placeholder={
             local !== undefined || photo.blur === null ? null : { thumbhash: photo.blur }
           }
@@ -83,8 +92,15 @@ export function PhotoView({
 /** Loads pictures that someone will see soon. It doesn't matter when that fails. */
 export const loadAhead = (photos: ReadonlyArray<Pick<Photo, "path">>) => {
   if (photos.length === 0) return
-  const urls = photos.map(({ path }) => `${SERVER_URL}${path}`)
-  Image.prefetch(urls, { cachePolicy: "disk" }).catch(() => undefined)
+  for (const photo of photos) {
+    // `prefetch` can't give them a name of their own.
+    const { uri, ...named } = sourceOf(photo)
+    const loading =
+      Platform.OS === "web"
+        ? Image.prefetch(uri)
+        : Image.loadAsync({ uri, ...named }).then((picture) => picture.release())
+    loading.catch(() => undefined)
+  }
 }
 
 /** Empties what this phone keeps of the pictures it has shown. */

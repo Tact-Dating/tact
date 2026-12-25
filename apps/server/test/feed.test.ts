@@ -152,7 +152,9 @@ describe("distance", () => {
       })
       const feed = yield* feeds.open(marek.id)
       assert.isTrue(feed.hasLocation)
-      assert.notInclude(JSON.stringify(feed), "square")
+      // The own one, which the phone sent. Nobody hears where the others are.
+      assert.deepStrictEqual(feed.square, warsaw)
+      assert.notInclude(JSON.stringify(feed.people), "square")
 
       yield* feeds.setSquare(marek.id, null)
       assert.isFalse((yield* feeds.open(marek.id)).hasLocation)

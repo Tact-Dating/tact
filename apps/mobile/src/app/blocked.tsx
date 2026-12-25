@@ -1,5 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
 import type { BlockedPerson } from "@tact/api"
+import { Exit } from "effect"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
@@ -37,7 +38,11 @@ export default function BlockedPeople() {
   const free = ({ id }: BlockedPerson) =>
     change(
       (all) => all.filter((person) => person.id !== id),
-      () => unblock({ payload: { id }, reactivityKeys: [BLOCKED_KEY, FEED_KEY] }),
+      async () =>
+        Exit.map(
+          await unblock({ payload: { id }, reactivityKeys: [BLOCKED_KEY, FEED_KEY] }),
+          () => undefined,
+        ),
     )
   return (
     <SettingsScreen title={texts.blocked.title}>
@@ -72,7 +77,7 @@ export default function BlockedPeople() {
 function EndedChats() {
   const texts = useTexts()
   const router = useRouter()
-  const { value: chats = [] } = useLoaded(endedChatsAtom, { fresh: true })
+  const { value: chats = [] } = useLoaded(endedChatsAtom, { fresh: "always" })
   if (chats.length === 0) return null
   return (
     <View style={{ marginTop: 40 }}>
