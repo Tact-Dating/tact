@@ -1,5 +1,5 @@
 import type { ChatSummary } from "@tact/api"
-import { View } from "react-native"
+import { useWindowDimensions, View } from "react-native"
 import { BothPicked } from "../profile/BothPicked.tsx"
 import { type InCommon, inCommon, nothing, tastesToShow } from "../profile/shared.ts"
 import { hereForStickers, tasteStickers } from "../profile/stickers.ts"
@@ -12,6 +12,19 @@ import { Text } from "../ui/Text.tsx"
 
 /** As many as fit next to each other. */
 const MOST = 3
+const WIDTH = 104
+const GAP = 12
+/** Left and right of the words, so that they don't touch the torn edge. */
+const BESIDE = 10
+/** Left and right of all of it, together with what the list leaves. */
+const MARGINS = 48
+const PAPER = {
+  flexGrow: 1,
+  alignItems: "center",
+  gap: 4,
+  paddingVertical: 8,
+  paddingHorizontal: BESIDE,
+} as const
 
 /** Where every chat starts: who it is, and something to begin with. The messages come under it. */
 export function Beginning({
@@ -23,6 +36,8 @@ export function Beginning({
 }) {
   const texts = useTexts()
   const shown = useShownName()
+  const window = useWindowDimensions()
+  const width = Math.min(WIDTH, Math.floor((window.width - MARGINS - (MOST - 1) * GAP) / MOST))
   const theirs = about ?? nothing
   const { hope } = inCommon(own, theirs)
   const both = [
@@ -45,17 +60,12 @@ export function Beginning({
         </Text>
       )}
       {both.length > 0 && (
-        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+        <View style={{ flexDirection: "row", gap: GAP, marginTop: 6 }}>
           {both.map(([sticker, words], at) => (
-            <View key={words} style={{ width: 104 }}>
-              <BothPicked
-                words={words}
-                at={at}
-                heart={28}
-                style={{ flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 8 }}
-              >
+            <View key={words} style={{ width }}>
+              <BothPicked words={words} at={at} heart={28} style={PAPER}>
                 <Sticker name={sticker} height={56} />
-                <Caption room={80} size={WORDS} lines={2}>
+                <Caption room={width - 2 * BESIDE} size={WORDS} lines={2}>
                   {words}
                 </Caption>
               </BothPicked>
