@@ -1,4 +1,5 @@
 import { View } from "react-native"
+import Animated from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { PictureButton } from "../ui/icons.tsx"
@@ -6,6 +7,7 @@ import { Breathing, SlowNote, TextBar, useSlow } from "../ui/Loading.tsx"
 import { Nobody } from "../ui/Person.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { On, useSurface } from "../ui/surface.tsx"
+import { LATE } from "../ui/WhileLoading.tsx"
 import { FirstPage } from "./FirstPage.tsx"
 
 /** Stands where the first person will be, before we know who that is, or when we can't. */
@@ -32,7 +34,9 @@ export function LoadingFeed({
   const waits = !slow && !failed
   return (
     <On surface="brick">
-      <View
+      <Animated.View
+        // Like the shapes on it, only when it takes long enough to be seen.
+        entering={LATE}
         accessible={waits}
         accessibilityLabel={texts.loading.now}
         accessibilityState={{ busy: true }}
@@ -90,7 +94,7 @@ export function LoadingFeed({
             <Place after={450} />
           </View>
         )}
-      </View>
+      </Animated.View>
       <View style={{ position: "absolute", top: insets.top + 8, left: 16 }}>
         {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
         {onFilters && (

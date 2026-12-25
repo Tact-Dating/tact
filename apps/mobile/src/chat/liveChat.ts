@@ -17,7 +17,6 @@ import { ConnectionLost, keepConnected } from "../keepConnected.ts"
 import {
   disconnected,
   drop,
-  emptyThread,
   fileTrouble,
   type LocalFile,
   lastSeq,
@@ -74,6 +73,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   readonly serverUrl: string
   readonly chatId: ChatId
   readonly token: string
+  /** What the app still knows of this chat. */
+  readonly start: Thread
   readonly newId: () => string
   /** Whether someone can see the chat, so that what arrives counts as read. */
   readonly isVisible: () => boolean
@@ -84,7 +85,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   /** Deletes the file from the phone. */
   readonly forgetFile: (file: LocalFile) => void
 }) {
-  const thread = yield* SubscriptionRef.make(emptyThread)
+  const thread = yield* SubscriptionRef.make(options.start)
   const outgoing = yield* Queue.unbounded<ChatCommand>()
   /** What was said in the own voice messages, for as long as the server may not know it. */
   const words = new Map<MessageId, string>()

@@ -31,6 +31,7 @@ import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
 import { Slides } from "../ui/Slides.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { WhileLoading } from "../ui/WhileLoading.tsx"
@@ -290,6 +291,7 @@ function LoginRow({
 }) {
   const texts = useTexts()
   const login = logins?.find((each) => each.kind === kind)
+  const waits = useShapes(logins === undefined)
   // Without its key a provider can't be connected in this build.
   const canConnect = kind === "phone" || providers.some((provider) => provider === kind)
   if (login === undefined && !canConnect) return null
@@ -308,7 +310,7 @@ function LoginRow({
       <LoginIcon kind={kind} />
       <View style={{ flex: 1 }}>
         <Text look="item">{name}</Text>
-        {logins === undefined ? (
+        {logins === undefined || waits ? (
           <View style={{ height: 20, justifyContent: "center" }}>
             <TextBar width={140} height={11} />
           </View>
