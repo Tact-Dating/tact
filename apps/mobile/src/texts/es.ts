@@ -1082,7 +1082,10 @@ export const es: Texts = {
     tapHere: "Toca «Estoy aquí» cuando llegues.",
     offerTap: "¿Tocamos «Estoy aquí» por ti?",
     offerTapText: (name) =>
-      `Abre Tact de camino. Tu teléfono notará que llegas, también bloqueado, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+      `Abre Tact de camino, como pronto dos horas antes. Tu teléfono mirará dónde está hasta que llegues, también bloqueado, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+    offerNowText: (name) =>
+      `Entonces puedes bloquear el teléfono. Mirará dónde está hasta que llegues, y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+    weTapAt: (time) => `${time}. Tocaremos «Estoy aquí» por ti`,
     tapForMe: "Sí, hacedlo por mí",
     tapMyself: "Prefiero tocarlo yo",
     weTapHere: "Abre Tact de camino. Tocaremos «Estoy aquí» por ti.",
@@ -1093,8 +1096,6 @@ export const es: Texts = {
     cancelInTime: "Si no puedes ir, cancela antes de que empiece.",
     imHere: "Estoy aquí",
     looking: "Mirando dónde estás",
-    hereChecks: (name) =>
-      `Tu teléfono comprueba que estás en el sitio. ${name} verá que ya estás aquí. Nosotros solo sabemos que sí, nunca dónde estás.`,
     notThere: { title: "Todavía no estás allí", text: "Toca otra vez cuando estés en el sitio." },
     writeIfLate: (name) => `¿Llegas tarde? Escribe a ${name} para que nadie se quede con la duda.`,
     notAllowed: {

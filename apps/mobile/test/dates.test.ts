@@ -110,7 +110,7 @@ describe("a date in the chat", () => {
     const there = date({ state: "agreed", startsAt, spot: { latitude: 52.2, longitude: 21 } })
     expect(waitsFor(date(), me, 0)).toBe("answer")
     expect(waitsFor(date({ askedBy: me }), me, 0)).toBe(false)
-    expect(waitsFor(there, me, startsAt - 31 * minute)).toBe(false)
+    expect(waitsFor(there, me, startsAt - 121 * minute)).toBe(false)
     expect(waitsFor(there, me, startsAt)).toBe("here")
     expect(waitsFor({ ...there, hereBy: [me] }, me, startsAt)).toBe(false)
   })

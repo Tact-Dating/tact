@@ -368,14 +368,17 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **The card of a date** stands between the messages, where the date was asked or answered. While it is out of sight,
   a strip at the top of the chat (`apps/mobile/src/dates/DateLine.tsx`) shows the date until it is over, and a tap opens
   everything about it. The place can be seen on a map (`PlaceView`), and from there in the phone's own maps app.
-- **"I'm here"** can be said from 30 minutes before a date until 90 minutes after its start, if it has a point on the
+- **"I'm here"** can be said from two hours before a date until 90 minutes after its start, if it has a point on the
   map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,
   and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
   forgotten together with the point. Missed dates start from it.
 - **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`, `locate.ts`) is offered once a date has a point
-  on the map, and stays off without a yes. When they open Tact during those two hours, the phone looks where it is until
-  they have arrived, also while it is locked, and says it for them. Both phones show that it looks. The answer stays on
+  on the map, and stays off without a yes. The offer comes again below "I'm here" around the time of the date.
+  When they open Tact during that time, for example when they leave home, the phone looks where it is until
+  they have arrived, also while it is locked, and says it for them, but not earlier than 30 minutes before the date,
+  because they could only be passing by. To save the battery, iPhones look only roughly until two kilometers are left,
+  and Android looks every 30 seconds. Both phones show that it looks. The answer stays on
   the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
   feature can do without it.
 - **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) are off without

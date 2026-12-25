@@ -1499,10 +1499,10 @@ describe("a date", () => {
       const { room, id, dateFor, inboxes } = yield* agreeOnDate
       const here = { _tag: "ImHere", id } as const
       const hereBy = Effect.map(dateFor(marek.id), (date) => date?.hereBy)
-      yield* TestClock.adjust("47 hours")
+      yield* TestClock.adjust("45 hours")
       yield* room.handle(ania.id, here)
       assert.deepStrictEqual(yield* hereBy, [])
-      yield* TestClock.adjust("30 minutes")
+      yield* TestClock.adjust("150 minutes")
       yield* room.handle(marek.id, read(0))
       yield* room.handle(ania.id, here)
       yield* room.handle(ania.id, here)
