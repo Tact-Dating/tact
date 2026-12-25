@@ -6,6 +6,7 @@ import {
   blockedAtom,
   chatsAtom,
   diamondsAtom,
+  endedChatsAtom,
   loginsAtom,
   profileAtom,
   seenByAtom,
@@ -47,6 +48,7 @@ function WithConsent() {
   useAtomMount(rememberedAtom)
   useAtomMount(seenByAtom)
   useAtomMount(blockedAtom)
+  useAtomMount(endedChatsAtom)
   useMissingBlurs()
   return null
 }

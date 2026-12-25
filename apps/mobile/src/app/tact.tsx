@@ -44,6 +44,7 @@ export default function TactRoute() {
           <Bubble>{texts.tact.welcome}</Bubble>
           <Bubble>{texts.tact.howChats}</Bubble>
           <Bubble>{texts.tact.howGoodbye}</Bubble>
+          <Bubble>{texts.tact.howReport}</Bubble>
           {faceCheck.state !== "passed" && (
             <>
               <Bubble>{texts.tact.faceCheck}</Bubble>

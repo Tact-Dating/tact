@@ -183,7 +183,11 @@ function Chat({
   about: UserId
 }) {
   if (messages.length === 0) {
-    return <p className="text-sm text-muted-foreground">There was no chat, or nothing in it.</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        There was no chat, nothing in it, or it had ended before the report.
+      </p>
+    )
   }
   return (
     <ol className="flex max-h-[32rem] flex-col gap-2 overflow-y-auto rounded-lg bg-background p-4">

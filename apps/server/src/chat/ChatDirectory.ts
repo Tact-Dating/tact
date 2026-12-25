@@ -2,11 +2,13 @@ import {
   type ChatCommand,
   ChatId,
   type ChatSummary,
+  ENDED_CHATS_STAY,
+  type EndedChat,
   type MessageId,
   type Person,
   UserId,
 } from "@tact/api"
-import { Clock, Context, Effect, Layer, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import type { NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
 
@@ -61,6 +63,9 @@ const decodeAgreeing = Schema.decodeUnknownEffect(
  */
 export type Standing = "open" | "paused" | "stopped" | "gone"
 
+const decodeEnded = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ other_id: UserId, name: Schema.String, ended_at: Schema.Int })),
+)
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 
 /** The list of chats in D1, so a person can find theirs. Holds no messages. */
@@ -82,6 +87,10 @@ export class ChatDirectory extends Context.Service<
       me: UserId,
       other: UserId,
     ) => Effect.Effect<Pick<ListedChat, "unanswered"> | null>
+    /** Whose chat with this person is over, for as long as they can be reported. */
+    readonly endedFor: (userId: UserId) => Effect.Effect<ReadonlyArray<EndedChat>>
+    /** Forgets all of them after the time that we promise. */
+    readonly forgetOld: Effect.Effect<void>
     /** All of their chats, or only those with one person. */
     readonly idsFor: (userId: UserId, only?: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
     readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
@@ -101,6 +110,22 @@ export class ChatDirectory extends Context.Service<
         OR EXISTS (SELECT 1 FROM profiles
           WHERE user_id IN (person_a, person_b) AND closed_by IS NOT NULL))`
 
+      /** Notes for both that they can still report each other. Again, it changes only the time. */
+      const noteEnded = Effect.fnUntraced(function* (id: ChatId) {
+        const now = yield* Clock.currentTimeMillis
+        const side = (me: string, other: string) => sql`
+          SELECT ${sql(`person_${me}`)}, ${sql(`person_${other}`)}, ${sql(`name_${other}`)},
+            note_from IS ${sql(`person_${me}`)}, ${now}
+          FROM chats WHERE id = ${id}
+            AND EXISTS (SELECT 1 FROM "user" WHERE "id" = person_a)
+            AND EXISTS (SELECT 1 FROM "user" WHERE "id" = person_b)`
+        yield* sql`
+          INSERT INTO ended_chats (user_id, other_id, name, unanswered, ended_at)
+          ${side("a", "b")} UNION ALL ${side("b", "a")}
+          ON CONFLICT (user_id, other_id) DO UPDATE SET name = excluded.name,
+            unanswered = excluded.unanswered, ended_at = excluded.ended_at`
+      })
+
       return ChatDirectory.of({
         add: ({ id, people: [a, b], note }, createdAt, endsAt) =>
           sql`INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at, ends_at, note_from)
@@ -118,7 +143,10 @@ export class ChatDirectory extends Context.Service<
           ),
 
         leave: (id, by, endsAt) =>
-          sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`.pipe(
+          noteEnded(id).pipe(
+            Effect.andThen(
+              sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`,
+            ),
             Effect.asVoid,
             Effect.orDie,
           ),
@@ -126,7 +154,32 @@ export class ChatDirectory extends Context.Service<
         answer: (id) =>
           sql`UPDATE chats SET note_from = NULL WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
 
-        remove: (id) => sql`DELETE FROM chats WHERE id = ${id}`.pipe(Effect.asVoid, Effect.orDie),
+        remove: (id) =>
+          noteEnded(id).pipe(
+            Effect.andThen(sql`DELETE FROM chats WHERE id = ${id}`),
+            Effect.asVoid,
+            Effect.orDie,
+          ),
+
+        endedFor: Effect.fn("ChatDirectory.endedFor")(function* (userId) {
+          const now = yield* Clock.currentTimeMillis
+          // Not while the two have a chat again, or a goodbye that is not read yet.
+          const rows = yield* sql`
+            SELECT other_id, name, ended_at FROM ended_chats
+            WHERE user_id = ${userId} AND ended_at > ${now - Duration.toMillis(ENDED_CHATS_STAY)}
+              AND NOT EXISTS (SELECT 1 FROM chats
+                WHERE ((person_a = ${userId} AND person_b = other_id)
+                    OR (person_b = ${userId} AND person_a = other_id))
+                  AND (left_by IS NULL OR left_by <> ${userId})
+                  AND (ends_at IS NULL OR ends_at > ${now}) AND NOT ${isOver})
+            ORDER BY ended_at DESC`.pipe(Effect.flatMap(decodeEnded), Effect.orDie)
+          return rows.map((row) => ({ id: row.other_id, name: row.name, endedAt: row.ended_at }))
+        }),
+
+        forgetOld: Effect.gen(function* () {
+          const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(ENDED_CHATS_STAY)
+          yield* sql`DELETE FROM ended_chats WHERE ended_at <= ${old}`
+        }).pipe(Effect.orDie, Effect.withSpan("ChatDirectory.forgetOld")),
 
         listFor: Effect.fn("ChatDirectory.listFor")(function* (userId) {
           const now = yield* Clock.currentTimeMillis
