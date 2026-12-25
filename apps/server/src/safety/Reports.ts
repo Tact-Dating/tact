@@ -122,7 +122,8 @@ export class Reports extends Context.Service<
       const copyPage = Effect.fnUntraced(function* (about: UserId, open: ReportedPage) {
         if (open.page !== "video") return { open, caption: null }
         const video = yield* photos.videoFor(about, "others")
-        const caption = video?.id === open.video ? captionAt(video.captions, open.second) : null
+        const caption =
+          video?.id === open.video ? (captionAt(video.captions, open.second)?.text ?? null) : null
         return { open, caption }
       })
 

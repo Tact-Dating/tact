@@ -1,4 +1,4 @@
-import { captionAt, type Video } from "@tact/api"
+import type { Video } from "@tact/api"
 import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { type RefObject, useEffect, useState } from "react"
@@ -8,9 +8,8 @@ import { useTexts } from "../texts/useTexts.ts"
 import { BlurView } from "../ui/BlurView.tsx"
 import { PictureButton } from "../ui/icons.tsx"
 import { LoadingLine } from "../ui/LoadingLine.tsx"
-import { Paper } from "../ui/Paper.tsx"
-import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { CaptionPaper } from "../video/CaptionPaper.tsx"
 
 /** Plays again and again while it is in front, without sound until someone wants it. */
 export function PersonVideo({
@@ -29,7 +28,7 @@ export function PersonVideo({
   const texts = useTexts()
   const [muted, setMuted] = useState(true)
   const [done, setDone] = useState(0)
-  const [caption, setCaption] = useState<string | null>(null)
+  const [seconds, setSeconds] = useState(0)
   const [seen, setSeen] = useState(false)
   const player = useVideoPlayer(`${SERVER_URL}${video.path}`, (player) => {
     player.loop = true
@@ -49,7 +48,7 @@ export function PersonVideo({
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
     second.current = currentTime
     setDone(Math.min(1, currentTime / Math.max(1, player.duration)))
-    setCaption(captionAt(video.captions, currentTime))
+    setSeconds(currentTime)
   })
 
   return (
@@ -87,27 +86,11 @@ export function PersonVideo({
           }}
         >
           <View style={{ flex: 1, pointerEvents: "none" }}>
-            <Paper
-              surface="paper"
-              seed={19}
-              tilt={-0.5}
-              style={{ paddingVertical: 12, paddingHorizontal: 18 }}
-            >
-              <Text look="label" style={{ fontSize: 14, lineHeight: 19 }}>
-                {texts.video.topics[video.topic]}
-              </Text>
-              {/* Screen readers skip them, because they come and go too fast. */}
-              {caption !== null && (
-                <Text
-                  look="lead"
-                  aria-hidden
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  {caption}
-                </Text>
-              )}
-            </Paper>
+            <CaptionPaper
+              title={texts.video.topics[video.topic]}
+              captions={video.captions}
+              seconds={seconds}
+            />
           </View>
           <PictureButton
             light
