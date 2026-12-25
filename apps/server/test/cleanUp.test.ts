@@ -39,7 +39,7 @@ describe("the hourly clean-up", () => {
       assert.strictEqual(yield* count("released_logins"), 0)
       assert.strictEqual(yield* count("phone_codes"), 0)
       const late = yield* cleanUp.late
-      assert.include(late, "Failed: accounts, chatCopies, photos.")
+      assert.include(late, "Not done: accounts, chatCopies, photos.")
 
       yield* sql`ALTER TABLE away RENAME TO consents`
       yield* Ref.set(picturesDown, false)
@@ -51,6 +51,28 @@ describe("the hourly clean-up", () => {
       assert.include(yield* cleanUp.late, "It last began at")
       yield* sql`UPDATE clean_up SET failed = NULL`
       assert.include(yield* cleanUp.late, "didn't get to the end")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes on while a job finds more than it takes at once, but not for ever", () =>
+    Effect.gen(function* () {
+      const { cleanUp, count, marek, sql } = yield* startFeed
+      const addFiles = (files: number) => sql`
+        WITH RECURSIVE n (at) AS (SELECT 1 UNION ALL SELECT at + 1 FROM n WHERE at < ${files})
+        INSERT INTO photo_files_to_delete (photo_id, user_id)
+        SELECT printf('00000000-0000-4000-8000-%012d', at), ${marek.id} FROM n`
+      yield* addFiles(700)
+      yield* cleanUp.run
+      assert.strictEqual(yield* count("photo_files_to_delete"), 0)
+      yield* TestClock.adjust("4 hours")
+
+      yield* addFiles(1600)
+      yield* cleanUp.run
+      assert.strictEqual(yield* count("photo_files_to_delete"), 100)
+      assert.include(yield* cleanUp.late, "Not done: photos (too much).")
+      yield* cleanUp.run
+      assert.strictEqual(yield* count("photo_files_to_delete"), 0)
+      assert.isNull(yield* cleanUp.late)
     }).pipe(Effect.scoped),
   )
 })

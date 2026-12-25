@@ -1,8 +1,8 @@
 import { ChatId, MessageId, type UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { type Cause, Context, Effect, Layer, Schema } from "effect"
-import { runAll } from "../runAll.ts"
-import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
+import { type More, moreIf, runAll } from "../runAll.ts"
+import { ChatDirectory, type ChatStep, LEFT_AT_ONCE, type NewChat } from "./ChatDirectory.ts"
 import { type ChatCopy, CLIP_PART, type CopiedMessage, type DecidedState } from "./ChatRoom.ts"
 
 /** Cloudflare allows six connections at the same time. */
@@ -52,7 +52,7 @@ export class ChatsOf extends Context.Service<
      * Ends the chats of deleted and closed accounts and of blocked people that could not be
      * reached at the time, and forgets the chats that ended long ago.
      */
-    readonly endLeftBehind: Effect.Effect<void>
+    readonly endLeftBehind: Effect.Effect<More>
   }
 >()("@tact/server/ChatsOf") {
   static readonly layer = <E1, E2, E3, E4, E5, E6>(objects: {
@@ -182,6 +182,7 @@ export class ChatsOf extends Context.Service<
                 yield* directory.remove(id)
               })
             yield* runAll([runAll(ids.map(end), AT_ONCE), directory.forgetOld])
+            return moreIf(ids.length === LEFT_AT_ONCE)
           }).pipe(Effect.withSpan("ChatsOf.endLeftBehind")),
         })
       }),

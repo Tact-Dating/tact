@@ -40,7 +40,7 @@ import {
   ProfileFileRow,
   type Viewer,
 } from "../profiles/Photos.ts"
-import { runAll } from "../runAll.ts"
+import { type More, moreIf, runAll } from "../runAll.ts"
 import { Reports } from "./Reports.ts"
 
 /** The privacy policy promises both. */
@@ -49,6 +49,10 @@ export const DECISIONS_STAY = Duration.days(3 * 365 + 1)
 
 /** So long can someone still read that their account stays closed. */
 export const REJECTED_ACCOUNT_STAYS = Duration.days(30)
+
+/** How many the clean-up takes at once. */
+const REPORTS_AT_ONCE = 100
+const ACCOUNTS_AT_ONCE = 50
 
 /** More would not fit on the page, and nobody decides so many at once. */
 const QUEUE_SIZE = 200
@@ -203,7 +207,7 @@ export class Moderation extends Context.Service<
     ) => Effect.Effect<void, NothingToDecide>
     readonly log: (before: number | null) => Effect.Effect<ReadonlyArray<LogEntry>>
     /** Deletes what has been kept for as long as we promised, and no longer. */
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/Moderation") {
   static readonly layer = Layer.effect(
@@ -495,7 +499,7 @@ export class Moderation extends Context.Service<
           SELECT reports.id, files, messages FROM reports
           LEFT JOIN decisions ON decisions.id = decision_id
           WHERE closed_at <= ${before} AND locked_at IS NULL AND copies_deleted_at IS NULL
-            AND (appealed_at IS NULL OR answered_at <= ${before}) LIMIT 100`.pipe(
+            AND (appealed_at IS NULL OR answered_at <= ${before}) LIMIT ${REPORTS_AT_ONCE}`.pipe(
           Effect.flatMap(decodeCopies),
           Effect.orDie,
         )
@@ -518,6 +522,7 @@ export class Moderation extends Context.Service<
           ),
           { concurrency: 5 },
         )
+        return moreIf(old.length === REPORTS_AT_ONCE)
       })
 
       /** Accounts that nobody can get back: too late for an appeal, or it was rejected. */
@@ -527,7 +532,7 @@ export class Moderation extends Context.Service<
           SELECT user_id AS id FROM profiles JOIN decisions ON decisions.id = closed_by
           WHERE (appealed_at IS NULL AND decided_at <= ${now - Duration.toMillis(APPEAL_WITHIN)})
             OR (reversed = 0 AND answered_at <= ${now - Duration.toMillis(REJECTED_ACCOUNT_STAYS)})
-          LIMIT 50`.pipe(Effect.flatMap(decodeIds), Effect.orDie)
+          LIMIT ${ACCOUNTS_AT_ONCE}`.pipe(Effect.flatMap(decodeIds), Effect.orDie)
         yield* runAll(
           over.map(({ id }) =>
             Effect.gen(function* () {
@@ -537,6 +542,7 @@ export class Moderation extends Context.Service<
             }),
           ),
         )
+        return moreIf(over.length === ACCOUNTS_AT_ONCE)
       })
 
       return Moderation.of({
@@ -586,7 +592,7 @@ export class Moderation extends Context.Service<
         }),
         cleanUp: Effect.gen(function* () {
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(DECISIONS_STAY)
-          yield* runAll([
+          return yield* runAll([
             deleteCopies,
             deleteClosedAccounts,
             sql`

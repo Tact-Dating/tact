@@ -2,7 +2,7 @@ import { ChatId, MessageId, Person, UserId } from "@tact/api"
 import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { runAll } from "../runAll.ts"
+import { type More, moreIf, runAll } from "../runAll.ts"
 import { CopyFiles } from "./CopyFiles.ts"
 import { type CopyKey, seal, unseal } from "./copyKeys.ts"
 
@@ -94,7 +94,7 @@ export class ChatCopies extends Context.Service<
     readonly hold: (id: ChatId, by: string, because: string) => Effect.Effect<boolean>
     /** From then on its normal time counts again, also when that is over already. */
     readonly release: (id: ChatId) => Effect.Effect<boolean>
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/ChatCopies") {
   static readonly layer = (keys: ReadonlyArray<CopyKey>) =>
@@ -152,6 +152,7 @@ export class ChatCopies extends Context.Service<
             ),
             { concurrency: 5 },
           )
+          return moreIf(rows.length === AT_ONCE)
         })
 
         /**
@@ -161,6 +162,7 @@ export class ChatCopies extends Context.Service<
         const removeUnknown = Effect.gen(function* () {
           const today = dayOf(yield* Clock.currentTimeMillis)
           const days = (yield* files.foldersIn("")).filter((day) => day < today)
+          let isFull = false
           for (const day of days) {
             const known = yield* sql`
               SELECT chat_id, folder FROM chat_copies
@@ -168,7 +170,9 @@ export class ChatCopies extends Context.Service<
             const isKnown = new Set(known.map(({ folder }) => folder))
             const unknown = (yield* files.foldersIn(day)).filter((folder) => !isKnown.has(folder))
             yield* runAll(unknown.slice(0, AT_ONCE).map(files.removeAll), { concurrency: 5 })
+            isFull ||= unknown.length > AT_ONCE
           }
+          return moreIf(isFull)
         })
 
         return ChatCopies.of({

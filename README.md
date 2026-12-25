@@ -305,8 +305,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   (`useAhead`, `useTakeAnswer`) and don't ask again. Phones keep photos under the part of the address that
   stays (`sourceOf` in `PhotoView.tsx`), because the rest changes every day.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
-  time. Every job runs, also when another one fails. `/health/clean-up` fails when they haven't all
-  worked for three hours and says which ones didn't, and `.github/workflows/watch.yml` asks for it every three hours. GitHub mails whoever
+  time. Every job runs, also when another one fails. One that takes only so many at once answers `MORE` and is
+  done again, up to five times in a run. `/health/clean-up` fails when for three hours they haven't all worked, or
+  one always had too much to do. It says which ones, and `.github/workflows/watch.yml` asks for it every three hours. GitHub mails whoever
   last changed that schedule when it fails. It only runs from the default branch, and GitHub pauses it after
   60 days without a commit. What refers to a file is deleted after the file, never before: a photo is noted
   in `photo_files_to_delete` first. To run the clean-up now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
