@@ -92,39 +92,34 @@ describe("the feed", () => {
       yield* feeds.skip(marek.id, [c])
       // For the rest of the day, they are still there to go back to.
       assert.deepStrictEqual(yield* seenIn(marek.id), [a, b, c, d])
-      assert.deepStrictEqual(yield* nextDay, [b, d, a, c])
+      const next = yield* nextDay
+      assert.sameMembers(next.slice(0, 2), [b, d])
+      assert.deepStrictEqual(next.slice(2), [a, c])
 
       // A like brings someone to the top, also after they were skipped.
       const person = all.find(({ id }) => id === c) ?? assert.fail("Nobody")
       yield* seenIn(person.id)
       yield* likes.like(person, marek.id)
-      assert.deepStrictEqual(yield* nextDay, [c, b, d, a])
+      const liked = yield* nextDay
+      assert.deepStrictEqual([liked[0], liked[3]], [c, a])
       // But only once, if they are skipped again.
       yield* feeds.skip(marek.id, [c])
-      assert.deepStrictEqual(yield* nextDay, [b, d, a, c])
+      assert.deepStrictEqual((yield* nextDay).slice(2), [a, c])
     }),
   )
 
-  it.effect("shows everyone about equally often, and new people a little more", () =>
+  it.effect("doesn't show the same people to everyone, and new ones more often", () =>
     Effect.gen(function* () {
-      const { feeds, join, seenIn, women, sql } = yield* startFeed
+      const { feeds, join, seenIn, women } = yield* startFeed
       const all = yield* women(FEED_SIZE * 2)
       yield* TestClock.adjust("4 days")
-      const [fresh] = yield* women(1)
+      const fresh = yield* join("woman", ["man"])
       for (const { id } of all) yield* feeds.wasHere(id)
-      const men = yield* Effect.forEach(Array.from({ length: 8 }), () => join("man", ["woman"]))
-      for (const { id } of men) yield* seenIn(id)
-      const rows = (yield* sql`
-        SELECT shown_id AS id, COUNT(*) AS times FROM feed
-        WHERE added_at > ${3 * 86_400_000} GROUP BY shown_id`) as ReadonlyArray<{
-        id: string
-        times: number
-      }>
-      const times = new Map(rows.map((row) => [row.id, row.times]))
-      const others = all.map(({ id }) => times.get(id) ?? 0)
-      // 80 places: 8 for the new one, and the others share the rest.
-      assert.strictEqual(times.get(fresh?.id ?? ""), 8)
-      assert.sameMembers([...new Set(others)], [3, 4])
+      const men = yield* Effect.forEach(Array.from({ length: 16 }), () => join("man", ["woman"]))
+      const shown = yield* Effect.forEach(men, ({ id }) => seenIn(id))
+      // Chance decides, so these are far below what is likely: all 21, and nearly all 16.
+      assert.isAtLeast(new Set(shown.flat()).size, 16)
+      assert.isAtLeast(shown.filter((people) => people.includes(fresh.id)).length, 12)
     }),
   )
 

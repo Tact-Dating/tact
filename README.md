@@ -215,10 +215,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
   `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
   liked someone comes first in that person's feed, until they are skipped. Then come people who were not in it
-  yet, first those who are in the fewest feeds that day, with a head start for new ones (`NEW_AHEAD`). The app
-  tells the server whom someone went past without a like (`Skip`). Those come last for 30 days, so they are back
-  only when nobody else is left. The app never says who liked them, never says how many people fit
-  the filters, and never says how long someone has been away.
+  yet, in a random order with a head start for new ones (`NEW_AHEAD`). The app tells the server whom someone went
+  past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
+  who liked them, never says how many people fit the filters, and never says how long someone has been away.
 - **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever joins with
   it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
   themselves. The sender hears only of a hello, never of how many joined. Until then, and for good without a hello,
