@@ -23,7 +23,7 @@ describe("signing in", () => {
     Effect.gen(function* () {
       const { signInWith, phoneProof, count, sql, now } = yield* startAccounts()
       const first = yield* signInWith(yield* phoneProof(phoneOf(1)))
-      assert.match(first.userId, /^eu_[0-9a-f-]{36}$/)
+      assert.match(first.userId, /^eu_user_[0-9a-f-]{36}$/)
       assert.deepStrictEqual(first.me, {
         id: first.userId,
         name: null,

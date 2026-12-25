@@ -9,7 +9,7 @@ it("finds the way back from its own addresses", () => {
   for (const place of [
     { at: "queue" },
     { at: "log" },
-    { at: "case", id: UserId.make(`eu_${id}`) },
+    { at: "case", id: UserId.make(`eu_user_${id}`) },
     { at: "photo", id: PhotoId.make(id) },
   ] as const)
     assert.deepStrictEqual(placeOf(addressOf(place)), place)

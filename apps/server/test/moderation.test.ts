@@ -474,7 +474,7 @@ describe("a photo that waits", () => {
 })
 
 describe("a photo from a chat that waits", () => {
-  const CHAT = ChatId.make("eu_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01")
+  const CHAT = ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01")
 
   /** Ania sent it to Marek. */
   const sendPhoto = Effect.gen(function* () {
