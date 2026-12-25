@@ -41,7 +41,9 @@ import { mergeFeed } from "../../feed/mergeFeed.ts"
 import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
+import { passed } from "../../feed/passed.ts"
 import { useLocation } from "../../feed/useLocation.ts"
+import { useSkips } from "../../feed/useSkips.ts"
 import { hiddenPeople } from "../../offline/actions.ts"
 import { notSavedAtom, outboxAtom, useSendBehind } from "../../offline/outbox.ts"
 import { nothing } from "../../profile/shared.ts"
@@ -137,10 +139,18 @@ function People({ checked }: { checked: boolean }) {
 
   const inFront = useRef<UserId | null>(null)
   const [front, setFront] = useState<UserId | null>(null)
-  const onFront = useCallback((id: UserId | null) => {
-    inFront.current = id
-    setFront(id)
-  }, [])
+  const skip = useSkips()
+  const latest = useRef({ people, liked })
+  latest.current = { people, liked }
+  const onFront = useCallback(
+    (id: UserId | null) => {
+      const { people, liked } = latest.current
+      skip(passed(people ?? [], inFront.current, id, liked))
+      inFront.current = id
+      setFront(id)
+    },
+    [skip],
+  )
   // The people next to this one are drawn already, with all their photos.
   useEffect(() => {
     const at = people?.findIndex(({ id }) => id === front) ?? -1

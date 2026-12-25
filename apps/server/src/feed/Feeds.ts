@@ -9,8 +9,10 @@ import {
   kilometersBetween,
   LIKES_STAY,
   MAX_BADGES,
+  NEW_AHEAD,
   ONLINE_FOR,
   SeenBy,
+  SKIPS_STAY,
   type Square,
   signOf,
   squareSize,
@@ -86,6 +88,8 @@ export class Feeds extends Context.Service<
       id: UserId,
       others: ReadonlyArray<UserId>,
     ) => Effect.Effect<ReadonlyArray<FeedPerson>>
+    /** They saw these and went on without a like. */
+    readonly skip: (id: UserId, others: ReadonlyArray<UserId>) => Effect.Effect<void>
     readonly setFilters: (id: UserId, filters: Filters) => Effect.Effect<void>
     /** Keeps only the last place, or none. */
     readonly setSquare: (id: UserId, square: Square | null) => Effect.Effect<void>
@@ -238,23 +242,30 @@ export class Feeds extends Context.Service<
         )
         const free = FEED_SIZE - (row?.taken ?? 0)
         if (free > 0) {
-          // First whoever liked them, which the app never says. Then those they have not
-          // seen, new ones before others, and then those they saw longest ago.
+          // First whoever liked them, which the app never says, unless they went past them
+          // since. Then those they have not skipped: the ones who were never in their feed, and
+          // of these whoever is in the fewest feeds today. Those they skipped come last, so
+          // they are only here again when nobody else is left.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
             SELECT ${id}, person, ${now}, ROW_NUMBER() OVER (
-              ORDER BY likes_them DESC, seen_at, is_new DESC, last_active_at DESC, person)
+              ORDER BY likes_them DESC, skipped, seen_at, turns, last_active_at DESC, person)
             FROM (
               SELECT profiles.user_id AS person, last_active_at,
                 EXISTS (SELECT 1 FROM likes
-                  WHERE from_id = profiles.user_id AND to_id = ${id}) AS likes_them,
-                COALESCE((SELECT added_at FROM feed
-                  WHERE feed.user_id = ${id} AND shown_id = profiles.user_id), 0) AS seen_at,
-                set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)} AS is_new
-              FROM profiles WHERE (${shown})
+                  WHERE from_id = profiles.user_id AND to_id = ${id}
+                    AND liked_at > COALESCE(earlier.skipped_at, 0)) AS likes_them,
+                COALESCE(earlier.skipped_at, 0) AS skipped,
+                COALESCE(earlier.added_at, 0) AS seen_at,
+                (SELECT COUNT(*) FROM feed
+                  WHERE shown_id = profiles.user_id AND added_at > ${today})
+                  - IIF(set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)}, ${NEW_AHEAD}, 0) AS turns
+              FROM profiles LEFT JOIN feed AS earlier
+                ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
+              WHERE (${shown})
             )
             WHERE seen_at <= ${today}
-            ORDER BY likes_them DESC, seen_at, is_new DESC, last_active_at DESC, person
+            ORDER BY likes_them DESC, skipped, seen_at, turns, last_active_at DESC, person
             LIMIT ${free}
             ON CONFLICT (user_id, shown_id)
               DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
@@ -305,6 +316,12 @@ export class Feeds extends Context.Service<
           const people = yield* look(viewer, rows, yield* Clock.currentTimeMillis)
           return others.flatMap((other) => people.filter((person) => person.id === other))
         }),
+        skip: Effect.fn("Feeds.skip")(function* (id, others) {
+          if (others.length === 0) return
+          yield* sql`
+            UPDATE feed SET skipped_at = ${yield* Clock.currentTimeMillis}
+            WHERE user_id = ${id} AND ${sql.in("shown_id", others)}`.pipe(Effect.orDie)
+        }),
         setFilters: Effect.fn("Feeds.setFilters")(function* (id, filters) {
           yield* sql`
             UPDATE profiles SET min_age = ${filters.minAge}, max_age = ${filters.maxAge},
@@ -335,14 +352,15 @@ export class Feeds extends Context.Service<
           )
         }),
         cleanUp: Effect.gen(function* () {
-          const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(LIKES_STAY)
+          const now = yield* Clock.currentTimeMillis
+          const old = now - Duration.toMillis(LIKES_STAY)
           yield* runAll([
             sql`DELETE FROM likes WHERE liked_at <= ${old}`,
             // People with a kept chat have met already, so they stay out of each other's feed.
             sql`
               DELETE FROM matches WHERE matched_at <= ${old}
                 AND chat_id NOT IN (SELECT id FROM chats)`,
-            sql`DELETE FROM feed WHERE added_at <= ${old}`,
+            sql`DELETE FROM feed WHERE added_at <= ${now - Duration.toMillis(SKIPS_STAY)}`,
             // Nobody is shown after so long, so there is no reason to know where they were.
             sql`
               UPDATE profiles SET square_north = NULL, square_east = NULL

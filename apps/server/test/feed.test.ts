@@ -77,6 +77,57 @@ describe("the feed", () => {
     }),
   )
 
+  it.effect("brings those who were skipped back last, but never leaves the feed empty", () =>
+    Effect.gen(function* () {
+      const { feeds, likes, seenIn, women, marek } = yield* startFeed
+      const all = yield* women(4)
+      const nextDay = Effect.gen(function* () {
+        yield* TestClock.adjust("1 day")
+        for (const { id } of all) yield* feeds.wasHere(id)
+        return yield* seenIn(marek.id)
+      })
+      const [a, b, c, d] = (yield* seenIn(marek.id)) as [UserId, UserId, UserId, UserId]
+      yield* feeds.skip(marek.id, [a])
+      yield* TestClock.adjust("1 minute")
+      yield* feeds.skip(marek.id, [c])
+      // For the rest of the day, they are still there to go back to.
+      assert.deepStrictEqual(yield* seenIn(marek.id), [a, b, c, d])
+      assert.deepStrictEqual(yield* nextDay, [b, d, a, c])
+
+      // A like brings someone to the top, also after they were skipped.
+      const person = all.find(({ id }) => id === c) ?? assert.fail("Nobody")
+      yield* seenIn(person.id)
+      yield* likes.like(person, marek.id)
+      assert.deepStrictEqual(yield* nextDay, [c, b, d, a])
+      // But only once, if they are skipped again.
+      yield* feeds.skip(marek.id, [c])
+      assert.deepStrictEqual(yield* nextDay, [b, d, a, c])
+    }),
+  )
+
+  it.effect("shows everyone about equally often, and new people a little more", () =>
+    Effect.gen(function* () {
+      const { feeds, join, seenIn, women, sql } = yield* startFeed
+      const all = yield* women(FEED_SIZE * 2)
+      yield* TestClock.adjust("4 days")
+      const [fresh] = yield* women(1)
+      for (const { id } of all) yield* feeds.wasHere(id)
+      const men = yield* Effect.forEach(Array.from({ length: 8 }), () => join("man", ["woman"]))
+      for (const { id } of men) yield* seenIn(id)
+      const rows = (yield* sql`
+        SELECT shown_id AS id, COUNT(*) AS times FROM feed
+        WHERE added_at > ${3 * 86_400_000} GROUP BY shown_id`) as ReadonlyArray<{
+        id: string
+        times: number
+      }>
+      const times = new Map(rows.map((row) => [row.id, row.times]))
+      const others = all.map(({ id }) => times.get(id) ?? 0)
+      // 80 places: 8 for the new one, and the others share the rest.
+      assert.strictEqual(times.get(fresh?.id ?? ""), 8)
+      assert.sameMembers([...new Set(others)], [3, 4])
+    }),
+  )
+
   it.effect("follows the filters, and hides photos until a match", () =>
     Effect.gen(function* () {
       const { feeds, join, seenIn, marek } = yield* startFeed
