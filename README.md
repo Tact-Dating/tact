@@ -544,6 +544,22 @@ The deploy also puts the moderators' page online. Its address is in the same sum
 The first deploy also makes the Worker `tact-eu-state`. It holds what Alchemy remembers about our
 resources, so never delete it.
 
+## The real server
+
+It isn't there yet. It will be the stage `prod`, next to the test server and apart from it: another database, other chats,
+other secrets. Nothing deploys it by itself. Someone starts "Deploy the real server" under Actions, and it waits until
+it is approved. It takes only a commit of `main` whose checks passed.
+
+- Alchemy refuses to delete its database, its chats, its photos and the copies of ended chats
+  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers or the stand-ins, or without
+  `TACT_CHAT_COPY_KEYS`.
+- Before the first time, make the environment `production` in the repository's settings, with a required reviewer and
+  only the branch `main`. Its secrets start with `PRODUCTION_` and are all in `.github/workflows/production.yml`.
+  Put them in the environment and not in the repository. They must differ from those of the test server.
+- `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` may be another account than the one of the test server. Then a mistake there can
+  never reach real people.
+- How to get lost data back: [docs/restore.md](docs/restore.md).
+
 ## The account for store reviewers
 
 Apple and Google try the app before it is in their stores. They sign in with a phone number like everyone
