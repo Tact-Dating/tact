@@ -1,7 +1,7 @@
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton } from "../ui/Button.tsx"
+import { MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
 import { HoldsStill } from "../ui/HoldsStill.tsx"
 import { BlueDiamond, Diamond } from "../ui/icons.tsx"
@@ -68,16 +68,14 @@ export function NoteSheet({
         />
       </HoldsStill>
       <Problem text={problem} />
-      <View style={{ gap: 8, marginTop: 10 }}>
-        <MainButton
-          icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
-          label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
-          disabled={disabled}
-          waiting={waiting && texts.loading.sending}
-          onPress={() => (isOut ? onBuy() : void ask(onSend))}
-        />
-        <BottomLink label={texts.diamonds.notNow} disabled={waiting} onPress={onClose} />
-      </View>
+      <MainButton
+        icon={<Diamond size={20} color={disabled ? colors.ink : colors.white} />}
+        label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
+        disabled={disabled}
+        waiting={waiting && texts.loading.sending}
+        onPress={() => (isOut ? onBuy() : void ask(onSend))}
+        style={{ marginTop: 10 }}
+      />
     </BottomSheet>
   )
 }

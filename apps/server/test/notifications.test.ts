@@ -214,7 +214,7 @@ describe("telling someone about a message", () => {
 
   it.effect("says only that it's new, until they choose something else", () =>
     Effect.gen(function* () {
-      const { ania, notifications, phone, tell } = yield* start
+      const { ania, notifications, phone, sql, tell } = yield* start
       assert.deepStrictEqual(yield* tell(), [])
       yield* phone()
       assert.strictEqual(yield* notifications.notify(ania.id), "onlyNew")
@@ -222,6 +222,8 @@ describe("telling someone about a message", () => {
       assert.deepStrictEqual(yield* tell("withName"), ["phone: New message from Marek"])
       yield* phone({ language: "pl" })
       assert.deepStrictEqual(yield* tell(), ["phone: Nowa wiadomość: Marek"])
+      yield* sql`UPDATE chats SET name_a = 'Friday Cushion', name_b = 'Friday Cushion'`
+      assert.deepStrictEqual(yield* tell(), ["phone: Nowa wiadomość: Piątkowa Poduszka"])
       assert.deepStrictEqual(yield* tell("nothing"), [])
     }).pipe(Effect.scoped),
   )

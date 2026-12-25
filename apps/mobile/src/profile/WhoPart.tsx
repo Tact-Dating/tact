@@ -7,7 +7,7 @@ import { TactApi } from "../api.ts"
 import { useSaving } from "../saving.ts"
 import { sessionAtom } from "../session.ts"
 import { Choices } from "../signup/Who.tsx"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { Field } from "../ui/Field.tsx"
 import { Text } from "../ui/Text.tsx"
 import { StepScreen } from "./StepScreen.tsx"
@@ -16,10 +16,11 @@ import type { StepProps } from "./steps.ts"
 /** The answers from sign-up, to change them later. The consent already covers both. */
 export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: StepProps) {
   const texts = useTexts()
+  const shown = useShownName()
   const [session, setSession] = useAtom(sessionAtom)
   const saveName = useAtomSet(TactApi.mutation("SetName"), { mode: "promiseExit" })
   const known = session?.me.name ?? ""
-  const [typed, setTyped] = useState(known)
+  const [typed, setTyped] = useState(shown(known))
   const [sex, setSex] = useState<Sex>(details.sex)
   const [wantsToMeet, setWantsToMeet] = useState(details.wantsToMeet)
   const [typing, setTyping] = useState(false)

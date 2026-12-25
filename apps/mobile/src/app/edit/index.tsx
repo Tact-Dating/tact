@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { Me, MyProfile } from "@tact/api"
+import type { MyProfile } from "@tact/api"
 import { useRouter } from "expo-router"
 import { View } from "react-native"
 import { profileAtom } from "../../api.ts"
 import { spokenLanguageNames } from "../../profile/spokenLanguages.ts"
 import { sessionAtom } from "../../session.ts"
 import type { Texts } from "../../texts/languages.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { Paper } from "../../ui/Paper.tsx"
 import { PersonPhoto } from "../../ui/Person.tsx"
 import { Row } from "../../ui/Row.tsx"
@@ -21,9 +21,10 @@ type Part = (typeof PARTS)[number]
 export default function EditProfile() {
   const router = useRouter()
   const texts = useTexts()
+  const shown = useShownName()
   const me = useAtomValue(sessionAtom)?.me
   const loaded = useLoaded(profileAtom)
-  const values = loaded.value && valuesOf(loaded.value, me, texts)
+  const values = loaded.value && valuesOf(loaded.value, shown(me?.name ?? ""), texts)
   return (
     <SettingsScreen title={texts.you.edit}>
       {values === undefined && <WhileLoading loaded={loaded} />}
@@ -89,7 +90,7 @@ const photosText = (photos: number, hasVideo: boolean, { edit }: Texts) => {
 /** What someone has said in each part. Empty when that is nothing. */
 const valuesOf = (
   { badges, details, photos, video }: MyProfile,
-  me: Me | undefined,
+  name: string,
   texts: Texts,
 ): Record<Part, string> => {
   const { height, languages, tastes, hereFor, line, sex } = details
@@ -107,6 +108,6 @@ const valuesOf = (
       ...(height === null ? [] : [texts.basics.centimeters(height)]),
       ...languages.map((language) => spokenLanguageNames[language]),
     ].join(", "),
-    who: `${me?.name}, ${texts.who.meOptions[sex]}`,
+    who: `${name}, ${texts.who.meOptions[sex]}`,
   }
 }
