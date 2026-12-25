@@ -13,9 +13,9 @@ import { emptyThread, receive, type Thread, write } from "../src/chat/thread.ts"
 import { emptyInbox } from "../src/inbox/news.ts"
 
 const uuid = (end: number) => `a0000000-0000-4000-8000-${String(end).padStart(12, "0")}`
-const me = UserId.make(`eu_${uuid(1)}`)
-const peer = { id: UserId.make(`eu_${uuid(2)}`), name: "Marek" }
-const [first, second] = [ChatId.make(`eu_${uuid(3)}`), ChatId.make(`eu_${uuid(4)}`)]
+const me = UserId.make(`eu_user_${uuid(1)}`)
+const peer = { id: UserId.make(`eu_user_${uuid(2)}`), name: "Marek" }
+const [first, second] = [ChatId.make(`eu_chat_${uuid(3)}`), ChatId.make(`eu_chat_${uuid(4)}`)]
 
 const chat = (id: ChatId, endsAt: number | null) => ({ id, peer, photo: null, about: null, endsAt })
 const news = (id: ChatId, endsAt: number | null) => ({
