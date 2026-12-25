@@ -5,7 +5,8 @@ import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-ro
 import { useState } from "react"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { useChats } from "../../chat/useChats.ts"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { OnePerson } from "../../feed/OnePerson.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
@@ -14,7 +15,7 @@ import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { sessionAtom } from "../../session.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { MainButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { Screen } from "../../ui/Screen.tsx"
@@ -34,6 +35,7 @@ export default function PersonRoute() {
 
 function Person({ id }: { id: UserId }) {
   const texts = useTexts()
+  const shown = useShownName()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
@@ -41,9 +43,9 @@ function Person({ id }: { id: UserId }) {
   const { value: loaded, failed, again } = useLoaded(personAtom(id), { fresh: true })
   const { value: profile } = useLoaded(profileAtom)
   const started = useAtomValue(startedChatsAtom)
-  const { value: chats = [] } = useLoaded(chatsAtom)
+  const { value: chats = [] } = useChats()
   const shared = [...chats, ...started].filter(({ peer }) => peer.id === id)
-  const listed = shared[0]?.peer.name
+  const listed = shared[0] && shown(shared[0].peer.name)
   // The other person can say goodbye or block while this is open.
   const { gone } = useAtomValue(inboxAtom)
   const isOver = shared.length > 0 && shared.every((chat) => gone.has(chat.id))

@@ -1,5 +1,9 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import {
+  APP_LEVEL,
+  APP_LEVEL_HEADER,
   type Badge,
   CHAT_SUBPROTOCOL,
   ChatCommandJson,
@@ -9,6 +13,7 @@ import {
   type HereFor,
   LikeRefused,
   type Look,
+  MAX_PHOTOS,
   type Matching,
   MessageId,
   PhoneNumber,
@@ -31,8 +36,13 @@ import { testProof } from "./testProof.ts"
  *
  * Run it again when they are gone: after three days without the app, nobody is
  * shown. `pnpm test-people <address of the server>`, or none for the local one.
+ *
+ * A folder after the address has photos to use in place of our test pictures: up to
+ * three for each person, "ola-1.jpg" and so on, and their blurs in "blurs.json".
+ * This repository is public, so pictures of faces stay out of it.
  */
 const url = (process.argv[2] ?? "http://localhost:1337").replace(/\/$/, "")
+const ownPhotos = process.argv[3] === undefined ? null : resolve(process.argv[3])
 const isLocal = new URL(url).hostname === "localhost"
 
 /** Nobody speaks in the test video. */
@@ -49,6 +59,32 @@ const BLURS = {
   forest: "HMgVBQCId4+HeIdoiIiHd3eLgMf3",
   hello: "ztYFBAC8+5pZZkRUlbnMsMUKSQ==",
 } as const
+
+interface Picture {
+  readonly file: string
+  readonly blur: string | null
+}
+
+const testPicture = (name: keyof typeof BLURS, type: "jpg" | "mp4"): Picture => ({
+  file: fileURLToPath(new URL(`./test-photos/${name}.${type}`, import.meta.url)),
+  blur: BLURS[name],
+})
+
+/** From the folder, if it has any for this person. */
+const photosOf = (person: TestPerson): ReadonlyArray<Picture> => {
+  const own = ownPhotos === null ? [] : picturesIn(ownPhotos, person)
+  return own.length > 0 ? own : person.photos.map((name) => testPicture(name, "jpg"))
+}
+
+const picturesIn = (folder: string, person: TestPerson) => {
+  const blurs: Record<string, string> = existsSync(join(folder, "blurs.json"))
+    ? JSON.parse(readFileSync(join(folder, "blurs.json"), "utf8"))
+    : {}
+  const name = person.name.replace("Test ", "").toLowerCase()
+  return Array.from({ length: MAX_PHOTOS }, (_, at) => `${name}-${at + 1}.jpg`)
+    .filter((file) => existsSync(join(folder, file)))
+    .map((file): Picture => ({ file: join(folder, file), blur: blurs[file] ?? null }))
+}
 
 interface TestPerson {
   readonly name: string
@@ -134,7 +170,12 @@ const clientFor = (token: string) =>
     Effect.provide(
       RpcClient.layerProtocolHttp({
         url: `${url}/rpc`,
-        transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+        transformClient: HttpClient.mapRequest((request) =>
+          request.pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.setHeader(APP_LEVEL_HEADER, String(APP_LEVEL)),
+          ),
+        ),
       }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])),
     ),
   )
@@ -171,17 +212,18 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
 
   const send = (path: string, file: string) =>
     Effect.promise(async () => {
-      const body = readFileSync(new URL(`./test-photos/${file}`, import.meta.url))
+      const body = readFileSync(file)
       const headers = { authorization: `Bearer ${token}` }
       const answer = await fetch(`${url}${path}`, { method: "PUT", headers, body })
       if (!answer.ok) throw new Error(`${file} was refused: ${answer.status}`)
     })
   const { photos, video } = yield* client.GetMyProfile()
-  for (const name of person.photos.slice(photos.length)) {
-    yield* send(photoUploadPath(crypto.randomUUID(), BLURS[name]), `${name}.jpg`)
+  for (const { file, blur } of photosOf(person).slice(photos.length)) {
+    yield* send(photoUploadPath(crypto.randomUUID(), blur), file)
   }
   if (person.video && video === null) {
-    yield* send(videoUploadPath(crypto.randomUUID(), person.video, BLURS.hello), "hello.mp4")
+    const { file, blur } = testPicture("hello", "mp4")
+    yield* send(videoUploadPath(crypto.randomUUID(), person.video, blur), file)
   }
   const { video: shown } = yield* client.GetMyProfile()
   if (shown?.captions.length === 0) {

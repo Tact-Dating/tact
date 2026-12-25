@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import { Language } from "@tact/api"
+import { Language, nameIn } from "@tact/api"
 import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { getLocales, useLocales } from "expo-localization"
@@ -37,3 +37,9 @@ export const languageNow = (): Language =>
 
 /** Every text of the app in the person's language. */
 export const useTexts = (): Texts => textsOf[useLanguage()]
+
+/** Every name of a person goes through this: a made-up one is shown in the reader's language. */
+export const useShownName = () => {
+  const language = useLanguage()
+  return (name: string) => nameIn(language, name)
+}

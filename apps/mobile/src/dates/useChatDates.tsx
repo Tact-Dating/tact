@@ -12,7 +12,7 @@ import { type ReactNode, useEffect, useState } from "react"
 import { PickBadges } from "../badges/PickBadges.tsx"
 import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
@@ -54,10 +54,11 @@ export const useChatDates = ({
   readonly over: ReactNode
 } => {
   const texts = useTexts()
+  const shown = useShownName()
   const now = useNow()
   const { me, phase, status, outcome } = thread
   const date = status?.date ?? null
-  const name = thread.peer?.name ?? ""
+  const name = shown(thread.peer?.name ?? "")
   const connected = phase === "open"
   const question: DateQuestion | null =
     date === null || me === null || status?.paused ? null : dateQuestion(date, me, outcome, now)

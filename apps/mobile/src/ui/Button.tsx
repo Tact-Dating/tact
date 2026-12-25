@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from "react-native"
 import { EdgeLine } from "./EdgeLine.tsx"
+import { ArrowDown } from "./icons.tsx"
 import { type Color, useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
 
@@ -158,12 +159,12 @@ export function LinkButton({
 }
 
 /**
- * The link under the buttons, last on a screen or a sheet: mostly the way out. The screen
- * and the sheet keep the space under it. Between it and the button above belong 8 points.
+ * The link under the buttons, last on a screen or a sheet. On a screen it is mostly the way
+ * out; a sheet has its handle for that. The screen and the sheet keep the space under it. Between it and the button above belong 8 points.
  */
-export const BottomLink = (props: Omit<ButtonProps, "style"> & { danger?: boolean }) => (
-  <LinkButton {...props} style={{ alignSelf: "center" }} />
-)
+export const BottomLink = (
+  props: Omit<ButtonProps, "style"> & { danger?: boolean; color?: Color },
+) => <LinkButton {...props} style={{ alignSelf: "center" }} />
 
 /** Something to pick, alone or with others. */
 export function Choice({
@@ -210,6 +211,44 @@ export function Choice({
       <Text look="label" color={ink} style={{ fontSize: 15 }}>
         {label}
       </Text>
+    </Pressable>
+  )
+}
+
+/** The last one among choices, for a sheet with all of them. */
+export function MoreChoices({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string
+  accessibilityLabel: string
+  onPress: () => void
+}) {
+  const surface = useSurface()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        paddingLeft: 16,
+        paddingRight: 12,
+        paddingVertical: 6,
+        borderWidth: 1,
+        borderColor: surface.choiceLine,
+        borderRadius: 22,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Text look="label" style={{ fontSize: 15 }}>
+        {label}
+      </Text>
+      <ArrowDown />
     </Pressable>
   )
 }

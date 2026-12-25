@@ -13,7 +13,7 @@ import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
 import { connectChat } from "../src/chat/liveChat.ts"
-import { emptyThread } from "../src/chat/thread.ts"
+import { emptyThread, type Thread, write } from "../src/chat/thread.ts"
 
 class FakeSocket extends EventTarget {
   readyState = 0
@@ -53,7 +53,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
 
 const settle = TestClock.adjust(1)
 
-const start = Effect.gen(function* () {
+const startWith = Effect.fnUntraced(function* (begin: Thread) {
   const sockets: Array<FakeSocket> = []
   const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
     const socket = new FakeSocket()
@@ -72,7 +72,7 @@ const start = Effect.gen(function* () {
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
     token: "token",
-    start: emptyThread,
+    start: begin,
     newId: () => crypto.randomUUID(),
     isVisible: () => screen.visible,
     uploadFile: async (id, _, asksPerson) => {
@@ -97,6 +97,25 @@ const start = Effect.gen(function* () {
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
   return { live, sockets, open, openWith, phase, screen, files }
 })
+const start = startWith(emptyThread)
+
+it.effect("sends what was written before the app was closed, and reads nothing for them", () =>
+  Effect.gen(function* () {
+    const id = MessageId.make(crypto.randomUUID())
+    const text = { id, text: "Still there?", file: null, trouble: null }
+    const { live, openWith, screen } = yield* startWith(write(emptyThread, text))
+    screen.visible = false
+    const answer = { photo: null, clip: null, sentAt: 1, from: opened.peer.id, text: "Hey" }
+    const socket = yield* openWith([{ ...answer, id: MessageId.make(crypto.randomUUID()), seq: 7 }])
+    assert.deepStrictEqual(socket.commands, [{ _tag: "Send", id, text: "Still there?" }])
+    assert.deepStrictEqual(socket.read, [])
+
+    screen.visible = true
+    yield* live.seen
+    yield* settle
+    assert.deepStrictEqual(socket.read, [7])
+  }).pipe(Effect.scoped),
+)
 
 it.effect("sends an unconfirmed message again after the connection drops", () =>
   Effect.gen(function* () {

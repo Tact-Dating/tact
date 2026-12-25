@@ -7,12 +7,12 @@ import { useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { chatsAtom } from "../../api.ts"
-import { useForgetEnded } from "../../chat/atoms.ts"
+import { useChats } from "../../chat/useChats.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
 import { countOf, endOf, type ListedChat, lineOf, listChats, notListed } from "../../inbox/news.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
-import { useTexts } from "../../texts/useTexts.ts"
+import { useShownName, useTexts } from "../../texts/useTexts.ts"
 import { LinkButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
 import { TextBar } from "../../ui/Loading.tsx"
@@ -24,7 +24,6 @@ import { Text } from "../../ui/Text.tsx"
 import { colors, surfaces } from "../../ui/theme.ts"
 import { WhileLoading } from "../../ui/WhileLoading.tsx"
 import { useKeepFresh } from "../../useKeepFresh.ts"
-import { useLoaded } from "../../useLoaded.ts"
 import { useNow } from "../../useNow.ts"
 
 const StartTestChat: ComponentType | null =
@@ -44,10 +43,11 @@ export default function ChatsTab() {
 
 function Chats() {
   const texts = useTexts()
+  const shown = useShownName()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const result = useAtomValue(chatsAtom)
-  const loaded = useLoaded(chatsAtom)
+  const loaded = useChats()
   const refresh = loaded.again
   const focused = useIsFocused()
   const now = useNow()
@@ -65,7 +65,6 @@ function Chats() {
   }, [missing, refresh])
 
   const open = useMemo(() => listChats(chats, inbox, now), [chats, inbox, now])
-  useForgetEnded(AsyncResult.isSuccess(result) ? open : null)
   const waits = useShapes(loaded.value === undefined && !loaded.failed)
   const lost = loaded.value !== undefined && AsyncResult.isFailure(result)
   const closed = useAtomValue(sessionAtom)?.me.faceCheck.state === "neededAgain"
@@ -92,7 +91,7 @@ function Chats() {
             return (
               <ChatRow
                 picture={<PersonPhoto {...PHOTO} at={index} photo={item.chat.photo} />}
-                name={item.chat.peer.name}
+                name={shown(item.chat.peer.name)}
                 line={lineOf(item, now, texts)}
                 below={endOf(item, now, texts)}
                 count={countOf(item.news)}

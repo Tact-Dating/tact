@@ -6,7 +6,7 @@ import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
 import { SERVER_URL } from "../server.ts"
-import { useTexts } from "../texts/useTexts.ts"
+import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useShapes } from "../ui/shapes.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
@@ -47,6 +47,7 @@ export function Messages({
   /** Whether a message or a date came while the chat was open. */
   isNew: (id: string) => boolean
 } & Hearing) {
+  const shown = useShownName()
   const fades = useReducedMotion()
   const now = useNow()
   const getsOlder = useShapes(thread.older === "loading")
@@ -74,7 +75,7 @@ export function Messages({
         <DateCard
           date={item.date}
           me={thread.me}
-          name={thread.peer?.name ?? ""}
+          name={shown(thread.peer?.name ?? "")}
           connected={thread.phase === "open"}
           {...dates}
         />

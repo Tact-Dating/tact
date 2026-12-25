@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink } from "../ui/Button.tsx"
 import { PhotoCameraIcon } from "../ui/icons.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker } from "../ui/Sticker.tsx"
@@ -35,7 +34,6 @@ export function AddMenu({
           onPress={onDate}
         />
       </View>
-      <BottomLink label={texts.addMenu.cancel} onPress={onClose} />
     </BottomSheet>
   )
 }

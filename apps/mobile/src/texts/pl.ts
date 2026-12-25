@@ -279,7 +279,8 @@ export const pl: Texts = {
   basics: {
     title: "Kilka podstaw",
     speak: "Mówię po",
-    more: "Więcej języków",
+    more: "Więcej",
+    languagesDone: "Gotowe",
     drinking: "Alkohol",
     drinkingOptions: {
       never: "Nigdy",
