@@ -69,7 +69,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingTop: 18,
     paddingHorizontal: 24,
-    boxShadow: "0 -4px 10px rgba(10,30,27,0.24)",
     pointerEvents: "box-none",
   },
 })

@@ -50,7 +50,6 @@ function Bar({ hasNews }: { hasNews: boolean }) {
           backgroundColor: colors.paper,
           borderTopWidth: 0,
           elevation: 0,
-          boxShadow: "0 -4px 10px rgba(10,30,27,0.2)",
         },
         // Its points stand out over the screen, which goes on behind them.
         tabBarBackground: () => (
