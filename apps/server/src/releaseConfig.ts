@@ -54,6 +54,11 @@ export const releaseConfig = Config.all({
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })
 
+/** What both the chats and the server read. Without any, ended chats leave no copy. */
+export const copyKeysConfig = Config.Redacted("TACT_CHAT_COPY_KEYS").pipe(
+  Config.withDefault(Redacted.make("")),
+)
+
 /** What the chats read to tell phones about messages. Without these, they tell nobody. */
 export const pushConfig = Config.all({
   apple: Config.option(
