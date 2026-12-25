@@ -92,3 +92,4 @@ jobs:
           TACT_PHOTO_CHECK_STAND_IN: "yes"
           TACT_PHOTO_CHECK_AI: "yes"
           TACT_PURCHASE_STAND_IN: "yes"
+          TACT_MISSED_DATES: "yes"

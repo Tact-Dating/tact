@@ -52,6 +52,7 @@ const ProfileRow = Schema.Struct({
   version: Schema.NullOr(Schema.Int),
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
+  quiet_until: Schema.NullOr(Schema.Int),
 })
 const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
 
@@ -132,11 +133,14 @@ export class Accounts extends Context.Service<
       const codes = yield* PhoneCodes
       const { testNumbers, reviewer } = yield* SignInSettings
 
-      const profileOf = (id: UserId) =>
-        sql`
+      const profileOf = Effect.fnUntraced(function* (id: UserId) {
+        const now = yield* Clock.currentTimeMillis
+        return yield* sql`
           SELECT birth_date, name, sex, version, given_at, withdrawn_at, passed_at, asked_again_at,
             set_up_at, closed_by, EXISTS (SELECT 1 FROM "account"
-              WHERE "userId" = profiles.user_id AND "providerId" = 'phone') AS has_phone
+              WHERE "userId" = profiles.user_id AND "providerId" = 'phone') AS has_phone,
+            (SELECT MAX(paused_until) FROM decisions
+              WHERE about_id = profiles.user_id AND paused_until > ${now}) AS quiet_until
           FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
           LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
@@ -145,6 +149,7 @@ export class Accounts extends Context.Service<
           Effect.map(([profile]) => profile),
           Effect.orDie,
         )
+      })
 
       /** What a moderator decided, while it still limits what this person can do. */
       const decisionThatHolds = Effect.fnUntraced(function* (
@@ -173,7 +178,16 @@ export class Accounts extends Context.Service<
         const hasProfile = profile.set_up_at !== null
         const decision = yield* decisionThatHolds(id, profile)
         const next = nextStep(profile)
-        return { id, name, next, consent, faceCheck, hasProfile, decision } satisfies Me
+        return {
+          id,
+          name,
+          next,
+          consent,
+          faceCheck,
+          hasProfile,
+          decision,
+          quietUntil: profile.quiet_until,
+        } satisfies Me
       })
 
       const agreeTo = Effect.fnUntraced(function* (

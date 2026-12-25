@@ -3,7 +3,7 @@ import type { DecisionId, ReportId } from "@tact/api"
 import { Atom } from "effect/reactivity"
 import { TactApi } from "../api.ts"
 
-const NEWS_KEY = "safetyNews"
+export const NEWS_KEY = "safetyNews"
 
 /** What moderators decided and this person has not read. */
 export const safetyNewsAtom = TactApi.query("GetSafetyNews", undefined, {

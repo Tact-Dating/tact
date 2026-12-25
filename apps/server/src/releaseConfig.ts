@@ -61,6 +61,12 @@ export const copyKeysConfig = Config.Redacted("TACT_CHAT_COPY_KEYS").pipe(
   Config.withDefault(Redacted.make("")),
 )
 
+/**
+ * What both read. When it is on, whoever misses a date is asked about it, warned, and then can't
+ * write for a while. See "Missed dates" in the README for what has to be done before.
+ */
+export const missedDatesConfig = Config.Boolean("TACT_MISSED_DATES").pipe(Config.withDefault(false))
+
 /** What the chats read to tell phones about messages. Without these, they tell nobody. */
 export const pushConfig = Config.all({
   apple: Config.option(

@@ -35,6 +35,7 @@ import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
 import { AuthenticationLive } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
+import { MissedDates } from "../safety/MissedDates.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
 
 const testSettings = Layer.succeed(SignInSettings, {
@@ -87,7 +88,17 @@ const testPlaces = Layer.succeed(PlaceService, {
 const soon = (after: Duration.Duration): DateTimes => ({
   stillOnFrom: ({ agreedAt }) => agreedAt + Duration.toMillis(after),
   howFrom: ({ agreedAt }) => agreedAt + 2 * Duration.toMillis(after),
+  waitedAt: ({ hereAt }) => hereAt + Duration.toMillis(after),
 })
+
+const questionsAfter = Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
+
+/** Missed dates count in development. */
+const missedDatesWith = (askedAfter: Option.Option<Duration.Duration>) =>
+  MissedDates.layer({
+    isOn: true,
+    ...(Option.isSome(askedAfter) && { askedAfter: askedAfter.value }),
+  })
 
 /** Copies are on in development. This key protects nothing. */
 const DEV_COPY_KEYS = Redacted.make(`1:${btoa("only-for-development-not-secret!")}`)
@@ -190,6 +201,7 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          missedDatesWith(yield* questionsAfter),
           Notifications.layer,
           places.pipe(Layer.provide(testPlaces)),
         ),
@@ -217,12 +229,13 @@ export default Cloudflare.Worker(
           const lifetime = yield* Config.Duration("TACT_DEV_CHAT_LIFETIME").pipe(
             Config.withDefault(CHAT_LIFETIME),
           )
-          const after = yield* Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
+          const after = yield* questionsAfter
           const copyKeys = yield* Effect.orDie(readCopyKeys(DEV_COPY_KEYS))
           return tactChat(
             lifetime,
             testPushes,
             copyKeys,
+            missedDatesWith(after),
             Option.getOrUndefined(Option.map(after, soon)),
           )
         }),

@@ -23,6 +23,7 @@ const date = (more: Partial<ChatDate> = {}): ChatDate => ({
   spot: null,
   coming: [],
   hereBy: [],
+  waiting: null,
   howFrom: null,
   bothLiked: false,
   ...more,
@@ -42,7 +43,7 @@ const chat = (its: ChatDate | null, messages: Thread["messages"] = []): Thread =
   ...emptyThread,
   phase: "open",
   me,
-  status: { endsAt: 5000, keptBy: [], paused: false, waitsFor: null, date: its },
+  status: { endsAt: 5000, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: its },
   messages,
 })
 
@@ -127,6 +128,7 @@ describe("a date in the chat", () => {
       endsAt: null,
       keptBy: [],
       paused: false,
+      datesGoOn: false,
       waitsFor: null,
       date: date({ bothLiked: true }),
     }

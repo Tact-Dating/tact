@@ -743,6 +743,7 @@ export const pl: Texts = {
       money: "Proszenie o pieniądze lub sprzedaż",
       under18: "Wiek poniżej 18 lat",
       other: "Inne naruszenie zasad",
+      missedDate: "Opuszczona randka",
     },
     about: "Czego to dotyczy",
     note: "Od moderacji",
@@ -780,6 +781,48 @@ export const pl: Texts = {
     note: "Chcesz coś dodać?",
     send: "Wyślij",
     notNow: "Nie teraz",
+  },
+  missed: {
+    alone: () => "Czekasz już 20 minut. Może to tylko spóźnienie. Napisz i zapytaj.",
+    keepWaiting: "Poczekam jeszcze",
+    before: {
+      title: "Zanim to wyślesz",
+      text: (name) => `Zapytamy, co się stało. ${name} może się domyślić, że to od ciebie.`,
+      send: "Wyślij",
+    },
+    question: {
+      title: "Nie było cię na\u00a0randce?",
+      text: (on, time, place) => `${on} o ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "Tak, nie było mnie",
+        wasThere: "Nie, udało mi się przyjść",
+        calledOff: "Randka została odwołana",
+        notSafe: "To nie było bezpieczne",
+      },
+    },
+    notSafe: {
+      title: "To nigdy nie liczy się na twoją niekorzyść",
+      text: "Jeśli chcesz, zablokuj lub zgłoś tę osobę: w czacie albo w ustawieniach, w „Zablokowane osoby”.",
+    },
+    warning: {
+      title: "Nie każ innym czekać",
+      text: (on) => `${on} nie było cię na randce. To jest ostrzeżenie.`,
+      cancel:
+        "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie. To nigdy się nie liczy.",
+      next: "Kolejna opuszczona randka w ciągu miesiąca oznacza, że przez 24 godziny nie możesz do nikogo pisać.",
+      automatic:
+        "To ostrzeżenie zostało wysłane automatycznie. Jeśli poprosisz, sprawdzi je człowiek.",
+      byPerson: "Sprawdził to człowiek z naszego zespołu.",
+    },
+    pause: {
+      title: (until) => `Nie możesz pisać do ${until}`,
+      twice: "Dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+      often:
+        "Więcej niż dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+      chats: "Twoje czaty nie tracą czasu, a randki nadal możesz potwierdzać i odwoływać.",
+      ifYouAsk: "Jeśli poprosisz, możesz pisać, dopóki nie odpowiemy.",
+    },
+    writeAgain: (until) => `Nie możesz pisać do ${until}.`,
   },
   safetyNews: {
     gotIt: "Rozumiem",

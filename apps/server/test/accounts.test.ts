@@ -34,6 +34,7 @@ describe("signing in", () => {
         faceCheck: { state: "notDone", passedAt: null },
         hasProfile: false,
         decision: null,
+        quietUntil: null,
       })
       yield* TestClock.adjust("1 minute")
       const second = yield* signInWith(yield* phoneProof(phoneOf(1)))

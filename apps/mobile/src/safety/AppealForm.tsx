@@ -16,10 +16,13 @@ import { useBack } from "../useBack.ts"
 /** Asks for another look at a decision. */
 export function AppealForm({
   id,
+  reasons = AppealReason.literals,
   onSent,
   onClose,
 }: {
   id: DecisionId
+  /** Those that can fit. */
+  reasons?: ReadonlyArray<AppealReason>
   onSent: (me: Me) => void
   onClose: () => void
 }) {
@@ -44,7 +47,7 @@ export function AppealForm({
           {texts.appeal.title}
         </Text>
         <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-          {AppealReason.literals.map((each) => (
+          {reasons.map((each) => (
             <Choice
               key={each}
               one

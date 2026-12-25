@@ -2,10 +2,12 @@ import { assert, it } from "@effect/vitest"
 import {
   type ChatCommand,
   ChatCommandJson,
+  type ChatDate,
   type ChatEvent,
   ChatEventJson,
   ChatId,
   type ChatPhotoRefusal,
+  DateId,
   MessageId,
   UserId,
 } from "@tact/api"
@@ -45,7 +47,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   _tag: "Opened",
   me: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
-  status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
+  status: { endsAt: 1000, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: null },
   messages: [],
   hasOlder: false,
   outcome: null,
@@ -179,7 +181,14 @@ it.effect("holds a message back while the chat is paused", () =>
   Effect.gen(function* () {
     const { live, sockets, open } = yield* start
     const socket = yield* open
-    const status = { endsAt: 1000, keptBy: [], paused: true, waitsFor: null, date: null }
+    const status = {
+      endsAt: 1000,
+      keptBy: [],
+      paused: true,
+      datesGoOn: false,
+      waitsFor: null,
+      date: null,
+    }
     yield* live.send("Hi")
     socket.deliver({ _tag: "StatusChanged", status })
     yield* TestClock.adjust("1 hour")
@@ -254,7 +263,7 @@ it.effect("shows a goodbye also after the chat is gone", () =>
     const { live, open, sockets } = yield* start
     const socket = yield* open
     const peer = { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
-    socket.deliver({ _tag: "SaidGoodbye", peer, line: "noMatch" })
+    socket.deliver({ _tag: "SaidGoodbye", peer, line: "noMatch", date: null })
     yield* settle
     assert.deepStrictEqual(socket.commands, [{ _tag: "GoodbyeSeen" }])
     socket.deliver({ _tag: "Ended" })
@@ -276,6 +285,7 @@ it.effect("sends nothing after a note until the other person answered", () =>
       endsAt: 1000,
       keptBy: [],
       paused: false,
+      datesGoOn: false,
       date: null,
       waitsFor: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"),
     }
@@ -488,5 +498,42 @@ it.effect("asks for older messages once, and again after the connection drops", 
     yield* live.loadOlder
     yield* settle
     assert.lengthOf(second.commands, 1)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("keeps a goodbye open while someone waits at the date", () =>
+  Effect.gen(function* () {
+    const { live, open } = yield* start
+    const socket = yield* open
+    const me = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
+    const peer = { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" }
+    const id = DateId.make("00000000-0000-4000-8000-000000000001")
+    const date: ChatDate = {
+      id,
+      startsAt: 1000,
+      idea: "coffee",
+      place: "",
+      spot: { latitude: 52.2, longitude: 21 },
+      askedBy: me,
+      state: "agreed",
+      endedBy: null,
+      after: 0,
+      stillOnFrom: null,
+      coming: [],
+      hereBy: [me],
+      waiting: { by: me, until: 1000 },
+      howFrom: null,
+      bothLiked: false,
+    }
+    const goodbye = { _tag: "SaidGoodbye", peer, line: "noMatch" } as const
+    socket.deliver({ ...goodbye, date })
+    yield* settle
+    assert.deepStrictEqual(socket.commands, [])
+    yield* live.aboutDate({ _tag: "TheyDidNotCome", id })
+    yield* settle
+    assert.deepStrictEqual(socket.commands, [{ _tag: "TheyDidNotCome", id }])
+    socket.deliver({ ...goodbye, date: null })
+    yield* settle
+    assert.deepStrictEqual(socket.commands.at(-1), { _tag: "GoodbyeSeen" })
   }).pipe(Effect.scoped),
 )

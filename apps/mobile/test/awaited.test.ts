@@ -19,6 +19,7 @@ const date: ChatDate = {
   stillOnFrom: null,
   coming: [],
   hereBy: [],
+  waiting: null,
   howFrom: null,
   bothLiked: false,
 }
@@ -29,6 +30,7 @@ const chat = (changes: Partial<ChatDate>, more: Partial<Thread> = {}): Thread =>
     endsAt: null,
     keptBy: [],
     paused: false,
+    datesGoOn: false,
     waitsFor: null,
     date: { ...date, ...changes },
   },

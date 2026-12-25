@@ -131,6 +131,8 @@ export const Me = Schema.Struct({
    * new face check is needed. Null for everyone else.
    */
   decision: Schema.NullOr(Decision).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** After missed dates they can't write to anyone before this. Null for everyone else. */
+  quietUntil: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Me = typeof Me.Type
 

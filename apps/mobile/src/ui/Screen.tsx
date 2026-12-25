@@ -121,7 +121,7 @@ export function Screen({ surface = "pine", lit: glows = false, ...props }: Scree
 }
 
 /** A white arrow can be read there without a button around it. */
-const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "lantern", "night"]
+const DARK_SCENES: ReadonlyArray<SceneName> = ["window", "oneCup", "lantern", "night"]
 
 /** As a part of the picture. On a small phone the rest has to scroll. */
 const MOST_TAKEN = 0.4

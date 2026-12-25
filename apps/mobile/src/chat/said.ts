@@ -17,6 +17,7 @@ const dateAfter = (thread: Thread, { command }: Said): ChatDate | null => {
       stillOnFrom: null,
       coming: [],
       hereBy: [],
+      waiting: null,
       howFrom: null,
       bothLiked: false,
     }
@@ -35,6 +36,8 @@ const dateAfter = (thread: Thread, { command }: Said): ChatDate | null => {
       return me === null ? date : { ...date, coming: [...date.coming, me] }
     case "ImHere":
       return me === null ? date : { ...date, hereBy: [...date.hereBy, me] }
+    case "TheyDidNotCome":
+      return { ...date, waiting: null }
     default:
       return date
   }

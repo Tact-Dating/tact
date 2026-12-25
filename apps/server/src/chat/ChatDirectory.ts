@@ -56,6 +56,7 @@ const decodeAgreeing = Schema.decodeUnknownEffect(
       id: UserId,
       agrees: Schema.BooleanFromBit,
       is_asked: Schema.BooleanFromBit,
+      quiet_until: Schema.NullOr(Schema.Int),
     }),
   ),
 )
@@ -63,9 +64,10 @@ const decodeAgreeing = Schema.decodeUnknownEffect(
 /**
  * Whether two people can chat. "paused" means that one has withdrawn the consent. When it is
  * "stopped", a moderator waits for a new face check, and time doesn't count. "gone" means
- * that an account is deleted or closed, or one blocked the other.
+ * that an account is deleted or closed, or one blocked the other. `quietUntil` means that one
+ * can't write before that, after missed dates. Time doesn't count then either.
  */
-export type Standing = "open" | "paused" | "stopped" | "gone"
+export type Standing = "open" | "paused" | "stopped" | "gone" | { readonly quietUntil: number }
 
 const decodeEnded = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ other_id: UserId, name: Schema.String, ended_at: Schema.Int })),
@@ -275,12 +277,15 @@ export class ChatDirectory extends Context.Service<
           ),
 
         standingOf: Effect.fn("ChatDirectory.standingOf")(function* ([a, b]) {
+          const now = yield* Clock.currentTimeMillis
           const people = yield* sql`
             SELECT user_id AS id, EXISTS (SELECT 1 FROM consents
               WHERE consents.user_id = profiles.user_id AND about = 'matching'
                 AND withdrawn_at IS NULL) AS agrees,
               EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
-                AND asked_again_at IS NOT NULL) AS is_asked
+                AND asked_again_at IS NOT NULL) AS is_asked,
+              (SELECT MAX(paused_until) FROM decisions
+                WHERE about_id = profiles.user_id AND paused_until > ${now}) AS quiet_until
             FROM profiles WHERE user_id IN (${a.id}, ${b.id}) AND closed_by IS NULL AND NOT EXISTS (
               SELECT 1 FROM blocks WHERE (blocks.user_id = ${a.id} AND blocked_id = ${b.id})
                 OR (blocks.user_id = ${b.id} AND blocked_id = ${a.id}))`.pipe(
@@ -289,7 +294,9 @@ export class ChatDirectory extends Context.Service<
           )
           if (people.length < 2) return "gone"
           if (people.some((person) => person.is_asked)) return "stopped"
-          return people.every((person) => person.agrees) ? "open" : "paused"
+          if (!people.every((person) => person.agrees)) return "paused"
+          const quietUntil = Math.max(...people.map((person) => person.quiet_until ?? 0))
+          return quietUntil > 0 ? { quietUntil } : "open"
         }),
 
         leftBehind: sql`

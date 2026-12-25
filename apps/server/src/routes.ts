@@ -60,6 +60,7 @@ import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
 import { keptFileRoute } from "./safety/keptFileRoute.ts"
+import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
@@ -90,6 +91,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const blocks = yield* Blocks
     const reports = yield* Reports
     const decisions = yield* Decisions
+    const missedDates = yield* MissedDates
     const notifications = yield* Notifications
     const places = yield* Places
 
@@ -127,6 +129,12 @@ export const TactHandlers = TactRpcs.toLayer(
         about: about.get(chat.peer.id) ?? null,
       }))
     })
+
+    /** The chats of someone who can't write now, or can again. */
+    const tellChats =
+      (id: UserId) =>
+      ({ pauseChanged }: { readonly pauseChanged: boolean }) =>
+        pauseChanged ? chatsOf.lookAgain(id) : Effect.void
 
     /** The reviewers find their account as it should be, whichever way they get to it. */
     const enter = (
@@ -219,12 +227,16 @@ export const TactHandlers = TactRpcs.toLayer(
 
       Appeal: ({ id, reason, note }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.andThen(decisions.appeal(me.id, id, reason, note), accounts.look(me.id)),
+          decisions
+            .appeal(me.id, id, reason, note)
+            .pipe(Effect.flatMap(tellChats(me.id)), Effect.andThen(accounts.look(me.id))),
         ),
+      AnswerMissedDate: ({ id, answer }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) => missedDates.answer(me.id, id, answer)),
       GetSafetyNews: () => Effect.flatMap(CurrentAccount, ({ me }) => decisions.newsFor(me.id)),
       ReadSafetyNews: (read) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          decisions.markRead(me.id, read.decisions, read.answers),
+          Effect.flatMap(decisions.markRead(me.id, read.decisions, read.answers), tellChats(me.id)),
         ),
 
       GetMyProfile: () => Effect.flatMap(CurrentUser, (me) => profiles.mine(me.id)),

@@ -58,6 +58,12 @@ export const longWhen = (at: number, now: number, texts: Texts) => {
   return dates.at(day, timeText(at))
 }
 
+/** Like "On Saturday", for something in the past. */
+export const onDay = (at: number, now: number, { dates }: Texts) => {
+  const on = weekday(dates.onWeekdays, at)
+  return now - at < WEEK ? on : dates.day(on, new Date(at).getDate())
+}
+
 /** Like "Saturday morning, 11:00", for a date that both agreed on. */
 export const agreedWhen = (at: number, now: number, texts: Texts) => {
   if (Math.abs(at - now) >= WEEK) return longWhen(at, now, texts)

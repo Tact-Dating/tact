@@ -41,6 +41,7 @@ import {
   type Viewer,
 } from "../profiles/Photos.ts"
 import { type More, moreIf, runAll } from "../runAll.ts"
+import { MissedDates } from "./MissedDates.ts"
 import { Reports } from "./Reports.ts"
 import { writeDownWith } from "./writeDown.ts"
 
@@ -129,6 +130,7 @@ const DecisionRow = Schema.Struct({
   reversed: Schema.NullOr(Schema.BooleanFromBit),
   answered_by: Schema.NullOr(Schema.String),
   canAppeal: Schema.BooleanFromBit,
+  pause_left: Schema.NullOr(Schema.Int),
 })
 const decodeDecisions = Schema.decodeUnknownEffect(Schema.Array(DecisionRow))
 const decodeSince = Schema.decodeUnknownEffect(
@@ -231,6 +233,7 @@ export class Moderation extends Context.Service<
       const photos = yield* Photos
       const files = yield* PhotoFiles
       const reports = yield* Reports
+      const missedDates = yield* MissedDates
 
       const writeDown = writeDownWith(sql)
 
@@ -335,7 +338,9 @@ export class Moderation extends Context.Service<
           Effect.flatMap(decodeReports),
           Effect.orDie,
         )
-        if (decisions.length === 0 && rows.length === 0) return yield* new NothingToDecide()
+        const missed = yield* missedDates.factsAbout(about)
+        const isCase = decisions.length > 0 || rows.length > 0 || missed.some(({ next }) => next)
+        if (!isCase) return yield* new NothingToDecide()
         yield* writeDown(by, "openedCase", about)
         return {
           about,
@@ -343,6 +348,7 @@ export class Moderation extends Context.Service<
           locked,
           reports: yield* Effect.forEach(rows, reportOf),
           decisions: decisions.map(pastDecisionOf),
+          missed,
         }
       })
 
@@ -391,12 +397,16 @@ export class Moderation extends Context.Service<
         id: DecisionId,
         note: string,
       ) {
+        const now = yield* Clock.currentTimeMillis
         const [row] = yield* sql`
-          UPDATE decisions SET appealed_at = ${yield* Clock.currentTimeMillis},
-            appeal_reason = 'other', appeal_note = ${note.trim()}
+          UPDATE decisions SET appealed_at = ${now}, known_at = COALESCE(known_at, ${now}),
+            appeal_reason = 'other', appeal_note = ${note.trim()},
+            pause_left = IIF(paused_until > ${now}, paused_until - ${now}, pause_left),
+            paused_until = NULL
           WHERE id = ${id} AND ${yield* canAppeal}
           RETURNING *, 0 AS canAppeal`.pipe(Effect.flatMap(decodeDecisions), Effect.orDie)
         if (row === undefined) return yield* new NothingToDecide()
+        if (row.pause_left !== null) yield* chatsOf.lookAgain(row.about_id)
         yield* writeDown(by, "wroteDownAppeal", row.about_id)
       })
 
@@ -427,11 +437,16 @@ export class Moderation extends Context.Service<
             yield* chatsOf.lookAgain(about)
           }
         }
+        if (reversed) {
+          yield* sql`UPDATE missed_dates SET counts = 0 WHERE decision_id = ${id}`.pipe(
+            Effect.orDie,
+          )
+        }
         yield* writeDown(by, "decidedAppeal", about, reversed ? "reversed" : "rejected")
         const now = yield* Clock.currentTimeMillis
         yield* sql`
           UPDATE decisions SET reversed = ${reversed ? 1 : 0}, answered_at = ${now},
-            answered_by = ${by}, read_at = NULL
+            answered_by = ${by}, read_at = NULL, pause_left = IIF(${reversed ? 1 : 0}, NULL, pause_left)
           WHERE id = ${id}`.pipe(Effect.orDie)
       })
 
@@ -545,7 +560,7 @@ export class Moderation extends Context.Service<
           FROM chat_files JOIN chats ON chats.id = chat_id
           WHERE ends_at IS NULL OR ends_at > ${now}
           ORDER BY since LIMIT ${QUEUE_SIZE}`.pipe(Effect.flatMap(decodePhotos))
-        return { cases, appeals, photos: waiting }
+        return { missed: yield* missedDates.waiting, cases, appeals, photos: waiting }
       }).pipe(Effect.orDie, Effect.withSpan("Moderation.queue"))
 
       const deleteCopies = Effect.gen(function* () {
@@ -653,6 +668,7 @@ export class Moderation extends Context.Service<
             holdLocked,
             deleteCopies,
             deleteClosedAccounts,
+            missedDates.cleanUp,
             sql`
               DELETE FROM decisions WHERE COALESCE(answered_at, decided_at) <= ${old}
                 AND id NOT IN (SELECT closed_by FROM profiles WHERE closed_by IS NOT NULL)`,

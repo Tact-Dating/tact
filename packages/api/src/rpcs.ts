@@ -17,12 +17,14 @@ import { AccountAuthentication, Authentication, CheckedAuthentication } from "./
 import { BirthDate } from "./birthDate.ts"
 import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
+import { DateId } from "./dates.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Invite, InviteCode, OpenedInvite } from "./invites.ts"
 import { Language } from "./language.ts"
+import { MissedAnswer } from "./missed.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
@@ -126,6 +128,8 @@ class AccountRpcs extends RpcGroup.make(
     payload: { id: DecisionId, reason: AppealReason, note: AppealNote },
     success: Me,
   }),
+  /** What happened on a date for which somebody waited in vain. The first answer counts. */
+  Rpc.make("AnswerMissedDate", { payload: { id: DateId, answer: MissedAnswer } }),
   /** Decisions about the caller, and about whom they reported, until they are read. */
   Rpc.make("GetSafetyNews", { success: SafetyNews }),
   Rpc.make("ReadSafetyNews", {

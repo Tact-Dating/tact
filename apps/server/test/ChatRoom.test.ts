@@ -38,6 +38,7 @@ import {
 import { CopyFiles } from "../src/chat/CopyFiles.ts"
 import { readCopyKeys, seal, unseal } from "../src/chat/copyKeys.ts"
 import { Badges } from "../src/profiles/Badges.ts"
+import { MissedDates, type SaidMissed } from "../src/safety/MissedDates.ts"
 import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 import { TEST_BLUR } from "./testJpeg.ts"
 
@@ -65,7 +66,7 @@ const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
-  ...["date_spots", "date_here"],
+  ...["date_spots", "date_arrivals", "date_missed", "quiet"],
   ...["ended", "to_copy"],
 ]
 
@@ -126,6 +127,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
   const events = yield* Ref.make<ReadonlyArray<ChatEvent>>([])
   /** What was sent to only one of the two. */
   const sentTo = yield* Ref.make<ReadonlyArray<readonly [UserId, ChatEvent]>>([])
+  /** What the database knows about missed dates. */
+  const missed = new Map<DateId, SaidMissed>()
   const inboxes = new Map<UserId, ChatNews>()
   const inboxesDown = yield* Ref.make(false)
   const tellings = yield* Ref.make(0)
@@ -219,6 +222,17 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
               Ref.update(picks, (all) => [...all, [by, about, badges] as const]),
             earnedBy: () => Effect.succeed(new Map()),
           }),
+          Layer.effect(
+            MissedDates,
+            Effect.map(MissedDates, (real) => ({
+              ...real,
+              note: (said: SaidMissed) => Effect.sync(() => void missed.set(said.date, said)),
+              takeBack: (date: DateId) => Effect.sync(() => void missed.delete(date)),
+            })),
+          ).pipe(
+            Layer.provide(MissedDates.layer({ isOn: true })),
+            Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+          ),
           Layer.succeed(ChatDirectory, {
             ...directory,
             keep: (id) => whenListUp(directory.keep(id)),
@@ -286,6 +300,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
     events,
     sentTo,
     inboxes,
+    missed,
     inboxesDown,
     tellings,
     sql,
@@ -838,6 +853,7 @@ describe("after 24 hours", () => {
           endsAt: null,
           keptBy: [ania.id, marek.id],
           paused: false,
+          datesGoOn: false,
           waitsFor: null,
           date: null,
         },
@@ -905,6 +921,51 @@ describe("when one of the two can't chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("after missed dates, time stands still, dates go on, and it ends by itself", () =>
+    Effect.gen(function* () {
+      const { room, id, standing, dateFor, directory, inboxes, messagesFor } = yield* agreeOnDate
+      yield* TestClock.adjust("42 hours")
+      const quietUntil = 66 * HOUR
+      yield* Ref.set(standing, { quietUntil })
+      yield* room.lookAgain
+      assert.deepInclude(inboxes.get(ania.id), {
+        silence: "paused",
+        date: { startsAt: plan.startsAt, asks: "stillOn" },
+      })
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(ania.id, askOut())
+      assert.deepStrictEqual(yield* messagesFor(marek.id), [])
+      yield* room.handle(ania.id, { _tag: "ConfirmDate", id })
+      assert.deepInclude(yield* dateFor(marek.id), { id, coming: [ania.id] })
+      yield* room.handle(marek.id, { _tag: "CancelDate", id })
+      assert.deepInclude(yield* dateFor(ania.id), { state: "cancelled" })
+
+      yield* Ref.set(standing, "open")
+      yield* TestClock.adjust("23 hours")
+      assert.deepInclude(inboxes.get(ania.id), { silence: "paused" })
+      yield* TestClock.adjust("1 hour")
+      // The day that they get after cancelling begins only now.
+      assert.deepInclude(inboxes.get(ania.id), { silence: null, endsAt: quietUntil + 24 * HOUR })
+      assert.strictEqual((yield* directory.listFor(ania.id))[0]?.endsAt, quietUntil + 24 * HOUR)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("a chat that both keep after a date gets no end back", () =>
+    Effect.gen(function* () {
+      const { room, id, standing, directory } = yield* agreeOnDate
+      yield* TestClock.adjust("51 hours")
+      yield* Ref.set(standing, { quietUntil: 60 * HOUR })
+      yield* room.lookAgain
+      for (const who of [ania, marek]) {
+        yield* room.handle(who.id, { _tag: "SayHowItWent", id, outcome: "liked" })
+      }
+      yield* Ref.set(standing, "open")
+      yield* TestClock.adjust("60 days")
+      assert.deepInclude(yield* room.enter(ania.id), { _tag: "Opened" })
+      assert.strictEqual((yield* directory.listFor(ania.id))[0]?.endsAt, null)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("nobody can write or keep it, the time goes on, and it can go on again", () =>
     Effect.gen(function* () {
       const { inboxes, room, events, standing, messagesFor } = yield* startChat
@@ -913,7 +974,14 @@ describe("when one of the two can't chat", () => {
       yield* room.lookAgain
       yield* room.lookAgain
       const endsAt = Duration.toMillis(CHAT_LIFETIME)
-      const paused = { endsAt, keptBy: [], paused: true, waitsFor: null, date: null }
+      const paused = {
+        endsAt,
+        keptBy: [],
+        paused: true,
+        datesGoOn: false,
+        waitsFor: null,
+        date: null,
+      }
       assert.deepStrictEqual((yield* Ref.get(events)).slice(1), [
         { _tag: "StatusChanged", status: paused },
       ])
@@ -1077,6 +1145,9 @@ describe("an inbox", () => {
             Layer.succeed(ChatDirectory, directory),
             Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
+            MissedDates.layer({ isOn: false }).pipe(
+              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+            ),
             ChatCopies.layer([]).pipe(
               Layer.provide([
                 Layer.succeed(CopyFiles, copyFilesInMemory().service),
@@ -1119,7 +1190,7 @@ describe("a demo chat", () => {
 
 describe("a goodbye", () => {
   const goodbye: ChatAction = { _tag: "Goodbye", line: "metSomeone" }
-  const said = { _tag: "SaidGoodbye", peer: ania, line: "metSomeone" } as const
+  const said = { _tag: "SaidGoodbye", peer: ania, line: "metSomeone", date: null } as const
 
   it.effect("deletes what was said, and stays a day for the other person only", () =>
     Effect.gen(function* () {
@@ -1174,6 +1245,7 @@ describe("a goodbye", () => {
 })
 
 const HOUR = Duration.toMillis("1 hour")
+const MINUTE = Duration.toMillis("1 minute")
 const spot = { latitude: 52.2297, longitude: 21.0122 }
 const plan = { startsAt: 48 * HOUR, idea: "coffee", place: "By the river", spot } as const
 const askOut = (
@@ -1338,6 +1410,101 @@ describe("a date", () => {
       yield* TestClock.adjust("50 hours")
       yield* room.handle(ania.id, { _tag: "ImHere", id })
       assert.deepStrictEqual((yield* dateFor(ania.id))?.hereBy, [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("lets whoever waited there for 20 minutes say that nobody came", () =>
+    Effect.gen(function* () {
+      const { room, id, dateFor, inboxes, missed, sentTo } = yield* agreeOnDate
+      const didNotCome = { _tag: "TheyDidNotCome", id } as const
+      yield* TestClock.adjust("47 hours")
+      yield* TestClock.adjust("30 minutes")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      // Coming early doesn't make the other one late.
+      const until = plan.startsAt + 20 * MINUTE
+      assert.deepStrictEqual((yield* dateFor(marek.id))?.waiting, { by: ania.id, until })
+      yield* TestClock.adjust("49 minutes")
+      yield* room.handle(ania.id, didNotCome)
+      yield* TestClock.adjust("1 minute")
+      yield* room.handle(marek.id, didNotCome)
+      assert.strictEqual(missed.size, 0)
+
+      yield* room.handle(marek.id, read(0))
+      const before = inboxes.get(marek.id)
+      yield* room.handle(ania.id, didNotCome)
+      const { startsAt, place } = plan
+      assert.deepStrictEqual(
+        [...missed.values()],
+        [
+          {
+            date: id,
+            about: marek.id,
+            saidBy: ania.id,
+            startsAt,
+            place,
+            hereAt: startsAt - 30 * MINUTE,
+            saidAt: until,
+            leftAt: null,
+          },
+        ],
+      )
+      assert.deepStrictEqual((yield* Ref.get(sentTo)).at(-2), [
+        ania.id,
+        { _tag: "OutcomeSaved", id, outcome: "theyDidNotCome" },
+      ])
+      // The other one hears of it the next day, and not from the chat.
+      assert.deepStrictEqual(inboxes.get(marek.id), before)
+      assert.notInclude(JSON.stringify(yield* room.enter(marek.id)), "theyDidNotCome")
+
+      yield* TestClock.adjust("5 minutes")
+      yield* room.handle(marek.id, { _tag: "ImHere", id })
+      assert.strictEqual(missed.size, 0)
+      yield* TestClock.adjust("3 hours")
+      assert.nestedPropertyVal(inboxes.get(ania.id), "date.asks", "howItWent")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("doesn't keep who missed it in a chat that both keep", () =>
+    Effect.gen(function* () {
+      const { room, id, missed, sql } = yield* agreeOnDate
+      for (const { id: person } of [ania, marek]) yield* room.handle(person, keep(true))
+      yield* TestClock.adjust("48 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      yield* TestClock.adjust("20 minutes")
+      yield* room.handle(ania.id, { _tag: "TheyDidNotCome", id })
+      const notes = Effect.all([
+        sql`SELECT 1 FROM date_missed`,
+        sql`SELECT 1 FROM told WHERE who = 'missed'`,
+      ])
+      assert.deepStrictEqual(
+        (yield* notes).map((rows) => rows.length),
+        [1, 1],
+      )
+      yield* TestClock.adjust("24 hours")
+      assert.deepStrictEqual(yield* notes, [[], []])
+      assert.strictEqual(missed.size, 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can't be left with a goodbye once the other one is there", () =>
+    Effect.gen(function* () {
+      const goodbye = { _tag: "Goodbye", line: "badTime" } as const
+      const { room, id, inboxes, missed, sql } = yield* agreeOnDate
+      yield* TestClock.adjust("48 hours")
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      yield* TestClock.adjust("2 minutes")
+      yield* room.handle(marek.id, goodbye)
+      const left = yield* room.enter(ania.id)
+      const now = plan.startsAt + 2 * MINUTE
+      assert.nestedPropertyVal(left, "date.waiting.until", now)
+      assert.deepInclude(inboxes.get(ania.id), { saidGoodbye: true, date: null, unread: 0 })
+      yield* room.handle(ania.id, { _tag: "TheyDidNotCome", id })
+      assert.deepInclude(missed.get(id), { about: marek.id, saidAt: now, leftAt: now })
+      assert.nestedPropertyVal(yield* room.enter(ania.id), "date", null)
+      yield* room.handle(ania.id, { _tag: "GoodbyeSeen" })
+      assert.strictEqual(missed.size, 1)
+
+      assert.strictEqual((yield* sql`SELECT 1 FROM sqlite_master WHERE name = 'dates'`).length, 0)
     }).pipe(Effect.scoped),
   )
 

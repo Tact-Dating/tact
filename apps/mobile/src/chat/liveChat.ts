@@ -61,6 +61,8 @@ export interface LiveChat {
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
   readonly leave: (line: GoodbyeLine) => Effect.Effect<void>
+  /** The other person's last line was read and closed. Then the server forgets the rest too. */
+  readonly closeGoodbye: Effect.Effect<void>
   /** Drops the connection and makes a new one, for when the phone wakes up. */
   readonly reconnect: Effect.Effect<void>
 }
@@ -207,7 +209,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     })
 
     const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent, before: Thread) {
-      if (event._tag === "SaidGoodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
+      // While they can still say that the other one didn't come, it is needed for longer.
+      if (event._tag === "SaidGoodbye" && event.date === null) {
+        yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
+      }
       const now = yield* SubscriptionRef.get(thread)
       const isNews =
         event._tag === "Opened" ||
@@ -240,7 +245,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
             )
             if (isLate) options.onLateRefusal?.(event.reason)
           }
-          if (event._tag === "SaidGoodbye") yield* connected
+          if (event._tag === "SaidGoodbye") {
+            yield* connected
+            yield* sendSaid
+          }
           if (options.isVisible()) yield* confirmSeen(event, before)
           if (event._tag === "StatusChanged" && silence(before) !== null) yield* sendPending
           // Several messages can be refused at once. One wait covers them all.
@@ -296,8 +304,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
 
   const speak = Effect.fnUntraced(function* (command: SaidCommand) {
     const { phase } = yield* SubscriptionRef.updateAndGet(thread, (now) => say(now, command))
-    if (phase === "open") yield* sendSaid
+    if (phase === "open" || phase === "goodbye") yield* sendSaid
   })
+
+  const closeGoodbye = Queue.offer(outgoing, { _tag: "GoodbyeSeen" }).pipe(Effect.asVoid)
 
   const live: LiveChat = {
     thread,
@@ -331,7 +341,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     seen: Effect.gen(function* () {
       if (!options.isVisible()) return
       const now = yield* SubscriptionRef.get(thread)
-      if (now.phase === "goodbye") yield* Queue.offer(outgoing, { _tag: "GoodbyeSeen" })
+      if (now.phase === "goodbye" && now.left === null) yield* closeGoodbye
       yield* whenOpen({ _tag: "Read", seq: lastSeq(now) })
     }),
     setKeep: (keep) => speak({ _tag: "Keep", keep }),
@@ -340,6 +350,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       yield* SubscriptionRef.update(thread, (now) => leave(now, line))
       yield* whenOpen({ _tag: "Goodbye", line })
     }),
+    closeGoodbye,
     reconnect,
   }
   return live
