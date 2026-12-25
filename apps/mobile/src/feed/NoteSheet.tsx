@@ -3,6 +3,7 @@ import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
+import { HoldsStill } from "../ui/HoldsStill.tsx"
 import { BlueDiamond, Diamond } from "../ui/icons.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
@@ -34,7 +35,7 @@ export function NoteSheet({
   const { waiting, problem, ask, forget } = useAsk()
   const disabled = waiting || (!isOut && text.trim() === "")
   return (
-    <BottomSheet close={texts.diamonds.notNow} onClose={onClose}>
+    <BottomSheet close={texts.diamonds.notNow} onClose={onClose} stays={waiting}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <BlueDiamond size={56} />
         <Text look="step" accessibilityRole="header" style={{ flex: 1 }}>
@@ -47,23 +48,25 @@ export function NoteSheet({
       <Text look="label" style={{ fontSize: 15 }}>
         {texts.diamonds.note}
       </Text>
-      <PlainField
-        accessibilityLabel={texts.diamonds.note}
-        multiline
-        maxLength={MAX_MESSAGE_LENGTH}
-        editable={!waiting}
-        value={text}
-        onChangeText={(next) => {
-          onText(next)
-          forget()
-        }}
-        style={{
-          height: 122,
-          fontFamily: titleFont(text),
-          fontSize: 23,
-          lineHeight: 28,
-        }}
-      />
+      <HoldsStill>
+        <PlainField
+          accessibilityLabel={texts.diamonds.note}
+          multiline
+          maxLength={MAX_MESSAGE_LENGTH}
+          editable={!waiting}
+          value={text}
+          onChangeText={(next) => {
+            onText(next)
+            forget()
+          }}
+          style={{
+            height: 122,
+            fontFamily: titleFont(text),
+            fontSize: 23,
+            lineHeight: 28,
+          }}
+        />
+      </HoldsStill>
       <Problem text={problem} />
       <View style={{ gap: 8, marginTop: 10 }}>
         <MainButton
@@ -73,7 +76,7 @@ export function NoteSheet({
           waiting={waiting && texts.loading.sending}
           onPress={() => (isOut ? onBuy() : void ask(onSend))}
         />
-        <BottomLink label={texts.diamonds.notNow} onPress={onClose} />
+        <BottomLink label={texts.diamonds.notNow} disabled={waiting} onPress={onClose} />
       </View>
     </BottomSheet>
   )

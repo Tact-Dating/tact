@@ -349,7 +349,6 @@ const SHIELD = "M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z"
 export const Shield = ({ color, size = 24 }: { color?: string; size?: number }) => (
   <Line d={SHIELD} {...(color && { color })} size={size} />
 )
-export const ShieldDone = () => <Line d={`${SHIELD} M8.500 12L11 14.500L15.500 9.500`} size={28} />
 export const PhoneIcon = ({ color }: { color?: string }) => (
   <Line d={PHONE} {...(color && { color })} />
 )

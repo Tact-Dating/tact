@@ -316,6 +316,8 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Shared parts:** `Paper` is a torn piece, `Frame` a photo with a border, `TornEdge` the edge between two parts of
   a screen, `Tiles` a grid of things to pick. `seed` decides how the edge is torn, so two next to each other
   should have different ones.
+- **What can be pressed:** a torn piece of paper with an icon and a title looks like a button, so in lists and settings
+  only what opens something gets one. What is only good to know is plain text.
 - **Pictures:** `Scene` shows a landscape and `Sticker` a small thing, from `apps/mobile/assets`. They are drawn as SVG
   in `apps/mobile/drawings`, together with the icon and the opening screen. After a change there, run
   `node apps/mobile/drawings/draw.mjs`.
@@ -324,6 +326,9 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+  A swipe down, a tap beside it and Android's back button all call its `onClose`, so that must change nothing: no
+  sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only while something is on
+  its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the swipe takes the finger.
 - **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
   `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
   `Modal` that fades. Fading is only for people who turned movement off.

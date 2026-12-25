@@ -18,7 +18,7 @@ const standingText = ({ state, passedAt }: FaceCheck, texts: Texts) => {
   if (state !== "passed") return texts.face[state]
   const today = dayText(Date.now(), texts)
   const day = passedAt === null ? today : dayText(passedAt, texts)
-  return day === today ? texts.face.passedToday : texts.face.passed(day)
+  return `${day === today ? texts.face.passedToday : texts.face.passed(day)}\n${texts.face.scanStayed}`
 }
 
 /** The line in the settings. There is nothing to press once the check is passed. */

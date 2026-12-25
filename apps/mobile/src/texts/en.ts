@@ -334,8 +334,15 @@ export const en = {
     needsCheck: "Pass the face check to be seen",
     needsPhoto: "Add a photo to be seen",
     photoChecked: "We're still checking your photo",
-    checked: "Face check passed",
-    scanStayed: "The scan never left your phone",
+    /** What they said about themselves, so in their own words, unlike in the feed. */
+    hereFor: {
+      date: "Here for a date",
+      longTerm: "Hoping for long term",
+      casual: "Here for something casual",
+      friends: "Here for new friends",
+      talking: "Here just to talk",
+      letsSee: "Here to see what happens",
+    },
     edit: "Edit profile",
   },
   edit: {
@@ -1058,6 +1065,7 @@ export const en = {
     passedToday: "Passed today",
     /** Instead of a chat, while there is no passed check. */
     closed: { title: "This chat is closed for now", hint: "Pass the face check to open it again." },
+    scanStayed: "The scan never left your phone",
     onlyResult: "The scan stays on your phone. We only learn if you passed.",
   },
   consent: {

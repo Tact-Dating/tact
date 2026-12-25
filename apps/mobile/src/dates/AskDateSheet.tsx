@@ -26,6 +26,15 @@ import { ideaStickers, partStickers } from "./stickers.ts"
 
 type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
 
+/** What someone picked and wrote before they closed the sheet without asking. */
+export interface Draft {
+  /** The question that it would change. */
+  readonly of: DateId | null
+  readonly startsAt: number
+  readonly idea: DateIdea | null
+  readonly place: string
+}
+
 /** Until they pick something else. Today it can be too late for that. */
 const FIRST = { part: "evening", time: "19:00" } as const
 
@@ -43,6 +52,7 @@ export function AskDateSheet({
   thread,
   before,
   idea: first,
+  draft,
   day: agreed,
   onAsk,
   onClose,
@@ -52,24 +62,35 @@ export function AskDateSheet({
   before: ChatDate | null
   /** What they picked already, before this opened. */
   idea: DateIdea | null
+  /** From the last time this was open. */
+  draft: Draft | null
   /** The day that the two seem to have agreed on. */
   day: Date | null
   onAsk: (ask: Ask) => void
-  onClose: () => void
+  /** With what they left unasked, for the next time. */
+  onClose: (draft: Draft | null) => void
 }) {
   const texts = useTexts()
   const now = useNow()
   // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
-  const firstDay = days.findIndex(
-    (day) => day.toDateString() === (before ? new Date(before.startsAt) : agreed)?.toDateString(),
+  const of = before?.id ?? null
+  // An idea picked right after a date begins a new question.
+  const [from] = useState(() =>
+    first === null && draft?.of === of && draft.startsAt > now ? draft : before,
   )
+  // A day they just agreed on is newer than the one in the draft.
+  const wanted = (before === null ? agreed : null) ?? (from && new Date(from.startsAt))
+  const firstDay = days.findIndex((day) => day.toDateString() === wanted?.toDateString())
   const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
-  const [start] = useState(() => (before === null ? firstTime(day, now) : timeOf(before.startsAt)))
+  const [start] = useState(() => {
+    const kept = from && timeOf(from.startsAt)
+    return kept && startOf(day, kept.time) > now ? kept : firstTime(day, now)
+  })
   const [part, setPart] = useState(start.part)
   const [time, setTime] = useState<string>(start.time)
-  const [idea, setIdea] = useState(before?.idea ?? first)
-  const [place, setPlace] = useState(before?.place ?? "")
+  const [idea, setIdea] = useState(from?.idea ?? first)
+  const [place, setPlace] = useState(from?.place ?? "")
   const [sent, setSent] = useState<Ask | null>(null)
 
   const startsAt = startOf(day, time)
@@ -89,7 +110,7 @@ export function AskDateSheet({
   const done = asked || reason === "taken"
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it is done
   useEffect(() => {
-    if (done) onClose()
+    if (done) onClose(null)
   }, [done])
   const waiting = sent !== null && reason === null
 
@@ -104,8 +125,10 @@ export function AskDateSheet({
     if (!times.includes(time) || !isAhead(time)) setTime(times.find(isAhead) ?? time)
   }
 
+  const leave = () => onClose(waiting ? null : { of, startsAt, idea, place })
+
   return (
-    <BottomSheet close={texts.dates.notNow} onClose={onClose}>
+    <BottomSheet close={texts.dates.notNow} onClose={leave}>
       <Text look="step" accessibilityRole="header" style={{ marginBottom: 14 }}>
         {askTitle(startsAt, idea && texts.dates.forIdeas[idea], texts)}
       </Text>
@@ -192,7 +215,7 @@ export function AskDateSheet({
         }
         style={{ marginTop: 8 }}
       />
-      <BottomLink label={texts.dates.notNow} onPress={onClose} />
+      <BottomLink label={texts.dates.notNow} onPress={leave} />
     </BottomSheet>
   )
 }

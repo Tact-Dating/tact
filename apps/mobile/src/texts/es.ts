@@ -316,8 +316,14 @@ export const es: Texts = {
     needsCheck: "Pasa la prueba facial para que te vean",
     needsPhoto: "Añade una foto para que te vean",
     photoChecked: "Todavía estamos revisando tu foto",
-    checked: "Prueba facial superada",
-    scanStayed: "El escaneo no salió de tu teléfono",
+    hereFor: {
+      date: "Busco una cita",
+      longTerm: "Busco algo duradero",
+      casual: "Busco algo informal",
+      friends: "Busco nuevas amistades",
+      talking: "Solo quiero hablar",
+      letsSee: "A ver qué pasa",
+    },
     edit: "Editar perfil",
   },
   edit: {
@@ -998,6 +1004,7 @@ export const es: Texts = {
       title: "Este chat está cerrado por ahora",
       hint: "Haz la prueba facial para volver a abrirlo.",
     },
+    scanStayed: "El escaneo no salió de tu teléfono",
     onlyResult: "El escaneo se queda en tu teléfono. Solo sabemos si la has superado.",
   },
   consent: {

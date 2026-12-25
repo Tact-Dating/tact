@@ -24,9 +24,8 @@ import { CodeStep } from "../signup/CodeStep.tsx"
 import { NumberStep } from "../signup/NumberStep.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { BottomLink, LinkButton, MainButton } from "../ui/Button.tsx"
-import { LoginIcon } from "../ui/icons.tsx"
+import { LoginIcon, Tick } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
-import { Paper } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Sheet } from "../ui/Sheet.tsx"
@@ -350,10 +349,13 @@ function LoginRow({
 
 function Done({ text }: { text: string }) {
   return (
-    <View accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Paper surface="butter" seed={13} style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
-        <Text style={{ textAlign: "center" }}>{text}</Text>
-      </Paper>
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}
+    >
+      <Tick />
+      <Text style={{ flexShrink: 1 }}>{text}</Text>
     </View>
   )
 }

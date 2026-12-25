@@ -34,9 +34,16 @@ export type Caption = typeof Caption.Type
 const CAPTION_STAYS = 1
 
 /** What stands on the video at this moment. */
-export const captionAt = (captions: ReadonlyArray<Caption>, seconds: number): string | null => {
+export const captionAt = (captions: ReadonlyArray<Caption>, seconds: number): Caption | null => {
   const last = captions.findLast(({ from }) => from <= seconds)
-  return last !== undefined && seconds < last.to + CAPTION_STAYS ? last.text : null
+  return last !== undefined && seconds < last.to + CAPTION_STAYS ? last : null
+}
+
+/** From the first words to the last ones, also while nobody speaks in between. */
+export const isBetweenCaptions = (captions: ReadonlyArray<Caption>, seconds: number) => {
+  const [first, last] = [captions[0], captions.at(-1)]
+  if (first === undefined || last === undefined) return false
+  return first.from <= seconds && seconds < last.to + CAPTION_STAYS
 }
 
 /** Together, because a number can go on in the next caption. */
