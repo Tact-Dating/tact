@@ -75,6 +75,9 @@ To be asked "Still on?" a minute after agreeing on a date, and "How did it go?" 
 TACT_DEV_DATE_QUESTIONS="1 minute" pnpm server
 ```
 
+A minute after "I'm here" they can then say that the other one didn't come, who is asked about it a minute after the
+start.
+
 ## Check it
 
 ```sh
@@ -351,7 +354,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   until 24 hours after the date, and cancelling gives it 24 hours from then on. A goodbye still wins. The
   server works out when both are asked "Still on?" (6 hours before) and how it went (3 hours after the
   start). How it went for one person is never sent to the other, in no form: only when both liked it do both
-  learn that, and the chat stays. Nothing about a date outlives the chat, so a block ends the date too.
+  learn that, and the chat stays. A block ends the date too. Only a missed date outlives the chat, see below.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
 - **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. iPhones show
   Apple's map and ask Apple for places, from iOS 17 on. Android shows Google's map, and our server asks Geoapify for
@@ -364,12 +367,28 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,
   and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
-  forgotten together with the point. Nothing follows from it yet.
+  forgotten together with the point. Missed dates start from it.
 - **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`, `locate.ts`) is offered once a date has a point
   on the map, and stays off without a yes. When they open Tact during those two hours, the phone looks where it is until
   they have arrived, also while it is locked, and says it for them. Both phones show that it looks. The answer stays on
   the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
   feature can do without it.
+- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) are off without
+  `TACT_MISSED_DATES`. Then nobody can say it, and nothing follows.
+  - Someone who said "I'm here" and has waited for 20 minutes can say "They didn't come", until three hours after the
+    start. Their phone has to be there still. When the other one leaves with a goodbye after the start, they can say
+    it at once. If the other one arrives after all, it is taken back.
+  - A day later the other one is asked. "We called it off" and "I didn't feel safe" never count. "I was there" is
+    believed, unless a second person waited for them within a month. Then a moderator looks at it. "I missed it" is a
+    warning, sent without a person.
+  - Another one within a month of a warning that they have read goes to a moderator, who can stop them from writing for
+    24 hours, and from the third on for 7 days. It begins when they read it. Meanwhile their chats lose no time,
+    and they can still answer, confirm and cancel dates and say that they are there. While they wait for an answer to
+    an appeal, they can write.
+  - Moderators see the times, the place and the answers, but no messages. What was not decided is deleted after 30
+    days, and the rest 6 months after the decision.
+  - A block or a deleted account after the start has no consequence. That is a way around all this, but nobody
+    should have to think about it when they want to get away from someone.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
@@ -638,6 +657,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
+| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
@@ -715,8 +735,9 @@ Decide for each before a release whether it is on. All but the last two can be t
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.
-- The last of the pages for someone new says what follows after missed dates. The app has to do that by then, or
-  the page has to go.
+- Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
+  dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
+  must name what is stored about missed dates and for how long, and that the first warning comes without a person.
 - Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both

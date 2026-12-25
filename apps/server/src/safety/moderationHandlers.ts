@@ -2,12 +2,14 @@ import { CurrentModerator, ModerationRpcs } from "@tact/api/moderation"
 import { Effect } from "effect"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { KeptCopies } from "./KeptCopies.ts"
+import { MissedDates } from "./MissedDates.ts"
 import { Moderation } from "./Moderation.ts"
 
 export const ModerationHandlers = ModerationRpcs.toLayer(
   Effect.gen(function* () {
     const moderation = yield* Moderation
     const kept = yield* KeptCopies
+    const missedDates = yield* MissedDates
     const { standIn } = yield* PhotoCheck
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
       Effect.flatMap(CurrentModerator, ({ name }) => work(name))
@@ -27,6 +29,7 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       SetWhoLooks: ({ who }) => (standIn === null ? Effect.void : standIn.set(who)),
       OpenCase: ({ about }) => as((by) => moderation.openCase(by, about)),
       DecideCase: (decision) => as((by) => moderation.decideCase(by, decision)),
+      DecideMissed: (decision) => as((by) => missedDates.decide(by, decision)),
       DecideAppeal: ({ id, reversed }) => as((by) => moderation.decideAppeal(by, id, reversed)),
       FindDecided: ({ login }) => as((by) => moderation.findDecided(by, login)),
       WriteDownAppeal: ({ id, note }) => as((by) => moderation.writeDownAppeal(by, id, note)),

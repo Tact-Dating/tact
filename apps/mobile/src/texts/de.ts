@@ -739,6 +739,7 @@ export const de: Texts = {
       money: "Geld verlangen oder etwas verkaufen",
       under18: "Jünger als 18 sein",
       other: "Ein anderer Verstoß gegen die Regeln",
+      missedDate: "Ein verpasstes Date",
     },
     about: "Worum es ging",
     note: "Von der Moderation",
@@ -777,6 +778,51 @@ export const de: Texts = {
     note: "Möchtest du etwas hinzufügen?",
     send: "Senden",
     notNow: "Jetzt nicht",
+  },
+  missed: {
+    alone: (name) =>
+      `Du bist seit 20 Minuten hier. Vielleicht verspätet sich ${name} nur. Schreib und frag nach.`,
+    keepWaiting: "Weiter warten",
+    before: {
+      title: "Bevor du das sendest",
+      text: (name) =>
+        `Wir fragen ${name}, was passiert ist. ${name} kann sich denken, dass es von dir kommt.`,
+      send: "Senden",
+    },
+    question: {
+      title: "Hast du dein Date verpasst?",
+      text: (on, time, place) => `${on} um ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "Ich habe es verpasst",
+        wasThere: "Ich war da",
+        calledOff: "Wir haben abgesagt",
+        notSafe: "Ich fühlte mich nicht sicher",
+      },
+    },
+    notSafe: {
+      title: "Das zählt nie gegen dich",
+      text: "Wenn du willst, blockiere oder melde die andere Person, im Chat oder in den Einstellungen unter „Blockierte Personen“.",
+    },
+    warning: {
+      title: "Lass bitte niemanden warten",
+      text: (on) => `${on} hast du dein Date verpasst. Das ist eine Verwarnung.`,
+      cancel: "Wenn du nicht kannst, sag vor dem Beginn ab. Das zählt nie.",
+      next: "Wenn du innerhalb eines Monats noch ein Date verpasst, kannst du 24 Stunden lang niemandem schreiben.",
+      automatic:
+        "Diese Verwarnung wurde automatisch verschickt. Wenn du sie prüfen lässt, sieht ein Mensch sie an.",
+      byPerson: "Ein Mensch aus unserem Team hat es geprüft.",
+    },
+    pause: {
+      title: (until) => `Du kannst bis ${until} nicht schreiben`,
+      twice:
+        "Du hast zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+      often:
+        "Du hast mehr als zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+      chats:
+        "Deine Chats verlieren keine Zeit, und du kannst Dates weiter bestätigen oder absagen.",
+      ifYouAsk: "Wenn du darum bittest, kannst du schreiben, bis wir geantwortet haben.",
+    },
+    writeAgain: (until) => `Du kannst bis ${until} nicht schreiben.`,
   },
   safetyNews: {
     gotIt: "Verstanden",

@@ -46,6 +46,7 @@ import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
+import { MissedDates } from "../src/safety/MissedDates.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
 import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
@@ -123,6 +124,7 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
+            MissedDates.layer({ isOn: true }),
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),
@@ -237,6 +239,7 @@ export const startAccounts = (
       opened,
       phoneProof,
       decisions: Context.get(services, Decisions),
+      missedDates: Context.get(services, MissedDates),
       moderation: Context.get(services, Moderation),
       played,
       photos: Context.get(services, Photos),

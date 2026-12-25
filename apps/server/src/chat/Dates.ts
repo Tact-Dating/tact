@@ -3,6 +3,7 @@ import {
   ChatDate,
   type ChatNews,
   canSayHere,
+  canSayMissed,
   DATE_DAYS,
   DATES_A_DAY,
   DateId,
@@ -13,21 +14,27 @@ import {
   OPEN_AFTER_DATE,
   Spot,
   UserId,
+  WAITS_FOR,
 } from "@tact/api"
 import { CopiedDate } from "@tact/api/moderation"
 import { Duration, Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
+import type { SaidMissed } from "../safety/MissedDates.ts"
 
 /** When both are asked about a date. */
 export interface DateTimes {
   readonly stillOnFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
   readonly howFrom: (date: { readonly startsAt: number; readonly agreedAt: number }) => number
+  /** From when on somebody who has come can say that the other one didn't. */
+  readonly waitedAt: (date: { readonly startsAt: number; readonly hereAt: number }) => number
 }
 
 /** Long enough before to change plans, and soon enough to know. */
 export const DATE_TIMES: DateTimes = {
   stillOnFrom: ({ startsAt }) => startsAt - Duration.toMillis("6 hours"),
   howFrom: ({ startsAt }) => startsAt + Duration.toMillis("3 hours"),
+  // Whoever comes early waits for nobody yet.
+  waitedAt: ({ startsAt, hereAt }) => Math.max(startsAt, hereAt) + Duration.toMillis(WAITS_FOR),
 }
 
 const DateRow = Schema.Struct({
@@ -52,7 +59,25 @@ const PersonRow = Schema.Struct({
   seen: Schema.Int,
 })
 const decodeSpots = Schema.decodeUnknownEffect(Schema.Array(Spot))
-const decodeHere = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
+const decodeHere = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ person: UserId, at: Schema.Int })),
+)
+
+const decodeMissed = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      date: DateId,
+      about: UserId,
+      saidBy: UserId,
+      startsAt: Schema.Int,
+      place: Schema.String,
+      hereAt: Schema.Int,
+      saidAt: Schema.Int,
+      leftAt: Schema.NullOr(Schema.Int),
+      cameAfterAll: Schema.BooleanFromBit,
+    }),
+  ),
+)
 const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
 const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
@@ -73,10 +98,30 @@ export interface StoredDate {
 }
 
 /**
+ * The date as the one who came sees it once the other one has left the chat. Null unless it had
+ * begun: before that, a goodbye is as good as cancelling.
+ */
+export const leftWaiting = (date: ChatDate | null, me: UserId, leftAt: number) =>
+  date?.waiting?.by === me && leftAt >= date.startsAt ? left(date, leftAt) : null
+
+const left = (date: ChatDate, leftAt: number): ChatDate => ({
+  ...date,
+  waiting: date.waiting && {
+    ...date.waiting,
+    until: Math.min(date.waiting.until, Math.max(leftAt, date.startsAt)),
+  },
+})
+
+/**
  * The dates of one chat, in the tables of its Durable Object. Whoever calls this
  * has checked that the person is in the chat, and that it is open.
  */
-export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
+export const makeDates = (
+  sql: SqlClient.SqlClient,
+  times: DateTimes,
+  /** Whether somebody who waited in vain can say so. */
+  missedCount: boolean,
+) => {
   const createTables = Effect.gen(function* () {
     yield* sql`CREATE TABLE IF NOT EXISTS dates (
       nth INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
@@ -94,8 +139,15 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     // Apart from the dates, because these two go as soon as nobody needs them.
     yield* sql`CREATE TABLE IF NOT EXISTS date_spots (
       date TEXT PRIMARY KEY, latitude REAL NOT NULL, longitude REAL NOT NULL)`
-    yield* sql`CREATE TABLE IF NOT EXISTS date_here (
-      date TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (date, person))`
+    yield* sql`CREATE TABLE IF NOT EXISTS date_arrivals (
+      date TEXT NOT NULL, person TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (date, person))`
+    // The same without a time, from the first version.
+    yield* sql`DROP TABLE IF EXISTS date_here`
+    // Stays after a goodbye, until the database has it.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_missed (
+      date TEXT PRIMARY KEY, about TEXT NOT NULL, said_by TEXT NOT NULL,
+      starts_at INTEGER NOT NULL, place TEXT NOT NULL, here_at INTEGER NOT NULL,
+      said_at INTEGER NOT NULL, left_at INTEGER, came_after_all INTEGER NOT NULL DEFAULT 0)`
   })
 
   const last = Effect.gen(function* () {
@@ -116,9 +168,12 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       Effect.flatMap(decodeSpots),
     )
     const here =
-      yield* sql`SELECT person FROM date_here WHERE date = ${row.id} ORDER BY person`.pipe(
+      yield* sql`SELECT person, at FROM date_arrivals WHERE date = ${row.id} ORDER BY person`.pipe(
         Effect.flatMap(decodeHere),
       )
+    const [first] = here
+    const isSaid = yield* sql`SELECT 1 FROM date_missed WHERE date = ${row.id}`
+    const waits = missedCount && row.state === "agreed" && here.length === 1 && isSaid.length === 0
     const rowOf = (userId: UserId) => people.find(({ person }) => person === userId)
     return {
       date: {
@@ -135,6 +190,13 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
         howFrom: row.how_from,
         coming: people.filter(({ coming }) => coming).map(({ person }) => person),
         hereBy: here.map(({ person }) => person),
+        waiting:
+          waits && first
+            ? {
+                by: first.person,
+                until: times.waitedAt({ startsAt: row.starts_at, hereAt: first.at }),
+              }
+            : null,
         bothLiked: row.both_liked,
       },
       changedAt: row.changed_at,
@@ -261,11 +323,49 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
   const arrive = Effect.fnUntraced(function* (userId: UserId, id: DateId, now: number) {
     const date = (yield* current)?.date
     if (date?.id !== id || !canSayHere(date, now) || date.hereBy.includes(userId)) return
-    yield* sql`INSERT INTO date_here (date, person) VALUES (${id}, ${userId})`
+    yield* sql`INSERT INTO date_arrivals (date, person, at) VALUES (${id}, ${userId}, ${now})`
+    const late = yield* sql`
+      UPDATE date_missed SET came_after_all = 1 WHERE date = ${id} AND about = ${userId}
+      RETURNING date`
+    // Then both are asked how it went, like after every date.
+    if (late.length > 0) yield* sql`UPDATE date_people SET outcome = NULL WHERE date = ${id}`
     // It is news for the other one. The card stays where it is among the messages.
     yield* sql`UPDATE dates SET changed_at = ${now}, version = version + 1 WHERE id = ${id}`
     yield* markSeen(userId)
   })
+
+  /**
+   * They waited, and nobody came. When the other one left the chat instead, nobody has to wait
+   * any longer. `other` is who they waited for.
+   */
+  const sayMissed = Effect.fnUntraced(function* (
+    userId: UserId,
+    other: UserId,
+    id: DateId,
+    { now, leftAt }: { readonly now: number; readonly leftAt: number | null },
+  ) {
+    const stored = yield* current
+    if (stored === null || stored.date.id !== id || stored.outcomeOf(userId) !== null) return
+    const { startsAt, place } = stored.date
+    if (!canSayMissed(leftAt === null ? stored.date : left(stored.date, leftAt), userId, now))
+      return
+    yield* sql`
+      INSERT INTO date_missed (date, about, said_by, starts_at, place, here_at, said_at, left_at)
+      SELECT ${id}, ${other}, ${userId}, ${startsAt}, ${place}, at, ${now}, ${leftAt}
+      FROM date_arrivals WHERE date = ${id} AND person = ${userId}`
+    yield* markSeen(userId)
+    yield* sql`UPDATE date_people SET outcome = 'theyDidNotCome'
+      WHERE date = ${id} AND person = ${userId}`
+  })
+
+  /** What the chat has to tell the database: the last one who didn't come, or came after all. */
+  const missed = Effect.map(
+    sql`
+      SELECT date, about, said_by AS saidBy, starts_at AS startsAt, place, here_at AS hereAt,
+        said_at AS saidAt, left_at AS leftAt, came_after_all AS cameAfterAll
+      FROM date_missed ORDER BY said_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeMissed)),
+    ([row]): (SaidMissed & { readonly cameAfterAll: boolean }) | undefined => row,
+  )
 
   /** Forgets where dates were, once they are over or don't take place. */
   const tidy = (now: number) => {
@@ -274,7 +374,7 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       AND starts_at > ${now - Duration.toMillis(OPEN_AFTER_DATE)}`
     return Effect.andThen(
       sql`DELETE FROM date_spots WHERE date NOT IN (${needed})`,
-      sql`DELETE FROM date_here WHERE date NOT IN (${needed})`,
+      sql`DELETE FROM date_arrivals WHERE date NOT IN (${needed})`,
     )
   }
 
@@ -344,6 +444,8 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     cancel,
     confirm,
     arrive,
+    sayMissed,
+    missed,
     tidy,
     sayHowItWent,
     mayPick,
@@ -355,7 +457,7 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       sql`DELETE FROM date_people`,
       sql`DELETE FROM date_badges`,
       sql`DELETE FROM date_spots`,
-      sql`DELETE FROM date_here`,
+      sql`DELETE FROM date_arrivals`,
     ]),
   }
 }

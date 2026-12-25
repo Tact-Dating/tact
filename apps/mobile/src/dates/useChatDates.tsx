@@ -1,6 +1,7 @@
 import {
   type ChatId,
   canSayHere,
+  canSayMissed,
   type DateId,
   type DateQuestion,
   dateQuestion,
@@ -21,12 +22,21 @@ import type { DateActions } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
 import { BothLiked, HowItWent } from "./HowItWent.tsx"
+import { Alone } from "./Missed.tsx"
 import { saidNotYet, sayNotYet } from "./nudge.ts"
 import { StillOn } from "./StillOn.tsx"
 import { wantsNudge } from "./wantsNudge.ts"
 
 type Open =
-  "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "badges" | "bothLiked"
+  | "nothing"
+  | "ask"
+  | "details"
+  | "cancel"
+  | "stillOn"
+  | "alone"
+  | "howItWent"
+  | "badges"
+  | "bothLiked"
 
 /** The dates for which they have seen that both have come. Once is enough. */
 const seenBoth = new Set<DateId>()
@@ -65,8 +75,11 @@ export const useChatDates = ({
   const name = shown(thread.peer?.name ?? "")
   const connected = phase === "open"
   const question: DateQuestion | null =
-    date === null || me === null || status?.paused ? null : dateQuestion(date, me, outcome, now)
-  const asks = question === "answer" ? null : question
+    date === null || me === null || (status?.paused && !status.datesGoOn)
+      ? null
+      : dateQuestion(date, me, outcome, now)
+  const isAlone = date !== null && me !== null && canSayMissed(date, me, now)
+  const asks = isAlone ? "alone" : question === "answer" ? null : question
 
   const [open, setOpen] = useState<Open>("nothing")
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -155,6 +168,20 @@ export const useChatDates = ({
         />
       )
     }
+    if (open === "alone") {
+      if (!isAlone || date.spot === null) return null
+      return (
+        <Alone
+          spot={date.spot}
+          name={name}
+          onSend={() => {
+            tell({ _tag: "TheyDidNotCome", id: date.id })
+            close()
+          }}
+          onClose={close}
+        />
+      )
+    }
     if (open === "howItWent") {
       return (
         <HowItWent
@@ -203,10 +230,15 @@ export const useChatDates = ({
 
   const notice = () => {
     if (date !== null && asks !== null && later !== `${date.id} ${asks}`) {
+      const titles = {
+        stillOn: texts.dates.stillOn,
+        alone: texts.dates.notHereYet(name),
+        howItWent: texts.dates.howTitle(name),
+      }
       return (
         <DateNotice
-          title={asks === "stillOn" ? texts.dates.stillOn : texts.dates.howTitle(name)}
-          action={texts.dates.answer}
+          title={titles[asks]}
+          action={asks === "alone" ? texts.dates.outcomes.theyDidNotCome : texts.dates.answer}
           onAction={() => setOpen(asks)}
           onLater={() => setLater(`${date.id} ${asks}`)}
         />

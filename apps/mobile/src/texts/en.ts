@@ -1,8 +1,10 @@
 import type {
   AppealReason,
   DateOutcome,
+  DecisionRule,
   GoodbyeLine,
   LoginKind,
+  MissedAnswer,
   Provider,
   ReportReason,
 } from "@tact/api"
@@ -833,7 +835,8 @@ export const en = {
       money: "Asking for money or selling something",
       under18: "Being under 18",
       other: "Breaking our rules in another way",
-    } satisfies Record<ReportReason, string>,
+      missedDate: "A missed date",
+    } satisfies Record<DecisionRule, string>,
     about: "What it was about",
     note: "From the moderator",
     byPerson: "A person decided this, not a computer.",
@@ -872,6 +875,54 @@ export const en = {
     note: "Anything to add?",
     send: "Send",
     notNow: "Not now",
+  },
+  /** Dates for which somebody waited in vain. */
+  missed: {
+    /** For the one who came, after some time alone. */
+    alone: (name: string) =>
+      `You've been here for 20 minutes. Maybe ${name} is just late. Send a message and ask.`,
+    keepWaiting: "Keep waiting",
+    before: {
+      title: "Before you send this",
+      text: (name: string) =>
+        `We'll ask ${name} what happened. ${name} can guess that it came from you.`,
+      send: "Send",
+    },
+    /** For the other one, the day after. `on` is one of `onWeekdays`, and `place` can be empty. */
+    question: {
+      title: "Did you miss your\u00a0date?",
+      text: (on: string, time: string, place: string) =>
+        `It was on ${on} at ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "I missed it",
+        wasThere: "I was there",
+        calledOff: "We called it off",
+        notSafe: "I didn't feel safe",
+      } satisfies Record<MissedAnswer, string>,
+    },
+    /** After "I didn't feel safe". */
+    notSafe: {
+      title: "This never counts against you",
+      text: "If you want, block or report the other person, from the chat or under “Blocked people” in the settings.",
+    },
+    warning: {
+      title: "Please don't leave people waiting",
+      text: (on: string) => `You missed your date on ${on}. This is a warning.`,
+      cancel: "If you can't come, cancel before the date starts. That never counts.",
+      next: "If you miss another date within a month, you can't write to anyone for 24 hours.",
+      automatic: "This warning was sent automatically. If you ask, a person looks at it.",
+      byPerson: "A person on our team checked it.",
+    },
+    /** `until` is like in "Open until tomorrow, 19:40". */
+    pause: {
+      title: (until: string) => `You can't write until ${until}`,
+      twice: "You missed two dates in a month. A person on our team checked it.",
+      often: "You missed more than two dates in a month. A person on our team checked it.",
+      chats: "Your chats lose no time, and you can still confirm or cancel a date.",
+      ifYouAsk: "If you ask, you can write until we've answered.",
+    },
+    /** Instead of the field in a chat, and when they want to write to someone new. */
+    writeAgain: (until: string) => `You can write again ${until}.`,
   },
   safetyNews: {
     gotIt: "Got it",

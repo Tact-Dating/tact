@@ -1,5 +1,6 @@
 import type {
   ChatCommand,
+  ChatDate,
   ChatEvent,
   ChatNews,
   ChatPhotoRefusal,
@@ -44,6 +45,7 @@ export type SaidCommand = Extract<
       | "CancelDate"
       | "ConfirmDate"
       | "ImHere"
+      | "TheyDidNotCome"
       | "SayHowItWent"
       | "PickBadges"
   }
@@ -96,6 +98,8 @@ export interface Thread {
   readonly limitedUntil: number | null
   /** The other person's last line. */
   readonly goodbye: GoodbyeLine | null
+  /** The date for which this person was waiting when the other one left with that line. */
+  readonly left: ChatDate | null
   /** The own last line, sent again until the chat is over. */
   readonly leaving: GoodbyeLine | null
   /** How the last date went for this person. The other one is never told. */
@@ -116,6 +120,7 @@ export const emptyThread: Thread = {
   said: [],
   limitedUntil: null,
   goodbye: null,
+  left: null,
   leaving: null,
   outcome: null,
   refused: null,
@@ -200,7 +205,17 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
     case "OutcomeSaved":
       return event.id === thread.status?.date?.id ? { ...thread, outcome: event.outcome } : thread
     case "SaidGoodbye":
-      return { ...emptyThread, phase: "goodbye", peer: event.peer, goodbye: event.line }
+      return {
+        ...emptyThread,
+        phase: "goodbye",
+        peer: event.peer,
+        goodbye: event.line,
+        left: event.date,
+        // It can still be on its way when the connection breaks.
+        said: thread.said
+          .filter(({ command }) => event.date !== null && command._tag === "TheyDidNotCome")
+          .map((each) => ({ ...each, sent: false })),
+      }
     // The chat is deleted for both people, so the phone forgets it too. Only a
     // goodbye stays on the screen until it is closed.
     case "Ended":
@@ -217,8 +232,12 @@ const isOver = ({ phase }: Thread) => phase === "ended" || phase === "goodbye"
 export const write = (thread: Thread, message: PendingMessage): Thread =>
   isOver(thread) ? thread : { ...thread, pending: [...thread.pending, message] }
 
+/** After a goodbye, all that can be said is that they didn't come. */
+const canSay = (thread: Thread, { _tag }: SaidCommand) =>
+  !isOver(thread) || (thread.left !== null && _tag === "TheyDidNotCome")
+
 export const say = (thread: Thread, command: SaidCommand): Thread =>
-  isOver(thread)
+  !canSay(thread, command)
     ? thread
     : {
         ...thread,

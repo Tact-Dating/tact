@@ -738,6 +738,7 @@ export const es: Texts = {
       money: "Pedir dinero o vender algo",
       under18: "Ser menor de 18 años",
       other: "Otra infracción de las normas",
+      missedDate: "Una cita a la que faltaste",
     },
     about: "De qué se trata",
     note: "De moderación",
@@ -776,6 +777,48 @@ export const es: Texts = {
     note: "¿Quieres añadir algo?",
     send: "Enviar",
     notNow: "Ahora no",
+  },
+  missed: {
+    alone: () => "Llevas aquí 20 minutos. Puede que solo sea un retraso. Escribe y pregunta.",
+    keepWaiting: "Seguir esperando",
+    before: {
+      title: "Antes de enviarlo",
+      text: (name) =>
+        `Le preguntaremos a ${name} qué ha pasado. ${name} puede imaginar que viene de ti.`,
+      send: "Enviar",
+    },
+    question: {
+      title: "¿Faltaste a tu cita?",
+      text: (on, time, place) => `${on} a las ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "Sí, falté",
+        wasThere: "No, estuve allí",
+        calledOff: "La cancelamos",
+        notSafe: "No me sentí a salvo",
+      },
+    },
+    notSafe: {
+      title: "Esto nunca cuenta en tu contra",
+      text: "Si quieres, bloquea o denuncia a la otra persona, en el chat o en los ajustes, en «Personas bloqueadas».",
+    },
+    warning: {
+      title: "No dejes a nadie esperando",
+      text: (on) => `${on} faltaste a tu cita. Esto es una advertencia.`,
+      cancel: "Si no puedes ir, cancela antes de que empiece. Eso nunca cuenta.",
+      next: "Si faltas a otra cita en el plazo de un mes, no podrás escribir a nadie durante 24 horas.",
+      automatic:
+        "Esta advertencia se ha enviado automáticamente. Si pides otra revisión, la mira una persona.",
+      byPerson: "Lo ha comprobado una persona de nuestro equipo.",
+    },
+    pause: {
+      title: (until) => `No puedes escribir hasta ${until}`,
+      twice: "Has faltado a dos citas en un mes. Lo ha comprobado una persona de nuestro equipo.",
+      often:
+        "Has faltado a más de dos citas en un mes. Lo ha comprobado una persona de nuestro equipo.",
+      chats: "Tus chats no pierden tiempo, y puedes seguir confirmando o cancelando citas.",
+      ifYouAsk: "Si la pides, puedes escribir hasta que respondamos.",
+    },
+    writeAgain: (until) => `No puedes escribir hasta ${until}.`,
   },
   safetyNews: {
     gotIt: "Entendido",

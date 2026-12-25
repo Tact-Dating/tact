@@ -1,6 +1,7 @@
-import { GoodbyeLine } from "@tact/api"
+import { type ChatDate, GoodbyeLine } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { LeftWaiting } from "../dates/Missed.tsx"
 import { QuestionScreen } from "../dates/QuestionScreen.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, Choice, MainButton } from "../ui/Button.tsx"
@@ -55,11 +56,16 @@ export function SayGoodbye({
 export function SaidGoodbye({
   name,
   line,
+  date,
+  onMissed,
   onReport,
   onClose,
 }: {
   name: string
   line: GoodbyeLine
+  /** They left while this person was waiting for them there. */
+  date: ChatDate | null
+  onMissed: (id: ChatDate["id"]) => void
   onReport: () => void
   onClose: () => void
 }) {
@@ -79,6 +85,7 @@ export function SaidGoodbye({
       </View>
       <View style={{ gap: 8 }}>
         <MainButton label={texts.goodbye.toPeople} onPress={onClose} />
+        {date !== null && <LeftWaiting date={date} name={name} onSend={() => onMissed(date.id)} />}
         <BottomLink label={texts.report.open} onPress={onReport} />
       </View>
     </Screen>

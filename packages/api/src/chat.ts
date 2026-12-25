@@ -148,6 +148,8 @@ export const ChatStatus = Schema.Struct({
   keptBy: Schema.Array(UserId),
   /** One of the two can't chat right now. Nobody can write, and time goes on. */
   paused: Schema.Boolean,
+  /** While it is paused, they can still say yes to a date, confirm it, cancel it and arrive. */
+  datesGoOn: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /** After a note with a diamond only this person can write, until they have answered. */
   waitsFor: Schema.NullOr(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
@@ -203,6 +205,8 @@ export const ChatCommand = Schema.Union([
    * is, and nothing at all when it is somewhere else.
    */
   Schema.TaggedStruct("ImHere", { id: DateId }),
+  /** After waiting. The phone has looked again, like for "ImHere". */
+  Schema.TaggedStruct("TheyDidNotCome", { id: DateId }),
   Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
   /** Once, after a date that they liked. The other person is never told. */
   Schema.TaggedStruct("PickBadges", {
@@ -247,7 +251,12 @@ export const ChatEvent = Schema.Union([
   /** Only whoever said it hears this. */
   Schema.TaggedStruct("OutcomeSaved", { id: DateId, outcome: DateOutcome }),
   /** Instead of "Opened", or while the chat is open. There are no messages any more. */
-  Schema.TaggedStruct("SaidGoodbye", { peer: Person, line: GoodbyeLine }),
+  Schema.TaggedStruct("SaidGoodbye", {
+    peer: Person,
+    line: GoodbyeLine,
+    /** The date that the other one left like this, while this person was there. */
+    date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
   Schema.TaggedStruct("Ended", {}),
 ])
 export type ChatEvent = typeof ChatEvent.Type

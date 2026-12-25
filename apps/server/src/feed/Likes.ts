@@ -165,6 +165,11 @@ export class Likes extends Context.Service<
         const missing = yield* missingIn(me)
         if (missing !== null) return yield* refuse(missing)
         const now = yield* Clock.currentTimeMillis
+        const pauses = yield* sql`
+          SELECT 1 FROM decisions WHERE about_id = ${me.id} AND paused_until > ${now}`.pipe(
+          Effect.orDie,
+        )
+        if (pauses.length > 0) return yield* refuse("quiet")
         const shown = yield* sql`
           SELECT 1 FROM feed WHERE user_id = ${me.id} AND shown_id = ${to}
             AND added_at > ${now - SHOWN_FOR}

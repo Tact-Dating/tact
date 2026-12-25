@@ -24,6 +24,7 @@ import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
+import type { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies } from "./ChatCopies.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
@@ -85,6 +86,7 @@ export const tactChat = (
   lifetime: Duration.Duration,
   pushService: Layer.Layer<PushService, never, SqlClient.SqlClient>,
   copyKeys: ReadonlyArray<CopyKey>,
+  missedDates: Layer.Layer<MissedDates, never, SqlClient.SqlClient>,
   dateTimes?: DateTimes,
 ) =>
   TactChat.make(
@@ -96,6 +98,7 @@ export const tactChat = (
       const lateNotifications = yield* Cloudflare.Queues.WriteQueue(yield* LateNotifications)
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
+        missedDates,
         ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
         Badges.layer,
         Pushes.layer.pipe(Layer.provide(pushService)),

@@ -4,6 +4,7 @@ import type {
   Queue,
   WaitingAppeal,
   WaitingCase,
+  WaitingMissed,
   WaitingPhoto,
   WhoLooks,
 } from "@tact/api/moderation"
@@ -59,6 +60,19 @@ function Waiting({ queue, onRefresh }: { queue: Queue; onRefresh: () => void }) 
                 {reasons[reason]}
               </Badge>
             ))}
+          </Line>
+        )}
+      </Part>
+      <Part
+        title="Missed dates"
+        empty="No open ones."
+        all={queue.missed}
+        keyOf={(each) => each.about}
+      >
+        {(each: WaitingMissed) => (
+          <Line to={{ at: "case", id: each.about }} since={each.since} now={now}>
+            <span className="font-medium">Person {shortId(each.about)}</span>
+            <Badge>{each.dates === 1 ? "1 date" : `${each.dates} dates`}</Badge>
           </Line>
         )}
       </Part>

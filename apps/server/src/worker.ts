@@ -25,10 +25,11 @@ import { PlaceService } from "./places/Places.ts"
 import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
-import { copyKeysConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
+import { copyKeysConfig, missedDatesConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
+import { MissedDates } from "./safety/MissedDates.ts"
 import { readModerators } from "./safety/moderators.ts"
 
 const pushService = Effect.map(pushConfig, (keys) =>
@@ -56,6 +57,7 @@ export default Cloudflare.Worker(
     } = yield* releaseConfig
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
+    const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
     const { copies, chatsOf, database, fetch, photoFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
@@ -104,6 +106,7 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          missedDates,
           Notifications.layer,
           places.pipe(Layer.provide(placeService)),
         ),
@@ -133,6 +136,7 @@ export default Cloudflare.Worker(
             CHAT_LIFETIME,
             yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
+            MissedDates.layer({ isOn: yield* missedDatesConfig }),
           )
         }),
       ),

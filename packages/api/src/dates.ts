@@ -57,6 +57,13 @@ export const ChatDate = Schema.Struct({
   coming: Schema.Array(UserId),
   /** Whose phone was at the place around the time of the date. */
   hereBy: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  /**
+   * Only this person has come so far. If the other one doesn't come until then, they can say
+   * so. Null when both or nobody came, once it is said, and where missed dates don't count.
+   */
+  waiting: Schema.NullOr(Schema.Struct({ by: UserId, until: Schema.Int })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
   /** From when on both are asked how it went. */
   howFrom: Schema.NullOr(Schema.Int),
   /** Both said so. If only one did, nobody learns it. */
@@ -114,6 +121,18 @@ export const canSayHere = ({ state, spot, startsAt }: ChatDate, now: number) =>
   spot !== null &&
   now >= startsAt - Duration.toMillis(HERE_BEFORE) &&
   now < startsAt + Duration.toMillis(HERE_AFTER)
+
+/** So long someone has to wait for the other one, from the beginning of the date on. */
+export const WAITS_FOR = Duration.minutes(20)
+/** And so long after the beginning they can say it. Their phone has to be there still. */
+export const MISSED_UNTIL = Duration.hours(3)
+
+/** They have come and waited, so they can say "They didn't come". */
+export const canSayMissed = ({ state, waiting, startsAt }: ChatDate, me: UserId, now: number) =>
+  state === "agreed" &&
+  waiting?.by === me &&
+  now >= waiting.until &&
+  now < startsAt + Duration.toMillis(MISSED_UNTIL)
 
 /** The server didn't take a date. */
 export const DateRefusal = Schema.Literals([

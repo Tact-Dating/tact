@@ -37,7 +37,14 @@ const opened = (...seqs: Array<number>) =>
     _tag: "Opened",
     me,
     peer,
-    status: { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null },
+    status: {
+      endsAt: 1000,
+      keptBy: [],
+      paused: false,
+      datesGoOn: false,
+      waitsFor: null,
+      date: null,
+    },
     messages: seqs.map(message),
     hasOlder: false,
     outcome: null,
@@ -75,7 +82,7 @@ it("opens a chat with the messages it had, and waits for the connection", () => 
 it("forgets a chat that is over", () => {
   const ends: ReadonlyArray<Thread> = [
     receive(open, { _tag: "Ended" }, 0),
-    receive(open, { _tag: "SaidGoodbye", peer, line: "noSpark" as never }, 0),
+    receive(open, { _tag: "SaidGoodbye", peer, line: "noSpark" as never, date: null }, 0),
     leave(open, "noSpark" as never),
   ]
   for (const thread of ends) expect(remember(all, id, thread, 0).size).toBe(0)

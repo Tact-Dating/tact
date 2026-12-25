@@ -32,6 +32,7 @@ import {
   startedChatsAtom,
   TactApi,
 } from "../../api.ts"
+import { untilText } from "../../chat/timeLeft.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
 import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
@@ -100,6 +101,7 @@ function People({ checked }: { checked: boolean }) {
   useKeepFresh(feedAtom)
   useNoticeClosed(result)
   const askWhoIAm = useAtomSet(askWhoIAmAtom)
+  const quietUntil = useAtomValue(sessionAtom)?.me.quietUntil ?? null
 
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [filtering, setFiltering] = useState(false)
@@ -237,6 +239,14 @@ function People({ checked }: { checked: boolean }) {
     }
     if (!(error instanceof NoteRefused)) return texts.diamonds.notSent
     if (error.reason === "notPossible") return texts.diamonds.notPossible
+    if (error.reason === "quiet") {
+      // The pause can have begun on another phone.
+      askWhoIAm((times) => times + 1)
+      const now = Date.now()
+      return quietUntil !== null && quietUntil > now
+        ? texts.missed.writeAgain(untilText(quietUntil, now, texts))
+        : texts.diamonds.notPossible
+    }
     // The button turns into the one that buys diamonds.
     if (error.reason === "noDiamonds") refreshDiamonds()
     else showMissing(error.reason)

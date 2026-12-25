@@ -37,7 +37,7 @@ import {
   silenceSoFar,
   type Thread,
 } from "../../chat/thread.ts"
-import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
+import { isOnHold, limitNote, openUntil, untilText } from "../../chat/timeLeft.ts"
 import { keepFile } from "../../chat/unsentFiles.ts"
 import { useChats } from "../../chat/useChats.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
@@ -135,6 +135,7 @@ function Chat({ id }: { id: ChatId }) {
   const news = inbox.news.get(id)
   const begun = started.find((chat) => chat.id === id)?.silence
   const quiet = silenceSoFar(thread, news, begun, now)
+  const quietUntil = useAtomValue(sessionAtom)?.me.quietUntil ?? null
   const blocked = live === null || quiet !== null || thread.limitedUntil !== null
   const recorder = useRecorder({
     canSend: !blocked,
@@ -184,8 +185,13 @@ function Chat({ id }: { id: ChatId }) {
       <SaidGoodbye
         name={name ?? ""}
         line={thread.goodbye}
+        date={thread.said.length === 0 ? thread.left : null}
+        onMissed={(id) => live && Effect.runFork(live.aboutDate({ _tag: "TheyDidNotCome", id }))}
         onReport={reportIt}
-        onClose={() => router.dismissTo("/")}
+        onClose={() => {
+          if (live !== null) Effect.runFork(live.closeGoodbye)
+          router.dismissTo("/")
+        }}
       />
     )
   }
@@ -340,7 +346,11 @@ function Chat({ id }: { id: ChatId }) {
               accessibilityLiveRegion="polite"
               style={{ textAlign: "center", paddingVertical: 10 }}
             >
-              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(name ?? "")}
+              {quiet !== "paused"
+                ? texts.chat.waits(name ?? "")
+                : quietUntil !== null && quietUntil > now
+                  ? texts.missed.writeAgain(untilText(quietUntil, now, texts))
+                  : texts.chat.paused}
             </Text>
           ) : thread.limitedUntil !== null ? (
             <LimitNote until={thread.limitedUntil} />
