@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react"
 import { Pressable, View } from "react-native"
 import Svg, { G, Path, Rect } from "react-native-svg"
 import type { PlaceMapProps } from "../places/placeMapProps.ts"
+import { HeartPin } from "../ui/icons.tsx"
 
 /** So many points for one degree. */
 const NORTH = 60_000
@@ -20,17 +21,17 @@ const HOUSES = [
 ] as const
 
 /** Browsers have no map of ours. This one is drawn, and a tap moves it. It fills the screen. */
-export function TestMap({ ref, start, onMove }: PlaceMapProps) {
+export function TestMap({ ref, start, onMove, pin }: PlaceMapProps) {
   const [middle, setMiddle] = useState(start.spot)
   const size = useRef({ width: 0, height: 0 })
   const show = (spot: Spot) => {
     setMiddle(spot)
-    onMove(spot)
+    onMove?.(spot)
   }
   useImperativeHandle(ref, () => ({ show }))
   // Real maps say it once at the start, too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only at the start
-  useEffect(() => onMove(start.spot), [])
+  useEffect(() => onMove?.(start.spot), [])
   const x = Math.round((start.spot.longitude - middle.longitude) * EAST)
   const y = Math.round((middle.latitude - start.spot.latitude) * NORTH)
   return (
@@ -67,6 +68,20 @@ export function TestMap({ ref, start, onMove }: PlaceMapProps) {
           </G>
         </Svg>
       </View>
+      {pin !== undefined && (
+        <View
+          style={{
+            position: "absolute",
+            inset: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            pointerEvents: "none",
+            transform: [{ translateX: x }, { translateY: y }],
+          }}
+        >
+          <HeartPin />
+        </View>
+      )}
     </Pressable>
   )
 }
