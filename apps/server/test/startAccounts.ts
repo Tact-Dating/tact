@@ -43,7 +43,7 @@ import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
-import { KeptChats } from "../src/safety/KeptChats.ts"
+import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
@@ -219,7 +219,7 @@ export const startAccounts = (
       codes,
       copies: Context.get(services, ChatCopies),
       copyFiles,
-      kept: Context.get(services, KeptChats),
+      kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),

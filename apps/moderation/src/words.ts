@@ -7,7 +7,7 @@ import type {
   ReportReason,
   Taste,
 } from "@tact/api"
-import type { CopiedDate, LogEntry, WhyKeptChat } from "@tact/api/moderation"
+import type { CopiedDate, LogEntry, WhyKept } from "@tact/api/moderation"
 
 export const reasons: Record<ReportReason, string> = {
   threats: "Threats or insults",
@@ -99,13 +99,16 @@ export const deeds: Record<LogEntry["did"], string> = {
   decidedPhoto: "Decided about a photo or video",
   decidedAppeal: "Answered an appeal",
   lockedMaterial: "Locked material for the police",
-  searchedChats: "Looked for ended chats",
+  searchedCopies: "Looked for kept copies",
   openedChat: "Opened an ended chat",
   heldChat: "Put an ended chat on hold",
   releasedChat: "Ended the hold of a chat",
+  openedProfile: "Opened a deleted profile",
+  heldProfile: "Put a deleted profile on hold",
+  releasedProfile: "Ended the hold of a deleted profile",
 }
 
-export const whys: Record<WhyKeptChat, string> = {
+export const whys: Record<WhyKept, string> = {
   report: "A report",
   order: "A written order from a court or prosecutor",
   danger: "Someone's life is in danger",
