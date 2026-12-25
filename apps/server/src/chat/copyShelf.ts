@@ -1,10 +1,10 @@
 import { Clock, Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { runAll } from "../runAll.ts"
+import { moreIf, runAll } from "../runAll.ts"
 import { CopyFiles } from "./CopyFiles.ts"
 import { type CopyKey, seal, unseal } from "./copyKeys.ts"
 
-/** So many are deleted in an hour. The rest waits for the next one. */
+/** So many are deleted at once. */
 const AT_ONCE = 200
 
 const decodeRows = Schema.decodeUnknownEffect(
@@ -59,6 +59,7 @@ export const copyShelf = Effect.fnUntraced(function* (options: {
       ),
       { concurrency: 5 },
     )
+    return moreIf(rows.length === AT_ONCE)
   })
 
   /**
@@ -68,6 +69,7 @@ export const copyShelf = Effect.fnUntraced(function* (options: {
   const removeUnknown = Effect.gen(function* () {
     const today = `${within}${dayOf(yield* Clock.currentTimeMillis)}`
     const days = (yield* files.foldersIn(within)).filter((day) => isDay(day) && day < today)
+    let isFull = false
     for (const day of days) {
       const known = yield* sql`
         SELECT ${of} AS id, folder FROM ${table}
@@ -75,7 +77,9 @@ export const copyShelf = Effect.fnUntraced(function* (options: {
       const isKnown = new Set(known.map(({ folder }) => folder))
       const unknown = (yield* files.foldersIn(day)).filter((folder) => !isKnown.has(folder))
       yield* runAll(unknown.slice(0, AT_ONCE).map(files.removeAll), { concurrency: 5 })
+      isFull ||= unknown.length > AT_ONCE
     }
+    return moreIf(isFull)
   })
 
   return {

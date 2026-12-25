@@ -2,7 +2,7 @@ import { ChatId, MessageId, Person, UserId } from "@tact/api"
 import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { runAll } from "../runAll.ts"
+import { type More, runAll } from "../runAll.ts"
 import type { CopyKey } from "./copyKeys.ts"
 import { copyShelf } from "./copyShelf.ts"
 
@@ -93,7 +93,7 @@ export class ChatCopies extends Context.Service<
     readonly hold: (id: ChatId, by: string, because: string) => Effect.Effect<boolean>
     /** From then on its normal time counts again, also when that is over already. */
     readonly release: (id: ChatId) => Effect.Effect<boolean>
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/ChatCopies") {
   static readonly layer = (keys: ReadonlyArray<CopyKey>) =>

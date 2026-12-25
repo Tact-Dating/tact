@@ -25,7 +25,7 @@ import { dayInCountry } from "../country.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
-import { runAll } from "../runAll.ts"
+import { type More, runAll } from "../runAll.ts"
 import { bornBetween } from "./bornBetween.ts"
 
 const DAY = Duration.toMillis(Duration.days(1))
@@ -99,7 +99,7 @@ export class Feeds extends Context.Service<
     readonly hidingPhotos: (ids: ReadonlyArray<UserId>) => Effect.Effect<ReadonlySet<UserId>>
     /** Notes that they are using the app. */
     readonly wasHere: (id: UserId) => Effect.Effect<void>
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/Feeds") {
   static readonly layer = Layer.effect(
@@ -354,7 +354,7 @@ export class Feeds extends Context.Service<
         cleanUp: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
           const old = now - Duration.toMillis(LIKES_STAY)
-          yield* runAll([
+          return yield* runAll([
             sql`DELETE FROM likes WHERE liked_at <= ${old}`,
             // People with a kept chat have met already, so they stay out of each other's feed.
             sql`

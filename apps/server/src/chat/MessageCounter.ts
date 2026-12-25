@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql"
 
 /** Older messages count for no limit, so their times are deleted. */
 const KEEP_FOR = Duration.days(1)
+const RETRY_AFTER = Duration.minutes(1)
 
 export class CounterHost extends Context.Service<
   CounterHost,
@@ -66,7 +67,17 @@ export class MessageCounter extends Context.Service<
         yield* sql`DELETE FROM sent WHERE sent_at <= ${now - Duration.toMillis(KEEP_FOR)}`
         const left = yield* sql`SELECT 1 FROM sent LIMIT 1`
         yield* left.length > 0 ? cleanLater(now) : host.wipe
-      }).pipe(Effect.orDie, Effect.withSpan("MessageCounter.onAlarm"))
+      }).pipe(
+        // Cloudflare tries again only a few times, and nothing else sets the alarm.
+        Effect.catchCause((cause) =>
+          Effect.gen(function* () {
+            yield* Effect.logError("Counter alarm failed, trying again", cause)
+            const now = yield* Clock.currentTimeMillis
+            yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
+          }),
+        ),
+        Effect.withSpan("MessageCounter.onAlarm"),
+      )
 
       return MessageCounter.of({ count, onAlarm })
     }),

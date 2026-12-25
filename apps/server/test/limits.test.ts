@@ -9,9 +9,12 @@ import { makeRequestLimit } from "../src/chat/requestLimit.ts"
 const startCounter = Effect.gen(function* () {
   const alarm = yield* Ref.make(0)
   const wiped = yield* Ref.make(false)
+  const stuck = yield* Ref.make(false)
   const host = CounterHost.of({
     setAlarm: (at) => Ref.set(alarm, at),
-    wipe: Ref.set(wiped, true),
+    wipe: Effect.flatMap(Ref.get(stuck), (isStuck) =>
+      isStuck ? Effect.die("Out of order") : Ref.set(wiped, true),
+    ),
   })
   const services = yield* Layer.build(
     MessageCounter.layer.pipe(
@@ -21,7 +24,7 @@ const startCounter = Effect.gen(function* () {
       ]),
     ),
   )
-  return { ...Context.get(services, MessageCounter), alarm, wiped }
+  return { ...Context.get(services, MessageCounter), alarm, stuck, wiped }
 })
 
 it.effect("takes 40 messages a minute over all chats", () =>
@@ -57,7 +60,7 @@ it.effect("takes 2000 messages a day over all chats, also after cleaning up", ()
 
 it.effect("forgets everything after a quiet day", () =>
   Effect.gen(function* () {
-    const { count, onAlarm, alarm, wiped } = yield* startCounter
+    const { count, onAlarm, alarm, stuck, wiped } = yield* startCounter
     yield* count
     assert.strictEqual(yield* Ref.get(alarm), Duration.toMillis("1 day"))
     yield* TestClock.adjust("12 hours")
@@ -66,6 +69,15 @@ it.effect("forgets everything after a quiet day", () =>
     yield* onAlarm
     assert.isFalse(yield* Ref.get(wiped))
     yield* TestClock.adjust("1 day")
+    yield* Ref.set(stuck, true)
+    yield* onAlarm
+    assert.isFalse(yield* Ref.get(wiped))
+    // It rings again soon, instead of never.
+    assert.strictEqual(
+      yield* Ref.get(alarm),
+      Duration.toMillis("2 days") + Duration.toMillis("1 minute"),
+    )
+    yield* Ref.set(stuck, false)
     yield* onAlarm
     assert.isTrue(yield* Ref.get(wiped))
   }).pipe(Effect.scoped),

@@ -30,7 +30,7 @@ import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { COUNTRY, dayInCountry } from "../country.ts"
 import { newDecisionId } from "../region.ts"
-import { runAll } from "../runAll.ts"
+import { type More, moreIf, runAll } from "../runAll.ts"
 import { decisionsFrom } from "../safety/decisionRow.ts"
 import { Auth, SignInSettings } from "./Auth.ts"
 import { Logins } from "./Logins.ts"
@@ -57,6 +57,7 @@ const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
 
 /** How long someone can take to finish signing up. */
 const UNFINISHED_STAYS = Duration.days(30)
+const UNFINISHED_AT_ONCE = 100
 
 /** Stands where the name of a moderator would. */
 const BY_TEST_CODE = "Test code"
@@ -119,7 +120,7 @@ export class Accounts extends Context.Service<
     /** Deletes the account at once. Its chats are not part of this. */
     readonly deleteAccount: (id: UserId) => Effect.Effect<void>
     /** Deletes what has been kept for as long as we promised, and no longer. */
-    readonly cleanUp: Effect.Effect<void>
+    readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/Accounts") {
   static readonly layer = Layer.effect(
@@ -245,8 +246,9 @@ export class Accounts extends Context.Service<
               AND about = 'matching')
             AND NOT EXISTS (SELECT 1 FROM "session" WHERE "userId" = profiles.user_id
               AND "updatedAt" > ${new Date(before).toISOString()})
-          LIMIT 100`.pipe(Effect.flatMap(decodeIds))
+          LIMIT ${UNFINISHED_AT_ONCE}`.pipe(Effect.flatMap(decodeIds))
         yield* runAll(unfinished.map(({ id }) => forget(id)))
+        return moreIf(unfinished.length === UNFINISHED_AT_ONCE)
       })
 
       const create = Effect.fnUntraced(function* () {
@@ -441,7 +443,7 @@ export class Accounts extends Context.Service<
         deleteAccount,
         cleanUp: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
-          yield* runAll([
+          return yield* runAll([
             deleteOldAnswers("everyone"),
             forgetUnfinished,
             sql`DELETE FROM consents WHERE keep_until <= ${now}`,
