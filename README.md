@@ -307,6 +307,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
 - **Versions** are exact, because Alchemy v2 is beta. Update Effect and Alchemy together.
+- **Ids** of people, chats, reports and decisions say the region and what they are for, like `eu_user_<uuid>`
+  (`packages/api/src/ids.ts`). An id of another kind is refused. Everything else has a plain UUID.
 - **Data location:** the database and the chats are set to stay in the EU, by the same region setting.
 - **Message limits:** the length of a message and how many a person can send, in one chat and in all
   of them, are set in `packages/api/src/chat.ts`. The server enforces them.
