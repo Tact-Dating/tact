@@ -16,9 +16,10 @@ import {
   type Person,
   UserId,
 } from "@tact/api"
-import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
+import { Context, Duration, Effect, Exit, Fiber, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
+import { ChatCopies, COPIES_STAY } from "../src/chat/ChatCopies.ts"
 import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDirectory.ts"
 import { ChatFiles } from "../src/chat/ChatFiles.ts"
 import {
@@ -34,7 +35,10 @@ import {
   type NewChatPhoto,
   STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
+import { CopyFiles } from "../src/chat/CopyFiles.ts"
+import { readCopyKeys, seal, unseal } from "../src/chat/copyKeys.ts"
 import { Badges } from "../src/profiles/Badges.ts"
+import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 import { TEST_BLUR } from "./testJpeg.ts"
 
 const ania: Person = {
@@ -61,6 +65,7 @@ const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
+  ...["ended", "to_copy"],
 ]
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -84,7 +89,7 @@ const directoryLayer = ChatDirectory.layer.pipe(
 )
 
 /** A chat in memory. Its alarm runs on the test clock, so tests can skip hours. */
-const startWith = Effect.fnUntraced(function* (chat: NewChat) {
+const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false) {
   const database = yield* Layer.build(directoryLayer)
   const directory = Context.get(database, ChatDirectory)
   /** How many rows a table of the big database has. */
@@ -93,6 +98,18 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
       const list = Context.get(database, SqlClient.SqlClient)
       return (yield* list`SELECT 1 FROM ${list(table)}`).length
     })
+  const copied = copyFilesInMemory()
+  const copies = Context.get(
+    yield* Layer.build(
+      ChatCopies.layer(withCopies ? yield* readCopyKeys(TEST_COPY_KEYS) : []).pipe(
+        Layer.provide([
+          Layer.succeed(CopyFiles, copied.service),
+          Layer.succeed(SqlClient.SqlClient, Context.get(database, SqlClient.SqlClient)),
+        ]),
+      ),
+    ),
+    ChatCopies,
+  )
   const asks: Array<(message: CopiedMessage) => Effect.Effect<void>> = []
   /** What is in R2, by chat and message. */
   const files = new Map<string, Uint8Array>()
@@ -161,10 +178,13 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
                 return part && file ? file.slice(part.at * part.size).slice(0, part.size) : file
               }),
             remove: (chat, id) => Effect.sync(() => void files.delete(`${chat}/${id}`)),
-            removeAll: (chat) =>
+            removeAll: (chat, except) =>
               Effect.gen(function* () {
                 if (yield* Ref.get(filesDown)) return yield* Effect.die("the files are down")
-                for (const key of files.keys()) if (key.startsWith(chat)) files.delete(key)
+                const stay = new Set([...(except ?? [])].map((id) => `${chat}/${id}`))
+                for (const key of files.keys()) {
+                  if (key.startsWith(chat) && !stay.has(key)) files.delete(key)
+                }
               }),
           }),
           Layer.succeed(AllChats, {
@@ -185,6 +205,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
             remove: (userId) => Effect.sync(() => void inboxes.delete(userId)),
           }),
           Layer.succeed(SqlClient.SqlClient, sql),
+          Layer.succeed(ChatCopies, copies),
           Layer.succeed(Badges, {
             pick: (by, about, badges) =>
               Ref.update(picks, (all) => [...all, [by, about, badges] as const]),
@@ -226,8 +247,31 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
     sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`.pipe(
       Effect.map((rows) => rows.length),
     )
+  /** Encrypting takes real time, which the test clock doesn't know. */
+  const untilCopied = Effect.gen(function* () {
+    for (let tries = 0; tries < 2000; tries++) {
+      yield* Effect.promise(() => new Promise((done) => setImmediate(done)))
+      if ((yield* storedTables) === 0) return
+      const ended = yield* sql`SELECT 1 FROM ended`
+      const left = yield* sql`SELECT 1 FROM to_copy LIMIT 1`
+      if (
+        withCopies &&
+        ended.length > 0 &&
+        left.length === 0 &&
+        (yield* count("chat_copies")) > 0
+      ) {
+        // One of the two said goodbye, so the rest of the chat stays.
+        if ((yield* sql`SELECT 1 FROM goodbye`).length > 0) return
+      }
+    }
+    return yield* Effect.die("The chat was not copied")
+  })
   return {
+    untilCopied,
     room,
+    copies,
+    copied,
+    database: Context.get(database, SqlClient.SqlClient),
     asks,
     count,
     directory,
@@ -1025,6 +1069,12 @@ describe("an inbox", () => {
             Layer.succeed(ChatDirectory, directory),
             Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
+            ChatCopies.layer([]).pipe(
+              Layer.provide([
+                Layer.succeed(CopyFiles, copyFilesInMemory().service),
+                Layer.succeed(SqlClient.SqlClient, sql),
+              ]),
+            ),
           ]),
         ),
       )
@@ -1460,5 +1510,259 @@ describe("a note with a diamond", () => {
       assert.strictEqual(inboxes.size, 0)
       assert.strictEqual(yield* storedTables, 0)
     }).pipe(Effect.scoped),
+  )
+})
+
+describe("the copy of an ended chat", () => {
+  const startCopied = startWith(chat, true)
+  const goodbye: ChatAction = { _tag: "Goodbye", line: "noMatch" }
+
+  it.effect("has what was said after the chat is gone, and only then", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, copied, files, storedTables } = yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      const voice = clip()
+      yield* room.addClip(marek.id, voice)
+      yield* room.handle(marek.id, { _tag: "Words", id: voice.id, words: "Hello there" })
+      const picture = photo()
+      yield* room.addPhoto(ania.id, picture)
+      assert.strictEqual(copied.files.size, 0)
+
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      assert.strictEqual(yield* storedTables, 0)
+      assert.strictEqual(files.size, 0)
+      assert.deepStrictEqual(yield* copies.between(marek.id, ania.id), [chat.id])
+      const copy = yield* copies.open(chat.id, 200)
+      assert.deepStrictEqual(copy?.people, [ania, marek])
+      assert.strictEqual(copy?.endedAt, Duration.toMillis(CHAT_LIFETIME))
+      assert.deepStrictEqual(
+        copy?.messages.map(({ from, text, what, hasFile, words }) => [
+          from,
+          text,
+          what,
+          hasFile,
+          words,
+        ]),
+        [
+          [ania.id, "Hi", "text", false, null],
+          [marek.id, "", "voice", true, "Hello there"],
+          [ania.id, "", "photo", true, null],
+        ],
+      )
+      assert.deepStrictEqual(yield* copies.file(chat.id, voice.id), voice.bytes)
+      assert.deepStrictEqual(yield* copies.file(chat.id, picture.id), picture.jpeg)
+      // Encrypted, so none of it can be read in the files.
+      for (const bytes of copied.files.values()) {
+        assert.notInclude(new TextDecoder().decode(bytes), "Hi")
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is made at once after a goodbye, also when that arrives twice", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, files, messagesFor, storedTables, count, sql } =
+        yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(ania.id, askOut())
+      const voice = clip()
+      yield* room.addClip(marek.id, voice)
+      yield* room.handle(ania.id, goodbye)
+      yield* Effect.flip(room.handle(ania.id, goodbye))
+      assert.deepStrictEqual(yield* messagesFor(marek.id), [])
+      assert.strictEqual((yield* sql`SELECT 1 FROM messages`).length, 0)
+      yield* TestClock.adjust("1 second")
+      yield* untilCopied
+      assert.strictEqual(files.size, 0)
+      const copy = yield* copies.open(chat.id, 200)
+      assert.strictEqual(copy?.messages.length, 2)
+      assert.deepInclude(copy?.dates[0], { askedBy: ania.id, place: "By the river" })
+      assert.deepStrictEqual(yield* copies.file(chat.id, voice.id), voice.bytes)
+
+      yield* room.handle(marek.id, { _tag: "GoodbyeSeen" })
+      assert.strictEqual(yield* storedTables, 0)
+      assert.strictEqual(yield* count("chat_copies"), 1)
+      assert.deepStrictEqual(yield* copies.open(chat.id, 200), copy)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is made after a block too, and waits while it can't be stored", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, copied, standing, storedTables, files } =
+        yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.addPhoto(ania.id, photo())
+      copied.isDown = true
+      yield* Ref.set(standing, "gone")
+      yield* room.lookAgain
+      yield* Effect.flip(room.enter(ania.id))
+      yield* TestClock.adjust("5 minutes")
+      assert.isAbove(yield* storedTables, 0)
+      assert.strictEqual(files.size, 1)
+      copied.isDown = false
+      yield* TestClock.adjust("1 minute")
+      yield* untilCopied
+      assert.strictEqual(yield* storedTables, 0)
+      assert.strictEqual(files.size, 0)
+      assert.strictEqual((yield* copies.open(chat.id, 200))?.messages.length, 2)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("leaves out pictures that were refused or that nobody has checked", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, files } = yield* startCopied
+      const refused = { ...photo(), state: "checking" as const }
+      const waiting = { ...photo(), state: "checking" as const }
+      yield* room.addPhoto(ania.id, refused)
+      yield* room.addPhoto(ania.id, waiting)
+      yield* room.decideFile(refused.id, "refused")
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      const copy = yield* copies.open(chat.id, 200)
+      assert.deepStrictEqual(
+        copy?.messages.map(({ what, hasFile }) => [what, hasFile]),
+        [
+          ["photo", false],
+          ["photo", false],
+        ],
+      )
+      assert.isNull(yield* copies.file(chat.id, refused.id))
+      assert.isNull(yield* copies.file(chat.id, waiting.id))
+      assert.strictEqual(files.size, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("of a long kept chat comes in parts, and has only its last 90 days", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, copied, sql } = yield* startCopied
+      yield* room.handle(ania.id, say("Long ago"))
+      for (const { id } of [ania, marek]) yield* room.handle(id, keep(true))
+      yield* TestClock.adjust(Duration.sum(COPIES_STAY, Duration.days(1)))
+      const now = Duration.toMillis(COPIES_STAY)
+      for (let at = 1; at <= 1200; at++) {
+        yield* sql`INSERT INTO messages (id, sender, nth, text, sent_at)
+          VALUES (${crypto.randomUUID()}, ${marek.id}, ${at}, ${`${at}`}, ${now})`
+      }
+      for (let at = 0; at < 12; at++) yield* room.addPhoto(ania.id, photo(at))
+      yield* room.handle(ania.id, goodbye)
+      yield* TestClock.adjust("1 second")
+      yield* untilCopied
+      const texts = (yield* copies.open(chat.id, 5000))?.messages.map(({ text }) => text)
+      assert.strictEqual(texts?.length, 1212)
+      assert.deepStrictEqual([texts?.[0], texts?.[1199]], ["1", "1200"])
+      assert.strictEqual(
+        [...copied.files.keys()].filter((key) => key.includes("/files/")).length,
+        12,
+      )
+      assert.isBelow((yield* copies.open(chat.id, 10))?.messages.length ?? 0, 500)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is not made without a key, and not for an empty chat", () =>
+    Effect.gen(function* () {
+      const off = yield* startChat
+      yield* off.room.handle(ania.id, say("Hi"))
+      const empty = yield* startCopied
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* Effect.all([off.untilCopied, empty.untilCopied])
+      for (const { count, copied, storedTables } of [off, empty]) {
+        assert.strictEqual(yield* count("chat_copies"), 0)
+        assert.strictEqual(copied.files.size, 0)
+        assert.strictEqual(yield* storedTables, 0)
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes after 90 days, unless a case holds it", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, copied, count } = yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      yield* TestClock.adjust(Duration.subtract(COPIES_STAY, Duration.minutes(1)))
+      yield* copies.cleanUp
+      assert.isTrue(yield* copies.hold(chat.id, "Ola", "The police asked"))
+      yield* TestClock.adjust("10 days")
+      yield* copies.cleanUp
+      assert.isNotNull(yield* copies.open(chat.id, 200))
+      assert.isTrue(yield* copies.release(chat.id))
+      yield* copies.cleanUp
+      assert.isNull(yield* copies.open(chat.id, 200))
+      assert.strictEqual(yield* count("chat_copies"), 0)
+      assert.strictEqual(copied.files.size, 0)
+      assert.isFalse(yield* copies.hold(chat.id, "Ola", "Too late"))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes 30 days after a withdrawn consent, but not sooner for a deleted account", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, count, database } = yield* startCopied
+      for (const { id, name } of [ania, marek]) {
+        yield* database`INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
+          VALUES (${id}, ${name}, ${id}, 0, '', '')`
+        yield* database`INSERT INTO consents (user_id, about, version, given_at)
+          VALUES (${id}, 'matching', 1, 0)`
+      }
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      yield* database`DELETE FROM "user" WHERE "id" = ${ania.id}`
+      yield* copies.cleanUp
+      yield* TestClock.adjust("40 days")
+      yield* copies.cleanUp
+      assert.strictEqual(yield* count("chat_copies"), 1)
+      yield* database`UPDATE consents SET withdrawn_at = 1 WHERE user_id = ${marek.id}`
+      yield* copies.cleanUp
+      yield* TestClock.adjust("29 days")
+      yield* copies.cleanUp
+      assert.strictEqual(yield* count("chat_copies"), 1)
+      yield* TestClock.adjust("1 day")
+      yield* copies.cleanUp
+      assert.strictEqual(yield* count("chat_copies"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("goes on time also when the database has forgotten it", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copies, copied, database } = yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      yield* database`DELETE FROM chat_copies`
+      yield* copies.cleanUp
+      assert.isAbove(copied.files.size, 0)
+      yield* TestClock.adjust(Duration.sum(COPIES_STAY, Duration.days(1)))
+      yield* copies.cleanUp
+      assert.strictEqual(copied.files.size, 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("the keys of copies", () => {
+  const key = (letter: string) => btoa(letter.repeat(32))
+  it.effect("can be changed, and old copies still open", () =>
+    Effect.gen(function* () {
+      const old = yield* readCopyKeys(Redacted.make(`1:${key("a")}`))
+      const both = yield* readCopyKeys(Redacted.make(`2:${key("b")}, 1:${key("a")}`))
+      const [first] = old
+      if (first === undefined) return assert.fail("No key was read")
+      const sealed = yield* seal(first, "one", new Uint8Array([1, 2, 3]))
+      assert.deepStrictEqual(yield* unseal(both, "one", sealed), new Uint8Array([1, 2, 3]))
+      // Not under another name, and not without its key.
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(unseal(both, "two", sealed))))
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(unseal(both.slice(0, 1), "one", sealed))))
+    }),
+  )
+
+  it.effect("are refused when something is wrong with them, without repeating them", () =>
+    Effect.gen(function* () {
+      const short = btoa("short")
+      for (const text of [key("a"), `0:${key("a")}`, `1:${short}`, `1:${key("a")},1:${key("b")}`]) {
+        const { message } = yield* Effect.flip(readCopyKeys(Redacted.make(text)))
+        assert.notInclude(message, key("a"))
+        assert.notInclude(message, short)
+      }
+      assert.deepStrictEqual(yield* readCopyKeys(Redacted.make("")), [])
+    }),
   )
 })
