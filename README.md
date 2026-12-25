@@ -109,6 +109,8 @@ All files are in one R2 bucket that only the server can reach (`apps/server/src/
 - `chats/<chat>/<message>`: photos, voice messages and round videos. They
   go with the chat.
 
+Locked copies of ended chats are apart from those, in a bucket of their own (`apps/server/src/chat/CopyFiles.ts`).
+
 A file is stored before the message or the state that shows it, and deleted before the record that points to
 it.
 
@@ -128,7 +130,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **One person, one account:** a disconnected login can't open another account for 30 days, the last
   login can't be disconnected, and every change needs a fresh confirmation.
 - **Deleting an account** removes it from the database in one step and ends its chats for both people.
-  Three things stay: its logins, scrambled, for 30 days so they can't open another account, proof of
+  Three things stay, and copies of its ended chats once those are on: its logins, scrambled, for 30 days so they can't open another account, proof of
   what the person agreed to, for 3 years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
@@ -158,6 +160,18 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
   (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
   app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
+- **Copies of ended chats** (`apps/server/src/chat/ChatCopies.ts`) are there so that a report can still be checked
+  when the chat is gone. They are **off** until the app and the privacy policy say so: without `TACT_CHAT_COPY_KEYS`
+  nothing is kept, and the deploy doesn't pass that secret on yet. Development has them on, with a key that protects
+  nothing. However a chat ends, its alarm copies the messages, dates, photos, voice messages and round videos of its
+  last 90 days, a part at a time, and only then forgets them. Left out are how a date went, pictures that were refused,
+  and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
+  account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
+  for a case. Nobody can look through copies: whatever opens or holds one needs a report or a case, and writes it into
+  `moderation_log`. Reviewers' demo chats have none.
+- **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
+  To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
+  a case holds a copy from before. Without its key, a copy can't be opened again by anybody.
 - **Insults** can't be a name or stand in someone's line (`packages/api/src/insults.ts`). The list grows by what
   moderators see. Both are checked only when something new is saved, so what is stored can always be read.
 - **Signing out the other phones** ends their sessions and closes what they have open, with `ChatClose.signedOutElsewhere`.
@@ -273,7 +287,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   is recorded (Android tells only from version 15) and after a screenshot on an iPhone. Development builds and builds
   with `EXPO_PUBLIC_TEST_TOOLS` allow screenshots, so that people can show what is wrong. Only the cover for
   recordings works there.
-- **A goodbye** ends a chat for both. What was said is deleted at once. Only the name of one of three lines
+- **A goodbye** ends a chat for both. What was said is gone for them at once. Only the name of one of three lines
   stays, until the other person has seen it or a day is over. It never interrupts them and is no notification.
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
 - **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open

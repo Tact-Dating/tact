@@ -1,6 +1,7 @@
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { Accounts } from "./accounts/Accounts.ts"
+import { ChatCopies } from "./chat/ChatCopies.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
@@ -41,6 +42,7 @@ export class CleanUp extends Context.Service<
       const accounts = yield* Accounts
       const moderation = yield* Moderation
       const chatsOf = yield* ChatsOf
+      const chatCopies = yield* ChatCopies
       const photos = yield* Photos
       const purse = yield* Purse
       const feeds = yield* Feeds
@@ -51,6 +53,7 @@ export class CleanUp extends Context.Service<
             accounts: accounts.cleanUp,
             moderation: moderation.cleanUp,
             chats: chatsOf.endLeftBehind,
+            chatCopies: chatCopies.cleanUp,
             photos: photos.cleanUp,
             diamonds: purse.cleanUp,
             feeds: feeds.cleanUp,
