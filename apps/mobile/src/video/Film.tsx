@@ -1,6 +1,6 @@
 import { VIDEO_SECONDS, VideoTopic } from "@tact/api"
 import { isRunningInExpoGo } from "expo"
-import { type ComponentType, useCallback, useEffect, useState } from "react"
+import { type ComponentType, useCallback, useEffect, useRef, useState } from "react"
 import { Linking, Platform, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { Choice, LinkButton, MainButton, SecondButton } from "../ui/Button.tsx"
@@ -10,7 +10,11 @@ import { colors, litColors } from "../ui/theme.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { clock } from "./cut.ts"
 import type { FilmSourceProps, FilmTrouble } from "./FilmCamera.tsx"
+import { forgetFile } from "./sendVideo.ts"
 import { VideoFrame } from "./VideoFrame.tsx"
+
+/** The camera needs a moment to begin, so the film is shorter than the clock says. */
+const SHORTEST = (VIDEO_SECONDS.min + 0.5) * 1000
 
 // Browsers and Expo Go don't have the camera part. Loading it there would crash.
 const Source: ComponentType<FilmSourceProps> | null =
@@ -42,10 +46,26 @@ export function Film({
   const [seconds, setSeconds] = useState(0)
   const [trouble, setTrouble] = useState<FilmTrouble | null>(null)
   const [tooShort, setTooShort] = useState(false)
+  /** It ended, and the camera is still writing the file. */
+  const [finishing, setFinishing] = useState(false)
+  /** The take that is kept. The file of any other one is thrown away. */
+  const wanted = useRef<number | null>(null)
   const filming = startedAt !== null
   const ink = light ? litColors.text : "text"
   const LargeButton = light ? SecondButton : MainButton
   const dark = light && { backgroundColor: litColors.text }
+
+  /** It always stops at once. With too little to use, it says so and is ready again. */
+  const end = useCallback((take: number) => {
+    setStartedAt(null)
+    if (Date.now() - take >= SHORTEST) return setFinishing(true)
+    wanted.current = null
+    setTooShort(true)
+    setSeconds(0)
+  }, [])
+  const stop = useCallback(() => {
+    if (startedAt !== null) end(startedAt)
+  }, [startedAt, end])
 
   useEffect(() => {
     if (startedAt === null) return
@@ -53,41 +73,53 @@ export function Film({
       const passed = (Date.now() - startedAt) / 1000
       setSeconds(Math.min(VIDEO_SECONDS.filmed, passed))
       // The camera stops on its own, too. Whichever is first.
-      if (passed >= VIDEO_SECONDS.filmed) setStartedAt(null)
+      if (passed >= VIDEO_SECONDS.filmed) end(startedAt)
     }, 250)
     return () => clearInterval(timer)
-  }, [startedAt])
+  }, [startedAt, end])
 
   const filmed = useCallback(
-    (uri: string) => {
+    (uri: string | null, take: number) => {
+      if (take !== wanted.current) {
+        if (uri !== null) forgetFile(uri)
+        return
+      }
       setStartedAt(null)
-      onFilmed(uri)
+      setFinishing(false)
+      if (uri === null) setTrouble("broken")
+      else onFilmed(uri)
     },
     [onFilmed],
   )
+  useEffect(
+    () => () => {
+      wanted.current = null
+    },
+    [],
+  )
   const onTroubleNow = useCallback((now: FilmTrouble | null) => {
     setTrouble(now)
-    if (now !== null) setStartedAt(null)
+    if (now === null) return
+    wanted.current = null
+    setStartedAt(null)
+    setFinishing(false)
   }, [])
   // Phones end a film when someone leaves the app.
-  useOnReturn(useCallback(() => setStartedAt(null), []))
+  useOnReturn(stop)
 
   const start = () => {
     setSeconds(0)
     setTooShort(false)
-    setStartedAt(Date.now())
-  }
-  const stop = () => {
-    if (startedAt === null) return
-    // Stopping now would leave nothing to cut, so it goes on until there is enough.
-    if (Date.now() - startedAt < (VIDEO_SECONDS.min + 0.5) * 1000) return setTooShort(true)
-    setStartedAt(null)
+    setTrouble(null)
+    const now = Date.now()
+    wanted.current = now
+    setStartedAt(now)
   }
   const tip =
     trouble !== null
       ? texts.video[trouble]
-      : tooShort && filming && seconds < VIDEO_SECONDS.min + 0.5
-        ? texts.video.goOn
+      : tooShort
+        ? texts.video.tooShort
         : filming
           ? texts.video.filming
           : texts.video.tip
@@ -117,7 +149,7 @@ export function Film({
         </View>
       )}
       <VideoFrame lit={light}>
-        {Source && <Source filming={filming} onFilmed={filmed} onTrouble={onTroubleNow} />}
+        {Source && <Source take={startedAt} onFilmed={filmed} onTrouble={onTroubleNow} />}
         <View style={{ position: "absolute", top: 12, right: 12 }}>
           <LightButton on={light} onPress={() => onLight(!light)} />
         </View>
@@ -163,7 +195,12 @@ export function Film({
             onPress={stop}
           />
         ) : (
-          <LargeButton style={dark} label={texts.video.start} onPress={start} />
+          <LargeButton
+            style={dark}
+            label={texts.video.start}
+            disabled={finishing}
+            onPress={start}
+          />
         )}
         <LinkButton
           color={ink}

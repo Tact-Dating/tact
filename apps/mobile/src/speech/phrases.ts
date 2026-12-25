@@ -4,6 +4,28 @@ export interface Piece {
   /** In seconds. Null when the phone doesn't know. */
   readonly from: number | null
   readonly to: number | null
+  /** How sure the phone is, from 0 to 1. Null when it doesn't say. */
+  readonly sure?: number | null
+}
+
+/** Below this, it's more likely noise or another language than what someone said. */
+const SURE = 0.5
+
+/** How sure the phone is of all of it. Long pieces count for more. */
+const sureOf = (pieces: ReadonlyArray<Piece>) => {
+  const words = pieces.filter(({ text }) => /[\p{L}\p{N}]/u.test(text))
+  const all = words.reduce((sum, { text }) => sum + text.length, 0)
+  if (all === 0) return 0
+  return words.reduce((sum, { text, sure }) => sum + (sure ?? 0) * text.length, 0) / all
+}
+
+/**
+ * The same sound was heard once in each language someone speaks. This is the one that
+ * fits, or nothing when none does, because nobody looks over it before others read it.
+ */
+export const bestHeard = (heard: ReadonlyArray<ReadonlyArray<Piece>>): ReadonlyArray<Piece> => {
+  const best = heard.toSorted((a, b) => sureOf(b) - sureOf(a))[0] ?? []
+  return sureOf(best) >= SURE ? best : []
 }
 
 /** A few words that belong together, short enough for two lines under a video. */

@@ -4,7 +4,7 @@ import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
-export const VIDEO_SECONDS = { min: 3, max: 30, filmed: 60 } as const
+export const VIDEO_SECONDS = { min: 1, max: 30, filmed: 60 } as const
 
 /** The phone makes videos smaller. 30 seconds of ours take about 10 MB. */
 export const MAX_VIDEO_BYTES = 16_000_000
