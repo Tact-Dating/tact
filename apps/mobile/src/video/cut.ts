@@ -13,7 +13,8 @@ const between = (low: number, value: number, high: number) => Math.min(high, Mat
  * too long. Then it is pushed or pulled along.
  */
 export const moveCut = ([from, to]: Cut, end: 0 | 1, at: number, length: number): Cut => {
-  const { min, max } = VIDEO_SECONDS
+  const { max } = VIDEO_SECONDS
+  const min = Math.min(VIDEO_SECONDS.min, length)
   if (end === 0) {
     const start = between(0, at, length - min)
     return [start, between(start + min, to, Math.min(length, start + max))]

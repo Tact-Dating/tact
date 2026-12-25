@@ -28,6 +28,8 @@ internal struct Piece: Record, @unchecked Sendable {
   /// In seconds. Null when iOS doesn't say.
   @Field var from: Double?
   @Field var to: Double?
+  /// From 0 to 1. Null when iOS doesn't say.
+  @Field var sure: Double?
 }
 
 internal final class SoundNotRead: Exception, @unchecked Sendable {
@@ -73,7 +75,7 @@ private enum Listener {
           locale: locale,
           transcriptionOptions: [],
           reportingOptions: [],
-          attributeOptions: [.audioTimeRange]
+          attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         ))
     } else if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language) {
       self = .dictation(
@@ -82,7 +84,7 @@ private enum Listener {
           contentHints: [],
           transcriptionOptions: [.punctuation],
           reportingOptions: [],
-          attributeOptions: [.audioTimeRange]
+          attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         ))
     } else {
       return nil
@@ -140,6 +142,7 @@ private func read(_ text: AttributedString) -> [Piece] {
     piece.text = String(text[run.range].characters)
     piece.from = run.audioTimeRange?.start.seconds
     piece.to = run.audioTimeRange?.end.seconds
+    piece.sure = run.transcriptionConfidence
     return piece
   }
 }

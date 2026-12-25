@@ -59,7 +59,7 @@ describe("cleaning a video", () => {
       video.writeUInt32BE(seconds * video.readUInt32BE(at + 12), at + 16)
       return cleanMp4(video)?.seconds
     }
-    assert.deepStrictEqual([2, 3, 30, 31].map(lasting), [undefined, 3, 30, undefined])
+    assert.deepStrictEqual([0, 1, 30, 31].map(lasting), [undefined, 1, 30, undefined])
     // A third track could hold where someone was.
     const at = textOf(whole).indexOf("soun")
     const other = whole.slice()
