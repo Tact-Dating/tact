@@ -7,6 +7,7 @@ import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Photos } from "./profiles/Photos.ts"
+import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { runAll } from "./runAll.ts"
 import { Moderation } from "./safety/Moderation.ts"
 
@@ -44,6 +45,7 @@ export class CleanUp extends Context.Service<
       const moderation = yield* Moderation
       const chatsOf = yield* ChatsOf
       const chatCopies = yield* ChatCopies
+      const profileCopies = yield* ProfileCopies
       const photos = yield* Photos
       const purse = yield* Purse
       const feeds = yield* Feeds
@@ -56,6 +58,7 @@ export class CleanUp extends Context.Service<
             moderation: moderation.cleanUp,
             chats: chatsOf.endLeftBehind,
             chatCopies: chatCopies.cleanUp,
+            profileCopies: profileCopies.cleanUp,
             photos: photos.cleanUp,
             diamonds: purse.cleanUp,
             feeds: feeds.cleanUp,

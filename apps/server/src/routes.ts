@@ -47,6 +47,7 @@ import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
+import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { Profiles } from "./profiles/Profiles.ts"
 import { photoRoute } from "./profiles/photoRoutes.ts"
 import { TRY_AI_PATH, tryAi } from "./profiles/tryAi.ts"
@@ -75,6 +76,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const chatsOf = yield* ChatsOf
     const profiles = yield* Profiles
     const photos = yield* Photos
+    const profileCopies = yield* ProfileCopies
     const feeds = yield* Feeds
     const likes = yield* Likes
     const invites = yield* Invites
@@ -169,9 +171,13 @@ export const TactHandlers = TactRpcs.toLayer(
         ),
       DeleteAccount: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          accounts
-            .deleteAccount(me.id)
-            .pipe(Effect.andThen(photos.deleteFiles(me.id)), Effect.andThen(chatsOf.leave(me.id))),
+          profileCopies
+            .keep(me.id)
+            .pipe(
+              Effect.andThen(accounts.deleteAccount(me.id)),
+              Effect.andThen(photos.deleteFiles(me.id)),
+              Effect.andThen(chatsOf.leave(me.id)),
+            ),
         ),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
@@ -420,10 +426,11 @@ export const makeFetch = (options: {
         ),
     })
     const photoFiles = PhotoFiles.layer(files)
-    const chatCopies = ChatCopies.layer(options.copyKeys).pipe(
-      Layer.provide(CopyFiles.layer(copyBucket)),
-    )
-    return { chatCopies, chats: here, chatsOf, database, fetch, photoFiles }
+    const copies = Layer.merge(
+      ChatCopies.layer(options.copyKeys),
+      ProfileCopies.layer(options.copyKeys).pipe(Layer.provide(photoFiles)),
+    ).pipe(Layer.provide(CopyFiles.layer(copyBucket)))
+    return { copies, chats: here, chatsOf, database, fetch, photoFiles }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */
