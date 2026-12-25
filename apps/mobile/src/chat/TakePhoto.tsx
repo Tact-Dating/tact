@@ -2,14 +2,17 @@ import { isRunningInExpoGo } from "expo"
 import { type ComponentType, useCallback, useRef, useState } from "react"
 import { Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
+import Svg, { Path } from "react-native-svg"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Clock } from "../ui/Clock.tsx"
 import { CloseCorner, CornerPlace, PictureButton } from "../ui/icons.tsx"
+import { Glow, LightButton, useBrightScreen, useLit } from "../ui/light.tsx"
 import { Frame, Hills, TornEdge } from "../ui/Paper.tsx"
 import { On } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
-import { colors } from "../ui/theme.ts"
+import { colors, litColors } from "../ui/theme.ts"
+import { tornSheet } from "../ui/torn.ts"
 import { useAsk } from "../useAsk.ts"
 import type { FilmTrouble } from "../video/FilmCamera.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
@@ -33,6 +36,8 @@ interface TakePhotoProps {
 /** A photo for the chat, always straight from the camera. There is no way to pick an old one. */
 export function TakePhoto(props: TakePhotoProps) {
   const [photo, setPhoto] = useState<LocalPhoto | null>(null)
+  // Here, so that another try begins the way the last one was.
+  const [camera, setCamera] = useState<CameraSetting>({ facing: "back", light: false })
   const drop = () => {
     if (photo !== null) forgetFile(photo.uri)
     setPhoto(null)
@@ -45,7 +50,7 @@ export function TakePhoto(props: TakePhotoProps) {
     <Modal animationType="slide" onRequestClose={close}>
       <SafeAreaProvider>
         {photo === null ? (
-          <Viewfinder onTaken={setPhoto} onClose={close} />
+          <Viewfinder camera={camera} onCamera={setCamera} onTaken={setPhoto} onClose={close} />
         ) : (
           <LookFirst
             photo={photo}
@@ -62,17 +67,31 @@ export function TakePhoto(props: TakePhotoProps) {
   )
 }
 
+interface CameraSetting {
+  readonly facing: "front" | "back"
+  readonly light: boolean
+}
+
 function Viewfinder({
+  camera,
+  onCamera,
   onTaken,
   onClose,
 }: {
+  camera: CameraSetting
+  onCamera: (camera: CameraSetting) => void
   onTaken: (photo: LocalPhoto) => void
   onClose: () => void
 }) {
   const texts = useTexts()
   const shutter = useRef<Shutter>(null)
-  const [facing, setFacing] = useState<"front" | "back">("back")
+  const { facing, light } = camera
   const [trouble, setTrouble] = useState<FilmTrouble | null>(null)
+  // The screen lights up a face. What is behind the phone needs the lamp there.
+  const glows = light && facing === "front" && trouble === null
+  useBrightScreen(glows)
+  const lit = useLit(glows)
+  const ink = lit ? litColors.text : colors.paper
   const { waiting, problem, ask } = useAsk()
   const onTrouble = useCallback((now: FilmTrouble | null) => setTrouble(now), [])
 
@@ -89,17 +108,31 @@ function Viewfinder({
     <Layout
       title={texts.chatPhoto.take}
       onClose={onClose}
+      glows={glows}
+      lit={lit}
       corner={
-        <PictureButton
-          light
-          icon="turn"
-          label={texts.chatPhoto.turn}
-          onPress={() => setFacing(facing === "back" ? "front" : "back")}
-        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {trouble === null && (
+            <LightButton on={light} onPress={() => onCamera({ facing, light: !light })} />
+          )}
+          <PictureButton
+            light
+            icon="turn"
+            label={texts.chatPhoto.turn}
+            onPress={() => onCamera({ facing: facing === "back" ? "front" : "back", light })}
+          />
+        </View>
       }
       picture={
         <>
-          {Source && <Source ref={shutter} facing={facing} onTrouble={onTrouble} />}
+          {Source && (
+            <Source
+              ref={shutter}
+              facing={facing}
+              lamp={light && facing === "back"}
+              onTrouble={onTrouble}
+            />
+          )}
           {(trouble !== null || Source === null) && (
             <View style={{ flex: 1, justifyContent: "center", padding: 32 }}>
               <Text accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>
@@ -124,16 +157,14 @@ function Viewfinder({
             height: 80,
             borderRadius: 40,
             borderWidth: 4,
-            borderColor: colors.paper,
+            borderColor: ink,
             alignSelf: "center",
             alignItems: "center",
             justifyContent: "center",
             opacity: pressed || waiting || trouble !== null ? 0.6 : 1,
           })}
         >
-          <View
-            style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.paper }}
-          />
+          <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: ink }} />
         </Pressable>
       )}
     </Layout>
@@ -178,6 +209,8 @@ function Layout({
   picture,
   corner,
   framed,
+  glows = false,
+  lit = false,
   onClose,
   children,
 }: {
@@ -186,41 +219,54 @@ function Layout({
   corner?: React.ReactNode
   /** Its shape, to put it on torn paper once it is taken. */
   framed?: number
+  /** The screen is white and bright, to light up a face. */
+  glows?: boolean
+  /** The words have to be dark already. */
+  lit?: boolean
   onClose: () => void
   children: React.ReactNode
 }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
+  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const wide = framed === undefined ? 0 : Math.min(room.width, room.height * framed)
   return (
-    <On surface="pine">
-      <Clock color="light" />
+    <On surface={lit ? "white" : "pine"}>
+      <Clock color={lit ? "dark" : "light"} />
       <View accessibilityLabel={title} style={{ flex: 1, backgroundColor: colors.pine }}>
-        <Hills />
+        {framed !== undefined && <Hills />}
         {framed !== undefined ? (
           <View
             style={{
               flex: 1,
               paddingTop: insets.top + 76,
               paddingHorizontal: 26,
-              justifyContent: "center",
             }}
           >
-            <Frame
-              seed={5}
-              tilt={-1.5}
-              border={10}
-              style={{
-                aspectRatio: framed,
-                maxWidth: "100%",
-                maxHeight: "100%",
-                alignSelf: "center",
-              }}
+            <View
+              onLayout={({ nativeEvent: { layout } }) =>
+                setRoom({ width: layout.width, height: layout.height })
+              }
+              style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
             >
-              {picture}
-            </Frame>
+              <Frame
+                seed={5}
+                tilt={-1.5}
+                border={10}
+                // As large as fits. It has no size of its own.
+                style={{ width: wide, height: wide / framed }}
+              >
+                {picture}
+              </Frame>
+            </View>
           </View>
         ) : (
-          <View style={{ flex: 1, overflow: "hidden" }}>{picture}</View>
+          <View style={{ flex: 1, overflow: "hidden" }}>
+            {picture}
+            <Glow on={glows}>
+              <BrightEdge top={insets.top + 76} />
+            </Glow>
+          </View>
         )}
         <View
           style={{
@@ -242,7 +288,20 @@ function Layout({
                 pointerEvents: "none",
               }}
             >
-              <TornEdge style={{ top: -11 }} />
+              <On surface="pine">
+                <TornEdge style={{ top: -11 }} />
+              </On>
+              <Glow on={glows}>
+                {/* The torn edge gets white, too. */}
+                <View
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    top: -12,
+                    backgroundColor: litColors.ground,
+                  }}
+                />
+              </Glow>
             </View>
           )}
           {children}
@@ -251,5 +310,35 @@ function Layout({
         <CornerPlace right>{corner}</CornerPlace>
       </View>
     </On>
+  )
+}
+
+/** White paper around what the camera sees, which doesn't get another size from it. */
+const SIDES = 34
+const BELOW = 26
+
+function BrightEdge({ top }: { top: number }) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const { width, height } = size
+  const around = `M${-SIDES} ${-top} H${width - SIDES} V${height - top} H${-SIDES} Z`
+  const hole = tornSheet(width - 2 * SIDES, height - top - BELOW, 4)
+  return (
+    <View
+      onLayout={({ nativeEvent: { layout } }) =>
+        setSize({ width: layout.width, height: layout.height })
+      }
+      style={StyleSheet.absoluteFill}
+    >
+      {width > 0 && (
+        <Svg width={width} height={height}>
+          <Path
+            transform={`translate(${SIDES} ${top})`}
+            d={`${around} ${hole}`}
+            fillRule="evenodd"
+            fill={litColors.ground}
+          />
+        </Svg>
+      )}
+    </View>
   )
 }

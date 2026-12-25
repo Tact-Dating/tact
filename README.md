@@ -251,9 +251,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
   asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
   understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
-- **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
+- **Light for the camera** (filming, photos and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
-  camera has to be `litColors.ground` meanwhile.
+  camera has to be `litColors.ground` meanwhile. That is for a face. With the camera on the back, the same button
+  turns on the lamp of the phone (`lamp`) instead.
 - **Choices don't wait for the server.** `useSendBehind` (`apps/mobile/src/offline/outbox.ts`) shows a change at once,
   sends it behind that, and takes it back with a note if the server refuses it. Consent, logins and deleting still
   wait, because there the app must not say something is done before it is.
