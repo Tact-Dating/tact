@@ -15,6 +15,9 @@ export const COPIES_STAY = Duration.days(90)
  */
 export const COPIES_STAY_WITHOUT_CONSENT = Duration.days(30)
 
+/** The first version of the consent that says there are copies. Nobody has one without agreeing to it. */
+export const COPIES_SINCE_CONSENT = 2
+
 /** A message in a copy. Photos, voice messages and round videos are files with its id. */
 export const KeptMessage = Schema.Struct({
   id: MessageId,
@@ -67,7 +70,8 @@ export class ChatCopies extends Context.Service<
     readonly isOn: boolean
     /**
      * Notes that this chat has a copy and says where its files go. Again, it changes nothing.
-     * Null for chats that need none, which are those of the reviewers' demo account.
+     * Null for chats that get none: those of the reviewers' demo account, and those that began
+     * before both had agreed to it.
      */
     readonly begin: (chat: EndedChat) => Effect.Effect<string | null>
     readonly putMessages: (
@@ -116,18 +120,21 @@ export class ChatCopies extends Context.Service<
 
           begin: Effect.fn("ChatCopies.begin")(function* ({ id, ...about }) {
             const [a, b] = about.people
-            const demo = yield* sql`
-              SELECT 1 FROM profiles WHERE user_id IN (${a.id}, ${b.id}) AND demo = 1`
-            if (demo.length > 0) return null
             const deleteAt = about.endedAt + Duration.toMillis(COPIES_STAY)
+            const agreed = (who: UserId) => sql`EXISTS (SELECT 1 FROM consents
+              WHERE user_id = ${who} AND about = 'matching' AND version >= ${COPIES_SINCE_CONSENT}
+                AND given_at <= chats.created_at)`
             // The row first. Files without one would stay until that day has passed.
             yield* sql`
               INSERT INTO chat_copies (chat_id, person_a, person_b, folder, ended_at, delete_at)
-              VALUES (${id}, ${a.id}, ${b.id}, ${shelf.folderFor(id, deleteAt)}, ${about.endedAt},
-                ${deleteAt})
+              SELECT id, ${a.id}, ${b.id}, ${shelf.folderFor(id, deleteAt)}, ${about.endedAt},
+                ${deleteAt}
+              FROM chats WHERE id = ${id} AND ${agreed(a.id)} AND ${agreed(b.id)}
+                AND NOT EXISTS (SELECT 1 FROM profiles
+                  WHERE user_id IN (${a.id}, ${b.id}) AND demo = 1)
               ON CONFLICT (chat_id) DO NOTHING`
             const folder = yield* shelf.folderOf(id)
-            if (folder === null) return yield* Effect.die("The copy was not noted")
+            if (folder === null) return null
             yield* shelf.putText(aboutIn(folder), yield* Schema.encodeEffect(AboutJson)(about))
             return folder
           }, Effect.orDie),

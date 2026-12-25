@@ -621,10 +621,10 @@ export const pl: Texts = {
     first: "Jak czaty się zaczynają, trwają i kończą",
     welcome: "Witaj w Tact.",
     howChats:
-      "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie.",
+      "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie. Gdy się skończy, nikt z was już go nie zobaczy. Przez 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, na wypadek zgłoszenia lub gdy wymaga tego prawo.",
     howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
     howReport:
-      "Coś było nie w porządku? Możesz zgłosić kogoś do 30 dni po zakończeniu czatu, w ustawieniach w „Zablokowane osoby”.",
+      "Coś było nie w porządku? Możesz zgłosić kogoś do 90 dni po zakończeniu czatu, w ustawieniach w „Zablokowane osoby”.",
     faceCheck:
       "Brakuje jednej rzeczy: testu twarzy. Do tego czasu nikt Cię nie widzi i nie możesz nikogo polubić ani pisać.",
     noReply: "Tutaj nie można odpisać.",
@@ -662,7 +662,7 @@ export const pl: Texts = {
   goodbye: {
     title: (name) => `Pożegnanie: ${name}`,
     text: (name) =>
-      `${name} dostanie jedno zdanie i nie będzie czekać. Potem czat zniknie po obu stronach.`,
+      `${name} dostanie jedno zdanie i nie będzie czekać. Potem czat zniknie po obu stronach. Zablokowaną kopię przechowujemy przez 90 dni.`,
     lines: {
       noMatch: "Miło się rozmawiało, ale to nie to.",
       metSomeone: "Mam już kogoś. Dzięki za rozmowę.",
@@ -671,7 +671,7 @@ export const pl: Texts = {
     send: "Wyślij i zakończ czat",
     back: "Wróć do czatu",
     gotTitle: (name) => `${name} się żegna`,
-    gotText: "Czat zniknął po obu stronach.",
+    gotText: "Czat zniknął po obu stronach. Zablokowaną kopię przechowujemy przez 90 dni.",
     toPeople: "Wróć do osób w pobliżu",
   },
   safety: {
@@ -799,7 +799,7 @@ export const pl: Texts = {
     unblockWho: (who) => `Odblokuj: ${who}`,
     footer: "Te osoby nie widzą ciebie, a ty nie widzisz ich.",
     ended: "Zakończone czaty",
-    endedText: "Możesz zgłosić kogoś do 30 dni po zakończeniu czatu. Potem imię zniknie i stąd.",
+    endedText: "Możesz zgłosić kogoś do 90 dni po zakończeniu czatu. Potem imię zniknie i stąd.",
     report: "Zgłoś",
     reportWho: (who) => `Zgłoś: ${who}`,
   },
@@ -1152,6 +1152,12 @@ export const pl: Texts = {
     agree: "Zgadzam się ponownie",
     answer: "Odpowiedz jeszcze raz",
   },
+  newConsent: {
+    title: "Zmieniliśmy treść zgody",
+    text: "Nowość: po zakończeniu czatu przechowujemy przez 90 dni zablokowaną kopię, żeby można było sprawdzić zgłoszenia. Bez tej zgody twój profil będzie ukryty.",
+    agree: "Zgadzam się",
+    decline: "Nie zgadzam się",
+  },
   hidden: {
     title: "Twój profil jest ukryty",
     text: "Twoja zgoda na dopasowywanie jest wycofana. Przeglądanie profili i czaty wrócą, gdy znowu się zgodzisz.",
@@ -1159,9 +1165,9 @@ export const pl: Texts = {
   },
   deleting: {
     title: "Usuń moje konto",
-    short: "Profil, zdjęcia i czaty znikną na zawsze",
+    short: "Profil, zdjęcia i czaty znikną",
     question: "Usunąć konto?",
-    text: "Twój profil i czaty znikną na zawsze, także u osób, z którymi piszesz. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
+    text: "Twój profil i czaty znikną od razu, także u osób, z którymi piszesz. Przez 90 dni przechowujemy zablokowaną kopię twojego profilu i loginu, a kopie zakończonych czatów przez 90 dni od ich zakończenia. Otwieramy je tylko w sprawie zgłoszenia lub gdy wymaga tego prawo. Przez 30 dni nie założysz nowego konta z tym samym logowaniem.",
     diamonds: "Znikną też Twoje niewykorzystane diamenty.",
     apple:
       "Aby usunąć Tact także ze swojego konta Apple, znajdź „Zaloguj się przez Apple” w ustawieniach Apple.",
@@ -1169,7 +1175,7 @@ export const pl: Texts = {
     action: "Usuń na zawsze",
     sure: "Na pewno usunąć?",
     sureText: (diamonds) =>
-      `Twój profil, zdjęcia${diamonds ? ", czaty i diamenty" : " i czaty"} znikną od razu po usunięciu konta. Nikt ich nie przywróci, nawet my.`,
+      `Twój profil, zdjęcia${diamonds ? ", czaty i diamenty" : " i czaty"} znikną od razu po usunięciu konta. Nie da się ich odzyskać.`,
     blocked: (seconds) => `Usunąć można za ${seconds} s`,
   },
   language: {

@@ -140,7 +140,8 @@ export const en: Texts = {
   goodbye: "Say goodbye first",
   goodbyeText: "One short line, so they know where they stand.",
   day: "A day to say hello",
-  dayText: "Then the chat and its photos are gone, unless you agree on a date or both keep it.",
+  dayText:
+    "Then the chat disappears for you both, unless you agree on a date or both keep it. We keep a locked copy for 90 days, for reports.",
   block: "Block without a word",
   blockText:
     "If something feels wrong, you owe nobody a goodbye. Block or report them, and they are not told why.",

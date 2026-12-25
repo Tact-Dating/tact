@@ -2,7 +2,7 @@ import { ageOn, Caption, LoginKind, PhotoId, UserId } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { Scrambler } from "../accounts/Scrambler.ts"
-import { COPIES_STAY } from "../chat/ChatCopies.ts"
+import { COPIES_SINCE_CONSENT, COPIES_STAY } from "../chat/ChatCopies.ts"
 import type { CopyKey } from "../chat/copyKeys.ts"
 import { copyShelf } from "../chat/copyShelf.ts"
 import { dayInCountry } from "../country.ts"
@@ -77,8 +77,8 @@ export class ProfileCopies extends Context.Service<
   ProfileCopies,
   {
     /**
-     * For an account that is about to be deleted. Does nothing for one that nobody ever saw. If it
-     * fails, the account still goes.
+     * For an account that is about to be deleted. Does nothing for one that nobody ever saw, or
+     * whose owner never agreed to the words about copies. If it fails, the account still goes.
      */
     readonly keep: (id: UserId) => Effect.Effect<void>
     readonly open: (id: UserId) => Effect.Effect<KeptProfile | null>
@@ -113,6 +113,7 @@ export class ProfileCopies extends Context.Service<
           const [profile] = yield* sql`
             SELECT name, birth_date, line, withdrawn_at FROM profiles
             JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
+              AND version >= ${COPIES_SINCE_CONSENT}
             WHERE profiles.user_id = ${id} AND set_up_at IS NOT NULL AND demo = 0
             ORDER BY given_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeProfiles))
           if (profile === undefined) return

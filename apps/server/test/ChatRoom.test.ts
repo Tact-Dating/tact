@@ -19,7 +19,7 @@ import {
 import { Context, Duration, Effect, Exit, Fiber, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
-import { ChatCopies, COPIES_STAY } from "../src/chat/ChatCopies.ts"
+import { ChatCopies, COPIES_SINCE_CONSENT, COPIES_STAY } from "../src/chat/ChatCopies.ts"
 import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDirectory.ts"
 import { ChatFiles } from "../src/chat/ChatFiles.ts"
 import {
@@ -110,6 +110,13 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
     ),
     ChatCopies,
   )
+  if (withCopies) {
+    const list = Context.get(database, SqlClient.SqlClient)
+    for (const { id } of chat.people) {
+      yield* list`INSERT INTO consents (user_id, about, version, given_at)
+        VALUES (${id}, 'matching', ${COPIES_SINCE_CONSENT}, 0)`
+    }
+  }
   const asks: Array<(message: CopiedMessage) => Effect.Effect<void>> = []
   /** What is in R2, by chat and message. */
   const files = new Map<string, Uint8Array>()
@@ -1673,6 +1680,20 @@ describe("the copy of an ended chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("is not made when one of the two agreed only after the chat began", () =>
+    Effect.gen(function* () {
+      const { untilCopied, room, copied, count, database, files } = yield* startCopied
+      yield* room.handle(ania.id, say("Hi"))
+      yield* room.addPhoto(ania.id, photo())
+      yield* database`UPDATE consents SET given_at = 1 WHERE user_id = ${marek.id}`
+      yield* TestClock.adjust(CHAT_LIFETIME)
+      yield* untilCopied
+      assert.strictEqual(yield* count("chat_copies"), 0)
+      assert.strictEqual(copied.files.size, 0)
+      assert.strictEqual(files.size, 0)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("goes after 90 days, unless a case holds it", () =>
     Effect.gen(function* () {
       const { untilCopied, room, copies, copied, count } = yield* startCopied
@@ -1700,8 +1721,6 @@ describe("the copy of an ended chat", () => {
       for (const { id, name } of [ania, marek]) {
         yield* database`INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
           VALUES (${id}, ${name}, ${id}, 0, '', '')`
-        yield* database`INSERT INTO consents (user_id, about, version, given_at)
-          VALUES (${id}, 'matching', 1, 0)`
       }
       yield* room.handle(ania.id, say("Hi"))
       yield* TestClock.adjust(CHAT_LIFETIME)

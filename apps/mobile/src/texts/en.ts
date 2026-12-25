@@ -705,10 +705,10 @@ export const en = {
     first: "How chats open, stay and end",
     welcome: "Welcome to Tact.",
     howChats:
-      "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays.",
+      "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
     howReport:
-      'Something wasn\'t right? You can report someone for 30 days after your chat ended, in the settings under "Blocked people".',
+      'Something wasn\'t right? You can report someone for 90 days after your chat ended, in the settings under "Blocked people".',
     faceCheck:
       "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
     noReply: "You can't write back here.",
@@ -747,7 +747,7 @@ export const en = {
   goodbye: {
     title: (name: string) => `Say goodbye to ${name}`,
     text: (name: string) =>
-      `${name} gets one line and isn't left waiting. Then the chat is deleted for you both.`,
+      `${name} gets one line and isn't left waiting. Then the chat disappears for you both. We keep a locked copy for 90 days.`,
     lines: {
       noMatch: "Nice talking, but not a match for me.",
       metSomeone: "I met someone. Thanks for the chat.",
@@ -756,7 +756,7 @@ export const en = {
     send: "Send and end chat",
     back: "Back to chat",
     gotTitle: (name: string) => `${name} said goodbye`,
-    gotText: "The chat is deleted for you both.",
+    gotText: "The chat is gone for you both. We keep a locked copy for 90 days.",
     toPeople: "Back to people nearby",
   },
   /** Leaving someone, from a chat or from the feed. */
@@ -892,7 +892,7 @@ export const en = {
     footer: "They can't see you, and you can't see them.",
     ended: "Chats that ended",
     endedText:
-      "You can report someone for 30 days after your chat ended. Then the name goes from here too.",
+      "You can report someone for 90 days after your chat ended. Then the name goes from here too.",
     report: "Report",
     reportWho: (who: string) => `Report: ${who}`,
   },
@@ -913,7 +913,7 @@ export const en = {
     today: "today",
     tomorrow: "tomorrow",
     goneTitle: "This chat is gone",
-    goneText: "It was deleted for both of you.",
+    goneText: "It ended for you both.",
     keep: "Keep this chat",
     undoKeep: "Asked to keep it. Undo",
     theyKeep: (name: string) => `${name} wants to keep this chat. Keep\u00a0it`,
@@ -1250,6 +1250,13 @@ export const en = {
     agree: "I agree again",
     answer: "Answer again",
   },
+  /** Instead of the app, until someone has answered to the new words of the consent. */
+  newConsent: {
+    title: "We changed what you agreed to",
+    text: "New: after a chat ends, we keep a locked copy for 90 days, so that reports can be checked. If you don't agree, your profile is hidden until you do.",
+    agree: "I agree",
+    decline: "I don't agree",
+  },
   /** Shown instead of the feed and chats after withdrawing the consent. */
   hidden: {
     title: "Your profile is hidden",
@@ -1258,9 +1265,9 @@ export const en = {
   },
   deleting: {
     title: "Delete my account",
-    short: "Your profile, photos and chats go for good",
+    short: "Your profile, photos and chats disappear",
     question: "Delete your account?",
-    text: "Your profile and chats are deleted for good, also for the people you chat with. You can't open a new account with the same login for 30 days.",
+    text: "Your profile and chats disappear right away, also for the people you chat with. We keep a locked copy of your profile and login for 90 days, and of ended chats for 90 days after they ended. We open it only for a report or when the law requires it. You can't open a new account with the same login for 30 days.",
     diamonds: "Diamonds you have left are gone too.",
     apple:
       "To take Tact off your Apple account too, look for “Sign in with Apple” in your Apple settings.",
@@ -1269,7 +1276,7 @@ export const en = {
     /** The second question, after `question`. */
     sure: "Are you really sure?",
     sureText: (diamonds: boolean) =>
-      `Your profile, photos${diamonds ? ", chats and diamonds" : " and chats"} will be gone the moment you delete. Nobody can bring them back, not even us.`,
+      `Your profile, photos${diamonds ? ", chats and diamonds" : " and chats"} will be gone the moment you delete. You can't get them back.`,
     /** Stands instead of `action` until it can be pressed. It must not sound like it happens by itself. */
     blocked: (seconds: number) => `You can delete in ${seconds} s`,
   },

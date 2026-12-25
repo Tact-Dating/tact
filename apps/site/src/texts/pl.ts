@@ -60,7 +60,7 @@ export const pl: Texts = {
   goodbyeText: "Jedno krótkie zdanie i druga osoba wie, na czym stoi.",
   day: "Dzień na przywitanie",
   dayText:
-    "Potem czat znika razem ze zdjęciami, chyba że umówicie się na randkę albo obie strony zechcą go zachować.",
+    "Potem czat znika po obu stronach, chyba że umówicie się na randkę albo obie strony zechcą go zachować. Na wypadek zgłoszeń przechowujemy przez 90 dni zablokowaną kopię.",
   block: "Blokada bez słowa",
   blockText:
     "Gdy coś jest nie tak, nie musisz się żegnać. Zablokuj albo zgłoś tę osobę. Nie dowie się dlaczego.",
