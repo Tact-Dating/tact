@@ -80,7 +80,8 @@ const { tastes, languages, drinking, height } = ProfileDetails.fields
 /** What a person's profile said. Never who they want to meet, and never a login. */
 export const ProfileCopy = Schema.Struct({
   name: Schema.String,
-  age: Schema.Int,
+  /** Null when the account is deleted and the copy of its profile can't be read. */
+  age: Schema.NullOr(Schema.Int),
   details: Schema.Struct({
     hereFor: ProfileDetails.fields.hereFor,
     line: Schema.String,

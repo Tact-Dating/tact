@@ -165,6 +165,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   name, no login. Never show anyone who reported them.
 - **After a chat has ended,** both can still report each other for 90 days. `ended_chats` keeps only the name, never
   what was said, and "Blocked people" in the settings lists them. So a goodbye is no way out of a report.
+  Neither is deleting the account: while there is a copy of the profile, the report takes the profile and its files
+  from there. Without a copy the name goes with the account.
 - **Phone numbers, links and names in other apps** can't stand in a name, a line or the captions of a video
   (`packages/api/src/contact.ts`), and neither can the name of such an app. Unlike in chats this is no question: the
   app says why at the field, and the server refuses it. It finds them with the same rules as the chats.
@@ -413,6 +415,9 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **Pictures:** `Scene` shows a landscape and `Sticker` a small thing, from `apps/mobile/assets`. They are drawn as SVG
   in `apps/mobile/drawings`, together with the icon and the opening screen. After a change there, run
   `node apps/mobile/drawings/draw.mjs`.
+- **Pages for someone new:** `WelcomePages` shows three between "Get started" (or the code of an invitation) and the
+  date of birth, once on a phone, and again under "How Tact works" in the settings. Someone who signs in never meets
+  them. They may only say what the app does, with one idea on each, and nothing there moves by itself.
 - **Fonts:** Newsreader for titles and Inter for everything else. Newsreader has no Cyrillic letters, so Ukrainian and
   Russian titles are in Source Serif 4. Both files hold only the letters we need and are called `TactTitle`.
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
@@ -623,6 +628,8 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.
+- The last of the pages for someone new says what follows after missed dates. The app has to do that by then, or
+  the page has to go.
 - Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both

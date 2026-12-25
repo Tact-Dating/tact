@@ -24,18 +24,29 @@ import { CodeStep } from "./CodeStep.tsx"
 import { NameStep } from "./NameStep.tsx"
 import { NumberStep } from "./NumberStep.tsx"
 import { SignIn } from "./SignIn.tsx"
+import { hasSeenPages, rememberPages } from "./seenPages.ts"
 import { localDay } from "./today.ts"
 import { isTurnedAway, turnAway } from "./turnedAway.ts"
 import { Welcome } from "./Welcome.tsx"
+import { WelcomePages } from "./WelcomePages.tsx"
 import { Who } from "./Who.tsx"
 import { Young } from "./Young.tsx"
 
 const PARTS = ["before", "after", "young"] as const
-const BEFORE = ["welcome", "invitation", "born", "signIn", "number", "code", "banned"] as const
+const BEFORE = [
+  "welcome",
+  "invitation",
+  "pages",
+  "born",
+  "signIn",
+  "number",
+  "code",
+  "banned",
+] as const
 const AFTER = ["birthDate", "phone", "face", "name", "who", "profile"] as const
 
 type Step =
-  | { readonly at: "welcome" | "invitation" | "born" | "signIn" | "number" | "banned" }
+  | { readonly at: "welcome" | "invitation" | "pages" | "born" | "signIn" | "number" | "banned" }
   | { readonly at: "code"; readonly phone: PhoneNumber }
 
 /**
@@ -126,10 +137,16 @@ function BeforeSignIn({
   const send = async (phone: PhoneNumber) =>
     problemOf(await sendCode({ payload: { phone, language } }), texts)
 
+  /** What someone new sees next. Whoever has an account never gets here. */
+  const goOn = () => setStep({ at: hasSeenPages() ? "born" : "pages" })
+  const toStart = () => setStep({ at: keptCode() === null ? "welcome" : "invitation" })
+
   const goBack = {
     welcome: undefined,
+    /** They have their own way back, from page to page. */
+    pages: undefined,
     invitation: () => setStep({ at: "welcome" }),
-    born: () => setStep({ at: keptCode() === null ? "welcome" : "invitation" }),
+    born: toStart,
     signIn: () => setStep({ at: birthDate === null ? "welcome" : "born" }),
     number: () => setStep({ at: "signIn" }),
     code: () => setStep({ at: "number" }),
@@ -143,7 +160,7 @@ function BeforeSignIn({
       case "welcome":
         return (
           <Welcome
-            onStart={() => setStep({ at: "born" })}
+            onStart={goOn}
             onInvited={() => setStep({ at: "invitation" })}
             onKnown={() => setStep({ at: "signIn" })}
           />
@@ -156,6 +173,18 @@ function BeforeSignIn({
             onBack={back}
             onDone={(code) => {
               keepCode(code)
+              goOn()
+            }}
+          />
+        )
+      case "pages":
+        return (
+          <WelcomePages
+            leave={texts.pages.skip}
+            end={texts.pages.start}
+            onBack={toStart}
+            onDone={() => {
+              rememberPages()
               setStep({ at: "born" })
             }}
           />

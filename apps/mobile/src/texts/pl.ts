@@ -130,6 +130,26 @@ export const pl: Texts = {
     start: "Zaczynamy",
     known: "Mam już konto",
   },
+  pages: {
+    dates: {
+      title: "Czaty, z których są randki",
+      text: "Wybierzcie dzień, miejsce i plan. Tego dnia Tact zapyta was, czy spotkanie jest aktualne.",
+    },
+    goodbye: {
+      title: "Lepsze miłe pożegnanie niż cisza",
+      text: "Czat jest otwarty przez dobę albo dłużej, jeśli obie strony chcą. To nie to? Wyślij kilka miłych słów, zamiast znikać.",
+    },
+    showUp: {
+      title: "Umawiasz się? To przyjdź",
+      text: "Za pierwszą opuszczoną randkę dostajesz ostrzeżenie. Po drugiej przez dobę nie możesz do nikogo pisać.",
+    },
+    skip: "Pomiń",
+    next: "Dalej",
+    start: "Do dzieła",
+    close: "Gotowe",
+    place: (page, pages) => `Strona ${page} z ${pages}`,
+    how: "Jak działa Tact",
+  },
   invite: {
     row: "Zaproś kogoś",
     rowText: "Linkiem, który wyślesz osobiście",

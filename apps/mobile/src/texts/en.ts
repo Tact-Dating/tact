@@ -136,6 +136,27 @@ export const en = {
     start: "Get started",
     known: "I have an account",
   },
+  /** What sets Tact apart, on three pages at the first launch and again from the settings. */
+  pages: {
+    dates: {
+      title: "Chats that\nturn into dates",
+      text: "Pick a day, a place and something to do. On the day, Tact asks you both if it's still on.",
+    },
+    goodbye: {
+      title: "A kind goodbye beats silence",
+      text: "A chat is open for a day, or longer if you both want. Not a match? Send a kind line instead of going quiet.",
+    },
+    showUp: {
+      title: "Said yes? Then\u00a0show\u00a0up",
+      text: "Miss a date once, and you get a warning. Twice, and you can't write to anyone for a day.",
+    },
+    skip: "Skip",
+    next: "Next",
+    start: "Let's go",
+    close: "Done",
+    place: (page: number, pages: number) => `Page ${page} of ${pages}`,
+    how: "How Tact works",
+  },
   /** The link that someone sends to people who are not in Tact yet, and what comes of it. */
   invite: {
     row: "Invite someone",

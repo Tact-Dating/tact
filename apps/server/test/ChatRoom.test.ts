@@ -1527,7 +1527,7 @@ describe("the copy of an ended chat", () => {
   it.effect("has what was said after the chat is gone, and only then", () =>
     Effect.gen(function* () {
       const { untilCopied, room, copies, copied, files, storedTables } = yield* startCopied
-      yield* room.handle(ania.id, say("Hi"))
+      yield* room.handle(ania.id, say("Hi from Ania"))
       const voice = clip()
       yield* room.addClip(marek.id, voice)
       yield* room.handle(marek.id, { _tag: "Words", id: voice.id, words: "Hello there" })
@@ -1552,16 +1552,16 @@ describe("the copy of an ended chat", () => {
           words,
         ]),
         [
-          [ania.id, "Hi", "text", false, null],
+          [ania.id, "Hi from Ania", "text", false, null],
           [marek.id, "", "voice", true, "Hello there"],
           [ania.id, "", "photo", true, null],
         ],
       )
       assert.deepStrictEqual(yield* copies.file(chat.id, voice.id), voice.bytes)
       assert.deepStrictEqual(yield* copies.file(chat.id, picture.id), picture.jpeg)
-      // Encrypted, so none of it can be read in the files.
+      // Encrypted, so none of it can be read in the files. Something as short as "Hi" can be there by chance.
       for (const bytes of copied.files.values()) {
-        assert.notInclude(new TextDecoder().decode(bytes), "Hi")
+        assert.notInclude(new TextDecoder().decode(bytes), "Hi from Ania")
       }
     }).pipe(Effect.scoped),
   )

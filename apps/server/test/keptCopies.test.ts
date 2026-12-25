@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { ChatId, MessageId, PhotoId } from "@tact/api"
-import { Effect } from "effect"
+import { Context, Effect, Layer } from "effect"
+import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
+import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newChatId, newDecisionId } from "../src/region.ts"
 import { phoneOf } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
@@ -13,6 +15,12 @@ const circle = new Uint8Array(3000).fill(7)
 const start = Effect.gen(function* () {
   const all = yield* startFeed
   const { copies, kept, marek, moderation, now, photos, seenIn } = all
+  const directory = Context.get(
+    yield* Layer.build(
+      ChatDirectory.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, all.sql))),
+    ),
+    ChatDirectory,
+  )
   const ania = yield* all.join("woman", ["man"])
   yield* seenIn(marek.id)
   const people = [marek, ania].map(({ id, name }) => ({ id, name }))
@@ -82,6 +90,7 @@ const start = Effect.gen(function* () {
     leave,
     ania,
     date,
+    directory,
     holding,
     id,
     load,
@@ -122,6 +131,71 @@ describe("a report about an ended chat", () => {
       yield* report
       const { reports } = yield* moderation.openCase("Ola", ania.id)
       assert.deepStrictEqual(reports[0]?.copy?.messages, [])
+    }),
+  )
+})
+
+describe("a report about someone who deleted the account", () => {
+  /** The chat is over for the directory too, so Marek sees Ania in the settings. */
+  const startLeft = Effect.gen(function* () {
+    const all = yield* start
+    yield* all.directory.remove(all.id)
+    yield* all.leave
+    yield* all.photos.deleteFiles(all.ania.id)
+    return all
+  })
+
+  it.effect("has the profile, the photo and the chat from the copies", () =>
+    Effect.gen(function* () {
+      const { ania, count, directory, loadOfReport, marek, messages, moderation, report } =
+        yield* startLeft
+      assert.deepStrictEqual(
+        (yield* directory.endedFor(marek.id)).map(({ id, name }) => [id, name]),
+        [[ania.id, "Ania"]],
+      )
+      yield* report
+      const { now, reports } = yield* moderation.openCase("Ola", ania.id)
+      assert.isNull(now)
+      const copy = reports[0]?.copy
+      assert.strictEqual(copy?.profile.name, "Ania")
+      assert.isNumber(copy?.profile.age)
+      assert.strictEqual(copy?.messages.length, messages.length - 1)
+      assert.isNotNull(yield* loadOfReport(copy?.files[0]?.path, "open"))
+      // Once is enough.
+      assert.strictEqual(yield* count("ended_chats"), 0)
+    }),
+  )
+
+  it.effect("still counts when the copies can't be read", () =>
+    Effect.gen(function* () {
+      const { ania, copyFiles, moderation, report } = yield* startLeft
+      copyFiles.isDown = true
+      yield* report
+      const { reports } = yield* moderation.openCase("Ola", ania.id)
+      assert.deepInclude(reports[0]?.copy?.profile, { name: "Ania", age: null })
+    }),
+  )
+
+  it.effect("is possible when the chat ends only because of that", () =>
+    Effect.gen(function* () {
+      const { ania, count, directory, id, leave, marek } = yield* start
+      yield* leave
+      yield* directory.remove(id)
+      assert.strictEqual((yield* directory.endedFor(marek.id))[0]?.id, ania.id)
+      // Nothing is noted for the one who left.
+      assert.strictEqual(yield* count("ended_chats"), 1)
+    }),
+  )
+
+  it.effect("ends with the copy of the profile", () =>
+    Effect.gen(function* () {
+      const { ania, count, directory, marek, report, sql } = yield* startLeft
+      yield* sql`DELETE FROM profile_copies WHERE user_id = ${ania.id}`
+      assert.deepStrictEqual(yield* directory.endedFor(marek.id), [])
+      yield* directory.forgetOld
+      assert.strictEqual(yield* count("ended_chats"), 0)
+      yield* report
+      assert.strictEqual(yield* count("reports"), 0)
     }),
   )
 })
