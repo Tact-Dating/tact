@@ -222,6 +222,8 @@ function Chat({ id }: { id: ChatId }) {
     isHeldUp && !thread.status?.paused && end !== null && end - now <= LAST_CALL && !dates.ahead
   // Next to the keyboard there is no room for either of the two, and the round window needs it.
   const hasRoom = !lastCall && !mayMiss && dates.notice === null && !typing && filming === null
+  /** How high the line above the text field is while it is empty. */
+  const lineAbove = quiet !== null || thread.limitedUntil !== null ? 0 : dates.ahead ? 12 : 44
   const asksToNotify =
     hasRoom && mayAskToNotify && quiet === null && name !== undefined && isWaiting(thread)
   return (
@@ -294,7 +296,8 @@ function Chat({ id }: { id: ChatId }) {
             )}
           </Loads>
           {filming !== null && (
-            <Appear style={StyleSheet.absoluteFill}>
+            // Down to the text field, over the empty line where the link was.
+            <Appear style={[StyleSheet.absoluteFill, { bottom: -lineAbove }]}>
               <CircleWindow recording={filming} source={recorder.source} />
             </Appear>
           )}
@@ -340,6 +343,9 @@ function Chat({ id }: { id: ChatId }) {
             <LimitNote until={thread.limitedUntil} />
           ) : dates.ahead ? (
             <View style={{ minHeight: 12 }} />
+          ) : recorder.recording !== null ? (
+            // Nothing else to press while they record, and nothing moves.
+            <View style={{ minHeight: 44 }} />
           ) : (
             <Keep
               thread={thread}
