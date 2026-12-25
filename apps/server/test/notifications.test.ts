@@ -7,7 +7,8 @@ import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { Notifications } from "../src/notifications/Notifications.ts"
 import { Pushes } from "../src/notifications/Pushes.ts"
-import { PushService } from "../src/notifications/PushService.ts"
+import { type PushResult, PushService } from "../src/notifications/PushService.ts"
+import { tellAgain } from "../src/notifications/tellLate.ts"
 import { newChatId } from "../src/region.ts"
 import { startAccounts } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
@@ -166,17 +167,36 @@ describe("sending through Google", () => {
   )
 })
 
+describe("sending without a key", () => {
+  it.effect("is off, which no other try would change", () =>
+    Effect.gen(function* () {
+      const { sql } = yield* startAccounts()
+      const calls: Array<Call> = []
+      const none = PushService.layer({ apple: Option.none(), google: Option.none() })
+      const services = yield* Layer.build(
+        none.pipe(
+          Layer.provide([fakeHttp(calls, () => [200]), Layer.succeed(SqlClient.SqlClient, sql)]),
+        ),
+      )
+      const service = Context.get(services, PushService)
+      assert.strictEqual(yield* service.send(iphone, "New message"), "off")
+      assert.strictEqual(yield* service.send(android, "New message"), "off")
+      assert.lengthOf(calls, 0)
+    }).pipe(Effect.scoped),
+  )
+})
+
 describe("telling someone about a message", () => {
   const start = Effect.gen(function* () {
     const all = yield* startFeed
     const { sql } = all
     const told: Array<string> = []
-    let gone = false
+    let result: PushResult = "sent"
     const service = Layer.succeed(PushService, {
       send: ({ token }, line) =>
         Effect.sync(() => {
           told.push(`${token}: ${line}`)
-          return gone ? "gone" : "sent"
+          return result
         }),
     })
     const services = yield* Layer.build(
@@ -206,10 +226,39 @@ describe("telling someone about a message", () => {
       yield* pushes.newMessage(ania.id, chat.id)
       return [...told]
     })
-    const lose = () => {
-      gone = true
+    const answerWith = (next: PushResult) => {
+      result = next
     }
-    return { ...all, ania, lose, notifications, phone, sessionId, tell }
+    const late = { to: ania.id, chat: chat.id, sessionId }
+    /** One more try. Answers with the seconds until the next, or null when there is none. */
+    const again = Effect.fnUntraced(function* (attempts: number, isUnread = true) {
+      told.length = 0
+      const waits: Array<number> = []
+      yield* tellAgain(
+        {
+          attempts,
+          body: late,
+          retry: (options) => {
+            waits.push(options?.delaySeconds ?? 0)
+          },
+        },
+        () => Effect.succeed(isUnread),
+      ).pipe(Effect.provideService(Pushes, pushes))
+      return { told: [...told], wait: waits[0] ?? null }
+    })
+    return {
+      ...all,
+      again,
+      ania,
+      answerWith,
+      chat,
+      late,
+      notifications,
+      phone,
+      pushes,
+      sessionId,
+      tell,
+    }
   })
 
   it.effect("says only that it's new, until they choose something else", () =>
@@ -247,7 +296,7 @@ describe("telling someone about a message", () => {
 
   it.effect("forgets a phone that is gone, signed out or used by someone else", () =>
     Effect.gen(function* () {
-      const { count, lose, marek, notifications, phone, sessionId, sql, tell } = yield* start
+      const { answerWith, count, marek, notifications, phone, sessionId, sql, tell } = yield* start
       yield* phone()
       yield* phone({ token: "new phone" })
       assert.strictEqual(yield* count("push_addresses"), 1)
@@ -264,13 +313,70 @@ describe("telling someone about a message", () => {
       yield* sql`UPDATE "session" SET "expiresAt" = '2020-01-01T00:00:00.000Z' WHERE "id" = ${sessionId}`
       assert.deepStrictEqual(yield* tell(), [])
       yield* sql`UPDATE "session" SET "expiresAt" = '2099-01-01T00:00:00.000Z' WHERE "id" = ${sessionId}`
-      lose()
+      answerWith("gone")
       assert.lengthOf(yield* tell(), 1)
       assert.deepStrictEqual(yield* tell(), [])
 
       yield* phone()
       yield* sql`DELETE FROM "session" WHERE "id" = ${sessionId}`
       assert.strictEqual(yield* count("push_addresses"), 1)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("names the phones that are worth another try", () =>
+    Effect.gen(function* () {
+      const { ania, answerWith, chat, late, phone, pushes } = yield* start
+      yield* phone()
+      const newMessage = pushes.newMessage(ania.id, chat.id)
+      assert.deepStrictEqual(yield* newMessage, [])
+      answerWith("off")
+      assert.deepStrictEqual(yield* newMessage, [])
+      answerWith("failed")
+      assert.deepStrictEqual(yield* newMessage, [late])
+      answerWith("gone")
+      assert.deepStrictEqual(yield* newMessage, [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("tries again after longer and longer pauses, and then gives up", () =>
+    Effect.gen(function* () {
+      const { again, answerWith, phone } = yield* start
+      yield* phone()
+      answerWith("failed")
+      const told = ["phone: New message"]
+      assert.deepStrictEqual(yield* again(1), { told, wait: 5 * 60 })
+      assert.deepStrictEqual(yield* again(2), { told, wait: 15 * 60 })
+      assert.deepStrictEqual(yield* again(3), { told, wait: 30 * 60 })
+      assert.deepStrictEqual(yield* again(4), { told, wait: null })
+      answerWith("sent")
+      assert.deepStrictEqual(yield* again(1), { told, wait: null })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("tries again only while there is something to tell, and only on that phone", () =>
+    Effect.gen(function* () {
+      const { again, ania, answerWith, marek, notifications, phone, sessionId, sql } = yield* start
+      yield* phone()
+      answerWith("failed")
+      const quiet = { told: [], wait: null }
+      assert.deepStrictEqual(yield* again(1, false), quiet)
+
+      // Another phone of the same person was told the first time.
+      yield* sql`UPDATE "session" SET "userId" = ${ania.id} WHERE "userId" = ${marek.id}`
+      const [other] = yield* sql`SELECT "id" FROM "session" WHERE "id" <> ${sessionId}
+        AND "userId" = ${ania.id}`
+      yield* notifications.setAddress(String(other?.id), {
+        platform: "android",
+        token: "tablet",
+        language: "en",
+      })
+      assert.deepStrictEqual((yield* again(1)).told, ["phone: New message"])
+
+      yield* notifications.setNotify(ania.id, "nothing")
+      assert.deepStrictEqual(yield* again(1), quiet)
+      yield* notifications.setNotify(ania.id, "onlyNew")
+      yield* sql`DELETE FROM chats`
+      assert.deepStrictEqual(yield* again(1), quiet)
     }).pipe(Effect.scoped),
   )
 })
