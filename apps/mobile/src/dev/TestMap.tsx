@@ -19,7 +19,7 @@ const HOUSES = [
   [120, 470],
 ] as const
 
-/** Browsers have no map of ours. This one is drawn, and a tap moves it like on a phone. */
+/** Browsers have no map of ours. This one is drawn, and a tap moves it. It fills the screen. */
 export function TestMap({ ref, start, onMove }: PlaceMapProps) {
   const [middle, setMiddle] = useState(start.spot)
   const size = useRef({ width: 0, height: 0 })
@@ -39,10 +39,10 @@ export function TestMap({ ref, start, onMove }: PlaceMapProps) {
       onLayout={({ nativeEvent }) => {
         size.current = nativeEvent.layout
       }}
-      onPress={({ nativeEvent: { locationX, locationY } }) =>
+      onPress={({ nativeEvent: { pageX, pageY } }) =>
         show({
-          latitude: middle.latitude - (locationY - size.current.height / 2) / NORTH,
-          longitude: middle.longitude + (locationX - size.current.width / 2) / EAST,
+          latitude: middle.latitude - (pageY - size.current.height / 2) / NORTH,
+          longitude: middle.longitude + (pageX - size.current.width / 2) / EAST,
         })
       }
       style={{ position: "absolute", inset: 0, backgroundColor: "#F1E5CB" }}

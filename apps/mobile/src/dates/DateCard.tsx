@@ -262,7 +262,7 @@ const Card = ({
     style={{ marginVertical: 10, padding: 7 }}
   >
     <View style={{ aspectRatio: 370 / (low ? 118 : 172), overflow: "hidden" }}>
-      <Scene name={scene} />
+      <Scene name={scene} position={low ? { top: "82%" } : "center"} />
     </View>
     <View style={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>
   </Paper>

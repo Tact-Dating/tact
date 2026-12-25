@@ -14,7 +14,7 @@ const spotOf = ({ latitude, longitude }: Coordinates): Spot | null =>
   latitude === undefined || longitude === undefined ? null : { latitude, longitude }
 
 /** The map of the phone's maker. Its middle is the place, so the pin never moves. */
-export default function PlaceMap({ ref, start, onMove, onPlace }: PlaceMapProps) {
+export function PlaceMap({ ref, start, onMove, onPlace }: PlaceMapProps) {
   const apple = useRef<AppleMaps.MapView>(null)
   const google = useRef<GoogleMaps.MapView>(null)
   // Later changes would move the map while someone holds it.

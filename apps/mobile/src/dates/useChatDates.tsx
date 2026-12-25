@@ -29,6 +29,9 @@ import { wantsNudge } from "./wantsNudge.ts"
 type Open =
   "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "badges" | "bothLiked"
 
+/** The dates for which they have seen that both have come. Once is enough. */
+const seenBoth = new Set<DateId>()
+
 /** Everything about dates that the screen of one chat shows. */
 export const useChatDates = ({
   id,
@@ -86,10 +89,9 @@ export const useChatDates = ({
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
-  /** The date for which they have seen that both have come. */
-  const [met, setMet] = useState<DateId | null>(null)
+  const [, setSeenBoth] = useState(false)
   const bothHere =
-    date !== null && date.id !== met && date.hereBy.length === 2 && canSayHere(date, now)
+    date !== null && !seenBoth.has(date.id) && date.hereBy.length === 2 && canSayHere(date, now)
 
   const close = () => {
     setIdea(null)
@@ -118,7 +120,15 @@ export const useChatDates = ({
   }
 
   const over = () => {
-    if (bothHere) return <BothHere onClose={() => setMet(date.id)} />
+    if (bothHere)
+      return (
+        <BothHere
+          onClose={() => {
+            seenBoth.add(date.id)
+            setSeenBoth(true)
+          }}
+        />
+      )
     if (open === "ask") {
       const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (
