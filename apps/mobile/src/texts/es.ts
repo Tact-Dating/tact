@@ -1028,6 +1028,15 @@ export const es: Texts = {
     pinned: "El sitio en el mapa",
     openMaps: "Abrir en mapas",
     tapHere: "Toca «Estoy aquí» cuando llegues.",
+    offerTap: "¿Tocamos «Estoy aquí» por ti?",
+    offerTapText: (name) =>
+      `Si Tact está abierto cuando llegues, tu teléfono lo nota y ${name} lo sabrá. Nosotros solo sabemos que sí, nunca dónde estás.`,
+    tapForMe: "Sí, hacedlo por mí",
+    tapMyself: "Prefiero tocarlo yo",
+    weTapHere: "Abre Tact cuando llegues. Tocaremos «Estoy aquí» por ti.",
+    keepOpen: (name) =>
+      `Deja Tact abierto y lo tocaremos por ti cuando llegues. ${name} verá que ya estás aquí. Nosotros solo sabemos que sí, nunca dónde estás.`,
+    offerAgain: "Tocar «Estoy aquí» por mí",
     cancelInTime: "Si no puedes ir, cancela antes de que empiece.",
     imHere: "Estoy aquí",
     looking: "Mirando dónde estás",

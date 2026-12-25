@@ -1143,6 +1143,18 @@ export const en = {
     openMaps: "Open in maps",
     /** Under the card, before the day. */
     tapHere: "Tap “I'm here” when you arrive.",
+    /** Instead of that, until they answer. Then the phone taps it while Tact is open. */
+    offerTap: "Shall we tap “I'm here” for you?",
+    offerTapText: (name: string) =>
+      `If Tact is open when you arrive, your phone notices and tells ${name}. We only learn a yes, never where you are.`,
+    tapForMe: "Yes, do it for me",
+    tapMyself: "I'll tap it myself",
+    weTapHere: "Open Tact when you arrive. We'll tap “I'm here” for you.",
+    /** Around the time of the date. */
+    keepOpen: (name: string) =>
+      `Keep Tact open and we'll tap it for you when you arrive. ${name} sees that you're here. We only learn a yes, never where you are.`,
+    /** In the details, after "I'll tap it myself". */
+    offerAgain: "Tap “I'm here” for me",
     cancelInTime: "If you can't come, cancel before it starts.",
     /** On the card, around the time of the date. */
     imHere: "I'm here",

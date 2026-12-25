@@ -282,7 +282,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
-- **Location** is optional and only looked at while the feed is open. The phone works out a square of the map,
+- **Location** is optional and only looked at while the feed is open, and for "I'm here" below. The phone works out a square of the map,
   about a kilometer wide (`packages/api/src/square.ts`), and sends only that. The server keeps the last one,
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
   phone's permission is gone and the app is opened. Never send or store the exact place where someone is.
@@ -357,10 +357,14 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
   Copies for moderators don't have it.
 - **"I'm here"** can be said from 30 minutes before a date until 90 minutes after its start, if it has a point on the
-  map. The phone looks once where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
+  map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,
   and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
   forgotten together with the point. Nothing follows from it yet.
+- **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`) is offered once a date has a point on the map,
+  and stays off without a yes. Then the phone looks where it is during those two hours, only while Tact is open and
+  until they have arrived, and says it for them. The answer stays on the phone. It never works with the app closed:
+  iPhones would need the permission "Always", and Google Play refuses that when a feature can do without it.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People

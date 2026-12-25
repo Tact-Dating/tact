@@ -1029,6 +1029,15 @@ export const de: Texts = {
     pinned: "Der Ort auf der Karte",
     openMaps: "In Karten öffnen",
     tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
+    offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
+    offerTapText: (name) =>
+      `Wenn Tact offen ist, wenn du ankommst, merkt es dein Handy und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    tapForMe: "Ja, macht das für mich",
+    tapMyself: "Ich tippe selbst",
+    weTapHere: "Öffne Tact, wenn du ankommst. Wir tippen für dich auf „Ich bin hier“.",
+    keepOpen: (name) =>
+      `Lass Tact offen, dann tippen wir für dich, wenn du ankommst. ${name} sieht, dass du da bist. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    offerAgain: "„Ich bin hier“ für mich antippen",
     cancelInTime: "Wenn du nicht kannst, sag vor dem Beginn ab.",
     imHere: "Ich bin hier",
     looking: "Wir schauen, wo du bist",

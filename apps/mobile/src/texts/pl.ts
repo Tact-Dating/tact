@@ -1029,6 +1029,15 @@ export const pl: Texts = {
     pinned: "Miejsce na mapie",
     openMaps: "Otwórz w mapach",
     tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
+    offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
+    offerTapText: (name) =>
+      `Jeśli Tact będzie otwarty, gdy dotrzesz, telefon to zauważy i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    tapForMe: "Tak, zróbcie to za mnie",
+    tapMyself: "Wolę klikać bez pomocy",
+    weTapHere: "Otwórz Tact, gdy dotrzesz. Klikniemy „Jestem na miejscu” za ciebie.",
+    keepOpen: (name) =>
+      `Zostaw Tact otwarty, a klikniemy za ciebie, gdy dotrzesz. ${name} zobaczy, że już tu jesteś. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    offerAgain: "Klikajcie „Jestem na miejscu” za mnie",
     cancelInTime: "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.",
     imHere: "Jestem na miejscu",
     looking: "Sprawdzamy, gdzie jesteś",
