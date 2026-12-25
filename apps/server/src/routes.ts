@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as D1 from "@alchemy.run/cloudflare/D1/SQL"
 import {
   AccountError,
+  APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
   ChatId,
   CurrentAccount,
@@ -9,9 +10,11 @@ import {
   hasWithdrawn,
   INBOX_PATH,
   isClosed,
+  OLDEST_LEVEL,
   type PhotoId,
   PROVIDER_RETURN_PATH,
   TactRpcs,
+  UPDATE_NEEDED,
   type UserId,
 } from "@tact/api"
 import { MODERATION_HOST, MODERATION_PATH, ModerationRpcs } from "@tact/api/moderation"
@@ -333,7 +336,12 @@ export const makeFetch = (options: {
             ? HttpServerResponse.text("late", { status: 503 })
             : HttpServerResponse.text("ok")
         }
-        if (pathname === "/rpc" && request.method === "POST") return yield* rpc
+        if (pathname === "/rpc" && request.method === "POST") {
+          // The first builds didn't send it yet.
+          const level = Number(request.headers[APP_LEVEL_HEADER] ?? 1)
+          if (level < OLDEST_LEVEL) return HttpServerResponse.empty({ status: UPDATE_NEEDED })
+          return yield* rpc
+        }
         if (pathname === MODERATION_PATH && request.method === "POST") {
           const isFromPage = Effect.map(
             Effect.orDie(HttpServerRequest.toWeb(request)),

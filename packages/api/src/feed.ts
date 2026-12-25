@@ -3,6 +3,7 @@ import { WantsToMeet } from "./account.ts"
 import { Badge } from "./badges.ts"
 import { ChatSummary } from "./chat.ts"
 import { UserId } from "./ids.ts"
+import { onlyKnown } from "./known.ts"
 import { Photo } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import { Sign } from "./sign.ts"
@@ -33,7 +34,7 @@ export const FeedPerson = Schema.Struct({
   /** Null unless they chose to show it. */
   sign: Schema.NullOr(Sign),
   /** At most MAX_BADGES, and none that they hide. */
-  badges: Schema.Array(Badge),
+  badges: onlyKnown(Badge),
   photos: Schema.Array(Photo),
   video: Schema.NullOr(Video),
   /** They have photos, but show them and the video only after a match. */

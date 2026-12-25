@@ -6,15 +6,16 @@ import {
   INBOX_PONG,
   InboxEventJson,
 } from "@tact/api"
-import { Duration, Effect, Ref, Schema, SubscriptionRef } from "effect"
+import { Duration, Effect, Ref, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
+import { readEvent } from "../readEvent.ts"
 import { emptyInbox, type Inbox, receive } from "./news.ts"
 
 /** How often the app asks whether the server is still there, and how long that may take. */
 const ASK_EVERY = Duration.seconds(30)
 
-const decodeEvent = Schema.decodeUnknownEffect(InboxEventJson)
+const decodeEvent = readEvent(InboxEventJson, "Inbox")
 
 export interface LiveInbox {
   readonly inbox: SubscriptionRef.SubscriptionRef<Inbox>
@@ -45,6 +46,7 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
             yield* Ref.set(heard, true)
             if (data === INBOX_PONG) continue
             const event = yield* decodeEvent(data)
+            if (event === null) continue
             yield* SubscriptionRef.update(inbox, (now) => receive(now, event))
             yield* connected
           }

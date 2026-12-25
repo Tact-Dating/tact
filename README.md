@@ -464,6 +464,15 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
 | `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
 
+**Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
+release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
+`oldApps.test.ts` compares all of them with the current code. If the command asks for it, raise `APP_LEVEL` first.
+When the test fails, keep the old call as it was and add a new one, or give apps below the new level something they
+can read. Only if neither works, raise `OLDEST_LEVEL` once the new version is in both stores: older apps then show
+nothing but a screen that asks for the update. `EXPO_PUBLIC_APP_STORE_ID` is the number of the app in the App Store,
+for the button there. The test doesn't see rules that are plain functions, or the paths for photos and clips. Lists
+that will grow, like badges, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
+
 A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
 what the log shows. To replace a key or take one away, change the setting and deploy again.
 

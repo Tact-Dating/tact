@@ -1,5 +1,13 @@
-import { type ChatSummary, type Silence, TactRpcs, type UserId } from "@tact/api"
-import { Layer } from "effect"
+import {
+  APP_LEVEL,
+  APP_LEVEL_HEADER,
+  type ChatSummary,
+  type Silence,
+  TactRpcs,
+  UPDATE_NEEDED,
+  type UserId,
+} from "@tact/api"
+import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
@@ -7,12 +15,28 @@ import { makeAhead } from "./ahead.ts"
 import { SERVER_URL } from "./server.ts"
 import { tokenAtom } from "./session.ts"
 
+/** This app is too old for the server. Only a new version helps, so it stays that way. */
+export const updateNeededAtom = Atom.keepAlive(Atom.make(false))
+
 /** Calls go out as the signed-in person. Signing in as someone else starts over. */
 export const rpcProtocol = (get: Atom.AtomContext) => {
   const token = get(tokenAtom)
   return RpcClient.layerProtocolHttp({
     url: `${SERVER_URL}/rpc`,
-    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+    transformClient: (client) =>
+      client.pipe(
+        HttpClient.mapRequest((request) =>
+          request.pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.setHeader(APP_LEVEL_HEADER, String(APP_LEVEL)),
+          ),
+        ),
+        HttpClient.tap(({ status }) =>
+          Effect.sync(() => {
+            if (status === UPDATE_NEEDED) get.set(updateNeededAtom, true)
+          }),
+        ),
+      ),
     // What screens ask for at the same moment travels together, like when the app opens.
     batch: { window: "10 millis" },
   }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))

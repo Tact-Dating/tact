@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect"
 import { Blur, blurQuery } from "./blur.ts"
+import { knownOr } from "./known.ts"
 import { hidesContact } from "./name.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 
@@ -53,7 +54,7 @@ export const Captions = Schema.Array(Caption).check(
 /** The one video on a profile. It is checked, removed and asked about like a photo. */
 export const Video = Schema.Struct({
   id: PhotoId,
-  state: PhotoState,
+  state: knownOr(PhotoState, "checking"),
   /** Like the one of a photo. */
   path: Schema.String,
   /** Of its first picture. */

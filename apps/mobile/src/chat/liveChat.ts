@@ -14,6 +14,7 @@ import {
 import { Clock, Duration, Effect, Queue, Schema, Stream, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { ConnectionLost, keepConnected } from "../keepConnected.ts"
+import { readEvent } from "../readEvent.ts"
 import {
   disconnected,
   drop,
@@ -66,7 +67,7 @@ const isOtherDate = (before: ChatDate | null | undefined, now: ChatDate | null) 
   before?.id !== now?.id || before?.state !== now?.state || before?.bothLiked !== now?.bothLiked
 
 const encodeCommand = Schema.encodeEffect(ChatCommandJson)
-const decodeEvent = Schema.decodeUnknownEffect(ChatEventJson)
+const decodeEvent = readEvent(ChatEventJson, "Opened")
 
 /** Keeps one chat connected until it ends or the scope closes. */
 export const connectChat = Effect.fnUntraced(function* (options: {
@@ -131,6 +132,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       while (true) {
         for (const data of yield* reader.pull) {
           const event = yield* decodeEvent(data)
+          if (event === null) continue
           const now = yield* Clock.currentTimeMillis
           const before = yield* SubscriptionRef.getAndUpdate(thread, (thread) =>
             receive(thread, event, now),
