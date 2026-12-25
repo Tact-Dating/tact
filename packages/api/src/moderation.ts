@@ -184,10 +184,13 @@ export const LogEntry = Schema.Struct({
     "decidedPhoto",
     "decidedAppeal",
     "lockedMaterial",
-    "searchedChats",
+    "searchedCopies",
     "openedChat",
     "heldChat",
     "releasedChat",
+    "openedProfile",
+    "heldProfile",
+    "releasedProfile",
   ]),
   about: UserId,
   /** What was decided, like "warning" or "refused", or why a kept chat was needed. Empty for
@@ -199,8 +202,8 @@ export type LogEntry = typeof LogEntry.Type
 export const LOG_PAGE = 100
 
 /** Why someone may look at the kept copy of an ended chat. */
-export const WhyKeptChat = Schema.Literals(["report", "order", "danger"])
-export type WhyKeptChat = typeof WhyKeptChat.Type
+export const WhyKept = Schema.Literals(["report", "order", "danger"])
+export type WhyKept = typeof WhyKept.Type
 
 /** In the moderator's own words, like the number of a court's letter. Goes into the log. */
 export const Because = Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(300))
@@ -208,11 +211,7 @@ export const Because = Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLeng
 /** There is no report by or about this person that would be a reason. */
 export class NoReport extends Schema.TaggedError<NoReport>()("NoReport", {}) {}
 
-/** That there is a copy of an ended chat, but nothing of what was said. */
-export const KeptChat = Schema.Struct({
-  id: ChatId,
-  people: Schema.Tuple([UserId, UserId]),
-  endedAt: Schema.Int,
+const Kept = {
   /** Unless it is held. */
   deleteAt: Schema.Int,
   held: Schema.NullOr(
@@ -220,8 +219,38 @@ export const KeptChat = Schema.Struct({
   ),
   /** Belongs to material that is kept for the authorities. It doesn't open here. */
   locked: Schema.Boolean,
+}
+
+/** That there is a copy of an ended chat, but nothing of what was said. */
+export const KeptChat = Schema.Struct({
+  id: ChatId,
+  people: Schema.Tuple([UserId, UserId]),
+  endedAt: Schema.Int,
+  ...Kept,
 })
 export type KeptChat = typeof KeptChat.Type
+
+/** That there is a copy of the profile of a deleted account. */
+export const KeptProfile = Schema.Struct({ about: UserId, ...Kept })
+export type KeptProfile = typeof KeptProfile.Type
+
+/** Never how they signed in. The privacy policy promises that moderators don't see that. */
+export const OpenedKeptProfile = Schema.Struct({
+  name: Schema.String,
+  /** When the account was deleted. */
+  age: Schema.Int,
+  line: Schema.String,
+  deletedAt: Schema.Int,
+  files: Schema.Array(
+    Schema.Struct({
+      id: PhotoId,
+      isVideo: Schema.Boolean,
+      captions: Schema.Array(Schema.String),
+      path: Schema.String,
+    }),
+  ),
+})
+export type OpenedKeptProfile = typeof OpenedKeptProfile.Type
 
 export const OpenedKeptChat = Schema.Struct({
   people: Schema.Tuple([Person, Person]),
@@ -307,35 +336,52 @@ export class ModerationRpcs extends RpcGroup.make(
     error: NothingToDecide,
   }),
   /**
-   * The kept copies of someone's ended chats, by their phone number, email address or id. Several
-   * people when a login had more than one account. Written into the log.
+   * The kept copies of someone's ended chats and deleted profile, by their phone number, email
+   * address or id. Several people when a login had more than one account. Written into the log.
    */
-  Rpc.make("FindKeptChats", {
+  Rpc.make("FindKept", {
     payload: {
       who: Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(320)),
-      why: WhyKeptChat,
+      why: WhyKept,
       because: Because,
     },
-    success: Schema.Array(Schema.Struct({ about: UserId, chats: Schema.Array(KeptChat) })),
+    success: Schema.Array(
+      Schema.Struct({
+        about: UserId,
+        /** Null while the account is there, or without a copy. */
+        profile: Schema.NullOr(KeptProfile),
+        chats: Schema.Array(KeptChat),
+      }),
+    ),
     error: NoReport,
   }),
   /** Every opening is written into the log. */
   Rpc.make("OpenKeptChat", {
-    payload: { id: ChatId, about: UserId, why: WhyKeptChat, because: Because },
+    payload: { id: ChatId, about: UserId, why: WhyKept, because: Because },
     success: OpenedKeptChat,
     error: Schema.Union([NothingToDecide, NoReport]),
   }),
-  /** Nothing deletes it until it is released. Again, it counts as looked at again. */
-  Rpc.make("HoldKeptChat", {
-    payload: { id: ChatId, about: UserId, because: Because },
+  Rpc.make("OpenKeptProfile", {
+    payload: { about: UserId, why: WhyKept, because: Because },
+    success: OpenedKeptProfile,
+    error: Schema.Union([NothingToDecide, NoReport]),
+  }),
+  /**
+   * Nothing deletes it until it is released. Again, it counts as looked at again. Without a chat it
+   * is about the profile.
+   */
+  Rpc.make("HoldKept", {
+    payload: { chat: Schema.NullOr(ChatId), about: UserId, because: Because },
     error: NothingToDecide,
   }),
-  Rpc.make("ReleaseKeptChat", {
-    payload: { id: ChatId, about: UserId, because: Because },
+  Rpc.make("ReleaseKept", {
+    payload: { chat: Schema.NullOr(ChatId), about: UserId, because: Because },
     error: NothingToDecide,
   }),
   /** All that are held, the one that nobody looked at for the longest time first. */
-  Rpc.make("ListHeldChats", { success: Schema.Array(KeptChat) }),
+  Rpc.make("ListHeld", {
+    success: Schema.Struct({ chats: Schema.Array(KeptChat), profiles: Schema.Array(KeptProfile) }),
+  }),
   /** The newest first. `before` is the number of the last entry of the page before. */
   Rpc.make("ListLog", {
     payload: { before: Schema.NullOr(Schema.Int) },

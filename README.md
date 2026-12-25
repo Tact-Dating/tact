@@ -173,7 +173,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
   for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
-  copies: "Ended chats" on the moderators' page (`apps/server/src/safety/KeptChats.ts`) finds them only by a phone
+  copies: "Kept copies" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
   number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
   load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
   don't open there. Reviewers' demo chats have none.
@@ -182,7 +182,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the line, the photos and the video, and how the person signed in. Left out are what they like, who they want to
   meet, where they were and the face check. Profiles that were never finished have no copy. It goes 90 days after the
   account, or after the consent was withdrawn if that came first. A copy that fails is logged, and never stops
-  anyone from leaving. `withLogin` finds the copy of a phone number.
+  anyone from leaving. `withLogin` finds the copy of a phone number. The
+  moderators' page shows it next to the person's ended chats, but never how they signed in.
 - **Keys of copies:** `TACT_CHAT_COPY_KEYS` is "1:key", with 32 random bytes in Base64 (`openssl rand -base64 32`).
   To change the key, put a new one in front, like "2:new, 1:old", and take the old one out after 90 days, but not while
   a case holds a copy from before. Without its key, a copy can't be opened again by anybody.

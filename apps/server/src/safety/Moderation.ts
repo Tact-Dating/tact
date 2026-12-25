@@ -418,13 +418,19 @@ export class Moderation extends Context.Service<
         yield* sql`DELETE FROM chat_files WHERE id = ${id}`.pipe(Effect.orDie)
       })
 
-      /** Also of chats that ended because the account was closed. Those are copied a bit later. */
+      /** Also of chats that ended because the account was closed. Those are copied a bit later,
+       * and the profile only when the account is deleted. */
       const holdLocked = Effect.gen(function* () {
         const locked = sql`(SELECT about_id FROM reports WHERE locked_at IS NOT NULL)`
+        const now = yield* Clock.currentTimeMillis
         yield* sql`
-          UPDATE chat_copies SET held_at = ${yield* Clock.currentTimeMillis},
+          UPDATE chat_copies SET held_at = ${now},
             held_by = ${"Tact"}, held_because = ${"Locked for the police"}
           WHERE held_at IS NULL AND (person_a IN ${locked} OR person_b IN ${locked})`
+        yield* sql`
+          UPDATE profile_copies SET held_at = ${now},
+            held_by = ${"Tact"}, held_because = ${"Locked for the police"}
+          WHERE held_at IS NULL AND user_id IN ${locked}`
       }).pipe(Effect.orDie)
 
       const lockMaterial = Effect.fn("Moderation.lockMaterial")(function* (

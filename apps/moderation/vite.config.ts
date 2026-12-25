@@ -15,7 +15,7 @@ export default defineConfig({
       "/photos": server,
       "/videos": server,
       "/chats": server,
-      "/kept-chats": server,
+      "/kept/": server,
     },
   },
 })

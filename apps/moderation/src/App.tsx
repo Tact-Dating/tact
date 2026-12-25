@@ -60,7 +60,7 @@ function Inside() {
         <h1 className="mr-4 text-lg font-semibold">Tact moderation</h1>
         <nav className="flex gap-1">
           <Tab at="queue" now={place.at === "queue"} label="Waiting" />
-          <Tab at="kept" now={place.at === "kept"} label="Ended chats" />
+          <Tab at="kept" now={place.at === "kept"} label="Kept copies" />
           <Tab at="log" now={place.at === "log"} label="Log" />
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{name}</span>

@@ -44,7 +44,7 @@ import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
-import { KeptChats } from "../src/safety/KeptChats.ts"
+import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
@@ -107,7 +107,6 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
-    const copyFiles = copyFilesInMemory()
     const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
@@ -195,15 +194,6 @@ export const startAccounts = (
         Layer.provideMerge(SqliteClient.layer({ filename })),
       ),
     )
-    // The same bucket and database, for tests that need a chat to have ended.
-    const copyServices = yield* Layer.build(
-      ChatCopies.layer(copyKeys).pipe(
-        Layer.provide([
-          Layer.succeed(CopyFiles, copyFiles.service),
-          SqliteClient.layer({ filename }),
-        ]),
-      ),
-    )
     const sql = Context.get(services, SqlClient.SqlClient)
     const accounts = Context.get(services, Accounts)
     const logins = Context.get(services, Logins)
@@ -232,9 +222,9 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
-      copies: Context.get(copyServices, ChatCopies),
+      copies: Context.get(services, ChatCopies),
       copyFiles,
-      kept: Context.get(services, KeptChats),
+      kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
