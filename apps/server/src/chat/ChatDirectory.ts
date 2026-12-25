@@ -9,7 +9,7 @@ import {
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
-import { SqlClient } from "effect/sql"
+import { SqlClient, type Statement } from "effect/sql"
 import type { CopiedMessage, NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
 
 export interface NewChat {
@@ -112,6 +112,11 @@ export class ChatDirectory extends Context.Service<
         OR EXISTS (SELECT 1 FROM profiles
           WHERE user_id IN (person_a, person_b) AND closed_by IS NOT NULL))`
 
+      /** A deleted account can be reported for as long as there is a copy of its profile. */
+      const canBeReported = (who: Statement.Fragment) => sql`(
+        EXISTS (SELECT 1 FROM "user" WHERE "id" = ${who})
+        OR EXISTS (SELECT 1 FROM profile_copies WHERE user_id = ${who}))`
+
       /** Notes for both that they can still report each other. Again, it changes only the time. */
       const noteEnded = Effect.fnUntraced(function* (id: ChatId) {
         const now = yield* Clock.currentTimeMillis
@@ -119,8 +124,8 @@ export class ChatDirectory extends Context.Service<
           SELECT ${sql(`person_${me}`)}, ${sql(`person_${other}`)}, ${sql(`name_${other}`)},
             note_from IS ${sql(`person_${me}`)}, ${now}
           FROM chats WHERE id = ${id}
-            AND EXISTS (SELECT 1 FROM "user" WHERE "id" = person_a)
-            AND EXISTS (SELECT 1 FROM "user" WHERE "id" = person_b)`
+            AND EXISTS (SELECT 1 FROM "user" WHERE "id" = ${sql(`person_${me}`)})
+            AND ${canBeReported(sql`${sql(`person_${other}`)}`)}`
         yield* sql`
           INSERT INTO ended_chats (user_id, other_id, name, unanswered, ended_at)
           ${side("a", "b")} UNION ALL ${side("b", "a")}
@@ -180,6 +185,7 @@ export class ChatDirectory extends Context.Service<
           const rows = yield* sql`
             SELECT other_id, name, ended_at FROM ended_chats
             WHERE user_id = ${userId} AND ended_at > ${now - Duration.toMillis(ENDED_CHATS_STAY)}
+              AND ${canBeReported(sql`other_id`)}
               AND NOT EXISTS (SELECT 1 FROM chats
                 WHERE ((person_a = ${userId} AND person_b = other_id)
                     OR (person_b = ${userId} AND person_a = other_id))
@@ -191,7 +197,9 @@ export class ChatDirectory extends Context.Service<
 
         forgetOld: Effect.gen(function* () {
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(ENDED_CHATS_STAY)
-          yield* sql`DELETE FROM ended_chats WHERE ended_at <= ${old}`
+          yield* sql`
+            DELETE FROM ended_chats
+            WHERE ended_at <= ${old} OR NOT ${canBeReported(sql`other_id`)}`
         }).pipe(Effect.orDie, Effect.withSpan("ChatDirectory.forgetOld")),
 
         listFor: Effect.fn("ChatDirectory.listFor")(function* (userId) {
