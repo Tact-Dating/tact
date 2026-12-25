@@ -7,6 +7,7 @@ import {
   type AccountError,
   type ChatId,
   type LoginProof,
+  type MessageId,
   PhoneNumber,
   type PhotoId,
   type UserId,
@@ -97,6 +98,7 @@ export const startAccounts = (
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
     const disconnected: Array<UserId> = []
+    const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
@@ -123,11 +125,18 @@ export const startAccounts = (
             leave: () => Effect.void,
             disconnect: (id) => Effect.sync(() => void disconnected.push(id)),
             endLeftBehind: Effect.void,
+            decideFile: (...what) =>
+              Effect.flatMap(Ref.get(chatsDown), (down) =>
+                down
+                  ? Effect.die("The chats are out of reach")
+                  : Effect.sync(() => void decidedInChat.push(what)),
+              ),
           }),
           Layer.succeed(PhotoCheck, {
             // Takes a moment, so that two uploads at once can meet here.
             look: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
             watch: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
+            byHand: null,
           }),
           Layer.succeed(PhotoFiles, {
             put: (owner, id, jpeg) => unlessDown(() => putOnce(keyOf(owner, id), jpeg)),
@@ -208,6 +217,7 @@ export const startAccounts = (
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,
+      decidedInChat,
       disconnected,
       toldAbout,
       pictures,

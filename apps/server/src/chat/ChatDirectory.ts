@@ -10,7 +10,7 @@ import {
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import type { NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
+import type { CopiedMessage, NewChatClip, NewChatPhoto } from "./ChatRoom.ts"
 
 export interface NewChat {
   readonly id: ChatId
@@ -81,6 +81,8 @@ export class ChatDirectory extends Context.Service<
     /** The note that opened the chat has its answer. */
     readonly answer: (id: ChatId) => Effect.Effect<void>
     readonly remove: (id: ChatId) => Effect.Effect<void>
+    /** A moderator has to look at a photo or round video before the other person sees it. */
+    readonly askModerator: (id: ChatId, message: CopiedMessage) => Effect.Effect<void>
     readonly listFor: (userId: UserId) => Effect.Effect<ReadonlyArray<ListedChat>>
     /** Null unless the two can write to each other in a chat right now. */
     readonly openWith: (
@@ -126,6 +128,9 @@ export class ChatDirectory extends Context.Service<
             unanswered = excluded.unanswered, ended_at = excluded.ended_at`
       })
 
+      /** The files themselves are deleted by the chat. */
+      const forgetFiles = (id: ChatId) => sql`DELETE FROM chat_files WHERE chat_id = ${id}`
+
       return ChatDirectory.of({
         add: ({ id, people: [a, b], note }, createdAt, endsAt) =>
           sql`INSERT INTO chats (id, person_a, name_a, person_b, name_b, created_at, ends_at, note_from)
@@ -147,6 +152,7 @@ export class ChatDirectory extends Context.Service<
             Effect.andThen(
               sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`,
             ),
+            Effect.andThen(forgetFiles(id)),
             Effect.asVoid,
             Effect.orDie,
           ),
@@ -156,10 +162,17 @@ export class ChatDirectory extends Context.Service<
 
         remove: (id) =>
           noteEnded(id).pipe(
+            Effect.andThen(forgetFiles(id)),
             Effect.andThen(sql`DELETE FROM chats WHERE id = ${id}`),
             Effect.asVoid,
             Effect.orDie,
           ),
+
+        askModerator: (id, message) =>
+          sql`INSERT INTO chat_files (id, chat_id, user_id, message, added_at)
+              VALUES (${message.id}, ${id}, ${message.from}, ${JSON.stringify(message)},
+                ${message.sentAt})
+              ON CONFLICT (id) DO NOTHING`.pipe(Effect.asVoid, Effect.orDie),
 
         endedFor: Effect.fn("ChatDirectory.endedFor")(function* (userId) {
           const now = yield* Clock.currentTimeMillis

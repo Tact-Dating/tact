@@ -26,8 +26,10 @@ import {
   ChatHost,
   ChatRoom,
   CLIP_PART,
+  type CopiedMessage,
   Inboxes,
   type NewChatClip,
+  type NewChatPhoto,
   STOPPED_AT_MOST,
 } from "../src/chat/ChatRoom.ts"
 import { Badges } from "../src/profiles/Badges.ts"
@@ -50,7 +52,7 @@ const keep = (value: boolean): ChatCommand => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "clip_parts", "reads", "goodbye"],
-  ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs"],
+  ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
 ]
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -75,7 +77,15 @@ const directoryLayer = ChatDirectory.layer.pipe(
 
 /** A chat in memory. Its alarm runs on the test clock, so tests can skip hours. */
 const startWith = Effect.fnUntraced(function* (chat: NewChat) {
-  const directory = Context.get(yield* Layer.build(directoryLayer), ChatDirectory)
+  const database = yield* Layer.build(directoryLayer)
+  const directory = Context.get(database, ChatDirectory)
+  /** How many rows a table of the big database has. */
+  const count = (table: string) =>
+    Effect.gen(function* () {
+      const list = Context.get(database, SqlClient.SqlClient)
+      return (yield* list`SELECT 1 FROM ${list(table)}`).length
+    })
+  const asks: Array<(message: CopiedMessage) => Effect.Effect<void>> = []
   const storage = yield* Layer.build(SqliteClient.layer({ filename: ":memory:" }))
   const sql = Context.get(storage, SqlClient.SqlClient)
   const events = yield* Ref.make<ReadonlyArray<ChatEvent>>([])
@@ -159,6 +169,13 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
             ...directory,
             keep: (id) => whenListUp(directory.keep(id)),
             remove: (id) => whenListUp(directory.remove(id)),
+            askModerator: (id, message) =>
+              whenListUp(
+                Effect.andThen(
+                  directory.askModerator(id, message),
+                  Effect.forEach(asks, (ask) => ask(message), { discard: true }),
+                ),
+              ),
             standingOf: () =>
               Effect.gen(function* () {
                 if (yield* Ref.get(listDown)) return yield* Effect.die("chat list is down")
@@ -186,6 +203,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
     )
   return {
     room,
+    asks,
+    count,
     directory,
     events,
     sentTo,
@@ -359,6 +378,86 @@ const photo = (n = 1) => ({
   height: 1600,
   state: "shown" as const,
   blur: TEST_BLUR,
+})
+
+describe("a photo or round video that a moderator has to look at", () => {
+  const waiting: NewChatPhoto = { ...photo(), state: "checking" }
+  const keyIn = (path = "") => new URL(path, "http://tact").searchParams.get("key") ?? ""
+
+  /** Sends it, and finds the key that only the moderator gets. */
+  const send = Effect.fnUntraced(function* (sent: NewChatPhoto | NewChatClip) {
+    const all = yield* startChat
+    const { room } = all
+    const asked = yield* Ref.make<ReadonlyArray<CopiedMessage>>([])
+    all.asks.push((message) => Ref.update(asked, (before) => [...before, message]))
+    yield* "jpeg" in sent ? room.addPhoto(ania.id, sent) : room.addClip(ania.id, sent)
+    const [message] = yield* Ref.get(asked)
+    const event = yield* room.enter(marek.id)
+    const own = event._tag === "Opened" ? event.messages.at(-1) : undefined
+    return {
+      ...all,
+      asked,
+      key: keyIn((message?.photo ?? message?.clip)?.path),
+      sharedKey: keyIn((own?.photo ?? own?.clip)?.path),
+    }
+  })
+
+  it.effect("is asked about once, and only the moderator can open it", () =>
+    Effect.gen(function* () {
+      const { room, asked, key, sharedKey } = yield* send(waiting)
+      yield* room.handle(marek.id, say("What is it?"))
+      assert.lengthOf(yield* Ref.get(asked), 1)
+      assert.notStrictEqual(key, sharedKey)
+      assert.isNull(yield* room.openPhoto(waiting.id, sharedKey))
+      assert.deepStrictEqual(yield* room.openPhoto(waiting.id, key), waiting.jpeg)
+
+      yield* room.decideFile(waiting.id, "blurred")
+      assert.deepStrictEqual(yield* room.openPhoto(waiting.id, sharedKey), waiting.jpeg)
+      assert.isNull(yield* room.openPhoto(waiting.id, key))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is deleted when it is refused, and both see that it was", () =>
+    Effect.gen(function* () {
+      const film: NewChatClip = {
+        id: MessageId.make(crypto.randomUUID()),
+        kind: "circle",
+        state: "checking",
+        seconds: 7,
+        bars: "",
+        blur: TEST_BLUR,
+        bytes: new Uint8Array(CLIP_PART + 5),
+      }
+      const { room, events, key, sharedKey, sql } = yield* send(film)
+      assert.isNotNull(yield* room.findClip(film.id, key))
+      yield* room.decideFile(film.id, "refused")
+      const last = (yield* Ref.get(events)).at(-1)
+      assert.strictEqual(last?._tag === "MessageAdded" && last.message.clip?.state, "refused")
+      for (const each of [key, sharedKey]) assert.isNull(yield* room.findClip(film.id, each))
+      for (const table of ["clip_parts", "blurs", "reviews"]) {
+        assert.lengthOf(yield* sql`SELECT 1 FROM ${sql(table)}`, 0)
+      }
+      // Decided is decided.
+      yield* room.decideFile(film.id, "shown")
+      assert.isNull(yield* room.findClip(film.id, sharedKey))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect(
+    "is asked about again when the list was out of reach, and forgotten with the chat",
+    () =>
+      Effect.gen(function* () {
+        const { room, count, listDown } = yield* startChat
+        yield* Ref.set(listDown, true)
+        yield* room.addPhoto(ania.id, waiting)
+        assert.strictEqual(yield* count("chat_files"), 0)
+        yield* Ref.set(listDown, false)
+        yield* TestClock.adjust("5 minutes")
+        assert.strictEqual(yield* count("chat_files"), 1)
+        yield* room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
+        assert.strictEqual(yield* count("chat_files"), 0)
+      }).pipe(Effect.scoped),
+  )
 })
 
 describe("a photo in a chat", () => {

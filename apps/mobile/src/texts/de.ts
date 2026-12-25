@@ -678,6 +678,10 @@ export const de: Texts = {
       text: "Die Moderation hat entschieden, dass es nicht auf Tact sein kann. Bei deinen Fotos kannst du um eine neue Prüfung bitten.",
       action: "Meine Fotos ansehen",
     },
+    chatPhoto: {
+      title: "Wir haben etwas aus einem Chat entfernt",
+      text: "Die Moderation hat entschieden, dass dieses Foto oder Video nicht auf Tact sein kann. Wir haben es gelöscht, und die andere Person hat es nie gesehen. Wir können es nicht noch einmal prüfen. Wenn du anderer Meinung bist, kannst du dich bei den Behörden beschweren oder vor Gericht gehen.",
+    },
     answer: {
       title: "Wir haben deine Meldung gelesen",
       about: (name) => `Es ging um ${name}.`,
@@ -735,6 +739,7 @@ export const de: Texts = {
     theirs: "Ein Foto",
     closePhoto: "Foto schließen",
     checking: "Dieses Foto wird geprüft",
+    refused: "Dieses Foto kann nicht auf Tact sein",
     drop: "Löschen",
     problems: {
       unreadable: "Dieses Foto hat nicht geklappt. Nimm ein neues auf.",
@@ -911,6 +916,7 @@ export const de: Texts = {
     all: "Alles lesen",
     less: "Weniger zeigen",
     checking: "Dieses Video wird geprüft",
+    refused: "Dieses Video kann nicht auf Tact sein",
     problems: {
       unreadable: "Diese Aufnahme hat nicht geklappt. Mach eine neue.",
       tooSmall: "Diese Aufnahme hat nicht geklappt. Mach eine neue.",

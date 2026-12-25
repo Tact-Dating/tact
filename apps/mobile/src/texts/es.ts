@@ -678,6 +678,10 @@ export const es: Texts = {
       text: "Moderación ha decidido que no puede estar en Tact. Puedes pedir otra revisión en tus fotos.",
       action: "Ver mis fotos",
     },
+    chatPhoto: {
+      title: "Hemos quitado algo de un chat",
+      text: "Moderación ha decidido que esta foto o este vídeo no puede estar en Tact. Lo hemos borrado, y la otra persona no llegó a verlo. No podemos volver a revisarlo. Si no estás de acuerdo, puedes reclamar ante las autoridades o acudir a los tribunales.",
+    },
     answer: {
       title: "Hemos leído tu denuncia",
       about: (name) => `Era sobre ${name}.`,
@@ -734,6 +738,7 @@ export const es: Texts = {
     theirs: "Una foto",
     closePhoto: "Cerrar la foto",
     checking: "Estamos revisando esta foto",
+    refused: "Esta foto no puede estar en Tact",
     drop: "Borrar",
     problems: {
       unreadable: "Esta foto no ha salido bien. Haz otra.",
@@ -912,6 +917,7 @@ export const es: Texts = {
     all: "Leer todo",
     less: "Ver menos",
     checking: "Estamos revisando este vídeo",
+    refused: "Este vídeo no puede estar en Tact",
     problems: {
       unreadable: "Esta grabación no ha salido bien. Haz otra.",
       tooSmall: "Esta grabación no ha salido bien. Haz otra.",

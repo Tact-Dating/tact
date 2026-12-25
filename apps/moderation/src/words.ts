@@ -22,6 +22,7 @@ export const measures: Record<Measure, string> = {
   warning: "Warning",
   faceCheck: "New face check",
   photo: "Refused photo or video",
+  chatPhoto: "Refused photo or video in a chat",
   closed: "Account closed",
 }
 

@@ -40,8 +40,9 @@ export type Person = typeof Person.Type
 
 /** A photo in a chat. It is deleted together with the chat. */
 export const ChatPhoto = Schema.Struct({
-  /** A refused one never gets into the chat. */
-  state: Schema.Literals(["checking", "shown", "blurred"]),
+  /** "refused" after a moderator looked, and then the picture is deleted. What the check
+   * refuses never gets into the chat. */
+  state: Schema.Literals(["checking", "shown", "blurred", "refused"]),
   width: Schema.Int,
   height: Schema.Int,
   /** Where to load it from. It works for as long as the photo is there. */

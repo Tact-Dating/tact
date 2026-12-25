@@ -1,7 +1,10 @@
 import {
   APPEAL_WITHIN,
+  ChatClip,
+  ChatId,
   type DecisionId,
   Message,
+  MessageId,
   PhotoId,
   type PhotoState,
   ReportId,
@@ -60,7 +63,31 @@ const decodeCases = Schema.decodeUnknownEffect(
 )
 const decodeAppeals = Schema.decodeUnknownEffect(Schema.Array(WaitingAppeal))
 const decodePhotos = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ ...WaitingPhoto.fields, isVideo: Schema.BooleanFromBit })),
+  Schema.Array(
+    Schema.Struct({
+      ...WaitingPhoto.fields,
+      isVideo: Schema.BooleanFromBit,
+      chat: Schema.NullOr(
+        Schema.fromJsonString(Schema.Struct({ endsAt: Schema.NullOr(Schema.Int) })),
+      ),
+    }),
+  ),
+)
+/** A photo or round video from a chat, with the address for moderators. */
+const decodeChatFiles = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      id: MessageId,
+      chat_id: ChatId,
+      user_id: UserId,
+      message: Schema.fromJsonString(
+        Schema.Struct({
+          ...Message.fields,
+          clip: Schema.NullOr(Schema.Struct({ ...ChatClip.fields, length: Schema.Int })),
+        }),
+      ),
+    }),
+  ),
 )
 const decodeLog = Schema.decodeUnknownEffect(Schema.Array(LogEntry))
 
@@ -157,7 +184,10 @@ export class Moderation extends Context.Service<
     readonly openPhoto: (
       by: string,
       id: PhotoId,
-    ) => Effect.Effect<{ readonly about: UserId; readonly file: ShownFile }, NothingToDecide>
+    ) => Effect.Effect<
+      { readonly about: UserId; readonly file: ShownFile; readonly isInChat: boolean },
+      NothingToDecide
+    >
     readonly decidePhoto: (
       by: string,
       photo: Omit<NewDecision, "id" | "about"> & {
@@ -377,6 +407,26 @@ export class Moderation extends Context.Service<
         return photo ?? (yield* new NothingToDecide())
       })
 
+      const chatFiles = (which: Statement.Fragment) =>
+        sql`SELECT id, chat_id, user_id, message FROM chat_files WHERE ${which}`.pipe(
+          Effect.flatMap(decodeChatFiles),
+          Effect.orDie,
+        )
+
+      const decideChatFile = Effect.fnUntraced(function* (
+        by: string,
+        { id, chat_id: chat, user_id: about }: Effect.Success<ReturnType<typeof chatFiles>>[number],
+        { decision, state, rule, note }: Parameters<Moderation["Service"]["decidePhoto"]>[1],
+      ) {
+        // Whatever fails, the page sends it again, and the row is still there.
+        yield* chatsOf.decideFile(chat, id, state)
+        if (state === "refused") {
+          yield* store(by, "chatPhoto", { id: decision, about, rule, note }, PhotoId.make(id))
+        }
+        yield* writeDown(by, "decidedPhoto", about, state)
+        yield* sql`DELETE FROM chat_files WHERE id = ${id}`.pipe(Effect.orDie)
+      })
+
       const lockMaterial = Effect.fn("Moderation.lockMaterial")(function* (
         by: string,
         id: DecisionId,
@@ -385,12 +435,21 @@ export class Moderation extends Context.Service<
         if (yield* isLocked(about)) return
         const isCase = yield* exists(sql`
           SELECT 1 FROM reports WHERE about_id = ${about}
-          UNION ALL SELECT 1 FROM photos WHERE user_id = ${about} AND state IN ('checking', 'asked')`)
+          UNION ALL SELECT 1 FROM photos WHERE user_id = ${about} AND state IN ('checking', 'asked')
+          UNION ALL SELECT 1 FROM chat_files WHERE user_id = ${about}`)
         if (!isCase) return yield* new NothingToDecide()
-        // First the profile is hidden. Copying the pictures can take a moment.
+        const sent = yield* chatFiles(sql`user_id = ${about}`)
+        const keep = reports.keepProfile(
+          about,
+          sent.map(({ message }) => message),
+        )
+        // Closing the account ends the chats, and deletes what is in them.
+        if (sent.length > 0) yield* keep
         yield* store(by, "closed", { id, about, rule: "under18", note: "" })
         yield* closeAccount(about, id)
-        yield* reports.keepProfile(about)
+        yield* sql`DELETE FROM chat_files WHERE user_id = ${about}`.pipe(Effect.orDie)
+        // Otherwise the profile is hidden first. Copying the pictures can take a moment.
+        if (sent.length === 0) yield* keep
         yield* sql`UPDATE photos SET state = 'refused' WHERE user_id = ${about}`.pipe(Effect.orDie)
         yield* writeDown(by, "lockedMaterial", about, "closed")
         const now = yield* Clock.currentTimeMillis
@@ -414,13 +473,19 @@ export class Moderation extends Context.Service<
             decided_by AS decidedBy
           FROM decisions WHERE appealed_at IS NOT NULL AND reversed IS NULL
           ORDER BY appealed_at LIMIT ${QUEUE_SIZE}`.pipe(Effect.flatMap(decodeAppeals))
+        const now = yield* Clock.currentTimeMillis
         const waiting = yield* sql`
-          SELECT id, kind = 'video' AS isVideo, state, added_at AS since,
+          SELECT photos.id, kind = 'video' AS isVideo, state, added_at AS since,
             (SELECT decided_by FROM decisions WHERE photo_id = photos.id
-              ORDER BY decided_at DESC LIMIT 1) AS refusedBy
+              ORDER BY decided_at DESC LIMIT 1) AS refusedBy, NULL AS chat
           FROM photos JOIN profiles USING (user_id)
           WHERE state IN ('checking', 'asked') AND closed_by IS NULL
-          ORDER BY added_at LIMIT ${QUEUE_SIZE}`.pipe(Effect.flatMap(decodePhotos))
+          UNION ALL
+          SELECT chat_files.id, message ->> 'clip' IS NOT NULL, 'checking', added_at, NULL,
+            json_object('endsAt', ends_at)
+          FROM chat_files JOIN chats ON chats.id = chat_id
+          WHERE ends_at IS NULL OR ends_at > ${now}
+          ORDER BY since LIMIT ${QUEUE_SIZE}`.pipe(Effect.flatMap(decodePhotos))
         return { cases, appeals, photos: waiting }
       }).pipe(Effect.orDie, Effect.withSpan("Moderation.queue"))
 
@@ -480,11 +545,29 @@ export class Moderation extends Context.Service<
         decideCase,
         decideAppeal,
         openPhoto: Effect.fn("Moderation.openPhoto")(function* (by, id) {
+          const [sent] = yield* chatFiles(sql`id = ${id}`)
+          if (sent !== undefined) {
+            const { photo, clip } = sent.message
+            const about = sent.user_id
+            yield* writeDown(by, "openedPhoto", about)
+            const path = (clip ?? photo)?.path ?? ""
+            const file = {
+              id,
+              isVideo: clip !== null,
+              state: "checking",
+              captions: [],
+              path,
+            } as const
+            return { about, file, isInChat: true }
+          }
           const { about, length: _, ...file } = yield* photoToDecide(id)
           yield* writeDown(by, "openedPhoto", about)
-          return { about, file: { ...file, path: yield* photos.pathFor(file, "moderator") } }
+          const path = yield* photos.pathFor(file, "moderator")
+          return { about, file: { ...file, path }, isInChat: false }
         }),
         decidePhoto: Effect.fn("Moderation.decidePhoto")(function* (by, decision) {
+          const [sent] = yield* chatFiles(sql`id = ${decision.id}`)
+          if (sent !== undefined) return yield* decideChatFile(by, sent, decision)
           const { about } = yield* photoToDecide(decision.id)
           const state: PhotoState = decision.state
           if (state === "refused") {

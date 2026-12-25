@@ -321,7 +321,7 @@ function Dates({
   )
 }
 
-type Choice = Exclude<Measure, "photo"> | "nothing"
+type Choice = Exclude<Measure, "photo" | "chatPhoto"> | "nothing"
 
 const choices: ReadonlyArray<readonly [Choice, string, string]> = [
   ["nothing", "Nothing was wrong", "They hear nothing about it."],
