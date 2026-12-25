@@ -18,6 +18,8 @@ export function SettingsScreen({
   surface?: "white" | "pine"
   title: string
   footer?: ReactNode
+  /** Where there is no way back that the router knows. */
+  onBack?: () => void
   children: ReactNode
 }) {
   return (
@@ -31,9 +33,11 @@ export function SettingsScreen({
 function Page({
   title,
   footer,
+  onBack,
   children,
 }: {
   title: string
+  onBack?: () => void
   footer?: ReactNode
   children: ReactNode
 }) {
@@ -57,7 +61,7 @@ function Page({
       >
         <BackButton
           label={texts.common.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
         />
         <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>
           {title}

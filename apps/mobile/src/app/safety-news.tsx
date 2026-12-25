@@ -7,12 +7,12 @@ import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { itemsOf, type NewsItem } from "../safety/news.ts"
 import { readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.ts"
+import { Rules } from "../safety/Rules.tsx"
 import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
-import type { Color } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 
 export default function SafetyNewsRoute() {
@@ -20,7 +20,7 @@ export default function SafetyNewsRoute() {
   return useAtomValue(sessionAtom) === null ? null : <News />
 }
 
-type Step = "news" | "appeal" | "waiting"
+type Step = "news" | "appeal" | "waiting" | "rules"
 
 /** What moderators decided, one screen after the other. */
 function News() {
@@ -48,10 +48,17 @@ function News() {
   }
   if (item === undefined) return <Nothing onClose={leave} />
 
-  const order = items.flatMap(({ id }) => [`${id} news`, `${id} appeal`, `${id} waiting`])
+  const order = items.flatMap(({ id }) => [
+    `${id} news`,
+    `${id} appeal`,
+    `${id} waiting`,
+    `${id} rules`,
+  ])
   return (
     <Slides order={order} at={`${item.id} ${step}`}>
-      {step === "waiting" ? (
+      {step === "rules" ? (
+        <Rules onClose={() => setStep("news")} />
+      ) : step === "waiting" ? (
         <Waiting onClose={next} />
       ) : step === "appeal" && item.kind !== "answer" ? (
         <AppealForm
@@ -64,6 +71,7 @@ function News() {
           item={item}
           onNext={next}
           onAppeal={() => setStep("appeal")}
+          onRules={() => setStep("rules")}
           onPhotos={() => {
             finish(items.slice(at))
             router.replace({ pathname: "/edit/[part]", params: { part: "photos" } })
@@ -93,11 +101,13 @@ function Item({
   item,
   onNext,
   onAppeal,
+  onRules,
   onPhotos,
 }: {
   item: NewsItem
   onNext: () => void
   onAppeal: () => void
+  onRules: () => void
   onPhotos: () => void
 }) {
   const texts = useTexts()
@@ -120,11 +130,10 @@ function Item({
   if (item.kind === "wrong") {
     const { title, text, back, action } = safetyNews.wrong
     return (
-      <Screen surface="butter" scene="sunrise" topHeight={380}>
+      <Screen scene="sunrise" topHeight={400}>
         <Words
           title={title}
           text={item.decision.measure === "warning" ? text : `${text} ${back}`}
-          color="text"
         />
         <MainButton label={action} onPress={onNext} />
       </Screen>
@@ -138,12 +147,20 @@ function Item({
       </View>
       <View style={{ gap: 4 }}>
         <MainButton label={safetyNews.gotIt} onPress={onNext} />
-        {item.kind === "warning" && item.decision.appeal === "possible" && (
-          <LinkButton
-            label={texts.decision.askAgain}
-            onPress={onAppeal}
-            style={{ alignSelf: "center" }}
-          />
+        {item.kind === "warning" && (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              columnGap: 28,
+            }}
+          >
+            {item.decision.appeal === "possible" && (
+              <LinkButton label={texts.decision.askAgain} onPress={onAppeal} />
+            )}
+            <LinkButton label={texts.rules.read} onPress={onRules} />
+          </View>
         )}
         {item.kind === "photo" && (
           <LinkButton
@@ -157,12 +174,12 @@ function Item({
   )
 }
 
-const Words = ({ title, text, color = "soft" }: { title: string; text: string; color?: Color }) => (
+const Words = ({ title, text }: { title: string; text: string }) => (
   <View style={{ gap: 14 }}>
     <Text look="title" accessibilityRole="header">
       {title}
     </Text>
-    <Text look="lead" color={color}>
+    <Text look="lead" color="soft">
       {text}
     </Text>
   </View>

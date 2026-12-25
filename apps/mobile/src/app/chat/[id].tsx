@@ -6,7 +6,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react"
 import { KeyboardAvoidingView, Platform, StyleSheet, type TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
+import { chatsAtom, notifyAtom, personAtom, profileAtom, startedChatsAtom } from "../../api.ts"
 import { AddMenu } from "../../chat/AddMenu.tsx"
 import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
@@ -19,7 +19,7 @@ import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
 import { OpeningChat } from "../../chat/OpeningChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
-import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
+import { isLastCall, isWaiting, keeping, silence, type Thread } from "../../chat/thread.ts"
 import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
@@ -27,6 +27,9 @@ import { useRecorder } from "../../chat/useRecorder.ts"
 import { isShown } from "../../dates/place.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
+import { AskNote } from "../../notifications/AskNote.tsx"
+import { NOTIFIES } from "../../notifications/phone.ts"
+import { usePermission } from "../../notifications/usePermission.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
@@ -96,6 +99,7 @@ function Chat({ id }: { id: ChatId }) {
   const recorder = useRecorder((clip) => live && Effect.runFork(live.sendFile(clip)))
   const filming = recorder.recording?.kind === "circle" ? recorder.recording : null
 
+  const { ask: askToNotify, may: mayAskToNotify } = useAskToNotify()
   const news = useAtomValue(inboxAtom).news.get(id)
   const { value: profile } = useLoaded(profileAtom)
   const photo = listed?.photo
@@ -166,6 +170,10 @@ function Chat({ id }: { id: ChatId }) {
   }
 
   const lastCall = dates.notice === null && isLastCall(thread, now)
+  // Next to the keyboard there is no room for either of the two, and the round window needs it.
+  const hasRoom = !lastCall && dates.notice === null && !typing && filming === null
+  const asksToNotify =
+    hasRoom && mayAskToNotify && quiet === null && name !== undefined && isWaiting(thread)
   return (
     <On surface="white">
       <KeyboardAvoidingView
@@ -225,8 +233,8 @@ function Chat({ id }: { id: ChatId }) {
           )}
         </View>
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
-          {dates.notice}
-          {lastCall && !answering && (
+          {filming === null && dates.notice}
+          {lastCall && !answering && filming === null && (
             <LastCall
               left={(thread.status?.endsAt ?? now) - now}
               onGoodbye={() => setLeaving(true)}
@@ -236,8 +244,8 @@ function Chat({ id }: { id: ChatId }) {
               }}
             />
           )}
-          {/* Next to the keyboard there is no room for it. */}
-          {question !== null && !lastCall && dates.notice === null && !typing && (
+          {asksToNotify && <AskNote name={name} onContinue={askToNotify} />}
+          {question !== null && hasRoom && !asksToNotify && (
             <Deeper
               question={question}
               name={name ?? ""}
@@ -328,6 +336,18 @@ function Chat({ id }: { id: ChatId }) {
     </On>
   )
 }
+
+/** Only while the phone would still ask, and someone wants to hear about messages at all. */
+const useAskToNotify = NOTIFIES
+  ? () => {
+      const { ask, permission } = usePermission()
+      const { value: notify } = useLoaded(notifyAtom)
+      return {
+        ask,
+        may: permission === "undecided" && notify !== undefined && notify !== "nothing",
+      }
+    }
+  : () => ({ ask: () => {}, may: false })
 
 /** Loads the profile behind the name at the top, so that it opens complete. */
 function KeepPerson({ id }: { id: UserId }) {

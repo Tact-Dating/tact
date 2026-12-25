@@ -5,6 +5,7 @@ import {
   disconnected,
   emptyThread,
   isLastCall,
+  isWaiting,
   keeping,
   LAST_CALL,
   leave,
@@ -82,6 +83,16 @@ describe("a chat on the phone", () => {
     expect(isLastCall(leave(theirs, "noMatch"), soon)).toBe(false)
     expect(isLastCall(receive(emptyThread, opened(message(1, me))), soon)).toBe(false)
     expect(isLastCall(receive(emptyThread, opened()), soon)).toBe(false)
+  })
+
+  it("knows who waits for an answer", () => {
+    expect(isWaiting(receive(emptyThread, opened()))).toBe(false)
+    const theirs = receive(emptyThread, opened(message(1, me), message(2)))
+    expect(isWaiting(theirs)).toBe(false)
+    const mine = write(theirs, { id: uuid(3), text: "Hi", file: null, trouble: null })
+    expect(isWaiting(mine)).toBe(true)
+    expect(isWaiting(leave(mine, "noMatch"))).toBe(false)
+    expect(isWaiting(receive(emptyThread, opened(message(1, me))))).toBe(true)
   })
 
   it("knows who asked to keep the chat", () => {

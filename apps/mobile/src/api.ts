@@ -48,6 +48,14 @@ export const seenByAhead = makeAhead(
 )
 export const seenByAtom = seenByAhead.shown
 
+export const NOTIFY_KEY = "notify"
+
+/** What the phone shows about new messages. */
+export const notifyAhead = makeAhead(
+  TactApi.query("GetNotify", undefined, { reactivityKeys: [NOTIFY_KEY] }),
+)
+export const notifyAtom = notifyAhead.shown
+
 export const PROFILE_KEY = "profile"
 
 /** The own profile. The server lets nobody see it who has withdrawn their consent. */

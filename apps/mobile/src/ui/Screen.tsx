@@ -152,7 +152,12 @@ function Page({
         >
           {hasTop && (
             <View style={{ height, overflow: "hidden" }}>
-              {scene ? <Scene name={scene} /> : top?.(height)}
+              {scene ? (
+                // The moon is close to the top.
+                <Scene name={scene} position={scene === "night" ? "top" : "center"} />
+              ) : (
+                top?.(height)
+              )}
               {/* The lantern hangs over a hill that goes on below. */}
               {scene !== "lantern" && <TornEdge style={{ bottom: -3 }} />}
             </View>

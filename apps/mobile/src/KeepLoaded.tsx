@@ -13,6 +13,8 @@ import {
   startedChatsAtom,
   TactApi,
 } from "./api.ts"
+import { KeepNotified } from "./notifications/KeepNotified.tsx"
+import { NOTIFIES } from "./notifications/phone.ts"
 import { SERVER_URL } from "./server.ts"
 import { sessionAtom } from "./session.ts"
 import { blurOf, blurOfVideo } from "./ui/blurOf.ts"
@@ -29,6 +31,7 @@ export function KeepLoaded() {
   return (
     <>
       <Always key={session.me.id} />
+      {NOTIFIES && <KeepNotified key={`${session.me.id} notified`} />}
       {/* The server gives the rest to nobody who has withdrawn their consent. */}
       {!hasWithdrawn(session.me) && <WithConsent key={`${session.me.id} consent`} />}
     </>
