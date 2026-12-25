@@ -1007,6 +1007,7 @@ export const ru: Texts = {
     asksYouOut: "Зовёт на свидание",
     stillOn: "Всё в силе?",
     howWasIt: "Как всё прошло?",
+    stillOnTomorrow: "Встреча завтра в силе?",
     stillOnFor: {
       morning: "Встреча сегодня утром в силе?",
       noon: "Встреча сегодня днём в силе?",

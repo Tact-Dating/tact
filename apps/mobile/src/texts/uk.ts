@@ -1004,6 +1004,7 @@ export const uk: Texts = {
     asksYouOut: "Кличе на побачення",
     stillOn: "Усе в силі?",
     howWasIt: "Як усе минуло?",
+    stillOnTomorrow: "Зустріч завтра в силі?",
     stillOnFor: {
       morning: "Зустріч сьогодні вранці в силі?",
       noon: "Зустріч сьогодні вдень у силі?",

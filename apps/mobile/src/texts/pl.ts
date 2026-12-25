@@ -1013,6 +1013,7 @@ export const pl: Texts = {
     asksYouOut: "Zaprasza Cię na randkę",
     stillOn: "Nadal aktualne?",
     howWasIt: "Jak poszło?",
+    stillOnTomorrow: "Jutrzejsza randka nadal aktualna?",
     stillOnFor: {
       morning: "Dzisiejszy ranek nadal aktualny?",
       noon: "Dzisiejsze popołudnie nadal aktualne?",

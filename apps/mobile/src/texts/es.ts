@@ -1010,6 +1010,7 @@ export const es: Texts = {
     asksYouOut: "Te propone una cita",
     stillOn: "¿Sigue en pie?",
     howWasIt: "¿Qué tal fue?",
+    stillOnTomorrow: "¿Sigue en pie lo de mañana?",
     stillOnFor: {
       morning: "¿Sigue en pie lo de esta mañana?",
       noon: "¿Sigue en pie lo de este mediodía?",

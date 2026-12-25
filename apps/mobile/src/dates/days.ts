@@ -72,6 +72,12 @@ export const agreedWhen = (at: number, now: number, texts: Texts) => {
   return dates.at(day, timeText(at))
 }
 
+/** The question at the top of its screen. Before a morning, it already comes the evening before. */
+export const stillOnTitle = (at: number, now: number, { dates }: Texts) =>
+  new Date(at).toDateString() === new Date(now).toDateString()
+    ? dates.stillOnFor[partOf(at)]
+    : dates.stillOnTomorrow
+
 /** Like "On Saturday morning we ask you both if it's still on." */
 export const weAskText = (at: number, { dates }: Texts) =>
   dates.weAsk(weekday(dates.onWeekdays, at), dates.inParts[partOf(at)])

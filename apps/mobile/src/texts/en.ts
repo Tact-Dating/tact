@@ -1130,6 +1130,8 @@ export const en = {
     asksYouOut: "Asks you out",
     stillOn: "Still on?",
     howWasIt: "How did it go?",
+    /** The evening before a date in the morning. */
+    stillOnTomorrow: "Still on for tomorrow?",
     stillOnFor: {
       morning: "Still on for this morning?",
       noon: "Still on for this afternoon?",

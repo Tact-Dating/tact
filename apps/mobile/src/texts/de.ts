@@ -1017,6 +1017,7 @@ export const de: Texts = {
     asksYouOut: "Fragt nach einem Date",
     stillOn: "Bleibt es dabei?",
     howWasIt: "Wie war es?",
+    stillOnTomorrow: "Bleibt es bei morgen?",
     stillOnFor: {
       morning: "Bleibt es bei heute Morgen?",
       noon: "Bleibt es bei heute Mittag?",
