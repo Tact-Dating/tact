@@ -8,6 +8,7 @@ import { allSaved, notSavedAtom, useAhead } from "../ahead.ts"
 import { PROFILE_KEY, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { tryAgain } from "../tryAgain.ts"
 import { LinkButton, MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
@@ -106,12 +107,13 @@ export function PhotosStep({
         const refusal =
           jpeg === null
             ? "unreadable"
-            : await uploadPhoto(id, jpeg, token, onSent).catch(() => "unreachable" as const)
+            : await tryAgain(() => uploadPhoto(id, jpeg, token, onSent)).catch(
+                () => "unreachable" as const,
+              )
         if (jpeg !== null) forgetFile(jpeg)
-        if (refusal === null) {
-          refresh()
-          continue
-        }
+        // Without an answer it can be there all the same.
+        if (refusal === null || refusal === "unreachable") refresh()
+        if (refusal === null) continue
         problem =
           refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
         forgetAdded(id)
