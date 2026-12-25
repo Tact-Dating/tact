@@ -1,5 +1,6 @@
-import type { ChatSummary, Taste } from "@tact/api"
+import type { ChatSummary } from "@tact/api"
 import { ScrollView, View } from "react-native"
+import { type InCommon, inCommonText, nothing } from "../profile/shared.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { PersonPhoto } from "../ui/Person.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -7,13 +8,13 @@ import { Text } from "../ui/Text.tsx"
 /** Before the first message: who it is, and something to begin with. */
 export function NewChat({
   chat: { peer, photo, about },
-  ownTastes,
+  own,
 }: {
   chat: ChatSummary
-  ownTastes: ReadonlyArray<Taste>
+  own: InCommon
 }) {
   const texts = useTexts()
-  const shared = about?.tastes.find((taste) => ownTastes.includes(taste))
+  const shared = inCommonText(own, about ?? nothing, texts)
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -35,9 +36,9 @@ export function NewChat({
           {about.line}
         </Text>
       )}
-      {shared !== undefined && (
+      {shared !== null && (
         <Text color="soft" style={{ textAlign: "center" }}>
-          {texts.feed.both[shared]}
+          {shared}
         </Text>
       )}
     </ScrollView>

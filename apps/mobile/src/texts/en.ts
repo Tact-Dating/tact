@@ -98,7 +98,7 @@ export const en = {
     ],
     notChosen: "Not chosen",
     noSuchDate: "That date doesn't exist. Check the day.",
-    rule: "People see your age, never the date. You can't change it later.",
+    rule: "People see your age, never the date.",
     yourAge: (age: number) => `You're ${age}. People see your age, never the date.`,
     /** Asked for every date, so that a wrong turn of a wheel doesn't count. */
     sure: {
@@ -116,7 +116,7 @@ export const en = {
     title: "One person, one\u00a0account",
     text: "It's harder to vanish and come back as someone new.",
     terms:
-      "Nobody in Tact sees your email or number. By continuing you agree to our Terms of service and Privacy policy.",
+      "Nobody in Tact sees your email or number. By continuing you agree to our Terms and Privacy policy.",
     with: (provider: Provider) => `Continue with ${providerNames[provider]}`,
     withPhone: "Use my phone number",
   },
@@ -174,7 +174,7 @@ export const en = {
     makeMain: "Make it the main one",
     remove: "Remove it",
     keep: "Leave it as it is",
-    note: "We check photos and videos before anyone sees them. No sex or nudity. Revealing ones are blurred until tapped.",
+    note: "We check photos and videos before anyone sees them. No sex or nudity.",
     problems: {
       unreadable: "We can't open this one. Try another photo.",
       tooSmall: "This photo is too small to look good. Try another one.",
@@ -195,7 +195,7 @@ export const en = {
       aboutMe: "About me",
       evening: "A perfect evening",
     },
-    tip: "It has to be you, live. Film up to a minute, then keep 30 seconds or less.",
+    tip: "Film up to a minute, keep 30 seconds",
     filming: "Filming",
     goOn: "A little longer. Three seconds at least.",
     start: "Start filming",
@@ -246,8 +246,25 @@ export const en = {
       amber: "Amber",
       smoke: "Smoke",
     },
-    about: "About you",
-    placeholder: "One or two sentences",
+    starts: "How to begin",
+    /** `start` stands over the field, and `example` in it until they write. */
+    starters: {
+      sundays: {
+        name: "Sundays",
+        start: "A good Sunday is",
+        example: "Late ramen, a long walk, and someone who asks good questions.",
+      },
+      proud: {
+        name: "Proud of",
+        start: "I'm proud of",
+        example: "Learning to swim at 29, and not quitting after week one.",
+      },
+      learning: {
+        name: "Learning",
+        start: "I'm still learning",
+        example: "To cook for more than one person.",
+      },
+    },
     contact: "Leave out numbers, links and other apps. You can share them in a chat.",
     length: "That's a bit too long.",
   },
@@ -317,23 +334,26 @@ export const en = {
   you: {
     title: "You",
     unseen: "Nobody sees you yet",
-    needsCheck: "Pass the face check to be seen.",
-    needsPhoto: "Add a photo to be seen.",
-    photoChecked: "We're still checking your photo.",
+    needsCheck: "Pass the face check to be seen",
+    needsPhoto: "Add a photo to be seen",
+    photoChecked: "We're still checking your photo",
     checked: "Face check passed",
     scanStayed: "The scan never left your phone",
     edit: "Edit profile",
   },
   edit: {
-    photos: "Photos",
+    photos: "Photos and video",
     photoCount: (n: number) => `${n} ${oneOrMore(n, "photo", "photos")}`,
-    line: "Your look and line",
+    line: "Your line",
     attracts: "What attracts you",
     hereFor: "What you hope for",
     basics: "The basics",
     name: "Your name",
     nothing: "Nothing yet",
     pickOne: "Pick at least one.",
+    /** After the number of photos. */
+    andVideo: (photos: string) => `${photos}, a video`,
+    onlyVideo: "A video",
   },
   feed: {
     title: "People",
@@ -385,6 +405,15 @@ export const en = {
     goBack: "Swipe down to go back.",
     toFirst: "Back to the first person",
     changeFilters: "Change filters",
+    /** Instead of `hereFor`, when both picked the same. */
+    bothHereFor: {
+      date: "You both hope for a date",
+      longTerm: "You both hope for long term",
+      casual: "You both hope for something casual",
+      friends: "You both hope for new friends",
+      talking: "You both just want to talk",
+      letsSee: "You both want to see what happens",
+    },
   },
   /** Notes that open a chat, and the shop. */
   diamonds: {
@@ -412,6 +441,8 @@ export const en = {
     text: "You have a day to say hello. Agree on a date, or both keep the chat, and it stays.",
     talk: "Say hello",
     browse: "Keep browsing",
+    both: (hope: string, like: string) =>
+      `${hope}, and ${like.charAt(0).toLowerCase()}${like.slice(1)}.`,
   },
   filters: {
     title: "Who shows up",
@@ -422,7 +453,7 @@ export const en = {
     upTo: (km: number) => `Up to ${km} km`,
     /** On the button before the phone asks for the location. Apple refuses words like "Allow" or "Enable" there. */
     setDistance: "Set distance",
-    usesLocation: "Uses your location",
+    usesLocation: "This uses your location.",
     age: "Age",
     ages: (from: string, to: string) => `${from} to ${to}`,
     youngest: "Youngest age",
@@ -440,33 +471,40 @@ export const en = {
       everyone: { title: "Everyone", text: "People see your profile with your photos." },
       withoutPhotos: {
         title: "Everyone, without photos",
-        text: "Your photos appear only after a match.",
+        text: "Your photos and video appear only after a match.",
       },
       nobody: {
         title: "Nobody new",
         text: "Your chats stay open and you can look around. To like someone, choose one of the other two.",
       },
     },
+    /** In the settings. The other two are called like in `options`. */
+    everyoneNow: "Everyone, with your photos",
+    nobodyYet: "Nobody, until you pass the face check",
+    blocked: "People you blocked never see you.",
   },
   chats: {
     title: "Chats",
     titleNew: "Chats, something is new",
     new: (n: number) => `${n} new`,
     yourTurn: "Your turn",
-    yourTurnFor: (wait: string) => `Your turn, ${wait} left`,
+    /** The app puts a dot after it when `yourTurn` follows. */
+    newMessages: (n: number) => `${n} new ${oneOrMore(n, "message", "messages")}`,
     kept: "You both keep this chat",
     saidGoodbye: "Said goodbye",
     paused: "On hold for now",
+    tapToRead: "Tap to read it",
+    /** Instead of the chats, after a moderator asked for one. */
+    needsCheck: "We need a new face check",
+    closedUntil: "Your chats are closed until you pass",
   },
   /** The chat where only the app writes. */
   tact: {
     about: "Messages from the app",
     first: "How chats open, stay and end",
-    welcome: (name: string) => `Welcome to Tact, ${name}.`,
+    welcome: "Welcome to Tact.",
     howChats:
-      "A chat opens when you both like each other, or when you send a diamond. It lasts 24 hours, unless you both keep it.",
-    howDates:
-      "Want to meet? Tap the plus in a chat and ask for a date. After a yes, the chat stays open until a day after it.",
+      "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays.",
     howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
     faceCheck:
       "One thing is missing: the face check. Until you pass, nobody sees you, and you can't like or write.",
@@ -474,14 +512,39 @@ export const en = {
   },
   lastCall: {
     title: "It's your turn",
-    text: (wait: string) => `This chat disappears in ${wait}.`,
+    hours: (n: number) => `This chat is open for ${n} more ${oneOrMore(n, "hour", "hours")}.`,
+    minutes: (n: number) => `This chat is open for ${n} more ${oneOrMore(n, "minute", "minutes")}.`,
     goodbye: "Say goodbye",
     answer: "Answer",
+  },
+  /** A note in a chat that has just begun. */
+  deeper: {
+    title: "A question to go a little deeper",
+    ask: (name: string) => `Ask ${name}`,
+    /** Sent as the person's own message, so they must fit everyone. */
+    questions: [
+      "What did you love doing at ten that you still do?",
+      "What small thing makes your day better?",
+      "Where do you go when you need some quiet?",
+      "What would you learn if you had a whole year for it?",
+      "Which corner of the city feels like yours?",
+      "What do your friends come to you for?",
+      "What do you see differently now than five years ago?",
+      "Which evening would you like to live through again?",
+    ],
+  },
+  /** Lies over the app while someone records the screen, or after a screenshot. */
+  cover: {
+    recording: "Recording is on",
+    recordingText: "Profiles and chats stay covered until you stop it.",
+    screenshot: "No screenshots, please",
+    screenshotText: "Chats and profiles come out blank in screenshots, yours too.",
+    back: "Go back",
   },
   goodbye: {
     title: (name: string) => `Say goodbye to ${name}`,
     text: (name: string) =>
-      `${name} gets one line from you and isn't left waiting. Then the chat is deleted for you both.`,
+      `${name} gets one line and isn't left waiting. Then the chat is deleted for you both.`,
     lines: {
       noMatch: "Nice talking, but not a match for me.",
       metSomeone: "I met someone. Thanks for the chat.",
@@ -603,7 +666,7 @@ export const en = {
   },
   blocked: {
     title: "Blocked people",
-    nobody: "Nobody",
+    nobody: "Nobody yet",
     count: (n: number) => `${n} ${oneOrMore(n, "person", "people")}`,
     unblock: "Unblock",
     /** For screen readers. `who` is a name or an age. */
@@ -620,9 +683,12 @@ export const en = {
   chat: {
     back: "Back to chats",
     connecting: "Connecting",
-    noLimit: "No time limit",
+    noLimit: "No end time",
     endsNow: "Disappearing now",
-    endsIn: (wait: string) => `Disappears in ${wait}`,
+    /** `when` is one of the two below or a day, with a time. */
+    openUntil: (when: string) => `Open until ${when}`,
+    today: "today",
+    tomorrow: "tomorrow",
     goneTitle: "This chat is gone",
     goneText: "It was deleted for both of you.",
     keep: "Keep this chat",
@@ -680,7 +746,7 @@ export const en = {
     whichPart: "Part of the day",
     whichTime: "Time",
     whichIdea: "Idea",
-    place: "Your own idea or a place",
+    place: "A public place",
     ask: (name: string) => `Ask ${name}`,
     theyAsk: (name: string) => `${name} asks you out`,
     youAsk: (name: string) => `You asked ${name} out`,
@@ -703,9 +769,7 @@ export const en = {
     idea: "Idea",
     where: "Place",
     thisChat: "This chat",
-    openAfter: "Open until 24 h after",
     openUntil: "Open until after your date",
-    safety: "Meet somewhere public, and tell a friend where you are.",
     back: "Back to the chat",
     cancel: "Cancel this date",
     cancelTitle: "Cancel the date?",
@@ -727,7 +791,7 @@ export const en = {
     },
     sameQuestion: (name: string) => `${name} gets the same question.`,
     coming: "I'll be there",
-    notComing: "I can't make it",
+    notComing: "I can't make it, suggest another day",
     bothComing: (name: string) => `${name} will be there too`,
     youAreComing: "See you there",
     notAnswered: (name: string) => `${name} hasn't answered yet.`,
@@ -737,7 +801,7 @@ export const en = {
     yesAgain: { title: "Yes, I would", text: "Your chat stays open." },
     notAgain: { title: "Not for me", text: "You choose a kind goodbye." },
     onlyWe: (name: string) => `Only we see this. ${name} is asked too.`,
-    itDidNot: { title: "It didn't happen", text: "Tell us why." },
+    itDidNot: { title: "It didn't happen", text: "Pick another day, or tell us why." },
     feltWrong: "Something felt wrong? Block or report",
     whyTitle: "Why didn't it happen?",
     outcomes: {
@@ -758,6 +822,22 @@ export const en = {
       time: "That time is over. Pick another one.",
       tooMany: "You asked a lot today. Try again tomorrow.",
     },
+    suggest: {
+      coffee: "Suggest coffee",
+      records: "Suggest records",
+      walk: "Suggest a walk",
+      dessert: "Suggest dessert",
+    },
+    /** After a weekday, like in "Saturday morning". */
+    inParts: { morning: "morning", noon: "afternoon", evening: "evening", night: "night" },
+    dayPart: (weekday: string, part: string) => `${weekday} ${part}`,
+    /** Under the card. `on` is one of `onWeekdays`. */
+    weAsk: (on: string, part: string) => `On ${on} ${part} we ask you both if it's still on.`,
+    tellFriend: "Tell a friend where you'll be.",
+    /** Starts with one of `ideas`, or null. A place can follow it. */
+    what: (idea: string | null, name: string, time: string) =>
+      `${idea ?? "Your date"} with ${name} at ${time}`,
+    enjoy: "Put the phone away and enjoy it.",
   },
   /** Behind the "+" in a chat. */
   badges: {
@@ -791,7 +871,7 @@ export const en = {
   clips: {
     record: { voice: "Record a voice message", circle: "Film a round video" },
     changeTo: { voice: "Change to voice messages", circle: "Change to round videos" },
-    hold: { voice: "Hold to record your voice", circle: "Hold to film a round video" },
+    hold: { voice: "Hold to record your voice", circle: "Hold to film, tap for voice" },
     slide: "Slide to cancel",
     cancel: "Delete the recording",
     tooShort: { voice: "Hold the button while you talk", circle: "Hold the button while you film" },
@@ -828,10 +908,10 @@ export const en = {
     why: "A short face check, live on camera. No passport needed.",
     againTitle: "One more face check",
     againWhy:
-      "A moderator needs to know that a real person uses this account. Until you pass, nobody sees you and your chats are closed.",
+      "A moderator needs to see that you are a real person. Until you pass, nobody sees you and your chats are closed.",
     againMore: "We ask for this when something about an account raises doubts, such as a report.",
     mistake: "Is this a mistake?",
-    askModerator: "Ask another moderator to look",
+    askModerator: "Ask another moderator",
     lookingAgain: "We are looking at it again. You can also just do the check.",
     privacy: "The scan stays on your phone.",
     shows: "It shows someone is there, not who they are. If a profile feels wrong, report it.",
@@ -879,12 +959,13 @@ export const en = {
     /** The line in the settings, about the check. */
     setting: "Face check",
     startShort: "Start check",
-    notDone: "Not done yet. Nobody sees you until you pass.",
+    notDone: "Not done yet, tap to start",
     neededAgain: "We need a new one. Nobody sees you until you pass.",
     passed: (date: string) => `Passed on ${date}`,
     passedToday: "Passed today",
     /** Instead of a chat, while there is no passed check. */
     closed: { title: "This chat is closed for now", hint: "Pass the face check to open it again." },
+    onlyResult: "The scan stays on your phone. We only learn if you passed.",
   },
   consent: {
     title: "Your consent",

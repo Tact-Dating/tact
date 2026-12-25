@@ -1,6 +1,7 @@
-import type { FeedPerson, Taste } from "@tact/api"
+import type { FeedPerson } from "@tact/api"
 import type { ReactNode } from "react"
 import { View } from "react-native"
+import { type InCommon, inCommon } from "../profile/shared.ts"
 import {
   badgeStickers,
   drinkingStickers,
@@ -21,12 +22,12 @@ type Item = readonly [sticker: StickerName, words: string]
 /** The last page of a person: everything they told about themselves, on three pieces of paper. */
 export function Details({
   person,
-  ownTastes,
+  own,
   top,
   height,
 }: {
   person: FeedPerson
-  ownTastes: ReadonlyArray<Taste>
+  own: InCommon
   /** The room that the buttons at the top take. */
   top: number
   height: number
@@ -35,7 +36,7 @@ export function Details({
   const { ground } = useSurface()
   const { age, badges, details, sign } = person
   const { drinking, hereFor, tastes, languages } = details
-  const shared = tastes.find((taste) => ownTastes.includes(taste))
+  const { hope, taste: shared } = inCommon(own, details)
   const facts: ReadonlyArray<Item> = [
     ...(details.height === null
       ? []
@@ -83,7 +84,11 @@ export function Details({
           />
           <View style={{ flex: 1 }}>
             <Text look="heading" accessibilityRole="header">
-              {hereFor ? texts.feed.hereFor[hereFor] : String(age)}
+              {hope
+                ? texts.feed.bothHereFor[hope]
+                : hereFor
+                  ? texts.feed.hereFor[hereFor]
+                  : String(age)}
             </Text>
             {shared && (
               <Text style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}>

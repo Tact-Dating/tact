@@ -272,9 +272,14 @@ describe("the profile", () => {
   it.effect("shows its line and tastes in a chat, unless the consent is taken back", () =>
     Effect.gen(function* () {
       const { accounts, profiles, ania } = yield* start
-      yield* profiles.save(ania.id, { line: "Tea?", tastes: ["humor"], height: 172 })
+      yield* profiles.save(ania.id, {
+        line: "Tea?",
+        tastes: ["humor"],
+        hereFor: "longTerm",
+        height: 172,
+      })
       const about = Effect.map(profiles.aboutAll([ania.id]), (all) => all.get(ania.id))
-      assert.deepStrictEqual(yield* about, { line: "Tea?", tastes: ["humor"] })
+      assert.deepStrictEqual(yield* about, { line: "Tea?", tastes: ["humor"], hereFor: "longTerm" })
       yield* accounts.withdrawConsent(ania)
       assert.isUndefined(yield* about)
     }).pipe(Effect.scoped),

@@ -1,3 +1,4 @@
+import { shortDay, timeText } from "../dates/days.ts"
 import type { Texts } from "../texts/languages.ts"
 
 const MINUTE = 60_000
@@ -11,17 +12,37 @@ const HOUR = 60 * MINUTE
 export const isOnHold = (endsAt: number | null, now: number) =>
   endsAt !== null && endsAt - now > 7 * 24 * HOUR
 
-/** Rounds up, so a chat never claims to be gone while it is still there. */
-export const timeLeft = (endsAt: number | null, now: number, texts: Texts): string => {
+const midnight = (at: number, more = 0) => {
+  const day = new Date(at)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + more).getTime()
+}
+
+/** Like "Open until tomorrow, 19:40". */
+export const openUntil = (endsAt: number | null, now: number, texts: Texts): string => {
   if (endsAt === null) return texts.chat.noLimit
-  const left = endsAt - now
-  return left <= 0 ? texts.chat.endsNow : texts.chat.endsIn(hoursOrMinutes(left, texts))
+  if (endsAt <= now) return texts.chat.endsNow
+  const day =
+    endsAt < midnight(now, 1)
+      ? texts.chat.today
+      : endsAt < midnight(now, 2)
+        ? texts.chat.tomorrow
+        : shortDay(endsAt, texts)
+  return texts.chat.openUntil(texts.dates.at(day, timeText(endsAt)))
 }
 
 export const limitNote = (limitedUntil: number, now: number, texts: Texts): string =>
   texts.chat.tooMany(hoursOrMinutes(Math.max(limitedUntil - now, 1), texts))
 
-export const hoursOrMinutes = (left: number, { time }: Texts) => {
-  const minutes = Math.ceil(left / MINUTE)
-  return minutes >= 60 ? time.hours(Math.ceil(left / HOUR)) : time.minutes(minutes)
+/** Rounds up, so that nothing claims to be over while it is still there. */
+const inWords = (
+  left: number,
+  words: { hours: (n: number) => string; minutes: (n: number) => string },
+) => {
+  const minutes = Math.max(Math.ceil(left / MINUTE), 1)
+  return minutes >= 60 ? words.hours(Math.ceil(left / HOUR)) : words.minutes(minutes)
 }
+
+export const hoursOrMinutes = (left: number, { time }: Texts) => inWords(left, time)
+
+/** Like "This chat is open for 3 more hours." */
+export const lastCallText = (left: number, { lastCall }: Texts) => inWords(left, lastCall)

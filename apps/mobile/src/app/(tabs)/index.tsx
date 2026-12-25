@@ -42,6 +42,7 @@ import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { useLocation } from "../../feed/useLocation.ts"
+import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
@@ -248,7 +249,7 @@ function People({ checked }: { checked: boolean }) {
     setMatch(null)
   }
 
-  const ownTastes = AsyncResult.isSuccess(profile) ? profile.value.details.tastes : NOTHING
+  const own = AsyncResult.isSuccess(profile) ? profile.value.details : nothing
   const onLikeNow = useRef(onLike)
   onLikeNow.current = onLike
   const pressLike = useCallback((person: FeedPerson) => void onLikeNow.current(person), [])
@@ -293,7 +294,7 @@ function People({ checked }: { checked: boolean }) {
             renderPerson={(person, moves) => (
               <PersonPages
                 person={person}
-                ownTastes={ownTastes}
+                own={own}
                 width={width}
                 height={height}
                 inset={insets.top}
@@ -386,8 +387,6 @@ function People({ checked }: { checked: boolean }) {
     </View>
   )
 }
-
-const NOTHING = [] as const
 
 /** What someone writes to go with a diamond. */
 interface Note {

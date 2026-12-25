@@ -80,15 +80,21 @@ const titleOf = (part: Part, texts: Texts) => {
   return part === "badges" ? texts.badges.yours : texts.edit[part]
 }
 
+const photosText = (photos: number, hasVideo: boolean, { edit }: Texts) => {
+  if (photos === 0) return hasVideo ? edit.onlyVideo : ""
+  const count = edit.photoCount(photos)
+  return hasVideo ? edit.andVideo(count) : count
+}
+
 /** What someone has said in each part. Empty when that is nothing. */
 const valuesOf = (
-  { badges, details, photos }: MyProfile,
+  { badges, details, photos, video }: MyProfile,
   me: Me | undefined,
   texts: Texts,
 ): Record<Part, string> => {
   const { height, languages, tastes, hereFor, line, sex } = details
   return {
-    photos: photos.length === 0 ? "" : texts.edit.photoCount(photos.length),
+    photos: photosText(photos.length, video !== null, texts),
     line: line.replaceAll("\n", " "),
     attracts: tastes.map((taste) => texts.attracts.tastes[taste]).join(", "),
     badges:

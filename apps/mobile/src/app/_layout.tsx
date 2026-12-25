@@ -12,6 +12,7 @@ import { Platform } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { TactApi } from "../api.ts"
+import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { ClosedAccount } from "../safety/ClosedAccount.tsx"
 import { ShowSafetyNews } from "../safety/ShowSafetyNews.tsx"
@@ -66,6 +67,9 @@ function Screens() {
     </Slides>
   )
 }
+
+/** Over the sheets too. Before sign-in there is nothing to hide. */
+const CoverProfiles = () => (useAtomValue(sessionAtom) === null ? null : <ScreenCover />)
 
 /** Notices when the account is gone, or when another phone went on with sign-up. */
 function KeepSession() {
@@ -129,6 +133,7 @@ export default function Layout() {
               <Screens />
             </SheetPlace>
             <NotSaved />
+            <CoverProfiles />
           </ThemeProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>

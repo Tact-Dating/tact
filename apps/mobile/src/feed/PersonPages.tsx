@@ -1,4 +1,4 @@
-import type { FeedPerson, Photo, Taste } from "@tact/api"
+import type { FeedPerson, Photo } from "@tact/api"
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, {
@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
+import type { InCommon } from "../profile/shared.ts"
 import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Diamond, DotsButton, PictureButton } from "../ui/icons.tsx"
@@ -28,7 +29,7 @@ interface PersonPagesProps {
   readonly person: FeedPerson
   /** Only for someone they have a chat with. */
   readonly name?: string | undefined
-  readonly ownTastes: ReadonlyArray<Taste>
+  readonly own: InCommon
   readonly width: number
   readonly height: number
   /** The phone's own bar above. */
@@ -61,7 +62,7 @@ interface PersonPagesProps {
 export const PersonPages = memo(function PersonPages({
   person,
   name,
-  ownTastes,
+  own,
   width,
   height,
   inset,
@@ -191,7 +192,7 @@ export const PersonPages = memo(function PersonPages({
   }
   const last = (place: number) => (
     <Page key={place} width={width} hidden={place === 0 || page !== count - 1}>
-      <Details person={person} ownTastes={ownTastes} top={top + 48} height={height} />
+      <Details person={person} own={own} top={top + 48} height={height} />
     </Page>
   )
 

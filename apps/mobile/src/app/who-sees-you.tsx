@@ -76,6 +76,9 @@ export default function WhoSeesYou() {
               </Pressable>
             )
           })}
+          <Text color="soft" style={{ marginTop: 6, fontSize: 15, lineHeight: 21 }}>
+            {texts.seenBy.blocked}
+          </Text>
         </View>
       )}
       {seen.value === undefined && <WhileLoading loaded={seen} />}

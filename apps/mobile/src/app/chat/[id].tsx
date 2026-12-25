@@ -12,6 +12,7 @@ import { liveChatAtom, threadAtom } from "../../chat/atoms.ts"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { CircleWindow } from "../../chat/CircleWindow.tsx"
 import { Composer } from "../../chat/Composer.tsx"
+import { Deeper } from "../../chat/Deeper.tsx"
 import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
@@ -19,12 +20,14 @@ import { NewChat } from "../../chat/NewChat.tsx"
 import { OpeningChat } from "../../chat/OpeningChat.tsx"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
 import { isLastCall, keeping, silence, type Thread } from "../../chat/thread.ts"
-import { isOnHold, limitNote, timeLeft } from "../../chat/timeLeft.ts"
+import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
+import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { isShown } from "../../dates/place.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
+import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
 import { useLeaving } from "../../safety/useLeaving.ts"
 import { sessionAtom } from "../../session.ts"
@@ -80,6 +83,8 @@ function Chat({ id }: { id: ChatId }) {
 
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const question = useDeeper(thread, texts)
   const [leaving, setLeaving] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const { block, ...asking } = useLeaving()
@@ -143,6 +148,7 @@ function Chat({ id }: { id: ChatId }) {
     )
   }
 
+  const lastCall = dates.notice === null && isLastCall(thread, now)
   return (
     <On surface="white">
       <KeyboardAvoidingView
@@ -170,7 +176,7 @@ function Chat({ id }: { id: ChatId }) {
                   ? texts.chats.paused
                   : dates.ahead && thread.status?.endsAt !== null
                     ? texts.dates.openUntil
-                    : timeLeft(endsAt, now, texts)
+                    : openUntil(endsAt, now, texts)
             }
             end={
               thread.peer !== null && (
@@ -184,7 +190,7 @@ function Chat({ id }: { id: ChatId }) {
           {opening && thread.pending.length === 0 ? (
             <OpeningChat onAgain={() => live && Effect.runFork(live.reconnect)} />
           ) : isNew && listed ? (
-            <NewChat chat={listed} ownTastes={profile?.details.tastes ?? []} />
+            <NewChat chat={listed} own={profile?.details ?? nothing} />
           ) : (
             <Messages
               thread={thread}
@@ -203,7 +209,7 @@ function Chat({ id }: { id: ChatId }) {
         </View>
         <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
           {dates.notice}
-          {dates.notice === null && isLastCall(thread, now) && !answering && (
+          {lastCall && !answering && (
             <LastCall
               left={(thread.status?.endsAt ?? now) - now}
               onGoodbye={() => setLeaving(true)}
@@ -211,6 +217,14 @@ function Chat({ id }: { id: ChatId }) {
                 setAnswering(true)
                 field.current?.focus()
               }}
+            />
+          )}
+          {/* Next to the keyboard there is no room for it. */}
+          {question !== null && !lastCall && dates.notice === null && !typing && (
+            <Deeper
+              question={question}
+              name={name ?? ""}
+              onAsk={() => live && Effect.runFork(live.send(question))}
             />
           )}
           {quiet !== null ? (
@@ -240,6 +254,7 @@ function Chat({ id }: { id: ChatId }) {
             blocked={thread.limitedUntil !== null || quiet !== null}
             onSend={(text) => live && Effect.runFork(live.send(text))}
             onAdd={() => setAdding(true)}
+            onTyping={setTyping}
           />
         </View>
         {dates.over}

@@ -1,5 +1,5 @@
 import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
-import { hoursOrMinutes, isOnHold, timeLeft } from "../chat/timeLeft.ts"
+import { isOnHold, openUntil } from "../chat/timeLeft.ts"
 import { shortWhen } from "../dates/days.ts"
 import type { Texts } from "../texts/languages.ts"
 
@@ -79,7 +79,20 @@ export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) 
   }
   // A chat with a date can be open for weeks too, but then the news would say so.
   if (news !== undefined && isOnHold(endsAt, now)) return texts.chats.paused
-  if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : timeLeft(endsAt, now, texts)
-  if (endsAt === null) return texts.chats.yourTurn
-  return texts.chats.yourTurnFor(hoursOrMinutes(Math.max(endsAt - now, 1), texts))
+  if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : openUntil(endsAt, now, texts)
+  const { newMessages, yourTurn } = texts.chats
+  return news.unread > 0 ? `${newMessages(news.unread)}. ${yourTurn}.` : yourTurn
+}
+
+/** How long the chat stays, under that line. Null when the line has said it, or nobody can know. */
+export const endOf = (listed: ListedChat, now: number, texts: Texts) => {
+  const { news, endsAt } = listed
+  if (news?.saidGoodbye) return texts.chats.tapToRead
+  const date = news?.date
+  // They agreed on a date that is still ahead.
+  if (endsAt !== null && date && date.asks !== "answer" && date.startsAt > now)
+    return texts.dates.openUntil
+  if (isOnHold(endsAt, now)) return null
+  const end = openUntil(endsAt, now, texts)
+  return end === lineOf(listed, now, texts) ? null : end
 }

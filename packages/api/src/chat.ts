@@ -148,7 +148,7 @@ export const ChatSummary = Schema.Struct({
   /** The other person's main photo, once there is a match. */
   photo: Schema.NullOr(Photo).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** What they say on their profile, to have something to start with. Null when they are away. */
-  about: Schema.NullOr(ProfileDetails.mapFields(Struct.pick(["line", "tastes"]))).pipe(
+  about: Schema.NullOr(ProfileDetails.mapFields(Struct.pick(["line", "tastes", "hereFor"]))).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(null)),
   ),
   endsAt: Schema.NullOr(Schema.Int),

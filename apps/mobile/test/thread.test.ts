@@ -1,5 +1,6 @@
 import { type ChatEvent, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
+import { deeperQuestion } from "../src/chat/deeper.ts"
 import {
   disconnected,
   emptyThread,
@@ -11,13 +12,15 @@ import {
   type Thread,
   write,
 } from "../src/chat/thread.ts"
-import { limitNote, timeLeft } from "../src/chat/timeLeft.ts"
+import { lastCallText, limitNote, openUntil } from "../src/chat/timeLeft.ts"
+import { type InCommon, inCommonText, nothing } from "../src/profile/shared.ts"
 import { en } from "../src/texts/en.ts"
+import { textsOf } from "../src/texts/languages.ts"
 
 const me = UserId.make("eu_a0000000-0000-4000-8000-000000000001")
 const them = UserId.make("eu_a0000000-0000-4000-8000-000000000002")
 const receive = (thread: Thread, event: ChatEvent) => receiveAt(thread, event, 0)
-const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-00000000000${n}`)
+const uuid = (n: number) => MessageId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`)
 const message = (seq: number, from = them) => ({
   id: uuid(seq),
   seq,
@@ -89,15 +92,58 @@ describe("a chat on the phone", () => {
   })
 })
 
-it("says how long a chat has left", () => {
+describe("the deeper question", () => {
+  const talk = (...from: Array<UserId>) =>
+    receive(emptyThread, opened(...from.map((each, at) => message(at + 1, each))))
+
+  it("comes once both have written, and before the hint about a date", () => {
+    expect(deeperQuestion(talk(them, me), en)).toBeNull()
+    expect(deeperQuestion(talk(them, them, them), en)).toBeNull()
+    expect(en.deeper.questions).toContain(deeperQuestion(talk(them, me, them), en))
+    expect(deeperQuestion(talk(them, me, them, me, them, me, them, me, them, me), en)).toBeNull()
+  })
+
+  it("stays while the connection is lost, and goes when one of them has asked it", () => {
+    const thread = talk(them, me, them)
+    const question = deeperQuestion(thread, en)
+    expect(deeperQuestion(disconnected(thread), en)).toBe(question)
+    // The other person's app can speak another language.
+    const [text = ""] = textsOf.pl.deeper.questions
+    const asked = { ...message(4), text }
+    expect(deeperQuestion(receive(thread, opened(message(1, me), asked)), en)).toBeNull()
+  })
+})
+
+it("says what two people have in common", () => {
+  const own = { hereFor: "longTerm", tastes: ["humor", "music"] } as const
+  const text = (theirs: InCommon) => inCommonText(own, theirs, en)
+  expect(text({ hereFor: "longTerm", tastes: ["dancing", "music"] })).toBe(
+    "You both hope for long term, and you both like good music.",
+  )
+  expect(text({ hereFor: "longTerm", tastes: [] })).toBe("You both hope for long term")
+  expect(text({ hereFor: "date", tastes: ["humor"] })).toBe("You both like humor")
+  expect(text(nothing)).toBeNull()
+  expect(inCommonText(nothing, nothing, en)).toBeNull()
+})
+
+it("says until when a chat is open", () => {
+  const now = new Date(2026, 11, 24, 19, 40).getTime()
+  const at = (day: number, hour: number, minute: number) =>
+    openUntil(new Date(2026, 11, day, hour, minute).getTime(), now, en)
+  expect(at(25, 19, 40)).toBe("Open until tomorrow, 19:40")
+  expect(at(24, 22, 5)).toBe("Open until today, 22:05")
+  expect(at(25, 0, 0)).toBe("Open until tomorrow, 0:00")
+  expect(at(26, 0, 0)).toBe("Open until Sat 26, 0:00")
+  expect(openUntil(now, now, en)).toBe("Disappearing now")
+  expect(openUntil(null, now, en)).toBe("No end time")
+})
+
+it("says how long someone can still answer", () => {
   const hour = 3_600_000
-  expect(timeLeft(24 * hour, 0, en)).toBe("Disappears in 24 h")
-  expect(timeLeft(hour + 1, 0, en)).toBe("Disappears in 2 h")
-  expect(timeLeft(hour, 0, en)).toBe("Disappears in 1 h")
-  expect(timeLeft(hour - 60_000, 0, en)).toBe("Disappears in 59 min")
-  expect(timeLeft(1, 0, en)).toBe("Disappears in 1 min")
-  expect(timeLeft(0, 0, en)).toBe("Disappearing now")
-  expect(timeLeft(null, 0, en)).toBe("No time limit")
+  expect(lastCallText(2 * hour + 1, en)).toBe("This chat is open for 3 more hours.")
+  expect(lastCallText(hour, en)).toBe("This chat is open for 1 more hour.")
+  expect(lastCallText(hour - 60_000, en)).toBe("This chat is open for 59 more minutes.")
+  expect(lastCallText(-5, en)).toBe("This chat is open for 1 more minute.")
 })
 
 it("says when more messages can be sent", () => {

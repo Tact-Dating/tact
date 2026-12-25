@@ -15,7 +15,9 @@ const OVERLAP = 4
 export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: () => void }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
+  // On a small phone it would lie on the heads of the two people.
+  const name = height < 700 ? 130 : 210
   // The picture takes the room that the words leave.
   const [wordsAt, setWordsAt] = useState(0)
   return (
@@ -24,7 +26,7 @@ export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: ()
       <View style={{ flex: 1, backgroundColor: colors.pine }}>
         {wordsAt > 0 && (
           <View style={{ position: "absolute", left: 0, right: 0, height: wordsAt + OVERLAP }}>
-            <Scene name="couple" position="bottom" />
+            <Scene name="welcome" position="bottom" />
           </View>
         )}
         <Image
@@ -34,8 +36,8 @@ export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: ()
             position: "absolute",
             top: insets.top,
             left: 11,
-            width: 210,
-            height: (210 * 136) / 306,
+            width: name,
+            height: (name * 136) / 306,
           }}
         />
         <View style={{ flex: 1 }} />

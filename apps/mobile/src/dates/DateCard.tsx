@@ -3,11 +3,12 @@ import type { ReactNode } from "react"
 import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, SmallButton } from "../ui/Button.tsx"
+import { Tick } from "../ui/icons.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Scene, type SceneName } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
 import { useNow } from "../useNow.ts"
-import { longWhen } from "./days.ts"
+import { agreedWhen, longWhen, weAskText } from "./days.ts"
 import { ideaScenes } from "./stickers.ts"
 
 export interface DateActions {
@@ -61,20 +62,31 @@ export function DateCard({
   // Without one of the four ideas, their own words are the title.
   const title = idea === null ? place || texts.dates.justMeet : texts.dates.ideas[idea]
   const scene = idea === null ? "river" : ideaScenes[idea]
+  const when = state === "agreed" ? agreedWhen : longWhen
   const about = (
     <Text style={{ marginTop: 8, marginBottom: 16 }}>
-      {[longWhen(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}
+      {[when(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}
     </Text>
   )
 
   if (state === "agreed") {
     return (
-      <Card scene={scene} seed={seed}>
-        <Label>{texts.dates.itsADate}</Label>
-        <Title>{title}</Title>
-        {about}
-        <SmallButton main={false} label={texts.dates.details} onPress={onDetails} />
-      </Card>
+      <View>
+        <Card scene={scene} seed={seed}>
+          <Label>{texts.dates.itsADate}</Label>
+          <Title>{title}</Title>
+          {about}
+          <SmallButton main={false} label={texts.dates.details} onPress={onDetails} />
+        </Card>
+        {startsAt > now && (
+          <View style={{ gap: 8, paddingTop: 6, paddingBottom: 10, paddingHorizontal: 8 }}>
+            {date.stillOnFrom !== null && now < date.stillOnFrom && (
+              <Next text={weAskText(date.stillOnFrom, texts)} />
+            )}
+            <Next text={texts.dates.tellFriend} />
+          </View>
+        )}
+      </View>
     )
   }
 
@@ -121,6 +133,14 @@ export function DateCard({
     </Card>
   )
 }
+
+/** What comes next, under the card. */
+const Next = ({ text }: { text: string }) => (
+  <View style={{ flexDirection: "row", gap: 12 }}>
+    <Tick />
+    <Text style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>{text}</Text>
+  </View>
+)
 
 const Label = ({ children }: { children: string }) => (
   <Text look="label" style={{ fontSize: 15 }}>
