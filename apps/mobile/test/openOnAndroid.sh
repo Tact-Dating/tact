@@ -48,7 +48,12 @@ shows 'Get started'
 follow 'tact://i/6APS4Z'
 shows '6AP S4Z'
 
-# An invitation itself, which starts the app.
+# An invitation itself, which starts the app. Android gives such a link only to an app that the
+# website names. The page of this version isn't online yet, so say here that it does.
+site=tact-eu-site.bv-shulha.workers.dev
+adb shell pm set-app-links --package "$app" 1 "$site"
+adb shell pm set-app-links-user-selection --user 0 --package "$app" true "$site"
+adb shell pm get-app-links --user 0 "$app"
 adb shell am force-stop "$app"
-follow 'https://tact-eu-site.bv-shulha.workers.dev/en/i/#XWWHYN'
+follow "https://$site/en/i/#XWWHYN"
 shows 'XWW HYN'

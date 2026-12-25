@@ -1,3 +1,4 @@
+import { createRequire } from "node:module"
 import {
   APP_INVITATION,
   inviteCodeIn,
@@ -11,6 +12,17 @@ import { redirectSystemPath } from "../src/app/+native-intent.ts"
 import { invitationIn } from "../src/invites/linkedCode.ts"
 import { messageWith } from "../src/invites/linkOf.ts"
 import { textsOf } from "../src/texts/languages.ts"
+
+interface Links {
+  readonly android: {
+    readonly intentFilters: ReadonlyArray<{
+      readonly data: ReadonlyArray<{ scheme: string; host: string; path: string }>
+    }>
+  }
+}
+const invitationLinks: (config: object) => Links = createRequire(import.meta.url)(
+  "../plugins/invitationLinks.js",
+)
 
 it("sends a message from which the app can read the code again", () => {
   for (const language of Language.literals) {
@@ -36,4 +48,16 @@ it("finds the code in links that open the app, and leaves other links to the rou
     expect(redirectSystemPath({ path })).toBe(path)
   }
   expect(redirectSystemPath({ path: "tact://signin?token=1" })).toBeNull()
+})
+
+it("tells Android about the links in every language", () => {
+  const { android } = invitationLinks({ name: "Tact", slug: "tact" })
+  const known = android.intentFilters.flatMap(({ data }) =>
+    data.map(({ scheme, host, path }) => `${scheme}://${host}${path}`),
+  )
+  const code = newInviteCode()
+  for (const language of Language.literals) {
+    const link = messageWith(code, textsOf[language], language).split("\n")[1]
+    expect(known).toContain(link?.split("#")[0])
+  }
 })
