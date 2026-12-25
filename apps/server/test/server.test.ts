@@ -241,7 +241,9 @@ test(
       const { attr } = JSON.parse(readFileSync(new URL(file, folder), "utf8"))
       const names = Object.entries(attr).filter(([key]) => key === "name" || key.endsWith("Name"))
       expect(names, file).not.toEqual([])
-      for (const [, name] of names) expect(name, file).toMatch(/^tact-eu-/)
+      // A local bucket has a made-up name. A real one gets it like all others.
+      const real = names.filter(([, name]) => !String(name).startsWith("dev:"))
+      for (const [, name] of real) expect(name, file).toMatch(/^tact-eu-/)
       for (const className of Object.keys(attr.durableObjectNamespaces ?? {})) {
         expect(className).toMatch(/^Tact/)
       }

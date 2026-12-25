@@ -1,17 +1,34 @@
+import type { ReadWriteBucketClient } from "@alchemy.run/cloudflare/R2"
 import type { PhotoId, ReportId, UserId } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Layer } from "effect"
+import { readFile } from "../Files.ts"
 
-/** A row in a Durable Object can hold two million bytes. */
+/** The server loads and sends a video in parts of so many bytes, so that it never holds all of it. */
 export const VIDEO_PART = 1_000_000
 
 /** Whose pictures they are. A report has its own copies, which outlive the account. */
 export type FileOwner = UserId | ReportId
 
+const keyOf = (owner: FileOwner, id: PhotoId) => `photos/${owner}/${id}`
+
+const isSame = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, at) => byte === b[at])
+
 /**
- * Where the pictures are. Only this and TactPhotos would change to keep them
- * somewhere else, like in Cloudflare's R2.
+ * The Durable Object that held someone's files before there was R2. What is still there is
+ * read and deleted there. Nothing new goes in.
  */
+export interface OldFiles<E> {
+  readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
+  readonly getVideoPart: (
+    id: PhotoId,
+    part: number,
+  ) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
+  readonly remove: (ids: ReadonlyArray<PhotoId>) => Effect.Effect<void, E, RuntimeContext>
+}
+
+/** Where the pictures and videos of profiles are, and the copies of them in reports. */
 export class PhotoFiles extends Context.Service<
   PhotoFiles,
   {
@@ -23,7 +40,7 @@ export class PhotoFiles extends Context.Service<
     readonly get: (owner: FileOwner, id: PhotoId) => Effect.Effect<Uint8Array | null>
     /** Like `put`. */
     readonly putVideo: (owner: FileOwner, id: PhotoId, mp4: Uint8Array) => Effect.Effect<boolean>
-    /** A video is stored in parts of VIDEO_PART bytes. The last one is shorter. */
+    /** Only for parts that the video has. The last one is shorter than VIDEO_PART bytes. */
     readonly getVideoPart: (
       owner: FileOwner,
       id: PhotoId,
@@ -33,45 +50,48 @@ export class PhotoFiles extends Context.Service<
   }
 >()("@tact/server/PhotoFiles") {
   static readonly layer = <E>(
-    of: (owner: FileOwner) => {
-      readonly put: (id: PhotoId, jpeg: Uint8Array) => Effect.Effect<boolean, E, RuntimeContext>
-      readonly get: (id: PhotoId) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
-      readonly putVideoPart: (
-        id: PhotoId,
-        part: number,
-        bytes: Uint8Array,
-      ) => Effect.Effect<boolean, E, RuntimeContext>
-      readonly getVideoPart: (
-        id: PhotoId,
-        part: number,
-      ) => Effect.Effect<Uint8Array | null, E, RuntimeContext>
-      readonly remove: (ids: ReadonlyArray<PhotoId>) => Effect.Effect<void, E, RuntimeContext>
-    },
+    bucket: ReadWriteBucketClient,
+    oldFilesOf: (owner: FileOwner) => OldFiles<E>,
   ) =>
     Layer.effect(
       PhotoFiles,
       Effect.gen(function* () {
         const runtime = yield* Effect.context<RuntimeContext>()
-        const run = <A>(work: Effect.Effect<A, E, RuntimeContext>) =>
+        const run = <A, Err>(work: Effect.Effect<A, Err, RuntimeContext>) =>
           work.pipe(Effect.timeout("20 seconds"), Effect.orDie, Effect.provideContext(runtime))
+
+        const read = (key: string, at?: number) =>
+          readFile(bucket, key, at === undefined ? undefined : { at, size: VIDEO_PART })
+
+        const store = Effect.fnUntraced(function* (key: string, bytes: Uint8Array) {
+          const onlyIf = { etagDoesNotMatch: "*" }
+          if ((yield* bucket.put(key, bytes, { onlyIf })) !== null) return true
+          const stored = yield* read(key)
+          return stored !== null && isSame(stored, bytes)
+        })
+
         return PhotoFiles.of({
-          put: (owner, id, jpeg) => run(of(owner).put(id, jpeg)),
-          get: (owner, id) => run(of(owner).get(id)),
-          putVideo: (owner, id, mp4) =>
-            Effect.forEach(
-              Array.from({ length: Math.ceil(mp4.length / VIDEO_PART) }, (_, part) => part),
-              (part) =>
-                run(
-                  of(owner).putVideoPart(
-                    id,
-                    part,
-                    // A copy, or the whole video would travel each time.
-                    mp4.slice(part * VIDEO_PART, (part + 1) * VIDEO_PART),
-                  ),
-                ),
-            ).pipe(Effect.map((parts) => parts.every((isStored) => isStored))),
-          getVideoPart: (owner, id, part) => run(of(owner).getVideoPart(id, part)),
-          remove: (owner, ids) => run(of(owner).remove(ids)),
+          put: (owner, id, jpeg) => run(store(keyOf(owner, id), jpeg)),
+          get: (owner, id) =>
+            run(
+              Effect.flatMap(read(keyOf(owner, id)), (jpeg) =>
+                jpeg === null ? oldFilesOf(owner).get(id) : Effect.succeed(jpeg),
+              ),
+            ),
+          putVideo: (owner, id, mp4) => run(store(keyOf(owner, id), mp4)),
+          getVideoPart: (owner, id, part) =>
+            run(
+              Effect.flatMap(read(keyOf(owner, id), part), (bytes) =>
+                bytes === null ? oldFilesOf(owner).getVideoPart(id, part) : Effect.succeed(bytes),
+              ),
+            ),
+          remove: (owner, ids) =>
+            run(
+              Effect.andThen(
+                bucket.delete(ids.map((id) => keyOf(owner, id))),
+                oldFilesOf(owner).remove(ids),
+              ),
+            ),
         })
       }),
     )

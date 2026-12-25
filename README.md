@@ -82,17 +82,18 @@ pnpm format          # fixes formatting
 
 ## What is where
 
-| Folder            | What it holds                                                          |
-| ----------------- | ---------------------------------------------------------------------- |
-| `packages/api`    | Calls, chat messages and their types, shared by the app and the server |
-| `apps/server`     | Cloudflare Worker, D1 for accounts, Durable Objects for chats, photos  |
-| `apps/mobile`     | The Expo app                                                           |
-| `apps/moderation` | The page where moderators read reports and decide                      |
-| `apps/site`       | The landing page: plain pages in six languages, no framework           |
+| Folder            | What it holds                                                                |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `packages/api`    | Calls, chat messages and their types, shared by the app and the server       |
+| `apps/server`     | Cloudflare Worker, D1 for accounts, Durable Objects for chats, R2 for photos |
+| `apps/mobile`     | The Expo app                                                                 |
+| `apps/moderation` | The page where moderators read reports and decide                            |
+| `apps/site`       | The landing page: plain pages in six languages, no framework                 |
 
 The app calls the server through Effect RPC. An open chat uses a WebSocket to its Durable Object,
 which is the only place that stores messages. Each person has three more: one only counts what they
-send, for the limits over all their chats, one holds their photos, and `TactInbox` knows what is new.
+send, for the limits over all their chats, one held their photos before they went to R2, and `TactInbox`
+knows what is new.
 
 While the app is open it has one WebSocket to its inbox, whatever the number of chats. A chat works out
 what each of the two should know (how many messages are unread, whose turn it is) and tells their inbox when
@@ -101,8 +102,16 @@ was said. The list of chats itself, with names, is in the database.
 
 The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
 an address with a key in it that works for a day or two. Which photos there are is in the database.
-`apps/server/src/profiles/PhotoFiles.ts` is the one place to change if they should move to Cloudflare's
-R2, which needs a payment card.
+All files are in one R2 bucket that only the server can reach (`apps/server/src/Files.ts`):
+
+- `photos/<person>/<id>`: photos and the video of a profile
+- `photos/<report>/<id>`: copies that a report keeps
+- `chats/<chat>/<message>`: photos, voice messages and round videos. They
+  go with the chat.
+
+A file is stored before the message or the state that shows it, and deleted before the record that points to
+it. Before there was R2, `TactPhotos` and the chats held the files themselves. The server still reads and
+deletes what the test server has there.
 
 Better Auth keeps users and sessions and checks what Google and Apple say. None of its web calls are
 public: `apps/server/src/accounts` decides who may open an account, and sends and checks phone codes.
@@ -419,13 +428,13 @@ clicks "Look at them myself" on their page. That button is only there with the s
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
 
-| Secret                  | What it is                                                                |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                      |
-| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, D1 and Secrets Store, and read Account Settings |
-| `TACT_AUTH_SECRET`      | See below                                                                 |
-| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                |
-| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                           |
+| Secret                  | What it is                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                          |
+| `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, D1 and Secrets Store, and read Account Settings |
+| `TACT_AUTH_SECRET`      | See below                                                                                     |
+| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                    |
+| `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                               |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
 

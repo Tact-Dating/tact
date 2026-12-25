@@ -99,6 +99,10 @@ export default Cloudflare.Worker(
       ),
       tactPhotos,
     ]),
-    Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.Workers.CronEventSourceLive]),
+    Effect.provide([
+      Cloudflare.D1.QueryDatabaseBinding,
+      Cloudflare.R2.ReadWriteBucketBinding,
+      Cloudflare.Workers.CronEventSourceLive,
+    ]),
   ),
 )

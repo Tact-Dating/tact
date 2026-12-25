@@ -36,6 +36,7 @@ import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
@@ -321,6 +322,7 @@ export const makeFetch = (options: {
     const people = yield* TactPerson
     const inboxes = yield* TactInbox
     const pictures = (yield* TactPhotos).jurisdiction(REGION)
+    const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
 
@@ -393,7 +395,7 @@ export const makeFetch = (options: {
           inboxes.jurisdiction(REGION).getByName(id).forget(),
         ),
     })
-    const photoFiles = PhotoFiles.layer((owner) => pictures.getByName(owner))
+    const photoFiles = PhotoFiles.layer(files, (owner) => pictures.getByName(owner))
     return { chats: here, chatsOf, database, fetch, photoFiles }
   })
 
