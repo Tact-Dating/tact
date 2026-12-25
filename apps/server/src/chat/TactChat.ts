@@ -7,6 +7,7 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
+  type ChatId,
   type ChatPhotoRefusal,
   type ClipKind,
   type MessageId,
@@ -18,6 +19,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { SqlClient } from "effect/sql"
 import { Database } from "../Database.ts"
 import { Files } from "../Files.ts"
+import { addLate, LateNotifications } from "../notifications/LateNotifications.ts"
 import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
@@ -91,6 +93,7 @@ export const tactChat = (
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
       const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
       const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
+      const lateNotifications = yield* Cloudflare.Queues.WriteQueue(yield* LateNotifications)
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
         ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
@@ -143,6 +146,16 @@ export const tactChat = (
               ),
         })
         const pushes = Context.get(yield* Layer.build(inDatabase), Pushes)
+        const notify = Effect.fnUntraced(
+          function* (userId: UserId, id: ChatId) {
+            const late = yield* pushes.newMessage(userId, id)
+            if (late.length === 0) return
+            yield* addLate(lateNotifications, late)
+          },
+          Effect.catchCause((cause) =>
+            Effect.logError("A notification will not be tried again", cause),
+          ),
+        )
         const inboxes = Inboxes.of({
           tell: (userId, news, number) =>
             inboxObjects
@@ -153,7 +166,7 @@ export const tactChat = (
                 Effect.orDie,
                 // The chat doesn't wait for Apple and Google.
                 Effect.flatMap((isNews) =>
-                  isNews ? state.waitUntil(pushes.newMessage(userId, news.id)) : Effect.void,
+                  isNews ? state.waitUntil(notify(userId, news.id)) : Effect.void,
                 ),
                 Effect.provideContext(runtime),
               ),
@@ -254,7 +267,11 @@ export const tactChat = (
         }
       })
     }).pipe(
-      Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.R2.ReadWriteBucketBinding]),
+      Effect.provide([
+        Cloudflare.D1.QueryDatabaseBinding,
+        Cloudflare.Queues.WriteQueueBinding,
+        Cloudflare.R2.ReadWriteBucketBinding,
+      ]),
     ),
   ).pipe(Layer.provideMerge(Layer.merge(tactPerson, tactInbox)))
 

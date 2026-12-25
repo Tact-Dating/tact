@@ -23,7 +23,9 @@ import { Feeds } from "../feed/Feeds.ts"
 import { Invites } from "../feed/Invites.ts"
 import { Likes } from "../feed/Likes.ts"
 import { Notifications } from "../notifications/Notifications.ts"
+import { Pushes } from "../notifications/Pushes.ts"
 import { PushService } from "../notifications/PushService.ts"
+import { tellLate } from "../notifications/tellLate.ts"
 import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
@@ -167,6 +169,7 @@ export default Cloudflare.Worker(
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
+    yield* tellLate(Pushes.layer.pipe(Layer.provide(testPushes), Layer.provide(database)))
     const rpc = Effect.flatten(RpcServer.toHttpEffect(DevRpcs))
     const withTestProvider = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
@@ -196,6 +199,7 @@ export default Cloudflare.Worker(
     ),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
+      Cloudflare.Queues.EventSourceLive,
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Workers.CronEventSourceLive,
     ]),

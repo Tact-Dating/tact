@@ -3,8 +3,11 @@ import { Clock, Context, Duration, Effect, Layer, Option, Redacted, Schema } fro
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 
-/** "gone" means that this phone will never be reached at this address again. */
-export type PushResult = "sent" | "gone" | "failed"
+/**
+ * "gone" means that this phone will never be reached at this address again, and "off" that we
+ * have no key for its service. Only "failed" is worth another try.
+ */
+export type PushResult = "sent" | "gone" | "off" | "failed"
 
 /** Shows one line on a phone, through Apple or Google. They see the line, so it says little. */
 export class PushService extends Context.Service<
@@ -26,7 +29,7 @@ export class PushService extends Context.Service<
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient
         const passes = makePasses(yield* SqlClient.SqlClient)
-        const nothing = () => Effect.succeed<PushResult>("failed")
+        const nothing = () => Effect.succeed<PushResult>("off")
         const senders = {
           ios: Option.match(keys.apple, {
             onNone: () => nothing,
