@@ -759,6 +759,15 @@ export const de: Texts = {
     paused: "Dieser Chat ist pausiert. Du kannst gerade nicht schreiben.",
     waits: (name) => `Du kannst weiterschreiben, sobald ${name} antwortet.`,
   },
+  shareNumber: {
+    title: "Diese Telefonnummer teilen?",
+    text: (name) =>
+      `Damit kann ${name} dich auch dann noch erreichen, wenn dieser Chat weg ist oder du die Person blockierst.`,
+    personText:
+      "Damit kann dich die Person auch dann noch erreichen, wenn der Chat weg ist oder du sie blockierst.",
+    notYet: "Noch nicht",
+    send: "Ja, senden",
+  },
   chatPhoto: {
     take: "Foto aufnehmen",
     turn: "Kamera drehen",

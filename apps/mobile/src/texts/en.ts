@@ -836,6 +836,16 @@ export const en = {
     paused: "This chat is paused. You can't write right now.",
     waits: (name: string) => `You can write again once ${name} replies.`,
   },
+  /** Before a phone number is sent. */
+  shareNumber: {
+    title: "Share this phone\u00a0number?",
+    text: (name: string) =>
+      `With it, ${name} can still reach you when this chat is gone, even if you block them.`,
+    /** For someone from the feed. Their name isn't known yet. */
+    personText: "With it, they can still reach you when the chat is gone, even if you block them.",
+    notYet: "Not yet",
+    send: "Yes, send it",
+  },
   /** Photos in a chat. */
   chatPhoto: {
     take: "Take a photo",
