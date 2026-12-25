@@ -20,6 +20,7 @@ import { Context, Duration, Effect, Fiber, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory, type NewChat, type Standing } from "../src/chat/ChatDirectory.ts"
+import { ChatFiles } from "../src/chat/ChatFiles.ts"
 import {
   AllChats,
   CHAT_LIFETIME,
@@ -87,6 +88,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
       return (yield* list`SELECT 1 FROM ${list(table)}`).length
     })
   const asks: Array<(message: CopiedMessage) => Effect.Effect<void>> = []
+  /** What is in R2, by chat and message. */
+  const files = new Map<string, Uint8Array>()
   const storage = yield* Layer.build(SqliteClient.layer({ filename: ":memory:" }))
   const sql = Context.get(storage, SqlClient.SqlClient)
   const events = yield* Ref.make<ReadonlyArray<ChatEvent>>([])
@@ -98,6 +101,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
   const alarm = yield* Ref.make<Fiber.Fiber<void> | undefined>(undefined)
   const alarmsLate = yield* Ref.make(false)
   const listDown = yield* Ref.make(false)
+  const filesDown = yield* Ref.make(false)
   const standing = yield* Ref.make<Standing>("open")
   const waitInAllChats = yield* Ref.make(0)
   const countingTakes = yield* Ref.make(0)
@@ -143,6 +147,20 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
       ChatRoom.layer({ lifetime: CHAT_LIFETIME }).pipe(
         Layer.provide([
           Layer.succeed(ChatHost, host),
+          Layer.succeed(ChatFiles, {
+            put: (chat, id, bytes) => Effect.sync(() => void files.set(`${chat}/${id}`, bytes)),
+            get: (chat, id, part) =>
+              Effect.sync(() => {
+                const file = files.get(`${chat}/${id}`) ?? null
+                return part && file ? file.slice(part.at * part.size).slice(0, part.size) : file
+              }),
+            remove: (chat, id) => Effect.sync(() => void files.delete(`${chat}/${id}`)),
+            removeAll: (chat) =>
+              Effect.gen(function* () {
+                if (yield* Ref.get(filesDown)) return yield* Effect.die("the files are down")
+                for (const key of files.keys()) if (key.startsWith(chat)) files.delete(key)
+              }),
+          }),
           Layer.succeed(AllChats, {
             countMessage: () =>
               Effect.gen(function* () {
@@ -215,6 +233,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat) {
     sql,
     alarmsLate,
     listDown,
+    files,
+    filesDown,
     standing,
     waitInAllChats,
     countingTakes,
@@ -453,13 +473,14 @@ describe("a photo or round video that a moderator has to look at", () => {
         blur: TEST_BLUR,
         bytes: new Uint8Array(CLIP_PART + 5),
       }
-      const { room, events, key, sharedKey, sql } = yield* send(film)
+      const { room, events, files, key, sharedKey, sql } = yield* send(film)
       assert.isNotNull(yield* room.findClip(film.id, key))
       yield* room.decideFile(film.id, "refused")
       const last = (yield* Ref.get(events)).at(-1)
       assert.strictEqual(last?._tag === "MessageAdded" && last.message.clip?.state, "refused")
       for (const each of [key, sharedKey]) assert.isNull(yield* room.findClip(film.id, each))
-      for (const table of ["clip_parts", "blurs", "reviews"]) {
+      assert.strictEqual(files.size, 0)
+      for (const table of ["blurs", "reviews"]) {
         assert.lengthOf(yield* sql`SELECT 1 FROM ${sql(table)}`, 0)
       }
       // Decided is decided.
@@ -519,6 +540,39 @@ describe("a photo in a chat", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("is in the chat itself when it is from before R2", () =>
+    Effect.gen(function* () {
+      const { room, sql, files } = yield* startChat
+      const [picture, sound] = [photo(), clip()]
+      yield* room.addPhoto(ania.id, picture)
+      yield* room.addClip(ania.id, sound)
+      files.clear()
+      yield* sql`UPDATE photos SET jpeg = ${picture.jpeg}`
+      yield* sql`INSERT INTO clip_parts (id, part, bytes) VALUES (${sound.id}, 0, ${sound.bytes})`
+      const keys = yield* sql<{
+        key: string
+      }>`SELECT key FROM photos UNION ALL SELECT key FROM clips`
+      const [photoKey = "", clipKey = ""] = keys.map(({ key }) => key)
+      assert.deepStrictEqual(yield* room.openPhoto(picture.id, photoKey), picture.jpeg)
+      assert.deepStrictEqual(yield* room.clipPart(sound.id, clipKey, 0), sound.bytes)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is deleted before the chat forgets it, and later when that fails", () =>
+    Effect.gen(function* () {
+      const { room, files, filesDown, storedTables } = yield* startChat
+      yield* room.addPhoto(ania.id, photo())
+      yield* Ref.set(filesDown, true)
+      yield* Effect.exit(room.end)
+      assert.strictEqual(files.size, 1)
+      assert.isAbove(yield* storedTables, 0)
+      yield* Ref.set(filesDown, false)
+      yield* TestClock.adjust("1 hour")
+      assert.strictEqual(files.size, 0)
+      assert.strictEqual(yield* storedTables, 0)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("is gone after a goodbye, and when the chat ends", () =>
     Effect.gen(function* () {
       const left = yield* startChat
@@ -527,6 +581,7 @@ describe("a photo in a chat", () => {
       yield* left.room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
       assert.isNull(yield* gone.open)
       assert.strictEqual((yield* left.sql`SELECT 1 FROM photos`).length, 0)
+      assert.strictEqual(left.files.size, 0)
       assert.strictEqual((yield* left.sql`SELECT 1 FROM blurs`).length, 0)
       const refused = yield* Effect.flip(left.room.addPhoto(marek.id, photo()))
       assert.strictEqual(refused._tag, "ChatNotFound")
@@ -594,7 +649,7 @@ describe("a voice message or a round video", () => {
     return { message, key: keyIn(message) }
   })
 
-  it.effect("is a message whose file is stored in parts", () =>
+  it.effect("is a message whose file is read in parts", () =>
     Effect.gen(function* () {
       const { room, inboxes, sql } = yield* startChat
       const sent = clip("circle", CLIP_PART * 2 + 5)
@@ -607,9 +662,8 @@ describe("a voice message or a round video", () => {
         length: sent.bytes.length,
         kind: "circle",
       })
-      const parts = [0, 1, 2, 3].map((part) => room.clipPart(sent.id, key, part))
-      const [a, b, c, none] = yield* Effect.all(parts)
-      assert.isNull(none)
+      const parts = [0, 1, 2].map((part) => room.clipPart(sent.id, key, part))
+      const [a, b, c] = yield* Effect.all(parts)
       const stored = Buffer.concat([a, b, c].map((part) => part ?? new Uint8Array()))
       assert.isTrue(stored.equals(sent.bytes))
 
@@ -652,7 +706,7 @@ describe("a voice message or a round video", () => {
 
   it.effect("is gone after a goodbye, and has a limit for each kind", () =>
     Effect.gen(function* () {
-      const { room, sql } = yield* startChat
+      const { room, sql, files } = yield* startChat
       for (let n = 1; n <= CLIPS_A_DAY.circle; n++) {
         yield* room.addClip(ania.id, clip("circle"))
         yield* TestClock.adjust("10 seconds")
@@ -664,7 +718,7 @@ describe("a voice message or a round video", () => {
       const { key } = yield* last(room)
       yield* room.handle(marek.id, { _tag: "Goodbye", line: "noMatch" })
       assert.isNull(yield* room.findClip(voice.id, key))
-      assert.strictEqual((yield* sql`SELECT 1 FROM clip_parts`).length, 0)
+      assert.strictEqual(files.size, 0)
       assert.strictEqual((yield* sql`SELECT 1 FROM clips`).length, 0)
     }).pipe(Effect.scoped),
   )
@@ -970,6 +1024,12 @@ describe("an inbox", () => {
               wipe: Effect.void,
             }),
             Layer.succeed(AllChats, { countMessage: () => Effect.succeed(0) }),
+            Layer.succeed(ChatFiles, {
+              put: nothing,
+              get: () => Effect.succeed(null),
+              remove: nothing,
+              removeAll: nothing,
+            }),
             Layer.succeed(Inboxes, {
               tell: (userId, news) => Effect.sync(() => void inboxes.set(userId, news)),
               remove: nothing,

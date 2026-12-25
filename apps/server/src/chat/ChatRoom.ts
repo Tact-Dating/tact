@@ -24,6 +24,7 @@ import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Str
 import { SqlClient, type SqlError } from "effect/sql"
 import { Badges } from "../profiles/Badges.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
+import { ChatFiles } from "./ChatFiles.ts"
 import { DATE_TIMES, type DateTimes, makeDates, type StoredDate } from "./Dates.ts"
 
 export const CHAT_LIFETIME = Duration.hours(24)
@@ -269,7 +270,7 @@ export class ChatRoom extends Context.Service<
       id: MessageId,
       key: string,
     ) => Effect.Effect<{ readonly length: number; readonly kind: ClipKind } | null>
-    /** It is stored in parts of CLIP_PART bytes. The last one is shorter. */
+    /** Only for parts of CLIP_PART bytes that the file has. The last one is shorter. */
     readonly clipPart: (
       id: MessageId,
       key: string,
@@ -304,6 +305,7 @@ export class ChatRoom extends Context.Service<
         const sql = yield* SqlClient.SqlClient
         const host = yield* ChatHost
         const directory = yield* ChatDirectory
+        const files = yield* ChatFiles
         const allChats = yield* AllChats
         const inboxes = yield* Inboxes
         const badges = yield* Badges
@@ -328,6 +330,7 @@ export class ChatRoom extends Context.Service<
             sender TEXT NOT NULL, nth INTEGER NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, UNIQUE (sender, nth))`
           // Whoever knows the key of a photo can load it. Only the two in this chat get to know it.
+          // The files are in R2. Only chats from before that have them in `jpeg` and `clip_parts`.
           yield* sql`CREATE TABLE IF NOT EXISTS photos (
             id TEXT PRIMARY KEY, key TEXT NOT NULL, state TEXT NOT NULL,
             width INTEGER NOT NULL, height INTEGER NOT NULL, jpeg BLOB NOT NULL)`
@@ -611,19 +614,13 @@ export class ChatRoom extends Context.Service<
           if ((sent?.count ?? 0) >= most) return yield* new TooManyFiles()
         })
 
-        const storePhoto = ({ id, jpeg, width, height, state }: NewChatPhoto) =>
+        const storePhoto = ({ id, width, height, state }: NewChatPhoto) =>
           sql`INSERT INTO photos (id, key, state, width, height, jpeg) VALUES
-            (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, ${jpeg})`
+            (${id}, ${crypto.randomUUID()}, ${state}, ${width}, ${height}, x'')`
 
-        const storeClip = Effect.fnUntraced(function* (clip: NewChatClip) {
-          const { id, kind, state, seconds, bars, bytes } = clip
-          yield* sql`INSERT INTO clips (id, key, kind, state, seconds, bars, length) VALUES
+        const storeClip = ({ id, kind, state, seconds, bars, bytes }: NewChatClip) =>
+          sql`INSERT INTO clips (id, key, kind, state, seconds, bars, length) VALUES
             (${id}, ${crypto.randomUUID()}, ${kind}, ${state}, ${seconds}, ${bars}, ${bytes.length})`
-          for (let part = 0; part * CLIP_PART < bytes.length; part++) {
-            const piece = bytes.slice(part * CLIP_PART, (part + 1) * CLIP_PART)
-            yield* sql`INSERT INTO clip_parts (id, part, bytes) VALUES (${id}, ${part}, ${piece})`
-          }
-        })
 
         const storeBlur = ({ id, blur }: NewChatPhoto | NewChatClip) =>
           blur === null
@@ -648,11 +645,13 @@ export class ChatRoom extends Context.Service<
             const inAllChats = yield* allChats.countMessage(userId)
             if (inAllChats > 0) return yield* refuse(inAllChats)
             // The chat can have ended while the other chats were asked.
-            const { now } = yield* chatFor(userId)
+            const { id: chat, now } = yield* chatFor(userId)
             const addMessage = sql`INSERT INTO messages (id, sender, nth, text, sent_at)
               SELECT ${id}, ${userId}, COALESCE(MAX(nth), 0) + 1, ${text}, ${now}
               FROM messages WHERE sender = ${userId}`
             if (file === undefined) return yield* addMessage
+            // The file first, so that no message is without one.
+            yield* files.put(chat, id, "photo" in file ? file.photo.jpeg : file.clip.bytes)
             yield* sql.withTransaction(
               Effect.gen(function* () {
                 yield* "photo" in file ? storePhoto(file.photo) : storeClip(file.clip)
@@ -720,12 +719,12 @@ export class ChatRoom extends Context.Service<
         })
 
         /** Files are only there for as long as the chat is. */
-        const whileOpen = <A>(find: Effect.Effect<A | null>) =>
+        const whileOpen = <A>(find: (chat: ChatId) => Effect.Effect<A | null>) =>
           Effect.gen(function* () {
             const chat = Option.getOrUndefined(yield* stored)
             const now = yield* Clock.currentTimeMillis
             if (chat === undefined || (chat.ends_at !== null && chat.ends_at <= now)) return null
-            return yield* find
+            return yield* find(chat.id)
           })
 
         /** On a row of `photos` or `clips`: whether this key opens it now. */
@@ -735,7 +734,7 @@ export class ChatRoom extends Context.Service<
               WHERE reviews.id = ${id} AND review_key = ${key})))`
 
         const findClip = (id: MessageId, key: string) =>
-          whileOpen(
+          whileOpen(() =>
             sql`SELECT length, kind FROM clips WHERE ${opensWith(id, key)}`.pipe(
               Effect.flatMap(decodeLengths),
               Effect.map(([clip]) => clip ?? null),
@@ -743,22 +742,29 @@ export class ChatRoom extends Context.Service<
             ),
           )
         const clipPart = (id: MessageId, key: string, part: number) =>
-          whileOpen(
-            sql`SELECT bytes FROM clip_parts JOIN clips USING (id)
-              WHERE ${opensWith(id, key)} AND part = ${part}`.pipe(
-              Effect.flatMap(decodeParts),
-              Effect.map(([found]) => (found ? new Uint8Array(found.bytes) : null)),
-              Effect.orDie,
-            ),
+          whileOpen((chat) =>
+            Effect.gen(function* () {
+              const [clip] = yield* sql`SELECT 1 FROM clips WHERE ${opensWith(id, key)}`
+              if (clip === undefined) return null
+              const [old] = yield* sql`
+                SELECT bytes FROM clip_parts WHERE id = ${id} AND part = ${part}`.pipe(
+                Effect.flatMap(decodeParts),
+              )
+              if (old !== undefined) return new Uint8Array(old.bytes)
+              return yield* files.get(chat, id, { at: part, size: CLIP_PART })
+            }).pipe(Effect.orDie),
           )
 
         const openPhoto = (id: MessageId, key: string) =>
-          whileOpen(
-            sql`SELECT jpeg FROM photos WHERE ${opensWith(id, key)}`.pipe(
-              Effect.flatMap(decodeFiles),
-              Effect.map(([file]) => (file ? new Uint8Array(file.jpeg) : null)),
-              Effect.orDie,
-            ),
+          whileOpen((chat) =>
+            Effect.gen(function* () {
+              const [photo] = yield* sql`SELECT jpeg FROM photos WHERE ${opensWith(id, key)}`.pipe(
+                Effect.flatMap(decodeFiles),
+              )
+              if (photo === undefined) return null
+              const old = new Uint8Array(photo.jpeg)
+              return old.length > 0 ? old : yield* files.get(chat, id)
+            }).pipe(Effect.orDie),
           )
 
         const decideFile = Effect.fn("ChatRoom.decideFile")(function* (
@@ -767,13 +773,14 @@ export class ChatRoom extends Context.Service<
         ) {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
-          const decided = yield* sql
+          const waiting = yield* sql`SELECT 1 FROM reviews WHERE id = ${id}`.pipe(Effect.orDie)
+          if (waiting.length === 0) return
+          // The file first. The message stays, so that its sender sees what happened.
+          if (state === "refused") yield* files.remove(chat.id, id)
+          yield* sql
             .withTransaction(
               Effect.gen(function* () {
-                const waiting = yield* sql`SELECT 1 FROM reviews WHERE id = ${id}`
-                if (waiting.length === 0) return false
                 if (state === "refused") {
-                  // The picture first. The message stays, so that its sender sees what happened.
                   yield* sql`UPDATE photos SET jpeg = x'' WHERE id = ${id}`
                   yield* sql`DELETE FROM clip_parts WHERE id = ${id}`
                   yield* sql`DELETE FROM blurs WHERE id = ${id}`
@@ -781,11 +788,10 @@ export class ChatRoom extends Context.Service<
                 yield* sql`UPDATE photos SET state = ${state} WHERE id = ${id}`
                 yield* sql`UPDATE clips SET state = ${state} WHERE id = ${id}`
                 yield* sql`DELETE FROM reviews WHERE id = ${id}`
-                return true
               }),
             )
             .pipe(Effect.orDie)
-          if (decided) yield* announceMessage(chat.id, id)
+          yield* announceMessage(chat.id, id)
         })
 
         const setKeep = Effect.fn("ChatRoom.setKeep")(function* (userId: UserId, keep: boolean) {
@@ -921,6 +927,7 @@ export class ChatRoom extends Context.Service<
           if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
           const endsAt = chat.now + LIFETIME_MS
           yield* host.setAlarm(endsAt)
+          yield* files.removeAll(chat.id)
           yield* sql
             .withTransaction(
               Effect.gen(function* () {
@@ -1077,6 +1084,7 @@ export class ChatRoom extends Context.Service<
           yield* tellingInTurn.withPermit(
             Effect.gen(function* () {
               yield* host.disconnect()
+              yield* files.removeAll(chat.id)
               yield* directory.remove(chat.id)
               for (const { id } of chat.people) yield* inboxes.remove(id, chat.id)
               yield* host.wipe
@@ -1137,7 +1145,12 @@ export class ChatRoom extends Context.Service<
             if (Option.isSome(yield* stored)) yield* endNow
           }).pipe(oneAtATime.withPermit, Effect.withSpan("ChatRoom.end")),
           copyFor,
-          onAlarm,
+          onAlarm: Effect.gen(function* () {
+            const endsAt = Option.getOrUndefined(yield* stored)?.ends_at ?? null
+            const isOver = endsAt !== null && endsAt <= (yield* Clock.currentTimeMillis)
+            // Not while a file is on its way to R2, or it would arrive after the others are deleted.
+            yield* isOver ? oneAtATime.withPermit(onAlarm) : onAlarm
+          }),
         })
       }),
     )

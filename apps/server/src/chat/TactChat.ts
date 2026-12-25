@@ -17,11 +17,13 @@ import { Context, type Duration, Effect, Layer, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { SqlClient } from "effect/sql"
 import { Database } from "../Database.ts"
+import { Files } from "../Files.ts"
 import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
+import { ChatFiles } from "./ChatFiles.ts"
 import {
   AllChats,
   type ChatCopy,
@@ -83,6 +85,7 @@ export const tactChat = (
     Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
       const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
+      const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
         Badges.layer,
@@ -163,6 +166,7 @@ export const tactChat = (
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),
               Layer.succeed(Inboxes, inboxes),
+              ChatFiles.layer(files),
               inDatabase,
               SqliteClient.layer({ storage: state.raw.storage }),
             ]),
@@ -243,7 +247,9 @@ export const tactChat = (
           }),
         }
       })
-    }).pipe(Effect.provide(Cloudflare.D1.QueryDatabaseBinding)),
+    }).pipe(
+      Effect.provide([Cloudflare.D1.QueryDatabaseBinding, Cloudflare.R2.ReadWriteBucketBinding]),
+    ),
   ).pipe(Layer.provideMerge(Layer.merge(tactPerson, tactInbox)))
 
 const because = (reason: ChatPhotoRefusal) => () => Effect.succeed(reason)
