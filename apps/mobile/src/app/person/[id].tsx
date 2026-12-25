@@ -25,7 +25,7 @@ import { useLoaded } from "../../useLoaded.ts"
 
 const isUserId = Schema.is(UserId)
 
-/** The profile of someone they have a chat with. */
+/** The profile of someone they have a chat with, or who is there because of a link. */
 export default function PersonRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const session = useAtomValue(sessionAtom)
@@ -117,7 +117,7 @@ function Person({ id }: { id: UserId }) {
       {choosing !== null && (
         <SafetySheet
           {...asking}
-          hasChat
+          hasChat={shared.length > 0}
           onBlock={async () => {
             setBlocking(true)
             if (!(await block(id))) return setBlocking(false)

@@ -51,6 +51,7 @@ export const pl: Texts = {
     born: "Wybierz dzień, miesiąc i rok.",
     number: "Polski numer ma dziewięć cyfr po +48.",
     code: "Wpisz wszystkie sześć cyfr.",
+    invite: "Kod ma sześć liter i cyfr. Sprawdź go jeszcze raz.",
   },
   loading: {
     now: "Wczytujemy",
@@ -95,6 +96,39 @@ export const pl: Texts = {
     text: "Powiedz, czego chcesz, spotkajcie się i razem zdecydujcie, co dalej.",
     start: "Zaczynamy",
     known: "Mam już konto",
+  },
+  invite: {
+    row: "Zaproś kogoś",
+    rowText: "Linkiem, który wyślesz osobiście",
+    text: "Ktoś dołącza z twoim linkiem. Jeśli obie strony tego chcą, macie czat.",
+    message:
+      "Jestem w Tact, aplikacji randkowej, w której ludzie naprawdę się spotykają. Dołącz z tym linkiem.",
+    messageWithCode:
+      "Jestem w Tact, aplikacji randkowej, w której ludzie naprawdę się spotykają. Dołącz z tym kodem.",
+    yourCode: "Twój kod",
+    privacy:
+      "Link nie pokazuje imienia ani zdjęcia. Twój profil widzą tylko osoby, które z nim dołączyły i przeszły test twarzy.",
+    send: "Wyślij mój link",
+    off: "Wyłącz ten link",
+    isOff:
+      "Twój link jest wyłączony. Kto go jeszcze ma, może dołączyć do Tact, ale cię nie zobaczy.",
+    again: "Utwórz nowy link",
+    have: "Mam zaproszenie",
+    codeTitle: "Twój kod zaproszenia",
+    codeText: "Jest na stronie, z której tu trafiasz.",
+    code: "Kod",
+    paste: "Wklej",
+    without: "Dołącz bez kodu",
+    inviter: "Zaprasza cię ta osoba",
+    inviterText:
+      "Przywitaj się, a ta osoba zobaczy twój profil. W przeciwnym razie nigdy się nie dowie, że tu jesteś, i nie spotkacie się w Tact.",
+    hello: "Przywitaj się",
+    keep: "Zachowaj to dla siebie",
+    joined: "Z twojego linku",
+    joinedText: "Te osoby chcą się przywitać. Polub je, a będziecie mieć dobę na rozmowę.",
+    notNow: "Nie teraz",
+    joinedWith: (name) => `${name} jest tu z twojego linku.`,
+    sayHello: (n) => `${n} ${polishForm(n, "osoba się wita", "osoby się witają", "osób się wita")}`,
   },
   born: {
     title: "Kiedy masz urodziny?",

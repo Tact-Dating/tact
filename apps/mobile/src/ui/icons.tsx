@@ -265,6 +265,10 @@ export const Pencil = () => (
     width={1.7}
   />
 )
+/** Sends something with another app. */
+export const ShareIcon = () => (
+  <Line d="M12 15 V3 M7.5 7.5 L12 3 L16.5 7.5 M5 12 V21 H19 V12" size={28} width={1.7} />
+)
 export const SoundOff = ({ size = 24 }: { size?: number }) => (
   <Line
     d="M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5"

@@ -55,6 +55,7 @@ export const es: Texts = {
     born: "Elige el día, el mes y el año.",
     number: "Un número polaco tiene nueve cifras después de +48.",
     code: "Escribe las seis cifras.",
+    invite: "Un código tiene seis letras y números. Míralo otra vez.",
   },
   loading: {
     now: "Cargando",
@@ -99,6 +100,38 @@ export const es: Texts = {
     text: "Di lo que quieres, quedad y decidid en común qué viene después.",
     start: "Empezar",
     known: "Ya tengo cuenta",
+  },
+  invite: {
+    row: "Invita a alguien",
+    rowText: "Con un enlace que envías tú",
+    text: "Esa persona entra con tu enlace. Si ambas partes queréis, tenéis un chat.",
+    message:
+      "Estoy en Tact, una app de citas donde la gente queda de verdad. Entra con este enlace.",
+    messageWithCode:
+      "Estoy en Tact, una app de citas donde la gente queda de verdad. Entra con este código.",
+    yourCode: "Tu código",
+    privacy:
+      "Tu enlace no muestra ni nombre ni foto. Solo ve tu perfil quien ha entrado con él y ha pasado la prueba facial.",
+    send: "Enviar mi enlace",
+    off: "Desactivar este enlace",
+    isOff: "Tu enlace está desactivado. Quien aún lo tenga puede entrar en Tact, pero no te ve.",
+    again: "Crear un enlace nuevo",
+    have: "Tengo una invitación",
+    codeTitle: "Tu código de invitación",
+    codeText: "Está en la página de la que vienes.",
+    code: "Código",
+    paste: "Pegar",
+    without: "Entrar sin código",
+    inviter: "De aquí viene tu invitación",
+    inviterText:
+      "Saluda y esa persona verá tu perfil. Si no, nunca sabrá que estás aquí y no coincidiréis en Tact.",
+    hello: "Saludar",
+    keep: "Guardármelo",
+    joined: "Con tu enlace",
+    joinedText: "Estas personas quieren saludarte. Dales like y tendréis un día para hablar.",
+    notNow: "Ahora no",
+    joinedWith: (name) => `${name} está aquí por tu enlace.`,
+    sayHello: (n) => `${n} ${oneOrMore(n, "persona te saluda", "personas te saludan")}`,
   },
   born: {
     title: "¿Cuándo naciste?",

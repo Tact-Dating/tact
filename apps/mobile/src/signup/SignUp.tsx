@@ -6,6 +6,9 @@ import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { failureOf, problemOf } from "../account/problems.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { FaceCheck } from "../face/FaceCheck.tsx"
+import { InvitationStep } from "../invites/InvitationStep.tsx"
+import { keepCode, keptCode } from "../invites/keptCode.ts"
+import { useKeptCode } from "../invites/useKeptCode.ts"
 import { ProfileSetup } from "../profile/ProfileSetup.tsx"
 import { BannedLogin } from "../safety/BannedLogin.tsx"
 import { sessionAtom } from "../session.ts"
@@ -26,11 +29,11 @@ import { Who } from "./Who.tsx"
 import { Young } from "./Young.tsx"
 
 const PARTS = ["before", "after", "young"] as const
-const BEFORE = ["welcome", "born", "signIn", "number", "code", "banned"] as const
+const BEFORE = ["welcome", "invitation", "born", "signIn", "number", "code", "banned"] as const
 const AFTER = ["birthDate", "face", "name", "who", "profile"] as const
 
 type Step =
-  | { readonly at: "welcome" | "born" | "signIn" | "number" | "banned" }
+  | { readonly at: "welcome" | "invitation" | "born" | "signIn" | "number" | "banned" }
   | { readonly at: "code"; readonly phone: PhoneNumber }
 
 /**
@@ -93,7 +96,11 @@ function BeforeSignIn({
 
   const enter = async (proof: LoginProof) => {
     const exit = await signIn({ payload: { proof } })
-    if (exit._tag === "Success") setSession(exit.value)
+    if (exit._tag === "Success") {
+      // An invitation is only for someone new.
+      if (exit.value.me.hasProfile) keepCode(null)
+      setSession(exit.value)
+    }
     const failure = failureOf(exit)
     if (failure !== null && failure !== "other" && failure.reason === "banned") {
       setStep({ at: "banned" })
@@ -106,7 +113,8 @@ function BeforeSignIn({
 
   const goBack = {
     welcome: undefined,
-    born: () => setStep({ at: "welcome" }),
+    invitation: () => setStep({ at: "welcome" }),
+    born: () => setStep({ at: keptCode() === null ? "welcome" : "invitation" }),
     signIn: () => setStep({ at: birthDate === null ? "welcome" : "born" }),
     number: () => setStep({ at: "signIn" }),
     code: () => setStep({ at: "number" }),
@@ -121,7 +129,18 @@ function BeforeSignIn({
         return (
           <Welcome
             onStart={() => setStep({ at: "born" })}
+            onInvited={() => setStep({ at: "invitation" })}
             onKnown={() => setStep({ at: "signIn" })}
+          />
+        )
+      case "invitation":
+        return (
+          <InvitationStep
+            onBack={back}
+            onDone={(code) => {
+              keepCode(code)
+              setStep({ at: "born" })
+            }}
           />
         )
       case "born":
@@ -201,6 +220,7 @@ function Steps({
 }) {
   const texts = useTexts()
   const [session, setSession] = useAtom(sessionAtom)
+  useKeptCode(me)
   const [renaming, setRenaming] = useState(false)
   const [postponed, setPostponed] = useState(false)
   const saveBirthDate = useAtomSet(TactApi.mutation("SetBirthDate"), { mode: "promiseExit" })

@@ -6,10 +6,11 @@ import type { ComponentType, ReactNode } from "react"
 import { useEffect, useMemo } from "react"
 import { FlatList, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { chatsAtom } from "../../api.ts"
+import { chatsAtom, invitedAtom } from "../../api.ts"
 import { useChats } from "../../chat/useChats.ts"
 import { inboxAtom, welcomeReadAtom } from "../../inbox/atoms.ts"
 import { countOf, endOf, type ListedChat, lineOf, listChats, notListed } from "../../inbox/news.ts"
+import { InvitedStrip } from "../../invites/InvitedStrip.tsx"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { sessionAtom } from "../../session.ts"
 import { useShownName, useTexts } from "../../texts/useTexts.ts"
@@ -52,6 +53,7 @@ function Chats() {
   const focused = useIsFocused()
   const now = useNow()
   useKeepFresh(chatsAtom)
+  useKeepFresh(invitedAtom)
   useNoticeClosed(result)
 
   const inbox = useAtomValue(inboxAtom)
@@ -102,17 +104,20 @@ function Chats() {
             )
           }}
           ListHeaderComponent={
-            // The list from before still stands under this.
-            lost ? (
-              <View style={{ alignItems: "flex-start" }}>
-                <Text color="soft">{texts.common.unreachable}</Text>
-                <LinkButton
-                  label={texts.common.tryAgain}
-                  onPress={loaded.again}
-                  style={{ marginLeft: -8 }}
-                />
-              </View>
-            ) : undefined
+            <>
+              {/* The list from before still stands under this. */}
+              {lost && (
+                <View style={{ alignItems: "flex-start" }}>
+                  <Text color="soft">{texts.common.unreachable}</Text>
+                  <LinkButton
+                    label={texts.common.tryAgain}
+                    onPress={loaded.again}
+                    style={{ marginLeft: -8 }}
+                  />
+                </View>
+              )}
+              <InvitedStrip />
+            </>
           }
           ListEmptyComponent={
             loaded.value === undefined || waits ? (

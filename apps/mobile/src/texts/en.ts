@@ -41,6 +41,7 @@ export const en = {
     born: "Choose the day, month and year.",
     number: "A Polish number has nine digits after +48.",
     code: "Type all six digits.",
+    invite: "A code has six letters and numbers. Check this one again.",
   },
   loading: {
     /** Only for screen readers. */
@@ -89,7 +90,43 @@ export const en = {
     title: "Less ghosting. More getting to\u00a0know.",
     text: "Say what you want, meet, and decide together what comes next.",
     start: "Get started",
-    known: "I already have an account",
+    known: "I have an account",
+  },
+  /** The link that someone sends to people who are not in Tact yet, and what comes of it. */
+  invite: {
+    row: "Invite someone",
+    rowText: "With a link you send yourself",
+    text: "They join with your link. If you both want to, you get a chat.",
+    /** Sent through other apps, with the link after it. */
+    message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
+    /** The same as long as there is no page behind the links. */
+    messageWithCode: "I'm on Tact, a dating app where people really meet. Join me with this code.",
+    yourCode: "Your code",
+    privacy:
+      "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",
+    send: "Send my link",
+    off: "Switch this link off",
+    isOff: "Your link is off. People who still have it can join Tact, but they don't see you.",
+    again: "Make a new link",
+    /** Before signing up, for someone who got a link. */
+    have: "I have an invitation",
+    codeTitle: "Your invitation code",
+    codeText: "It's on the page you came from.",
+    code: "Code",
+    paste: "Paste",
+    without: "Join without a code",
+    /** After signing up. */
+    inviter: "This is who invited you",
+    inviterText:
+      "Say hello, and they see your profile. Otherwise they never learn that you joined, and you two don't meet in Tact.",
+    hello: "Say hello",
+    keep: "Keep it to myself",
+    /** For whoever sent the link. */
+    joined: "Joined with your link",
+    joinedText: "They'd like to say hello. Like them back, and you have a day to talk.",
+    notNow: "Not now",
+    joinedWith: (name: string) => `${name} joined with your link.`,
+    sayHello: (n: number) => `${n} ${oneOrMore(n, "person says", "people say")} hello`,
   },
   born: {
     title: "When were you born?",

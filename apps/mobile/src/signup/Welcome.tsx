@@ -12,7 +12,15 @@ import { colors } from "../ui/theme.ts"
 /** How far the picture goes on behind the title. It is only the plain ground there. */
 const OVERLAP = 4
 
-export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: () => void }) {
+export function Welcome({
+  onStart,
+  onInvited,
+  onKnown,
+}: {
+  onStart: () => void
+  onInvited: () => void
+  onKnown: () => void
+}) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
@@ -58,11 +66,18 @@ export function Welcome({ onStart, onKnown }: { onStart: () => void; onKnown: ()
             {texts.welcome.text}
           </Text>
           <MainButton label={texts.welcome.start} onPress={onStart} />
-          <LinkButton
-            label={texts.welcome.known}
-            onPress={onKnown}
-            style={{ alignSelf: "center", marginTop: 4 }}
-          />
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              marginTop: 4,
+              marginHorizontal: -8,
+            }}
+          >
+            <LinkButton label={texts.invite.have} onPress={onInvited} />
+            <LinkButton label={texts.welcome.known} onPress={onKnown} />
+          </View>
         </View>
       </View>
     </On>

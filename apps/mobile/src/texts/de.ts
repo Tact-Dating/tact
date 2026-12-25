@@ -54,6 +54,7 @@ export const de: Texts = {
     born: "Wähl Tag, Monat und Jahr.",
     number: "Eine polnische Nummer hat neun Ziffern nach +48.",
     code: "Gib alle sechs Ziffern ein.",
+    invite: "Ein Code hat sechs Buchstaben und Zahlen. Schau noch einmal nach.",
   },
   loading: {
     now: "Wird geladen",
@@ -97,7 +98,40 @@ export const de: Texts = {
     title: "Weniger Ghosting. Mehr Kennenlernen.",
     text: "Sag, was du willst, trefft euch und entscheidet zusammen, wie es weitergeht.",
     start: "Los geht’s",
-    known: "Ich habe schon ein Konto",
+    known: "Ich habe ein Konto",
+  },
+  invite: {
+    row: "Lad jemanden ein",
+    rowText: "Mit einem Link, den du selbst schickst",
+    text: "Jemand kommt mit deinem Link dazu. Wenn ihr beide wollt, habt ihr einen Chat.",
+    message:
+      "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Link dazu.",
+    messageWithCode:
+      "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Code dazu.",
+    yourCode: "Dein Code",
+    privacy:
+      "Dein Link zeigt keinen Namen und kein Foto. Nur wer damit dazugekommen ist und den Gesichtscheck gemacht hat, sieht dein Profil.",
+    send: "Meinen Link schicken",
+    off: "Diesen Link ausschalten",
+    isOff: "Dein Link ist aus. Wer ihn noch hat, kann zu Tact kommen, sieht dich aber nicht.",
+    again: "Neuen Link erstellen",
+    have: "Ich habe eine Einladung",
+    codeTitle: "Dein Einladungscode",
+    codeText: "Er steht auf der Seite, von der du kommst.",
+    code: "Code",
+    paste: "Einfügen",
+    without: "Ohne Code weiter",
+    inviter: "Von hier kommt deine Einladung",
+    inviterText:
+      "Sag Hallo, dann sieht diese Person dein Profil. Sonst erfährt sie nie, dass du hier bist, und ihr trefft euch nicht in Tact.",
+    hello: "Hallo sagen",
+    keep: "Für mich behalten",
+    joined: "Mit deinem Link hier",
+    joinedText:
+      "Diese Leute möchten Hallo sagen. Like sie zurück, dann habt ihr einen Tag zum Reden.",
+    notNow: "Nicht jetzt",
+    joinedWith: (name) => `${name} ist mit deinem Link hier.`,
+    sayHello: (n) => `${n} ${oneOrMore(n, "Person sagt", "Leute sagen")} Hallo`,
   },
   born: {
     title: "Wann bist du geboren?",

@@ -117,3 +117,24 @@ export const endedChatsAtom = TactApi.query("ListEndedChats", undefined, {
 export const LOGINS_KEY = "logins"
 
 export const loginsAtom = TactApi.query("ListLogins", undefined, { reactivityKeys: [LOGINS_KEY] })
+
+export const INVITE_KEY = "invite"
+
+/** The own link for people who are not in Tact yet. */
+export const inviteAhead = makeAhead(
+  TactApi.query("GetInvite", undefined, { reactivityKeys: [INVITE_KEY] }),
+)
+export const inviteAtom = inviteAhead.shown
+
+export const INVITED_KEY = "invited"
+
+/** Whose link they joined with, until they have answered. */
+export const inviterAtom = TactApi.query("GetInviter", undefined, {
+  reactivityKeys: [INVITED_KEY, BLOCKED_KEY],
+})
+
+/** Who joined with the own link and waits for an answer. */
+export const invitedAhead = makeAhead(
+  TactApi.query("ListInvited", undefined, { reactivityKeys: [INVITED_KEY, BLOCKED_KEY] }),
+)
+export const invitedAtom = invitedAhead.shown
