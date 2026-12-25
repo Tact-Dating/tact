@@ -18,6 +18,7 @@ import { Clock, Context, Data, Duration, Effect, Layer, Schema, Stream, Struct }
 import { SqlClient } from "effect/sql"
 import { Scrambler } from "../accounts/Scrambler.ts"
 import { dayInCountry } from "../country.ts"
+import { runAll } from "../runAll.ts"
 import { cleanJpeg } from "./jpeg.ts"
 import { cleanMp4 } from "./mp4.ts"
 import { PhotoCheck } from "./PhotoCheck.ts"
@@ -26,6 +27,7 @@ import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
 /** Below this, a photo looks bad on every phone. */
 export const SHORTEST_SIDE = 320
 
+const HOUR = Duration.toMillis(Duration.hours(1))
 const DAY = Duration.toMillis(Duration.days(1))
 
 /**
@@ -87,6 +89,16 @@ const decodeLengths = Schema.decodeUnknownEffect(
 )
 const decodeToDelete = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ photo_id: PhotoId, user_id: UserId })),
+)
+const decodeChecking = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      id: PhotoId,
+      user_id: UserId,
+      isVideo: Schema.BooleanFromBit,
+      length: Schema.NullOr(Schema.Int),
+    }),
+  ),
 )
 
 /** A video that someone may load. */
@@ -172,7 +184,9 @@ export class Photos extends Context.Service<
     readonly open: (id: PhotoId, query: URLSearchParams) => Effect.Effect<Uint8Array | null>
     readonly openVideo: (id: PhotoId, query: URLSearchParams) => Effect.Effect<OpenVideo | null>
     /** Deletes the pictures whose photos are gone. Of one person, or of everyone. */
-    readonly deleteFiles: (owner: UserId | "everyone") => Effect.Effect<void>
+    readonly deleteFiles: (owner: UserId) => Effect.Effect<void>
+    /** The same for everyone, but dies if a picture is still there afterwards. */
+    readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/Photos") {
   static readonly layer = Layer.effect(
@@ -265,30 +279,30 @@ export class Photos extends Context.Service<
         return new Map(signed)
       })
 
-      const deleteFiles = Effect.fn("Photos.deleteFiles")(function* (owner: UserId | "everyone") {
+      const deleteWaiting = Effect.fnUntraced(function* (owner: UserId | "everyone") {
         const waiting = yield* sql`
           SELECT photo_id, user_id FROM photo_files_to_delete
           WHERE photo_id NOT IN (SELECT id FROM photos)
             ${owner === "everyone" ? sql`` : sql`AND user_id = ${owner}`}
           ORDER BY user_id LIMIT 300`.pipe(Effect.flatMap(decodeToDelete), Effect.orDie)
         const owners = Map.groupBy(waiting, (row) => row.user_id)
-        yield* Effect.forEach(
-          owners,
-          ([userId, rows]) =>
+        yield* runAll(
+          [...owners].map(([userId, rows]) =>
             Effect.gen(function* () {
               const ids = rows.map((row) => row.photo_id)
               yield* files.remove(userId, ids)
-              yield* sql`
-                DELETE FROM photo_files_to_delete WHERE photo_id IN ${sql.in(ids)}`.pipe(
-                Effect.orDie,
-              )
-            }).pipe(
-              // The rows are still there, so the next hour tries again.
-              Effect.catchCause((cause) => Effect.logError("Pictures were not deleted", cause)),
-            ),
-          { concurrency: 5, discard: true },
+              yield* sql`DELETE FROM photo_files_to_delete WHERE photo_id IN ${sql.in(ids)}`
+            }),
+          ),
+          { concurrency: 5 },
         )
       })
+      const deleteFiles = Effect.fn("Photos.deleteFiles")((owner: UserId) =>
+        deleteWaiting(owner).pipe(
+          // The rows are still there, so the hourly clean-up tries again.
+          Effect.catchCause((cause) => Effect.logError("Pictures were not deleted", cause)),
+        ),
+      )
 
       const isMine = (owner: UserId, id: PhotoId) => sql`id = ${id} AND user_id = ${owner}`
 
@@ -307,6 +321,31 @@ export class Photos extends Context.Service<
       const remove = Effect.fn("Photos.remove")((owner: UserId, id: PhotoId) =>
         removeWhere(owner, isMine(owner, id)),
       )
+
+      /**
+       * Photos whose file never arrived, because the server stopped in between. They would take
+       * up a place for ever. Others can be "checking" for long, so only the last days are looked at.
+       */
+      const removeBroken = Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis
+        const checking = yield* sql`
+          SELECT id, user_id, kind = 'video' AS isVideo, length FROM photos
+          WHERE state = 'checking' AND added_at BETWEEN ${now - 2 * DAY} AND ${now - HOUR}
+          LIMIT 300`.pipe(Effect.flatMap(decodeChecking))
+        yield* runAll(
+          checking.map(({ id, user_id: owner, isVideo, length }) =>
+            Effect.gen(function* () {
+              // The parts of a video arrive in order.
+              const last = Math.ceil((length ?? 0) / VIDEO_PART) - 1
+              const file = yield* isVideo
+                ? files.getVideoPart(owner, id, last)
+                : files.get(owner, id)
+              if (file === null) yield* removeWhere(owner, isChecking(owner, id))
+            }),
+          ),
+          { concurrency: 5 },
+        )
+      })
 
       /** False once they have added too many today. */
       const countToday = Effect.fnUntraced(function* (owner: UserId) {
@@ -353,7 +392,10 @@ export class Photos extends Context.Service<
           )
           if (decided !== undefined) return decided.state
           // Removed while it was still on its way, maybe together with the account.
-          yield* files.remove(owner, [id])
+          yield* sql`
+            INSERT OR IGNORE INTO photo_files_to_delete (photo_id, user_id)
+            VALUES (${id}, ${owner})`.pipe(Effect.orDie)
+          yield* deleteFiles(owner)
           return yield* new PhotoNotAdded({ reason: "noRoom" })
         }
         return state
@@ -514,6 +556,9 @@ export class Photos extends Context.Service<
         copyTo,
         pathFor: ({ id, isVideo }, viewer) => pathTo(isVideo ? "videos" : "photos", id, viewer),
         deleteFiles,
+        cleanUp: runAll([removeBroken, deleteWaiting("everyone")]).pipe(
+          Effect.withSpan("Photos.cleanUp"),
+        ),
         makeMain: Effect.fn("Photos.makeMain")(function* (owner, id) {
           yield* sql`
             UPDATE photos SET place = 

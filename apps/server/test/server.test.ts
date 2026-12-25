@@ -672,6 +672,7 @@ test(
       const cron = encodeURIComponent(CLEAN_UP_AT)
       const response = await fetch(`${url}/cdn-cgi/handler/scheduled?cron=${cron}`)
       expect(response.status).toBe(200)
+      expect((await fetch(`${url}/health/clean-up`)).status).toBe(200)
     })
   }),
 )

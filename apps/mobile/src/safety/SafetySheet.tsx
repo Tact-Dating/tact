@@ -31,7 +31,7 @@ export function SafetySheet({
   const inChat = chatWith !== undefined
   const back = inChat ? texts.goodbye.back : texts.common.back
   return (
-    <BottomSheet close={back} onClose={onClose}>
+    <BottomSheet close={back} onClose={onClose} stays={waiting}>
       <Text look="step" accessibilityRole="header">
         {inChat ? texts.safety.title : texts.safety.personTitle}
       </Text>
@@ -62,7 +62,7 @@ export function SafetySheet({
         />
       </View>
       <Problem text={problem} />
-      <BottomLink label={back} onPress={onClose} />
+      <BottomLink label={back} disabled={waiting} onPress={onClose} />
     </BottomSheet>
   )
 }

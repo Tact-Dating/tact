@@ -266,7 +266,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
 - **Hourly clean-up:** `cleanUpEveryHour` in `apps/server/src/routes.ts` deletes what is only kept for a
-  time. To run it now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
+  time. Every job runs, also when another one fails. `/health/clean-up` says "late" when they haven't all
+  worked for three hours, and `.github/workflows/watch.yml` asks for it every three hours. GitHub mails whoever
+  last changed that schedule when it fails. It only runs from the default branch, and GitHub pauses it after
+  60 days without a commit. What refers to a file is deleted after the file, never before: a photo is noted
+  in `photo_files_to_delete` first. To run the clean-up now: `curl "http://localhost:1337/cdn-cgi/handler/scheduled?cron=17+*+*+*+*"`.
 - **Migrations** run in the order of their names, and a deploy fails when a new one sorts before one that is
   already online. So whoever merges later takes the next free number. That is safe as long as its contents
   stay the same, also for databases that have it already. CI compares with main
@@ -308,6 +312,9 @@ what people add, so they stay real pictures and never get a paper look of their 
 - **The name** where it stands alone is a picture, `wordmark`, with each letter cut from its own paper. In a sentence
   it is plain text.
 - **Sheets:** only something that slides up over a screen, through `BottomSheet`, may look like a sheet.
+  A swipe down, a tap beside it and Android's back button all call its `onClose`, so that must change nothing: no
+  sending, saving or deleting, and typed text is kept for the next time. Give it `stays` only while something is on
+  its way that closing wouldn't stop. Put sliders and long text fields in `HoldsStill`, or the swipe takes the finger.
 - **Movement:** a deeper screen comes in from the right, and a sheet from below. Steps inside one screen go in
   `Slides`. A whole screen that is not one of the router's, like the goodbye, goes in `CoverScreen`, never in a
   `Modal` that fades. Fading is only for people who turned movement off.

@@ -4,6 +4,7 @@ import { View } from "react-native"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
+import { HoldsStill } from "../ui/HoldsStill.tsx"
 import { RangeSlider } from "../ui/RangeSlider.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -48,14 +49,16 @@ export function FilterSheet({
             {texts.filters.ages(String(minAge), ageWords(maxAge))}
           </Text>
         </View>
-        <RangeSlider
-          labels={[texts.filters.youngest, texts.filters.oldest]}
-          value={[minAge, maxAge]}
-          min={FILTER_AGE.min}
-          max={FILTER_AGE.max}
-          words={ageWords}
-          onChange={([minAge, maxAge]) => setPicked({ ...picked, minAge, maxAge })}
-        />
+        <HoldsStill>
+          <RangeSlider
+            labels={[texts.filters.youngest, texts.filters.oldest]}
+            value={[minAge, maxAge]}
+            min={FILTER_AGE.min}
+            max={FILTER_AGE.max}
+            words={ageWords}
+            onChange={([minAge, maxAge]) => setPicked({ ...picked, minAge, maxAge })}
+          />
+        </HoldsStill>
       </View>
       <View style={{ marginTop: 10, marginBottom: 20 }}>
         <Choices
