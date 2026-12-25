@@ -128,6 +128,7 @@ const DecisionRow = Schema.Struct({
   appealed_at: Schema.NullOr(Schema.Int),
   reversed: Schema.NullOr(Schema.BooleanFromBit),
   answered_by: Schema.NullOr(Schema.String),
+  canAppeal: Schema.BooleanFromBit,
 })
 const decodeDecisions = Schema.decodeUnknownEffect(Schema.Array(DecisionRow))
 const decodeSince = Schema.decodeUnknownEffect(
@@ -148,6 +149,7 @@ const pastDecisionOf = (row: typeof DecisionRow.Type): PastDecision => ({
   note: row.note,
   decidedAt: row.decided_at,
   decidedBy: row.decided_by,
+  canAppeal: row.canAppeal,
   appeal:
     row.appealed_at === null || row.appeal_reason === null
       ? null
@@ -180,6 +182,14 @@ export class Moderation extends Context.Service<
         readonly reports: ReadonlyArray<ReportId>
         readonly measure: "warning" | "faceCheck" | "closed" | null
       },
+    ) => Effect.Effect<void, NothingToDecide>
+    /** Everyone with this phone number or email address about whom something was decided. */
+    readonly findDecided: (by: string, login: string) => Effect.Effect<ReadonlyArray<UserId>>
+    /** An appeal that came by email. From then on it waits like the others. */
+    readonly writeDownAppeal: (
+      by: string,
+      id: DecisionId,
+      note: string,
     ) => Effect.Effect<void, NothingToDecide>
     readonly decideAppeal: (
       by: string,
@@ -300,10 +310,21 @@ export class Moderation extends Context.Service<
         }
       })
 
+      /**
+       * On a row of `decisions`. The time counts from when the person read it. Whoever had deleted
+       * the account reads it only when they try to sign in again.
+       */
+      const canAppeal = Effect.map(
+        Clock.currentTimeMillis,
+        (now) => sql`(appealed_at IS NULL AND measure NOT IN ('photo', 'chatPhoto')
+          AND COALESCE(read_at, ${now}) > ${now - Duration.toMillis(APPEAL_WITHIN)})`,
+      )
+
       const openCase = Effect.fn("Moderation.openCase")(function* (by: string, about: UserId) {
         // Someone nobody reported is none of a moderator's business.
         const decisions = yield* sql`
-          SELECT * FROM decisions WHERE about_id = ${about} ORDER BY decided_at DESC`.pipe(
+          SELECT *, ${yield* canAppeal} AS canAppeal FROM decisions
+          WHERE about_id = ${about} ORDER BY decided_at DESC`.pipe(
           Effect.flatMap(decodeDecisions),
           Effect.orDie,
         )
@@ -352,13 +373,40 @@ export class Moderation extends Context.Service<
         },
       )
 
+      const findDecided = Effect.fn("Moderation.findDecided")(function* (
+        by: string,
+        login: string,
+      ) {
+        const decided: Array<UserId> = []
+        for (const about of yield* logins.peopleWith(login)) {
+          if (!(yield* exists(sql`SELECT 1 FROM decisions WHERE about_id = ${about}`))) continue
+          yield* writeDown(by, "searchedDecisions", about)
+          decided.push(about)
+        }
+        return decided
+      })
+
+      const writeDownAppeal = Effect.fn("Moderation.writeDownAppeal")(function* (
+        by: string,
+        id: DecisionId,
+        note: string,
+      ) {
+        const [row] = yield* sql`
+          UPDATE decisions SET appealed_at = ${yield* Clock.currentTimeMillis},
+            appeal_reason = 'other', appeal_note = ${note.trim()}
+          WHERE id = ${id} AND ${yield* canAppeal}
+          RETURNING *, 0 AS canAppeal`.pipe(Effect.flatMap(decodeDecisions), Effect.orDie)
+        if (row === undefined) return yield* new NothingToDecide()
+        yield* writeDown(by, "wroteDownAppeal", row.about_id)
+      })
+
       const decideAppeal = Effect.fn("Moderation.decideAppeal")(function* (
         by: string,
         id: DecisionId,
         reversed: boolean,
       ) {
         const [row] = yield* sql`
-          SELECT * FROM decisions
+          SELECT *, 0 AS canAppeal FROM decisions
           WHERE id = ${id} AND appealed_at IS NOT NULL AND reversed IS NULL`.pipe(
           Effect.flatMap(decodeDecisions),
           Effect.orDie,
@@ -556,6 +604,8 @@ export class Moderation extends Context.Service<
         queue,
         openCase,
         decideCase,
+        findDecided,
+        writeDownAppeal,
         decideAppeal,
         openPhoto: Effect.fn("Moderation.openPhoto")(function* (by, id) {
           const [sent] = yield* chatFiles(sql`id = ${id}`)

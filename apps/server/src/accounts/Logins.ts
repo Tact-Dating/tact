@@ -1,6 +1,7 @@
 import {
   AccountError,
   type AccountProblem,
+  DecisionId,
   type Language,
   type Login,
   LoginKind,
@@ -8,6 +9,7 @@ import {
   type OwnProof,
   PhoneNumber,
   type PhoneProof,
+  ReportReason,
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -15,6 +17,7 @@ import { SqlClient } from "effect/sql"
 import { runAll } from "../runAll.ts"
 import { Auth, SignInSettings } from "./Auth.ts"
 import { emailLabel, phoneLabel } from "./labels.ts"
+import { emailKey, type KnownLogin, loginKeys } from "./loginKeys.ts"
 import { PhoneCodes } from "./PhoneCodes.ts"
 import { Scrambler } from "./Scrambler.ts"
 import { isTestNumber } from "./testNumbers.ts"
@@ -48,6 +51,11 @@ const LoginRow = Schema.Struct({
 const decodeLogins = Schema.decodeUnknownEffect(Schema.Array(LoginRow))
 const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ userId: UserId })))
 const decodeUntil = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ until: Schema.Int })))
+
+/** Without a decision when that is older than we keep them. */
+const decodeBans = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: Schema.NullOr(DecisionId), rule: Schema.NullOr(ReportReason) })),
+)
 
 const KIND_ORDER = LoginKind.literals
 
@@ -85,13 +93,14 @@ export class Logins extends Context.Service<
     readonly restAll: (userId: UserId) => Effect.Effect<void>
     /**
      * For an account that a moderator closes: none of its logins opens another one, and
-     * neither do those it had before that still rest. After a deletion only these are left.
+     * neither do those it had before that still rest. After a deletion these are left, and those
+     * with the copy of the profile.
      */
     readonly ban: (userId: UserId) => Effect.Effect<void>
     readonly unban: (userId: UserId) => Effect.Effect<void>
     /**
      * Whose phone number or email address this is, for a legal request. Also of deleted accounts,
-     * for as long as their logins rest or are banned.
+     * for as long as their logins rest or are banned, or there is a copy of the profile.
      */
     readonly peopleWith: (phoneOrEmail: string) => Effect.Effect<ReadonlyArray<UserId>>
     /** Forgets the logins that have rested, or were banned, long enough. */
@@ -105,7 +114,8 @@ export class Logins extends Context.Service<
       const auth = yield* Auth
       const codes = yield* PhoneCodes
       const { reviewer, testNumbers } = yield* SignInSettings
-      const { scramble } = yield* Scrambler
+      const scrambler = yield* Scrambler
+      const { scramble } = scrambler
 
       const prove = Effect.fn("Logins.prove")(function* (proof: LoginProof) {
         if (proof._tag === "Phone") {
@@ -142,11 +152,7 @@ export class Logins extends Context.Service<
           Effect.orDie,
         )
 
-      const released = (login: { readonly kind: LoginKind; readonly id: string }) =>
-        scramble("login", `${login.kind}:${login.id}`)
-
-      /** The email of a login rests with it. It would open an account at another provider. */
-      const releasedEmail = (emailHash: string) => `email:${emailHash}`
+      const keysOf = (login: KnownLogin) => loginKeys(scrambler, login)
 
       /** A disconnected login rests for everyone but the person it came from. */
       const checkRested = Effect.fnUntraced(function* (login: ProvenLogin, userId: UserId | null) {
@@ -159,7 +165,7 @@ export class Logins extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const [rest] = yield* sql`
           SELECT until FROM released_logins
-          WHERE login IN (${yield* released(login)}, ${releasedEmail(login.emailHash ?? "")})
+          WHERE login IN ${sql.in(yield* keysOf(login))}
             AND until > ${now} AND user_id <> ${userId ?? ""}
           ORDER BY until DESC LIMIT 1`.pipe(Effect.flatMap(decodeUntil), Effect.orDie)
         if (rest !== undefined) return yield* refuse("resting", rest.until - now)
@@ -169,11 +175,22 @@ export class Logins extends Context.Service<
       const checkNotBanned = Effect.fnUntraced(function* (login: ProvenLogin) {
         if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
           return
-        const banned = yield* sql`
-          SELECT 1 FROM banned_logins
-          WHERE login IN (${yield* released(login)}, ${releasedEmail(login.emailHash ?? "")})
-            AND until > ${yield* Clock.currentTimeMillis} LIMIT 1`.pipe(Effect.orDie)
-        if (banned.length > 0) return yield* refuse("banned")
+        const now = yield* Clock.currentTimeMillis
+        const [banned] = yield* sql`
+          SELECT decisions.id, rule FROM banned_logins
+          LEFT JOIN decisions ON about_id = user_id AND measure = 'closed' AND reversed IS NOT 1
+          WHERE login IN ${sql.in(yield* keysOf(login))} AND until > ${now}
+          ORDER BY decided_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeBans), Effect.orDie)
+        if (banned === undefined) return
+        // Whoever had deleted the account learns of the decision here, and can appeal from now on.
+        yield* sql`
+          UPDATE decisions SET read_at = ${now} WHERE id = ${banned.id} AND read_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM "user" WHERE "id" = about_id)`.pipe(Effect.orDie)
+        return yield* new AccountError({
+          reason: "banned",
+          retryAfter: null,
+          ...(banned.rule && { rule: banned.rule }),
+        })
       })
 
       const checkFree = Effect.fn("Logins.checkFree")(function* (login: ProvenLogin) {
@@ -207,12 +224,7 @@ export class Logins extends Context.Service<
           VALUES (${login}, ${userId}, ${until})
           ON CONFLICT (login) DO UPDATE SET user_id = excluded.user_id, until = excluded.until`
       }, Effect.orDie)
-      type Known = Pick<ProvenLogin, "kind" | "id" | "emailHash">
-      const keysOf = (login: Known) =>
-        Effect.map(released(login), (key) =>
-          login.emailHash === null ? [key] : [key, releasedEmail(login.emailHash)],
-        )
-      const release = Effect.fnUntraced(function* (userId: UserId, login: Known) {
+      const release = Effect.fnUntraced(function* (userId: UserId, login: KnownLogin) {
         for (const key of yield* keysOf(login)) yield* rest(userId, key)
       })
 
@@ -221,9 +233,9 @@ export class Logins extends Context.Service<
         const isEmail = typed.includes("@")
         const phone = typed.replaceAll(/[\s()-]/g, "")
         const emailHash = yield* scramble("email", typed)
-        const key = isEmail
-          ? releasedEmail(emailHash)
-          : yield* released({ kind: "phone", id: phone })
+        const [key = ""] = isEmail
+          ? [emailKey(emailHash)]
+          : yield* keysOf({ kind: "phone", id: phone, emailHash: null })
         const now = yield* Clock.currentTimeMillis
         const found = yield* sql`
           SELECT "userId" FROM "account" WHERE ${
@@ -232,7 +244,9 @@ export class Logins extends Context.Service<
               : sql`"providerId" = 'phone' AND "accountId" = ${phone}`
           }
           UNION SELECT user_id FROM released_logins WHERE login = ${key} AND until > ${now}
-          UNION SELECT user_id FROM banned_logins WHERE login = ${key} AND until > ${now}`.pipe(
+          UNION SELECT user_id FROM banned_logins WHERE login = ${key} AND until > ${now}
+          UNION SELECT user_id FROM profile_copies
+            WHERE ${key} IN (SELECT value FROM json_each(logins))`.pipe(
           Effect.flatMap(decodeOwners),
           Effect.orDie,
         )
@@ -253,6 +267,8 @@ export class Logins extends Context.Service<
           INSERT INTO banned_logins (login, user_id, until)
           SELECT login, user_id, ${until} FROM released_logins
           WHERE user_id = ${userId} AND until > ${now}
+          UNION SELECT value, user_id, ${until} FROM profile_copies, json_each(logins)
+          WHERE user_id = ${userId}
           ON CONFLICT (login, user_id) DO NOTHING`.pipe(Effect.orDie)
         for (const login of yield* loginsOf(userId)) {
           for (const key of yield* keysOf(login)) {
@@ -271,7 +287,7 @@ export class Logins extends Context.Service<
         ])
       })
 
-      const endRest = (login: Known) =>
+      const endRest = (login: KnownLogin) =>
         keysOf(login).pipe(
           Effect.flatMap((keys) => sql`DELETE FROM released_logins WHERE login IN ${sql.in(keys)}`),
           Effect.orDie,

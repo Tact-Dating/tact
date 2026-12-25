@@ -855,6 +855,8 @@ export const en = {
     finalText:
       "We looked at everything again and agree with the first decision. We won't reopen this account.",
     gone: "Your profile is gone from Tact, and nobody can see it.",
+    byEmail:
+      "If you think that's wrong, write to us by email. You'll find the address in our terms.",
   },
   appeal: {
     title: "What did we get wrong?",

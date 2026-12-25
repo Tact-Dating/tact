@@ -762,6 +762,8 @@ export const de: Texts = {
     finalText:
       "Wir haben alles noch einmal geprüft und stimmen der ersten Entscheidung zu. Dieses Konto öffnen wir nicht wieder.",
     gone: "Dein Profil ist weg von Tact, und niemand kann es sehen.",
+    byEmail:
+      "Wenn du das für falsch hältst, schreib uns eine E-Mail. Die Adresse steht in unseren Nutzungsbedingungen.",
   },
   appeal: {
     title: "Was haben wir falsch gemacht?",

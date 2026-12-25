@@ -4,6 +4,7 @@ import type { Case, CaseReport, CopiedPage, PastDecision, ProfileCopy } from "@t
 import { type ReactNode, useMemo, useState } from "react"
 import { addressOf } from "./address.ts"
 import { LOG, Moderation, QUEUE } from "./api.ts"
+import { WriteDownAppeal } from "./EmailAppeal.tsx"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { LOCKED_STEPS, LockMaterial } from "./LockMaterial.tsx"
@@ -55,7 +56,7 @@ function CaseView({ its }: { its: Case }) {
       </div>
       <div className="flex flex-col gap-6 lg:sticky lg:top-6">
         {appeals.map((decision) => (
-          <Appeal key={decision.id} decision={decision} />
+          <Appeal key={decision.id} decision={decision} isGone={its.now === null && !its.locked} />
         ))}
         {open.length > 0 && <Decide about={its.about} open={open} />}
         <Past decisions={its.decisions} />
@@ -429,7 +430,7 @@ function Decide({ about, open }: { about: UserId; open: ReadonlyArray<CaseReport
   )
 }
 
-function Appeal({ decision }: { decision: PastDecision }) {
+function Appeal({ decision, isGone }: { decision: PastDecision; isGone: boolean }) {
   const answer = useAtomSet(Moderation.mutation("DecideAppeal"), { mode: "promiseExit" })
   const { waiting, problem, decide } = useDecision()
   const { id, appeal } = decision
@@ -449,6 +450,11 @@ function Appeal({ decision }: { decision: PastDecision }) {
           <span className="block break-words whitespace-pre-wrap">“{appeal.note}”</span>
         )}
       </p>
+      {isGone && (
+        <p className="text-sm">
+          They have no account any more, so the app can't tell them. Answer them by email too.
+        </p>
+      )}
       <Problem text={problem} />
       <div className="flex flex-wrap gap-2">
         <Confirm
@@ -457,7 +463,11 @@ function Appeal({ decision }: { decision: PastDecision }) {
           action="Take it back"
           onConfirm={() => send(true)}
         >
-          <p>The app says sorry, and everything is as it was before the decision.</p>
+          <p>
+            {isGone
+              ? "They can open a new account with their login again."
+              : "The app says sorry, and everything is as it was before the decision."}
+          </p>
         </Confirm>
         <Confirm
           trigger={
@@ -496,6 +506,7 @@ function Past({ decisions }: { decisions: ReadonlyArray<PastDecision> }) {
                 {each.appeal.reversed ? "Taken back" : "Confirmed"} by {each.appeal.answeredBy}
               </span>
             )}
+            {each.canAppeal && <WriteDownAppeal id={each.id} />}
           </li>
         ))}
       </ul>

@@ -5,6 +5,7 @@ import {
   type PhoneNumber,
   type PhoneProof,
   Provider,
+  type ReportReason,
   type SignedIn,
 } from "@tact/api"
 import type { Exit } from "effect"
@@ -24,7 +25,8 @@ import { TakenNumber } from "./TakenNumber.tsx"
 const ORDER = ["number", "code", "taken", "banned"] as const
 
 type Step =
-  | { readonly at: "number" | "banned" }
+  | { readonly at: "number" }
+  | { readonly at: "banned"; readonly rule: ReportReason | null }
   | { readonly at: "code"; readonly phone: PhoneNumber }
   | { readonly at: "taken"; readonly proof: PhoneProof }
 
@@ -61,9 +63,10 @@ export function AddNumber({
   const add = async (proof: PhoneProof) => {
     const exit = await setPhone({ payload: { proof }, reactivityKeys: [LOGINS_KEY] })
     if (exit._tag === "Success") onDone(exit.value)
-    const reason = reasonOf(exit)
+    const failure = failureOf(exit)
+    const { reason = null, rule = null } = failure === null || failure === "other" ? {} : failure
     if (reason !== "taken" && reason !== "banned") return problemOf(exit, texts)
-    setStep(reason === "taken" ? { at: "taken", proof } : { at: "banned" })
+    setStep(reason === "taken" ? { at: "taken", proof } : { at: "banned", rule })
     return null
   }
 
@@ -131,7 +134,7 @@ export function AddNumber({
           />
         )
       case "banned":
-        return <BannedLogin onBack={back} />
+        return <BannedLogin rule={step.rule} onBack={back} />
     }
   }
   return (

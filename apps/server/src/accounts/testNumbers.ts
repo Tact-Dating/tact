@@ -14,7 +14,7 @@ const RESULTS: { readonly [ending: string]: AccountError | null } = {
   2: new AccountError({ reason: "banned", retryAfter: null }),
   3: new AccountError({ reason: "resting", retryAfter: Duration.toMillis(Duration.days(30)) }),
   4: new AccountError({ reason: "codeExpired", retryAfter: null }),
-  5: new AccountError({ reason: "banned", retryAfter: null }),
+  5: new AccountError({ reason: "banned", retryAfter: null, rule: "threats" }),
 }
 
 const codeFor = (phone: PhoneNumber, result: number) => `${phone.slice(-1)}0000${result}`

@@ -11,6 +11,7 @@ import { Duration } from "effect"
 import { type ReactNode, useEffect } from "react"
 import { addressOf, type Place } from "./address.ts"
 import { Moderation, QUEUE, queueAtom } from "./api.ts"
+import { FindDecided } from "./EmailAppeal.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { Button } from "./ui/button.tsx"
 import { Badge, Card, CardTitle, Problem } from "./ui/parts.tsx"
@@ -94,6 +95,7 @@ function Waiting({ queue, onRefresh }: { queue: Queue; onRefresh: () => void }) 
           </Line>
         )}
       </Part>
+      <FindDecided />
       <Button variant="outline" className="self-start" onClick={onRefresh}>
         Look again
       </Button>

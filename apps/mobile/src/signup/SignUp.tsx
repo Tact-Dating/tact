@@ -1,5 +1,13 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { ADULT_AGE, ageOn, type Login, type LoginProof, type Me, type PhoneNumber } from "@tact/api"
+import {
+  ADULT_AGE,
+  ageOn,
+  type Login,
+  type LoginProof,
+  type Me,
+  type PhoneNumber,
+  type ReportReason,
+} from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { type ComponentProps, useCallback, useState } from "react"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
@@ -46,7 +54,8 @@ const BEFORE = [
 const AFTER = ["birthDate", "phone", "face", "name", "who", "profile"] as const
 
 type Step =
-  | { readonly at: "welcome" | "invitation" | "pages" | "born" | "signIn" | "number" | "banned" }
+  | { readonly at: "welcome" | "invitation" | "pages" | "born" | "signIn" | "number" }
+  | { readonly at: "banned"; readonly rule: ReportReason | null }
   | { readonly at: "code"; readonly phone: PhoneNumber }
 
 /**
@@ -129,7 +138,7 @@ function BeforeSignIn({
     }
     const failure = failureOf(exit)
     if (failure !== null && failure !== "other" && failure.reason === "banned") {
-      setStep({ at: "banned" })
+      setStep({ at: "banned", rule: failure.rule ?? null })
       return null
     }
     return problemOf(exit, texts)
@@ -214,7 +223,7 @@ function BeforeSignIn({
           />
         )
       case "banned":
-        return <BannedLogin onBack={back} />
+        return <BannedLogin rule={step.rule} onBack={back} />
       case "code":
         return (
           <CodeStep
