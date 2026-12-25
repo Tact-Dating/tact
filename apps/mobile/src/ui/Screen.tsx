@@ -1,10 +1,27 @@
-import { createContext, type ReactNode, useContext, useState } from "react"
-import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native"
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react"
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  type ScrollViewInstance,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
 import { Clock } from "./Clock.tsx"
 import { BackButton, PictureButton } from "./icons.tsx"
 import { Glow, useLit } from "./light.tsx"
+import { ShowPart } from "./Missing.tsx"
 import { EDGE, Hills, TornEdge } from "./Paper.tsx"
 import { Scene, type SceneName } from "./Scene.tsx"
 import { BACK_LEFT, BACK_SIZE, BACK_TOP, bottomSpace } from "./space.ts"
@@ -124,6 +141,18 @@ function Page({
   // Long words take some of the picture, so that the last button or link keeps its place.
   const [taken, setTaken] = useState(0)
   const height = planned - Math.min(taken, Math.round(planned * MOST_TAKEN))
+  const scroller = useRef<ScrollViewInstance>(null)
+  const scrolled = useRef(0)
+  const showPart = useCallback(
+    (part: RefObject<ViewInstance | null>) =>
+      part.current?.measureInWindow((_x, y, _width, height) => {
+        const above = insets.top + 60 - y
+        const below = y + height + insets.bottom + 24 - window.height
+        const by = above > 0 ? -above : Math.max(0, Math.min(below, -above))
+        if (by !== 0) scroller.current?.scrollTo({ y: Math.max(0, scrolled.current + by) })
+      }),
+    [insets, window.height],
+  )
   const hasBar = onBack !== undefined || (corner !== null && !hasTop) || progress !== undefined
   // Over a picture the bar floats, so that the picture reaches up to the edge of the phone.
   const bar = hasBar && (
@@ -158,6 +187,11 @@ function Page({
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scroller}
+          onScroll={({ nativeEvent }) => {
+            scrolled.current = nativeEvent.contentOffset.y
+          }}
+          scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
           contentContainerStyle={{ flexGrow: 1 }}
@@ -193,7 +227,7 @@ function Page({
           >
             {!hasTop && bar}
             <View style={{ flex: 1, justifyContent: "space-between", gap: 24, marginTop: 8 }}>
-              {children}
+              <ShowPart.Provider value={showPart}>{children}</ShowPart.Provider>
             </View>
             {/* It couldn't be read on the picture. */}
             {hasTop && corner !== null && (

@@ -12,6 +12,7 @@ import { tryAgain } from "../tryAgain.ts"
 import { MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
+import { type Gap, Missing, Shake, useMissing } from "../ui/Missing.tsx"
 import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
@@ -82,6 +83,20 @@ export function PhotosStep({
   const refusedAt = photos.findIndex(({ state }) => state === "refused")
   const refused = photos[refusedAt] ?? (video?.state === "refused" ? video : undefined)
 
+  const { missing } = texts
+  const { isReady, gapOf } = useMissing({
+    photo: !photos.every(isRefused)
+      ? null
+      : pending.length > 0
+        ? missing.photoComing
+        : photos.length > 0
+          ? missing.photoHidden
+          : video !== null
+            ? missing.photoToo
+            : missing.photo,
+  })
+  const gap = gapOf("photo")
+
   const forgetAdded = (id: PhotoId) => setAdded((all) => all.filter((each) => each.id !== id))
   const remove = (id: PhotoId) => {
     forgetAdded(id)
@@ -136,7 +151,15 @@ export function PhotosStep({
       />
     )
   }
-  const emptyAt = (at: number) => <EmptyCell at={at} disabled={adding.waiting} onPress={add} />
+  const emptyAt = (at: number) => (
+    <EmptyCell
+      at={at}
+      // The first one is where the next photo goes.
+      gap={at === photos.length + pending.length ? gap : null}
+      disabled={adding.waiting}
+      onPress={add}
+    />
+  )
   const shown = photos.find(({ id }) => id === opened)
 
   return (
@@ -146,7 +169,7 @@ export function PhotosStep({
       onBack={onBack}
       onDone={onDone}
       change={NOTHING}
-      disabled={photos.every(isRefused)}
+      isReady={isReady}
       problem={adding.problem}
       above={
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -158,13 +181,15 @@ export function PhotosStep({
       }
       below={below}
     >
-      <PhotoGrid
-        ids={[...photos, ...pending].map(({ id }) => id)}
-        still={pending.length}
-        photo={cellAt}
-        empty={emptyAt}
-        onOrder={change.order}
-      />
+      <Missing still gap={gap}>
+        <PhotoGrid
+          ids={[...photos, ...pending].map(({ id }) => id)}
+          still={pending.length}
+          photo={cellAt}
+          empty={emptyAt}
+          onOrder={change.order}
+        />
+      </Missing>
       <VideoRow
         video={video}
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
@@ -467,15 +492,18 @@ const SentLine = ({ sent }: { sent: number | null | undefined }) => (
 
 function EmptyCell({
   at,
+  gap,
   disabled,
   onPress,
 }: {
   at: number
+  /** What is said about it, if it is the one to fill. */
+  gap: Gap | null
   disabled: boolean
   onPress: () => void
 }) {
   const texts = useTexts()
-  return (
+  const cell = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={texts.photos.add}
@@ -496,5 +524,12 @@ function EmptyCell({
         </View>
       </PhotoFrame>
     </Pressable>
+  )
+  return gap === null ? (
+    cell
+  ) : (
+    <Shake gap={gap} style={{ flex: 1 }}>
+      {cell}
+    </Shake>
   )
 }

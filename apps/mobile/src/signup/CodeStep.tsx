@@ -4,6 +4,7 @@ import { View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../ui/Button.tsx"
 import { Field } from "../ui/Field.tsx"
+import { Missing, useMissing } from "../ui/Missing.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
@@ -34,9 +35,11 @@ export function CodeStep({
   const [sentAgain, setSentAgain] = useState(false)
   const { waiting, problem, ask, forget } = useAsk()
   const [asksAgain, setAsksAgain] = useState(false)
-  const ready = code.length === CODE_LENGTH && !waiting
+  const { isReady, gapOf } = useMissing({
+    code: code.length === CODE_LENGTH ? null : texts.missing.code,
+  })
   const check = () => {
-    if (ready) void ask(() => onDone(code))
+    if (!waiting && isReady()) void ask(() => onDone(code))
   }
   return (
     <Screen onBack={onBack}>
@@ -47,25 +50,26 @@ export function CodeStep({
         <Text look="lead" color="soft" style={{ marginBottom: 18 }}>
           {texts.code.sentTo(spaced(to))}
         </Text>
-        <Field
-          label={texts.code.label}
-          value={code}
-          onChangeText={(next) => {
-            setCode(next.replace(/\D/g, "").slice(0, CODE_LENGTH))
-            forget()
-          }}
-          autoFocus
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          placeholder="······"
-          onSubmitEditing={check}
-          style={{
-            letterSpacing: 9,
-            fontVariant: ["lining-nums", "tabular-nums"],
-          }}
-        />
-        <Problem text={problem} />
+        <Missing gap={gapOf("code")} otherwise={<Problem text={problem} />}>
+          <Field
+            label={texts.code.label}
+            value={code}
+            onChangeText={(next) => {
+              setCode(next.replace(/\D/g, "").slice(0, CODE_LENGTH))
+              forget()
+            }}
+            autoFocus
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            placeholder="······"
+            onSubmitEditing={check}
+            style={{
+              letterSpacing: 9,
+              fontVariant: ["lining-nums", "tabular-nums"],
+            }}
+          />
+        </Missing>
         <LinkButton
           label={sentAgain ? texts.code.sentAgain : texts.code.again}
           disabled={waiting}
@@ -86,7 +90,6 @@ export function CodeStep({
         {FillInCode && <FillInCode ending={to.slice(-3)} onCode={setCode} />}
         <MainButton
           label={texts.common.continue}
-          disabled={!ready}
           waiting={waiting && (asksAgain ? texts.loading.sendCode : texts.loading.code)}
           onPress={check}
         />
