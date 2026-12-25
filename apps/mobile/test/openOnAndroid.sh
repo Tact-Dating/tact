@@ -18,18 +18,37 @@ adb install "$1"
 adb logcat -c
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 
-for _ in $(seq 20); do
-  sleep 3
-  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || continue
-  adb pull /sdcard/screen.xml screens/screen.xml > /dev/null
-  if grep -q 'Get started' screens/screen.xml; then
-    echo "The first screen is there"
-    exit 0
-  fi
-  if grep -q "isn&apos;t responding\|isn't responding" screens/screen.xml; then
-    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
-  fi
-done
-echo "The first screen didn't show up. This was there instead:"
-grep -oE '(text|package)="[^"]+"' screens/screen.xml | sort -u || true
-exit 1
+# Waits until the screen has this text.
+shows() {
+  for _ in $(seq 20); do
+    sleep 3
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || continue
+    adb pull /sdcard/screen.xml screens/screen.xml > /dev/null
+    if grep -q "$1" screens/screen.xml; then
+      echo "The screen says: $1"
+      return 0
+    fi
+    if grep -q "isn&apos;t responding\|isn't responding" screens/screen.xml; then
+      adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+    fi
+  done
+  echo "The screen never said \"$1\". This was there instead:"
+  grep -oE '(text|package)="[^"]+"' screens/screen.xml | sort -u || true
+  return 1
+}
+
+# Opens a link in the app, like a phone that knows that the link belongs to it.
+follow() {
+  adb shell "am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '$1' $app"
+}
+
+shows 'Get started'
+
+# The button on the landing page, while the app is open.
+follow 'tact://i/6APS4Z'
+shows '6AP S4Z'
+
+# An invitation itself, which starts the app.
+adb shell am force-stop "$app"
+follow 'https://tact-eu-site.bv-shulha.workers.dev/en/i/#XWWHYN'
+shows 'XWW HYN'

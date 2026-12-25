@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { SITE_ADDRESS } from "@tact/api"
+import { APP_INVITATION, SITE_ADDRESS } from "@tact/api"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { build } from "../src/build.ts"
 import { html } from "../src/html.ts"
@@ -29,6 +29,7 @@ describe.each([...languages.keys()])("the page in %s", (language) => {
       const links = addresses(await readFile(join(out, page), "utf8"))
       expect(links.length).toBeGreaterThan(languages.size)
       for (const link of links) {
+        if (link === APP_INVITATION) continue
         const path = join(out, dirname(page), link)
         expect(existsSync(link.endsWith("/") ? join(path, "index.html") : path), link).toBe(true)
       }
@@ -83,5 +84,17 @@ it("stays out of search engines as long as its address is only borrowed", async 
   expect(await readFile(join(there, "_headers"), "utf8")).toContain("X-Robots-Tag: noindex")
   await build(there, "https://example.com")
   expect(await readFile(join(there, "_headers"), "utf8")).not.toContain("noindex")
+  await rm(there, { recursive: true })
+})
+
+it("names the app to phones, so that invitations open it", async () => {
+  const there = await mkdtemp(join(tmpdir(), "tact-site-"))
+  const read = async (name: string) =>
+    JSON.parse(await readFile(join(there, ".well-known", name), "utf8"))
+  await build(there, SITE_ADDRESS, undefined, "TEAM123456")
+  const [android] = await read("assetlinks.json")
+  expect(android.target.package_name).toMatch(/^dating\.tact/)
+  const { applinks } = await read("apple-app-site-association")
+  expect(applinks.details[0].appIDs[0]).toMatch(/^TEAM123456\.dating\.tact/)
   await rm(there, { recursive: true })
 })

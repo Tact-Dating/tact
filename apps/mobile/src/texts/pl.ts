@@ -137,6 +137,7 @@ export const pl: Texts = {
     message:
       "Jestem w Tact, aplikacji randkowej, w której ludzie naprawdę się spotykają. Dołącz z tym linkiem.",
     yourCode: "Twój kod",
+    onlyForNew: "Jesteś już w Tact. Zaproszenia są dla nowych osób.",
     privacy:
       "Link nie pokazuje imienia ani zdjęcia. Twój profil widzą tylko osoby, które z nim dołączyły i przeszły test twarzy.",
     send: "Wyślij mój link",

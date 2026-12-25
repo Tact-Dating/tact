@@ -231,6 +231,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   (`packages/api/src/invites.ts`). The stores forget which link someone came from, so the page behind it copies the
   code and the app asks for it. It stays on the phone until the questions of sign-up are answered. The server never says
   whether a code is right, and takes ten of them per account. The link has the code after a `#`, so web servers don't see it.
+- **Invitations open the app** where it is installed (`apps/mobile/src/invites/linkedCode.ts`), with the code filled in.
+  Whoever has an account only reads that invitations are for new people. Android opens the app from the link itself,
+  because the landing page names the key that the app is signed with (`ANDROID_KEY` in `apps/site/src/build.ts`). iPhones
+  do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
+  membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.

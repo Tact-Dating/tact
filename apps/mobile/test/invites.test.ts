@@ -1,5 +1,14 @@
-import { inviteCodeIn, Language, newInviteCode, SITE_ADDRESS, spacedCode } from "@tact/api"
+import {
+  APP_INVITATION,
+  inviteCodeIn,
+  Language,
+  newInviteCode,
+  SITE_ADDRESS,
+  spacedCode,
+} from "@tact/api"
 import { expect, it } from "vitest"
+import { redirectSystemPath } from "../src/app/+native-intent.ts"
+import { invitationIn } from "../src/invites/linkedCode.ts"
 import { messageWith } from "../src/invites/linkOf.ts"
 import { textsOf } from "../src/texts/languages.ts"
 
@@ -13,4 +22,18 @@ it("sends a message from which the app can read the code again", () => {
     expect(message).toContain(spacedCode(code))
     expect(inviteCodeIn(message)).toBe(code)
   }
+})
+
+it("finds the code in links that open the app, and leaves other links to the router", () => {
+  const code = newInviteCode()
+  for (const start of [APP_INVITATION, `${SITE_ADDRESS}/i/#`, `${SITE_ADDRESS}/de/i/#`]) {
+    expect(invitationIn(start + code)).toEqual({ code })
+    expect(redirectSystemPath({ path: start + code })).toBeNull()
+  }
+  expect(invitationIn(`${APP_INVITATION}AAAAAB`)).toEqual({ code: null })
+  expect(invitationIn(`${SITE_ADDRESS}/en/i/`)).toEqual({ code: null })
+  for (const path of ["/chats", "tact://person/1", "/"]) {
+    expect(redirectSystemPath({ path })).toBe(path)
+  }
+  expect(redirectSystemPath({ path: "tact://signin?token=1" })).toBeNull()
 })

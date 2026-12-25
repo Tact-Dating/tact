@@ -144,6 +144,8 @@ export const en = {
     /** Sent through other apps, with the link after it. */
     message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
     yourCode: "Your code",
+    /** When someone opens an invitation who has an account. */
+    onlyForNew: "You're in Tact already. Invitations are for new people.",
     privacy:
       "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",
     send: "Send my link",

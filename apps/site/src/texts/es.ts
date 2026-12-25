@@ -78,6 +78,8 @@ export const es: Texts = {
   copies: "El botón copia el código. La app te lo pide una vez.",
   copy: "Copiar el código",
   copied: "Copiado",
+  open: "Abrir en Tact",
+  opens: "Si ya tienes la app, se abre con este código.",
   askAgain:
     "Todavía no está en las tiendas. Cuando lo esté, pide un enlace nuevo a quien te envió este.",
 }
