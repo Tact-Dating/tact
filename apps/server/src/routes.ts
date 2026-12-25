@@ -334,9 +334,10 @@ export const makeFetch = (options: {
         const pathname = url.pathname.replace(/\/$/, "")
         if (pathname === "/health") return HttpServerResponse.text("ok")
         if (pathname === CLEAN_UP_PATH) {
-          return (yield* (yield* CleanUp).isLate)
-            ? HttpServerResponse.text("late", { status: 503 })
-            : HttpServerResponse.text("ok")
+          const late = yield* (yield* CleanUp).late
+          return late === null
+            ? HttpServerResponse.text("ok")
+            : HttpServerResponse.text(late, { status: 503 })
         }
         if (pathname === "/rpc" && request.method === "POST") {
           // The first builds didn't send it yet.
