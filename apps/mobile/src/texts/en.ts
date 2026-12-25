@@ -729,7 +729,8 @@ export const en = {
     welcome: "Welcome to Tact.",
     howChats:
       "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.",
-    howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
+    howGoodbye:
+      "Changed your mind about someone? Send a short goodbye, so nobody is left waiting. You may see each other again after a while, and a new chat opens only if you both send a heart. Never want to see someone again? Block them.",
     howReport:
       'Something wasn\'t right? You can report someone for 90 days after your chat ended, in the settings under "Blocked people".',
     faceCheck:

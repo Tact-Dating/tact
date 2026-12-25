@@ -27,6 +27,7 @@ import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { type More, runAll } from "../runAll.ts"
 import { bornBetween } from "./bornBetween.ts"
+import { onlyByLikes } from "./onlyByLikes.ts"
 
 const DAY = Duration.toMillis(Duration.days(1))
 
@@ -62,6 +63,8 @@ const PersonRow = Schema.Struct({
   seen_by: SeenBy,
   /** Null for someone who has not opened the feed yet. */
   last_active_at: Schema.NullOr(Schema.Int),
+  /** Only asked for the feed. Elsewhere nobody can send a note. */
+  only_by_likes: Schema.optionalKey(Schema.BooleanFromBit),
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
@@ -219,6 +222,7 @@ export class Feeds extends Context.Service<
             photos: theirPhotos.get(each.user_id) ?? [],
             video: theirVideos.get(each.user_id) ?? null,
             hidesPhotos: !showsPhotos(each),
+            takesNotes: !each.only_by_likes,
           }
         })
       })
@@ -272,7 +276,8 @@ export class Feeds extends Context.Service<
         }
 
         const rows = yield* sql`
-          SELECT profiles.*, shown_id FROM feed JOIN profiles ON profiles.user_id = shown_id
+          SELECT profiles.*, ${onlyByLikes(sql, id, sql`profiles.user_id`)} AS only_by_likes
+          FROM feed JOIN profiles ON profiles.user_id = shown_id
           WHERE feed.user_id = ${id} AND added_at > ${today} AND (${shown})
           ORDER BY added_at, place LIMIT ${FEED_SIZE}`.pipe(
           Effect.flatMap(decodePeople),
@@ -356,9 +361,11 @@ export class Feeds extends Context.Service<
           const old = now - Duration.toMillis(LIKES_STAY)
           return yield* runAll([
             sql`DELETE FROM likes WHERE liked_at <= ${old}`,
-            // People with a kept chat have met already, so they stay out of each other's feed.
+            // Their chat has ended a while ago, so they can meet again.
+            sql`DELETE FROM matches WHERE rests_until <= ${now}`,
+            // Where no chat ever opened. The others wait for its end, however long they keep it.
             sql`
-              DELETE FROM matches WHERE matched_at <= ${old}
+              DELETE FROM matches WHERE matched_at <= ${old} AND rests_until IS NULL
                 AND chat_id NOT IN (SELECT id FROM chats)`,
             sql`DELETE FROM feed WHERE added_at <= ${now - Duration.toMillis(SKIPS_STAY)}`,
             // Nobody is shown after so long, so there is no reason to know where they were.

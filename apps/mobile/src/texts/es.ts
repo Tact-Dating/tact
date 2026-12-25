@@ -643,7 +643,7 @@ export const es: Texts = {
     howChats:
       "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.",
     howGoodbye:
-      "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando.",
+      "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando. Al cabo de un tiempo podéis volver a veros, y solo se abre un chat nuevo si os enviáis un corazón mutuamente. ¿No quieres volver a ver a alguien? Bloquea a esa persona.",
     howReport:
       "¿Algo no estuvo bien? Puedes denunciar a alguien hasta 90 días después de que termine el chat, en los ajustes, en «Personas bloqueadas».",
     faceCheck:

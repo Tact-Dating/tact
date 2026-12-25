@@ -398,7 +398,7 @@ export const PersonPages = memo(function PersonPages({
             pointerEvents: "box-none",
           }}
         >
-          {onDiamond && (
+          {onDiamond && person.takesNotes && (
             <RoundButton label={texts.diamonds.open} onPress={() => onDiamond(person)}>
               <Diamond color={colors.ink} />
             </RoundButton>

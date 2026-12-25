@@ -6,6 +6,7 @@ import {
   type EndedChat,
   type MessageId,
   type Person,
+  RESTS_FOR,
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -125,15 +126,38 @@ export class ChatDirectory extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const side = (me: string, other: string) => sql`
           SELECT ${sql(`person_${me}`)}, ${sql(`person_${other}`)}, ${sql(`name_${other}`)},
-            note_from IS ${sql(`person_${me}`)}, ${now}
+            note_from IS ${sql(`person_${me}`)}, left_by IS ${sql(`person_${other}`)}, ${now}
           FROM chats WHERE id = ${id}
             AND EXISTS (SELECT 1 FROM "user" WHERE "id" = ${sql(`person_${me}`)})
             AND ${canBeReported(sql`${sql(`person_${other}`)}`)}`
         yield* sql`
-          INSERT INTO ended_chats (user_id, other_id, name, unanswered, ended_at)
+          INSERT INTO ended_chats (user_id, other_id, name, unanswered, was_left, ended_at)
           ${side("a", "b")} UNION ALL ${side("b", "a")}
           ON CONFLICT (user_id, other_id) DO UPDATE SET name = excluded.name,
-            unanswered = excluded.unanswered, ended_at = excluded.ended_at`
+            unanswered = excluded.unanswered, was_left = excluded.was_left,
+            ended_at = excluded.ended_at`
+      })
+
+      /**
+       * Lets the two match again after a rest, but not by what they chose before. Again, it
+       * changes nothing: the rest counts from the goodbye, not from when that was read.
+       */
+      const startRest = Effect.fnUntraced(function* (id: ChatId) {
+        const now = yield* Clock.currentTimeMillis
+        yield* sql`
+          UPDATE matches SET rests_until = (
+            SELECT ${now} + IIF(left_by IS NULL AND ends_at <= ${now},
+              ${Duration.toMillis(RESTS_FOR.ranOut)}, ${Duration.toMillis(RESTS_FOR.left)})
+            FROM chats WHERE id = ${id})
+          WHERE chat_id = ${id} AND rests_until IS NULL
+            AND (person_a, person_b) = (
+              SELECT MIN(person_a, person_b), MAX(person_a, person_b) FROM chats WHERE id = ${id})`
+        const pair = sql`(SELECT person_a, person_b FROM chats WHERE id = ${id}
+          UNION ALL SELECT person_b, person_a FROM chats WHERE id = ${id})`
+        yield* sql`DELETE FROM likes WHERE (from_id, to_id) IN ${pair}`
+        // Or the hello would keep them out of each other's feed until it is forgotten.
+        yield* sql`
+          DELETE FROM invited WHERE answer = 'hello' AND (user_id, inviter_id) IN ${pair}`
       })
 
       /** The files themselves are deleted by the chat. */
@@ -156,10 +180,9 @@ export class ChatDirectory extends Context.Service<
           ),
 
         leave: (id, by, endsAt) =>
-          noteEnded(id).pipe(
-            Effect.andThen(
-              sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`,
-            ),
+          sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`.pipe(
+            Effect.andThen(noteEnded(id)),
+            Effect.andThen(startRest(id)),
             Effect.andThen(forgetFiles(id)),
             Effect.asVoid,
             Effect.orDie,
@@ -170,6 +193,7 @@ export class ChatDirectory extends Context.Service<
 
         remove: (id) =>
           noteEnded(id).pipe(
+            Effect.andThen(startRest(id)),
             Effect.andThen(forgetFiles(id)),
             Effect.andThen(sql`DELETE FROM chats WHERE id = ${id}`),
             Effect.asVoid,

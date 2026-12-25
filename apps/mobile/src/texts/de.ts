@@ -645,7 +645,7 @@ export const de: Texts = {
     howChats:
       "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet. Wenn er endet, seht ihr ihn beide nicht mehr. Wir bewahren 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, falls jemand etwas meldet oder das Gesetz es verlangt.",
     howGoodbye:
-      "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
+      "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss. Nach einer Weile könnt ihr euch wieder sehen, und ein neuer Chat öffnet sich nur, wenn ihr beide ein Herz schickt. Du willst jemanden nie wieder sehen? Blockiere die Person.",
     howReport:
       "War etwas nicht in Ordnung? Du kannst jemanden bis zu 90 Tage nach dem Ende des Chats melden, in den Einstellungen unter „Blockierte Personen“.",
     faceCheck:

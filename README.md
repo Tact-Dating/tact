@@ -291,8 +291,15 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
   or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
   everyone still shows it to people they chat with, but without the distance and "online".
-- **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
-  `matches` keeps two hearts at the same moment from opening two chats.
+- **Likes** are deleted after 30 days. The row in `matches` keeps two hearts at the same moment from opening two
+  chats, and the two people out of each other's feed for as long as they have one.
+- **Matching again:** when a chat ends, the likes between the two go, and `rests_until` keeps them apart for a day
+  if the time ran out, or for a week after a goodbye or anything else (`RESTS_FOR` in `packages/api/src/feed.ts`).
+  Then the hourly clean-up deletes the match. They are strangers again, come after people who were not in the feed
+  yet, and two new hearts open a new, empty chat with an id of its own. Reports take the copies of all their chats.
+  Whoever was left with a goodbye, or got no answer to a note, can't send that person a note for as long as
+  `ended_chats` knows (90 days), and the feed leaves the diamond out (`takesNotes`). A block still keeps two people
+  apart for good.
 - **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many

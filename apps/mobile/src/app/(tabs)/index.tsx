@@ -37,14 +37,14 @@ import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
-import { mergeFeed } from "../../feed/mergeFeed.ts"
+import { type Liked, mergeFeed, stillLiked } from "../../feed/mergeFeed.ts"
 import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { passed } from "../../feed/passed.ts"
 import { useLocation } from "../../feed/useLocation.ts"
 import { useSkips } from "../../feed/useSkips.ts"
-import { hiddenPeople } from "../../offline/actions.ts"
+import { type Entry, hiddenPeople, isWaiting } from "../../offline/actions.ts"
 import { notSavedAtom, outboxAtom, useSendBehind } from "../../offline/outbox.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
@@ -110,15 +110,19 @@ function People({ checked }: { checked: boolean }) {
   const outbox = useAtomValue(outboxAtom)
   // Some can still wait for the internet from the last time.
   const [liked, setLiked] = useState(
-    (): ReadonlySet<UserId> =>
-      new Set(outbox.flatMap(({ action }) => (action._tag === "Like" ? [action.id] : []))),
+    (): Liked =>
+      new Map(
+        outbox.flatMap(({ action }) => (action._tag === "Like" ? [[action.id, Date.now()]] : [])),
+      ),
   )
   const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
   if (answer !== null && answer !== newest) {
     setNewest(answer)
-    setPeople(mergeFeed(everyone ?? [], answer.people, liked))
+    const still = stillLiked(liked, answer.people, waitingLikes(outbox), Date.now())
+    setLiked(still)
+    setPeople(mergeFeed(everyone ?? [], answer.people, still))
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
   const blocked = useAtomValue(blockedAtom)
@@ -169,7 +173,7 @@ function People({ checked }: { checked: boolean }) {
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
     setProblem(null)
-    setLiked((now) => new Set(now).add(person.id))
+    setLiked((now) => new Map(now).set(person.id, Date.now()))
     const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
     const outcome = await send({ _tag: "Like", id: person.id })
     if (outcome._tag !== "Refused") {
@@ -184,7 +188,7 @@ function People({ checked }: { checked: boolean }) {
       if (inFront.current === person.id) row.current?.goOn()
       return
     }
-    setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
+    setLiked((now) => new Map([...now].filter(([id]) => id !== person.id)))
     const { exit } = outcome
     const error = exit._tag === "Failure" ? Cause.squash(exit.cause) : null
     // A moderator may have asked for a new one.
@@ -219,6 +223,8 @@ function People({ checked }: { checked: boolean }) {
       const { chat } = exit.value
       if (chat) setStarted((all) => [...all, { ...chat, silence: "waiting" }])
       setWritingTo(null)
+      // Should they meet again, a new note needs a diamond of its own.
+      setNotes((now) => new Map([...now].filter(([id]) => id !== person.id)))
       setPeople((now) => now?.filter(({ id }) => id !== person.id) ?? null)
       router.push({ pathname: "/chat/[id]", params: { id: exit.value.chatId } })
       return null
@@ -261,7 +267,7 @@ function People({ checked }: { checked: boolean }) {
       payload: { filters },
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
-    if (exit._tag === "Success") return setLiked(new Set())
+    if (exit._tag === "Success") return setLiked(new Map())
     setPeople(everyone)
     tell(texts.problems.notSaved)
   }
@@ -419,6 +425,14 @@ interface Leaving {
   readonly person: FeedPerson
   readonly open: ReportedPage
 }
+
+/** Likes that are not known to have reached the server. */
+const waitingLikes = (entries: ReadonlyArray<Entry>): ReadonlySet<UserId> =>
+  new Set(
+    entries.flatMap((entry) =>
+      entry.action._tag === "Like" && isWaiting(entry) ? [entry.action.id] : [],
+    ),
+  )
 
 /** What someone writes to go with a diamond. */
 interface Note {
