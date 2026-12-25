@@ -3,8 +3,11 @@ import { StyleSheet } from "react-native"
 
 /** Made from the drawings in `drawings/scenes`, see `drawings/draw.mjs`. */
 const SCENES = {
+  cafe: require("../../assets/scenes/cafe.webp"),
   circles: require("../../assets/scenes/circles.webp"),
   couple: require("../../assets/scenes/couple.webp"),
+  emptyChair: require("../../assets/scenes/emptyChair.webp"),
+  farewell: require("../../assets/scenes/farewell.webp"),
   lantern: require("../../assets/scenes/lantern.webp"),
   night: require("../../assets/scenes/night.webp"),
   park: require("../../assets/scenes/park.webp"),

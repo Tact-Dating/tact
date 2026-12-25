@@ -50,6 +50,7 @@ export default function Settings() {
         value={picked === null ? texts.language.asPhone : languageNames[picked]}
         onPress={() => router.push("/language")}
       />
+      <Row title={texts.pages.how} onPress={() => router.push("/how-it-works")} />
       <Row
         title={texts.settings.signOut}
         value={texts.settings.signOutText}

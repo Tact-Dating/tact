@@ -133,6 +133,26 @@ export const es: Texts = {
     start: "Empezar",
     known: "Ya tengo cuenta",
   },
+  pages: {
+    dates: {
+      title: "Chats que acaban en citas",
+      text: "Elegid día, lugar y plan. Ese día Tact os pregunta si sigue en pie.",
+    },
+    goodbye: {
+      title: "Mejor un adiós amable que el silencio",
+      text: "Un chat está abierto un día, o más si así lo queréis. ¿No encajáis? Manda unas palabras amables en vez de desaparecer.",
+    },
+    showUp: {
+      title: "¿Dijiste que sí? Pues ve",
+      text: "Si faltas a una cita, recibes un aviso. A la segunda, no puedes escribir a nadie durante un día.",
+    },
+    skip: "Saltar",
+    next: "Siguiente",
+    start: "Vamos",
+    close: "Listo",
+    place: (page, pages) => `Página ${page} de ${pages}`,
+    how: "Cómo funciona Tact",
+  },
   invite: {
     row: "Invita a alguien",
     rowText: "Con un enlace que envías tú",
