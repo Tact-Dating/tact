@@ -990,7 +990,8 @@ export const es: Texts = {
     },
     bothLiked: "Queréis volver a veros",
     bothLikedText: "Este chat ya no tiene límite de tiempo. Id a vuestro ritmo.",
-    nextTime: "La próxima vez",
+    bothLikedScreen:
+      "Este chat ya no tiene límite de tiempo. Id a vuestro ritmo y planead la próxima cita cuando queráis.",
     planNext: "Planear la próxima",
     agreedOn: (on) => `¿Habéis quedado ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
     setItUp: "Organiza la cita y el chat seguirá abierto.",
@@ -1001,12 +1002,6 @@ export const es: Texts = {
     problems: {
       time: "Esa hora ya ha pasado. Elige otra.",
       tooMany: "Son muchas propuestas para un día. Inténtalo mañana.",
-    },
-    suggest: {
-      coffee: "Proponer un café",
-      records: "Proponer vinilos",
-      walk: "Proponer un paseo",
-      dessert: "Proponer un postre",
     },
     inParts: {
       morning: "por la mañana",

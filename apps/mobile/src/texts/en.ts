@@ -1099,7 +1099,8 @@ export const en = {
     } satisfies Record<Exclude<DateOutcome, "liked" | "notForMe">, string>,
     bothLiked: "You both want to meet again",
     bothLikedText: "This chat has no end time now. Take it at your own pace.",
-    nextTime: "Next time",
+    bothLikedScreen:
+      "This chat has no end time now. Take it at your own pace, and plan the next date whenever you like.",
     planNext: "Plan the next one",
     /** After some messages. */
     /** The app noticed it in the chat. `on` is one of `onWeekdays`. */
@@ -1112,12 +1113,6 @@ export const en = {
     problems: {
       time: "That time is over. Pick another one.",
       tooMany: "You asked a lot today. Try again tomorrow.",
-    },
-    suggest: {
-      coffee: "Suggest coffee",
-      records: "Suggest records",
-      walk: "Suggest a walk",
-      dessert: "Suggest dessert",
     },
     /** After a weekday, like in "Saturday morning". */
     inParts: { morning: "morning", noon: "afternoon", evening: "evening", night: "night" },

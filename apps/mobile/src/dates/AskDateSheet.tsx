@@ -56,7 +56,6 @@ const timeOf = (at: number) => ({ part: partOf(at), time: timeText(at) })
 export function AskDateSheet({
   thread,
   before,
-  idea: first,
   draft,
   day: agreed,
   onAsk,
@@ -65,8 +64,6 @@ export function AskDateSheet({
   thread: Thread
   /** An own question that they change. */
   before: ChatDate | null
-  /** What they picked already, before this opened. */
-  idea: DateIdea | null
   /** From the last time this was open. */
   draft: Draft | null
   /** The day that the two seem to have agreed on. */
@@ -81,9 +78,8 @@ export function AskDateSheet({
   // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
   const of = before?.id ?? null
-  // An idea picked right after a date begins a new question.
   const [from] = useState(() =>
-    first === null && draft?.of === of && draft.startsAt > now
+    draft?.of === of && draft.startsAt > now
       ? draft
       : before && { ...before, place: placeIn(before) },
   )
@@ -97,7 +93,7 @@ export function AskDateSheet({
   })
   const [part, setPart] = useState(start.part)
   const [time, setTime] = useState<string>(start.time)
-  const [idea, setIdea] = useState(from?.idea ?? first)
+  const [idea, setIdea] = useState(from?.idea ?? null)
   const [place, setPlace] = useState(from?.place ?? null)
   /** The server knows it by its id, so it can go out again after a lost connection. */
   const [sent, setSent] = useState<DateId | null>(null)
@@ -223,7 +219,7 @@ export function AskDateSheet({
 }
 
 /** What to do on a date. It can be left out. */
-export function Ideas({
+function Ideas({
   picked,
   onPick,
 }: {
