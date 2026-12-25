@@ -1080,7 +1080,10 @@ export const pl: Texts = {
     tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
     offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
     offerTapText: (name) =>
-      `Otwórz Tact po drodze. Telefon zauważy, że już jesteś na miejscu, nawet zablokowany, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+      `Otwórz Tact po drodze, najwcześniej dwie godziny przed randką. Telefon sprawdza wtedy, gdzie jest, aż dotrzesz na miejsce, nawet zablokowany, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    offerNowText: (name) =>
+      `Możesz wtedy zablokować telefon. Sprawdza, gdzie jest, aż dotrzesz na miejsce, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    weTapAt: (time) => `${time}. Klikniemy „Jestem na miejscu”`,
     tapForMe: "Tak, zróbcie to za mnie",
     tapMyself: "Wolę klikać bez pomocy",
     weTapHere: "Otwórz Tact po drodze. Klikniemy „Jestem na miejscu” za ciebie.",
@@ -1094,8 +1097,6 @@ export const pl: Texts = {
     cancelInTime: "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.",
     imHere: "Jestem na miejscu",
     looking: "Sprawdzamy, gdzie jesteś",
-    hereChecks: (name) =>
-      `Telefon sprawdza, czy jesteś na miejscu. ${name} zobaczy, że już tu jesteś. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
     notThere: {
       title: "Jeszcze cię tam nie ma",
       text: "Kliknij jeszcze raz, gdy będziesz na miejscu.",

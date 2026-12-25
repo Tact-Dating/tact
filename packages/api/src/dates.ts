@@ -111,9 +111,11 @@ export const dateQuestion = (
 export const isAhead = (date: ChatDate | null, now: number): date is ChatDate =>
   date !== null && date.state === "agreed" && now < date.startsAt
 
-/** So long before and after its beginning, someone can say "I'm here". */
-export const HERE_BEFORE = Duration.minutes(30)
+/** So long before and after its beginning, someone can say "I'm here". People open Tact when they leave home. */
+export const HERE_BEFORE = Duration.hours(2)
 export const HERE_AFTER = Duration.minutes(90)
+/** When the phone says it by itself, then not earlier than this. They could only be passing by. */
+export const HERE_BY_ITSELF_BEFORE = Duration.minutes(30)
 
 /** They agreed to meet at a place on the map, and it is about time. */
 export const canSayHere = ({ state, spot, startsAt }: ChatDate, now: number) =>

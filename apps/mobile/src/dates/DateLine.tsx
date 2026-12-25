@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import type { ChatDate, UserId } from "@tact/api"
 import { Pressable, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
@@ -8,7 +9,8 @@ import { Scene } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
-import { longWhen } from "./days.ts"
+import { byItselfAtom } from "./byItself.ts"
+import { longWhen, timeText } from "./days.ts"
 import { sceneOf, titleOf } from "./looks.ts"
 import { waitsFor } from "./place.ts"
 
@@ -30,13 +32,16 @@ export function DateLine({
   const texts = useTexts()
   const now = useNow()
   const { state, askedBy, startsAt } = date
-  const waits = waitsFor(date, me, now)
+  const todo = waitsFor(date, me, now)
+  // Nothing to do, and "I'm here" is still behind a tap on this, in case the phone doesn't notice.
+  const weTap = useAtomValue(byItselfAtom) === "yes" && todo === "here"
+  const waits = !weTap && todo
   const quiet = state === "asked" && askedBy === me
   const label = waits && { answer: texts.dates.answer, here: texts.dates.imHere }[waits]
   const when = longWhen(startsAt, now, texts)
   const [title, line] =
     state !== "asked"
-      ? [titleOf(date, texts), when]
+      ? [titleOf(date, texts), weTap ? texts.dates.weTapAt(timeText(startsAt)) : when]
       : quiet
         ? [texts.dates.youAsk(name), `${when}, ${texts.dates.unanswered}`]
         : [texts.dates.theyAsk(name), when]
@@ -80,9 +85,12 @@ export function DateLine({
               </Text>
             </View>
           ) : (
-            <View style={{ marginRight: 8 }}>
-              <Forward />
-            </View>
+            // The line needs all the room.
+            !weTap && (
+              <View style={{ marginRight: 8 }}>
+                <Forward />
+              </View>
+            )
           )}
         </Paper>
       </Pressable>

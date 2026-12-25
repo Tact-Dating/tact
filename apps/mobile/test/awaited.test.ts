@@ -40,7 +40,7 @@ const chat = (changes: Partial<ChatDate>, more: Partial<Thread> = {}): Thread =>
 describe("looking for the arrival by itself", () => {
   it("begins and ends with the time in which someone can say it", () => {
     const at = (minutes: number) => awaited(chat({}), startsAt + minutes * MINUTE) !== null
-    expect([-31, -29, 0, 89, 91].map(at)).toEqual([false, true, true, true, false])
+    expect([-121, -119, 0, 89, 91].map(at)).toEqual([false, true, true, true, false])
   })
 
   it("is only for a date that is on, with a point on the map", () => {
