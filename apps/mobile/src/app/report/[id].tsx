@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react"
-import { hasWithdrawn, MAX_REPORT_NOTE, ReportReason, UserId } from "@tact/api"
+import { hasWithdrawn, MAX_REPORT_NOTE, type ReportedPage, ReportReason, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
 import { useLeaving } from "../../safety/useLeaving.ts"
+import { pageFrom } from "../../safety/useOpenReport.ts"
 import { sessionAtom } from "../../session.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Choice, MainButton } from "../../ui/Button.tsx"
@@ -18,19 +19,22 @@ const ORDER = ["form", "sent"] as const
 const isUserId = Schema.is(UserId)
 
 export default function ReportRoute() {
-  const { id, over } = useLocalSearchParams<{ id: string; over?: string }>()
+  const { id, over, open } = useLocalSearchParams<{ id: string; over?: string; open?: string }>()
   const session = useAtomValue(sessionAtom)
   if (session === null || hasWithdrawn(session.me) || !isUserId(id)) return <Redirect href="/" />
-  return <Report id={id} isOver={over !== undefined} />
+  return <Report id={id} isOver={over !== undefined} page={pageFrom(open)} />
 }
 
 function Report({
   id,
   isOver,
+  page,
 }: {
   id: UserId
   /** There is no chat any more that we could get a copy of. */
   isOver: boolean
+  /** What they were looking at, when they came from a profile. */
+  page: ReportedPage | undefined
 }) {
   const texts = useTexts()
   const router = useRouter()
@@ -64,6 +68,7 @@ function Report({
             </Text>
             <Text look="lead" color="soft" style={{ marginTop: 14, marginBottom: 20 }}>
               {isOver ? texts.report.over : texts.report.text}
+              {page && ` ${texts.report.page}`}
             </Text>
             <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
               {ReportReason.literals.map((each) => (
@@ -91,7 +96,7 @@ function Report({
               disabled={reason === null}
               waiting={waiting && texts.loading.sending}
               onPress={async () => {
-                if (reason !== null && (await report(id, reason, note))) setSent(true)
+                if (reason !== null && (await report(id, reason, note, page))) setSent(true)
               }}
             />
           </View>

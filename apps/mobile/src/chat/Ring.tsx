@@ -9,11 +9,14 @@ export function Ring({
   size,
   done,
   color = colors.butter,
+  rest = colors.toCome,
 }: {
   size: number
   /** From 0 to 1. */
   done: number
   color?: string
+  /** The part that is still to come. */
+  rest?: string
 }) {
   const radius = (size - WIDTH) / 2
   const around = 2 * Math.PI * radius
@@ -27,7 +30,7 @@ export function Ring({
         { transform: [{ rotate: "-90deg" }], pointerEvents: "none" },
       ]}
     >
-      <Circle {...circle} stroke={colors.toCome} strokeWidth={WIDTH} />
+      <Circle {...circle} stroke={rest} strokeWidth={WIDTH} />
       <Circle
         {...circle}
         strokeWidth={WIDTH}

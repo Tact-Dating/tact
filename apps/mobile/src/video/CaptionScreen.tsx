@@ -1,4 +1,4 @@
-import { type Caption, captionsHideContact, MAX_CAPTION_LENGTH } from "@tact/api"
+import { type Caption, captionAt, captionsHideContact, MAX_CAPTION_LENGTH } from "@tact/api"
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useState } from "react"
@@ -12,7 +12,7 @@ import { Frame } from "../ui/Paper.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { CaptionText } from "./CaptionText.tsx"
-import { captionAt, cleanCaptions } from "./captions.ts"
+import { cleanCaptions } from "./captions.ts"
 import { clock } from "./cut.ts"
 
 /** Lines that are there already. Otherwise people type one text for all of it. */

@@ -1,21 +1,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react"
-import {
-  Animated,
-  Easing,
-  Keyboard,
-  Platform,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native"
+import { Animated, Keyboard, Platform, StyleSheet, useWindowDimensions, View } from "react-native"
+import { FADE, SLIDE, UNDER } from "./movement.ts"
 import { colors } from "./theme.ts"
 import { useReducedMotion } from "./useReducedMotion.ts"
-
-const SLIDE = { duration: 420, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true }
-const FADE = { duration: 200, easing: Easing.linear, useNativeDriver: true }
-
-/** How far the lower screen moves, as a part of the width. */
-const UNDER = 0.3
 
 type Scene<At> = { readonly at: At; readonly children: ReactNode }
 type Shown<At> = Scene<At> & {

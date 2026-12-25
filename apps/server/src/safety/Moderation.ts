@@ -12,6 +12,7 @@ import {
   type Case,
   type CaseReport,
   CopiedDate,
+  CopiedPage,
   LOG_PAGE,
   LogEntry,
   NothingToDecide,
@@ -26,6 +27,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient, type SqlConnection, type Statement } from "effect/sql"
 import { Accounts } from "../accounts/Accounts.ts"
+import { Logins } from "../accounts/Logins.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
 import {
@@ -73,6 +75,7 @@ const ReportRow = Schema.Struct({
   messages: Schema.String,
   dates: Schema.fromJsonString(Schema.Array(CopiedDate)),
   files: Schema.String,
+  page: Schema.NullOr(Schema.fromJsonString(CopiedPage)),
 })
 const decodeReports = Schema.decodeUnknownEffect(Schema.Array(ReportRow))
 const decodeProfile = Schema.decodeUnknownEffect(Schema.fromJsonString(ProfileCopy))
@@ -177,6 +180,7 @@ export class Moderation extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const accounts = yield* Accounts
+      const logins = yield* Logins
       const chatsOf = yield* ChatsOf
       const photos = yield* Photos
       const files = yield* PhotoFiles
@@ -219,9 +223,9 @@ export class Moderation extends Context.Service<
       })
 
       const closeAccount = Effect.fnUntraced(function* (about: UserId, id: DecisionId) {
-        if (!(yield* hasAccount(about))) return
+        // Also when the person has left already. Otherwise that would be a way around it.
         yield* accounts.close(about, id)
-        yield* chatsOf.lookAgain(about)
+        if (yield* hasAccount(about)) yield* chatsOf.lookAgain(about)
       })
 
       const shownFiles = (all: ReadonlyArray<ProfileFile>, viewer: Viewer) =>
@@ -248,6 +252,7 @@ export class Moderation extends Context.Service<
           }),
           dates: row.dates,
           files: yield* shownFiles(yield* decodeFiles(row.files), id),
+          page: row.page,
         }
         return { ...report, copy } satisfies CaseReport
       }, Effect.orDie)
@@ -334,7 +339,14 @@ export class Moderation extends Context.Service<
         )
         if (row === undefined) return yield* new NothingToDecide()
         const about = row.about_id
-        if (reversed && (yield* hasAccount(about))) {
+        const isThere = yield* hasAccount(about)
+        if (reversed && !isThere && row.measure === "closed") {
+          const isClosedAgain = yield* exists(sql`
+            SELECT 1 FROM decisions WHERE about_id = ${about} AND id <> ${id}
+              AND measure = 'closed' AND reversed IS NOT 1`)
+          if (!isClosedAgain) yield* logins.unban(about)
+        }
+        if (reversed && isThere) {
           if (row.measure === "closed") yield* accounts.reopen(about, id)
           if (row.measure === "faceCheck") {
             yield* accounts.takeBackFaceCheck(about)
@@ -434,7 +446,7 @@ export class Moderation extends Context.Service<
               if (ids.length > 0) yield* files.remove(row.id, ids)
               yield* sql`
                 UPDATE reports SET profile = '{}', messages = '[]', dates = '[]', files = '[]',
-                  note = '', copies_deleted_at = ${yield* Clock.currentTimeMillis}
+                  page = NULL, note = '', copies_deleted_at = ${yield* Clock.currentTimeMillis}
                 WHERE id = ${row.id}`
             }).pipe(
               // The next hour tries again.

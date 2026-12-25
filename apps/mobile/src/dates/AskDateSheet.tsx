@@ -5,26 +5,45 @@ import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton, MainButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { PlainField } from "../ui/Field.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker, type StickerName } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useNow } from "../useNow.ts"
-import { askTitle, DAY_PARTS, nextDays, partOf, startOf, TIMES, timeText } from "./days.ts"
+import {
+  askTitle,
+  DAY_PARTS,
+  type DayPart,
+  nextDays,
+  partOf,
+  startOf,
+  TIMES,
+  timeText,
+} from "./days.ts"
 import { ideaStickers, partStickers } from "./stickers.ts"
 
 type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
 
-/** Tomorrow evening, until they pick something else. */
+/** Until they pick something else. Today it can be too late for that. */
 const FIRST = { part: "evening", time: "19:00" } as const
+
+const firstTime = (day: Date, now: number): { part: DayPart; time: string } => {
+  const isAhead = (time: string) => startOf(day, time) > now
+  if (isAhead(FIRST.time)) return FIRST
+  const time = [...TIMES.evening, ...TIMES.night].find(isAhead)
+  return time === undefined ? FIRST : timeOf(startOf(day, time))
+}
+
+const timeOf = (at: number) => ({ part: partOf(at), time: timeText(at) })
 
 /** A day, a part of it, one of four times, and what to do. Everything but the place is a tap. */
 export function AskDateSheet({
   thread,
   before,
   idea: first,
+  day: agreed,
   onAsk,
   onClose,
 }: {
@@ -33,19 +52,22 @@ export function AskDateSheet({
   before: ChatDate | null
   /** What they picked already, before this opened. */
   idea: DateIdea | null
+  /** The day that the two seem to have agreed on. */
+  day: Date | null
   onAsk: (ask: Ask) => void
   onClose: () => void
 }) {
   const texts = useTexts()
   const now = useNow()
-  // Midnight can pass while this is open. The days stay the ones they are looking at.
+  // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
   const firstDay = days.findIndex(
-    (day) => before !== null && day.toDateString() === new Date(before.startsAt).toDateString(),
+    (day) => day.toDateString() === (before ? new Date(before.startsAt) : agreed)?.toDateString(),
   )
   const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
-  const [part, setPart] = useState(before === null ? FIRST.part : partOf(before.startsAt))
-  const [time, setTime] = useState<string>(before === null ? FIRST.time : timeText(before.startsAt))
+  const [start] = useState(() => (before === null ? firstTime(day, now) : timeOf(before.startsAt)))
+  const [part, setPart] = useState(start.part)
+  const [time, setTime] = useState<string>(start.time)
   const [idea, setIdea] = useState(before?.idea ?? first)
   const [place, setPlace] = useState(before?.place ?? "")
   const [sent, setSent] = useState<Ask | null>(null)
@@ -170,7 +192,7 @@ export function AskDateSheet({
         }
         style={{ marginTop: 8 }}
       />
-      <LinkButton label={texts.dates.notNow} onPress={onClose} style={{ alignSelf: "center" }} />
+      <BottomLink label={texts.dates.notNow} onPress={onClose} />
     </BottomSheet>
   )
 }

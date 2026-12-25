@@ -101,6 +101,8 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
       return withMessages(
         {
           ...thread,
+          // From the first one that came on, only what the server has counts.
+          messages: thread.messages.filter(({ seq }) => seq < (event.messages[0]?.seq ?? 0)),
           phase: "open",
           me: event.me,
           peer: event.peer,
@@ -181,6 +183,10 @@ export const isLastCall = (thread: Thread, now: number) => {
   const theirs = last !== undefined && last.from !== me && pending.length === 0
   return theirs && leaving === null && status.endsAt - now <= LAST_CALL
 }
+
+/** The last word is this person's, so they may want to know when an answer comes. */
+export const isWaiting = ({ phase, me, messages, pending, leaving }: Thread) =>
+  phase === "open" && leaving === null && (pending.length > 0 || messages.at(-1)?.from === me)
 
 /** Why nobody or only the other person can write now. Null when this person can. */
 export const silence = ({ status, me }: Pick<Thread, "status" | "me">): Silence | null => {

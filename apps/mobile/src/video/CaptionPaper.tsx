@@ -1,4 +1,4 @@
-import type { Caption } from "@tact/api"
+import { type Caption, captionAt, isBetweenCaptions } from "@tact/api"
 import { useEffect } from "react"
 import { View } from "react-native"
 import Animated, {
@@ -12,7 +12,6 @@ import Animated, {
 import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
-import { captionAt, isBetweenCaptions } from "./captions.ts"
 
 const easing = Easing.out(Easing.cubic)
 // A fade is fine for people who turned movement off. The way is left out below.

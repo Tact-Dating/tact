@@ -56,6 +56,11 @@ jobs:
           # GitHub turns a secret that nobody has set into an empty text.
           if [ -z "$TACT_MODERATOR_KEYS" ]; then unset TACT_MODERATOR_KEYS; fi
           if [ -z "$TACT_REVIEWER_LOGIN" ]; then unset TACT_REVIEWER_LOGIN; fi
+          if [ -z "$TACT_APNS_KEY" ]; then unset TACT_APNS_KEY; fi
+          if [ -z "$TACT_APNS_KEY_ID" ]; then unset TACT_APNS_KEY_ID; fi
+          if [ -z "$TACT_APNS_TEAM_ID" ]; then unset TACT_APNS_TEAM_ID; fi
+          if [ -z "$TACT_APNS_TOPIC" ]; then unset TACT_APNS_TOPIC; fi
+          if [ -z "$TACT_FIREBASE_KEY" ]; then unset TACT_FIREBASE_KEY; fi
           pnpm deploy:test | tee deploy.log
           url=$(grep -oE 'https://tact-eu-api-[a-z0-9.-]+\.workers\.dev' deploy.log | tail -1)
           curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 "$url/health"
@@ -68,6 +73,11 @@ jobs:
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
           TACT_MODERATOR_KEYS: ${{ secrets.TACT_MODERATOR_KEYS }}
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
+          TACT_APNS_KEY: ${{ secrets.TACT_APNS_KEY }}
+          TACT_APNS_KEY_ID: ${{ secrets.TACT_APNS_KEY_ID }}
+          TACT_APNS_TEAM_ID: ${{ secrets.TACT_APNS_TEAM_ID }}
+          TACT_APNS_TOPIC: ${{ secrets.TACT_APNS_TOPIC }}
+          TACT_FIREBASE_KEY: ${{ secrets.TACT_FIREBASE_KEY }}
           TACT_TEST_NUMBERS: "yes"
           TACT_PHOTO_CHECK_STAND_IN: "yes"
           TACT_PURCHASE_STAND_IN: "yes"

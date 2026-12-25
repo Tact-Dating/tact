@@ -1,5 +1,6 @@
+import { captionAt, isBetweenCaptions } from "@tact/api"
 import { assert, it } from "vitest"
-import { captionAt, cleanCaptions, isBetweenCaptions } from "../src/video/captions.ts"
+import { cleanCaptions } from "../src/video/captions.ts"
 
 const captions = [
   { text: "one", from: 1, to: 2 },

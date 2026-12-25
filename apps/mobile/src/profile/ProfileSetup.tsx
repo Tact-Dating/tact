@@ -7,6 +7,7 @@ import { profileAtom, TactApi } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { ScreenCorner } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { useBack } from "../useBack.ts"
 import { useLoaded } from "../useLoaded.ts"
 import { AttractsStep } from "./AttractsStep.tsx"
@@ -24,6 +25,7 @@ export function ProfileSetup({ onDone }: { onDone: (me: Me) => void }) {
   const texts = useTexts()
   const [at, setAt] = useState(0)
   const loaded = useLoaded(profileAtom)
+  const waits = useShapes(loaded.value === undefined && !loaded.failed)
   const save = useSaveProfile()
   const finish = useAtomSet(TactApi.mutation("FinishProfile"), { mode: "promiseExit" })
   // The dots stand where the way to delete the account was, so that moves to the bottom.
@@ -33,7 +35,7 @@ export function ProfileSetup({ onDone }: { onDone: (me: Me) => void }) {
 
   const step = STEPS[at] ?? "photos"
   const progress = { step: at + 1, all: STEPS.length }
-  if (loaded.value === undefined) {
+  if (loaded.value === undefined || waits) {
     return <NotLoaded loaded={loaded} photos={step === "photos"} progress={progress} />
   }
 

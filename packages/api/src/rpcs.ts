@@ -21,6 +21,7 @@ import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Language } from "./language.ts"
+import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
@@ -29,6 +30,7 @@ import {
   AppealReason,
   BlockedPerson,
   EndedChat,
+  ReportedPage,
   ReportNote,
   ReportReason,
   SafetyNews,
@@ -64,6 +66,12 @@ class AccountRpcs extends RpcGroup.make(
   /** Signs out every phone but the one that asks. */
   Rpc.make("SignOutOthers"),
   Rpc.make("GetDiamonds", { success: Diamonds }),
+
+  /** What their phones show about new messages. */
+  Rpc.make("GetNotify", { success: Notify }),
+  Rpc.make("SetNotify", { payload: { notify: Notify }, success: Notify }),
+  /** Where to tell this phone about them, until it signs out. */
+  Rpc.make("SetPushAddress", { payload: { address: PushAddress } }),
 
   /** Hides the profile and stops the feed and chats, until they agree again. */
   Rpc.make("WithdrawConsent", { success: Me }),
@@ -182,7 +190,15 @@ class SafetyRpcs extends RpcGroup.make(
   /** Whom they can still report although the chat is over. The last one first. */
   Rpc.make("ListEndedChats", { success: Schema.Array(EndedChat) }),
   /** Sends us a copy of the profile and the chat, and blocks the person. */
-  Rpc.make("Report", { payload: { id: UserId, reason: ReportReason, note: ReportNote } }),
+  Rpc.make("Report", {
+    payload: {
+      id: UserId,
+      reason: ReportReason,
+      note: ReportNote,
+      /** Missing when they came from somewhere else than a profile. */
+      page: Schema.optionalKey(ReportedPage),
+    },
+  }),
 ).middleware(Authentication) {}
 
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */

@@ -1,7 +1,7 @@
 import type { Video } from "@tact/api"
 import { useEvent, useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
-import { useEffect, useState } from "react"
+import { type RefObject, useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
@@ -16,11 +16,14 @@ export function PersonVideo({
   video,
   onPress,
   buttons,
+  second,
 }: {
   video: Video
   onPress: () => void
   /** The two round ones stand below. */
   buttons: boolean
+  /** Holds how far it has played. */
+  second: RefObject<number>
 }) {
   const texts = useTexts()
   const [muted, setMuted] = useState(true)
@@ -43,6 +46,7 @@ export function PersonVideo({
     player.audioMixingMode = muted ? "mixWithOthers" : "auto"
   }, [player, muted])
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    second.current = currentTime
     setDone(Math.min(1, currentTime / Math.max(1, player.duration)))
     setSeconds(currentTime)
   })

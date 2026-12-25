@@ -8,7 +8,7 @@ import { FaceCheck } from "./faceCheck.ts"
 import { DecisionId, ReportId, UserId } from "./ids.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
-import { AppealReason, DecisionNote, Measure, ReportReason } from "./safety.ts"
+import { AppealReason, DecisionNote, Measure, ReportedPage, ReportReason } from "./safety.ts"
 
 /** Who is working on the page. Written into every entry of the log. */
 export class CurrentModerator extends Context.Service<
@@ -73,6 +73,8 @@ export const ShownFile = Schema.Struct({
 })
 export type ShownFile = typeof ShownFile.Type
 
+const { tastes, languages, drinking, height } = ProfileDetails.fields
+
 /** What a person's profile said. Never who they want to meet, and never a login. */
 export const ProfileCopy = Schema.Struct({
   name: Schema.String,
@@ -80,6 +82,11 @@ export const ProfileCopy = Schema.Struct({
   details: Schema.Struct({
     hereFor: ProfileDetails.fields.hereFor,
     line: Schema.String,
+    /** The last page of the profile. Reports from before it was copied lack these. */
+    tastes: Schema.optionalKey(tastes),
+    languages: Schema.optionalKey(languages),
+    drinking: Schema.optionalKey(drinking),
+    height: Schema.optionalKey(height),
   }),
 })
 export type ProfileCopy = typeof ProfileCopy.Type
@@ -94,6 +101,14 @@ export const CopiedDate = Schema.Struct({
   endedBy: ChatDate.fields.endedBy,
 })
 export type CopiedDate = typeof CopiedDate.Type
+
+/** What the person who reported was looking at. */
+export const CopiedPage = Schema.Struct({
+  open: ReportedPage,
+  /** What stood on the video at that moment. */
+  caption: Schema.NullOr(Schema.String),
+})
+export type CopiedPage = typeof CopiedPage.Type
 
 export const CaseReport = Schema.Struct({
   id: ReportId,
@@ -110,6 +125,8 @@ export const CaseReport = Schema.Struct({
       messages: Schema.Array(Message),
       dates: Schema.Array(CopiedDate),
       files: Schema.Array(ShownFile),
+      /** Null when it didn't come from a profile, or from an older app. */
+      page: Schema.NullOr(CopiedPage),
     }),
   ),
 })

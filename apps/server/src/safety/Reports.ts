@@ -1,5 +1,13 @@
-import { ageOn, PhotoId, type ReportId, type ReportReason, type UserId } from "@tact/api"
-import type { ProfileCopy } from "@tact/api/moderation"
+import {
+  ageOn,
+  captionAt,
+  PhotoId,
+  type ReportedPage,
+  type ReportId,
+  type ReportReason,
+  type UserId,
+} from "@tact/api"
+import type { CopiedPage, ProfileCopy } from "@tact/api/moderation"
 import { Clock, Context, Effect, Layer, Schema, Struct } from "effect"
 import { SqlClient } from "effect/sql"
 import type { ChatCopy, CopiedMessage } from "../chat/ChatRoom.ts"
@@ -19,6 +27,8 @@ export interface NewReport {
   readonly about: UserId
   readonly reason: ReportReason
   readonly note: string
+  /** What they were looking at. */
+  readonly page?: ReportedPage
 }
 
 /** The database refuses a row of 2 MB. The rest of the row has to fit too. */
@@ -76,7 +86,14 @@ export class Reports extends Context.Service<
           name: row.name,
           age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
           // Who they want to meet is nobody's business, and no case needs it.
-          details: Struct.pick(detailsOf(row), ["hereFor", "line"]),
+          details: Struct.pick(detailsOf(row), [
+            "hereFor",
+            "line",
+            "tastes",
+            "languages",
+            "drinking",
+            "height",
+          ]),
         }
       })
 
@@ -102,12 +119,21 @@ export class Reports extends Context.Service<
         if (mp4 !== null) yield* files.putVideo(report, id, mp4)
       })
 
+      const copyPage = Effect.fnUntraced(function* (about: UserId, open: ReportedPage) {
+        if (open.page !== "video") return { open, caption: null }
+        const video = yield* photos.videoFor(about, "others")
+        const caption =
+          video?.id === open.video ? (captionAt(video.captions, open.second)?.text ?? null) : null
+        return { open, caption }
+      })
+
       const store = Effect.fnUntraced(function* (
         from: UserId | typeof BY_MODERATOR,
         { about, reason, note }: NewReport,
         profile: ProfileCopy,
         copy: ChatCopy,
         shown: ReadonlyArray<ProfileFile>,
+        page: CopiedPage | null = null,
       ) {
         const { dates } = copy
         const messages = newestThatFit(copy.messages)
@@ -116,10 +142,10 @@ export class Reports extends Context.Service<
         // The row comes first. Pictures without one would never be deleted.
         const added = yield* sql`
           INSERT INTO reports
-            (id, from_id, about_id, reason, note, reported_at, profile, messages, dates, files)
+            (id, from_id, about_id, reason, note, reported_at, profile, messages, dates, files, page)
           VALUES (${id}, ${from}, ${about}, ${reason}, ${note.trim()}, ${now},
             ${JSON.stringify(profile)}, ${JSON.stringify(messages)}, ${JSON.stringify(dates)},
-            ${JSON.stringify(shown)})
+            ${JSON.stringify(shown)}, ${page && JSON.stringify(page)})
           ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
         if (added.length === 0) return
         const copying = photos.copyTo(id, about, shown)
@@ -151,7 +177,8 @@ export class Reports extends Context.Service<
             const chat = yield* chatsOf.copyBetween(me, about)
             const all = yield* photos.filesOf(about)
             const shown = all.filter(({ state }) => state === "shown" || state === "blurred")
-            yield* store(me, report, profile, chat, shown)
+            const page = report.page ? yield* copyPage(about, report.page) : null
+            yield* store(me, report, profile, chat, shown, page)
           }
           yield* blocks.add(me, about)
           // Blocking has ended the chat, and once is enough.

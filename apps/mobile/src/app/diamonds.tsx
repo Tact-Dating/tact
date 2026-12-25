@@ -10,6 +10,7 @@ import { MainButton } from "../ui/Button.tsx"
 import { DiamondRow } from "../ui/icons.tsx"
 import { TextBar } from "../ui/Loading.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
+import { useShapes } from "../ui/shapes.ts"
 import { On } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors, surfaces } from "../ui/theme.ts"
@@ -30,6 +31,7 @@ export default function Shop() {
   const router = useRouter()
   const loaded = useLoaded(diamondsAtom, { fresh: true })
   const diamonds = loaded.value
+  const waits = useShapes(diamonds === undefined && !loaded.failed)
   const buy = useAtomSet(TactApi.mutation("BuyDiamonds"), { mode: "promiseExit" })
   const { waiting, problem, ask } = useAsk()
   // A purchase keeps its id until it went through, so that trying again can't count twice.
@@ -103,11 +105,7 @@ export default function Shop() {
                 <Text look="step" style={{ flex: 1 }}>
                   {String(PACKS[each])}
                 </Text>
-                {diamonds === undefined && !loaded.failed ? (
-                  <TextBar width={72} />
-                ) : (
-                  <Text look="strong">{price}</Text>
-                )}
+                {waits ? <TextBar width={72} /> : <Text look="strong">{price}</Text>}
               </On>
             </Pressable>
           )

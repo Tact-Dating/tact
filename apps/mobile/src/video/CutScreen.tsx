@@ -126,7 +126,7 @@ export function CutScreen({
         {texts.video.drag}
       </Text>
       <Problem text={problem ?? (broken ? texts.video.problems.unreadable : null)} />
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 8 }}>
         <MainButton
           label={texts.video.use}
           disabled={cut === null || broken}

@@ -34,6 +34,7 @@ import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Likes } from "./feed/Likes.ts"
+import { Notifications } from "./notifications/Notifications.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { Profiles } from "./profiles/Profiles.ts"
@@ -72,6 +73,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const blocks = yield* Blocks
     const reports = yield* Reports
     const decisions = yield* Decisions
+    const notifications = yield* Notifications
 
     /** Someone with a closed account must not free the logins that are banned with it. */
     const openCaller = Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -128,6 +130,15 @@ export const TactHandlers = TactRpcs.toLayer(
           Effect.tap(accounts.passFaceCheck(me, result), () =>
             me.faceCheck.state === "neededAgain" ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
+        ),
+      GetNotify: () => Effect.flatMap(CurrentAccount, ({ me }) => notifications.notify(me.id)),
+      SetNotify: ({ notify }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) =>
+          Effect.as(notifications.setNotify(me.id, notify), notify),
+        ),
+      SetPushAddress: ({ address }) =>
+        Effect.flatMap(CurrentAccount, ({ sessionId }) =>
+          notifications.setAddress(sessionId, address),
         ),
       SignOut: (_, { headers }) => accounts.signOut(bearerToken(headers)),
       SignOutOthers: () =>
@@ -240,8 +251,8 @@ export const TactHandlers = TactRpcs.toLayer(
       Block: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.add(me.id, id)),
       Unblock: ({ id }) => Effect.flatMap(CurrentUser, (me) => blocks.remove(me.id, id)),
       ListEndedChats: () => Effect.flatMap(CurrentUser, (me) => directory.endedFor(me.id)),
-      Report: ({ id, reason, note }) =>
-        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, reason, note })),
+      Report: ({ id, ...report }) =>
+        Effect.flatMap(CurrentUser, (me) => reports.add(me.id, { about: id, ...report })),
     }
   }),
 )
