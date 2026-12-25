@@ -150,8 +150,11 @@ export class Reports extends Context.Service<
         if (added.length === 0) return
         const copying = photos.copyTo(id, about, shown)
         yield* from === BY_MODERATOR
-          ? // This one is kept for the pictures. Without a row, the next try starts over.
-            Effect.onError(copying, () => Effect.orDie(sql`DELETE FROM reports WHERE id = ${id}`))
+          ? // This one is kept for the pictures. Closed so long ago, it doesn't stand in the way
+            // of the next try, and the next clean-up deletes the pictures and then the row.
+            Effect.onError(copying, () =>
+              Effect.orDie(sql`UPDATE reports SET closed_at = 0 WHERE id = ${id}`),
+            )
           : orWithout(copying)
         // The newest first, in case that there is no time for all. They can be large, so few at once.
         yield* Effect.forEach(

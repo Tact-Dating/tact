@@ -37,6 +37,7 @@ import {
   ProfileFileRow,
   type Viewer,
 } from "../profiles/Photos.ts"
+import { runAll } from "../runAll.ts"
 import { Reports } from "./Reports.ts"
 
 /** The privacy policy promises both. */
@@ -396,7 +397,8 @@ export class Moderation extends Context.Service<
         yield* sql`
           UPDATE reports SET locked_at = ${now}, closed_at = COALESCE(closed_at, ${now}),
             decision_id = COALESCE(decision_id, ${id})
-          WHERE about_id = ${about}`.pipe(Effect.orDie)
+          -- Not what is left of a try that failed. The clean-up deletes it.
+          WHERE about_id = ${about} AND closed_at IS NOT 0`.pipe(Effect.orDie)
       })
 
       const queue = Effect.gen(function* () {
@@ -432,9 +434,8 @@ export class Moderation extends Context.Service<
           Effect.flatMap(decodeCopies),
           Effect.orDie,
         )
-        yield* Effect.forEach(
-          old,
-          (row) =>
+        yield* runAll(
+          old.map((row) =>
             Effect.gen(function* () {
               const messages = yield* decodeMessages(row.messages)
               const ids = [
@@ -448,11 +449,9 @@ export class Moderation extends Context.Service<
                 UPDATE reports SET profile = '{}', messages = '[]', dates = '[]', files = '[]',
                   page = NULL, note = '', copies_deleted_at = ${yield* Clock.currentTimeMillis}
                 WHERE id = ${row.id}`
-            }).pipe(
-              // The next hour tries again.
-              Effect.catchCause((cause) => Effect.logError("A copy was not deleted", cause)),
-            ),
-          { concurrency: 5, discard: true },
+            }),
+          ),
+          { concurrency: 5 },
         )
       })
 
@@ -464,11 +463,15 @@ export class Moderation extends Context.Service<
           WHERE (appealed_at IS NULL AND decided_at <= ${now - Duration.toMillis(APPEAL_WITHIN)})
             OR (reversed = 0 AND answered_at <= ${now - Duration.toMillis(REJECTED_ACCOUNT_STAYS)})
           LIMIT 50`.pipe(Effect.flatMap(decodeIds), Effect.orDie)
-        for (const { id } of over) {
-          yield* accounts.deleteAccount(id)
-          yield* photos.deleteFiles(id)
-          yield* chatsOf.leave(id)
-        }
+        yield* runAll(
+          over.map(({ id }) =>
+            Effect.gen(function* () {
+              yield* accounts.deleteAccount(id)
+              yield* photos.deleteFiles(id)
+              yield* chatsOf.leave(id)
+            }),
+          ),
+        )
       })
 
       return Moderation.of({
@@ -499,16 +502,18 @@ export class Moderation extends Context.Service<
             ORDER BY number DESC LIMIT ${LOG_PAGE}`.pipe(Effect.flatMap(decodeLog), Effect.orDie)
         }),
         cleanUp: Effect.gen(function* () {
-          yield* deleteCopies
-          yield* deleteClosedAccounts
           const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(DECISIONS_STAY)
-          yield* sql`
-            DELETE FROM decisions WHERE COALESCE(answered_at, decided_at) <= ${old}
-              AND id NOT IN (SELECT closed_by FROM profiles WHERE closed_by IS NOT NULL)`
-          yield* sql`
-            DELETE FROM reports WHERE closed_at <= ${old} AND copies_deleted_at IS NOT NULL`
-          yield* sql`DELETE FROM moderation_log WHERE at <= ${old}`
-        }).pipe(Effect.orDie, Effect.withSpan("Moderation.cleanUp")),
+          yield* runAll([
+            deleteCopies,
+            deleteClosedAccounts,
+            sql`
+              DELETE FROM decisions WHERE COALESCE(answered_at, decided_at) <= ${old}
+                AND id NOT IN (SELECT closed_by FROM profiles WHERE closed_by IS NOT NULL)`,
+            sql`
+              DELETE FROM reports WHERE closed_at <= ${old} AND copies_deleted_at IS NOT NULL`,
+            sql`DELETE FROM moderation_log WHERE at <= ${old}`,
+          ])
+        }).pipe(Effect.withSpan("Moderation.cleanUp")),
       })
     }),
   )
