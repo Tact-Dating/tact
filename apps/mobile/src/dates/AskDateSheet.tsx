@@ -52,7 +52,7 @@ const firstTime = (day: Date, now: number): { part: DayPart; time: string } => {
 
 const timeOf = (at: number) => ({ part: partOf(at), time: timeText(at) })
 
-/** A day, a part of it, one of four times, and what to do. Everything but the place is a tap. */
+/** A day, a part of it, a time, and what to do. Everything but the place is a tap. */
 export function AskDateSheet({
   thread,
   before,
@@ -178,18 +178,13 @@ export function AskDateSheet({
           />
         ))}
       </Four>
-      <Four label={texts.dates.whichTime}>
-        {TIMES[part].map((each) => (
-          <Tile
-            key={each}
-            picked={each === time}
-            disabled={isGone(each)}
-            label={each}
-            onPress={() => setTime(each)}
-            style={{ height: 44 }}
-          />
-        ))}
-      </Four>
+      <Times
+        times={TIMES[part]}
+        picked={time}
+        isGone={isGone}
+        label={texts.dates.whichTime}
+        onPick={setTime}
+      />
       <Ideas picked={idea} onPick={setIdea} />
       <Text look="label" style={{ fontSize: 15, marginTop: 4 }}>
         {texts.dates.place}
@@ -217,6 +212,43 @@ export function AskDateSheet({
     </BottomSheet>
   )
 }
+
+/** In rows of four. The night has fewer, and keeps their size. */
+const Times = ({
+  times,
+  picked,
+  isGone,
+  label,
+  onPick,
+}: {
+  times: ReadonlyArray<string>
+  picked: string
+  isGone: (time: string) => boolean
+  label: string
+  onPick: (time: string) => void
+}) => (
+  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}>
+    {[0, 4].map((from) => (
+      <View key={from} style={{ flexDirection: "row", gap: 6 }}>
+        {[0, 1, 2, 3].map((at) => {
+          const time = times[from + at]
+          return time === undefined ? (
+            <View key={at} style={{ flexGrow: 1, flexBasis: 0 }} />
+          ) : (
+            <Tile
+              key={time}
+              picked={time === picked}
+              disabled={isGone(time)}
+              label={time}
+              onPress={() => onPick(time)}
+              style={{ height: 44 }}
+            />
+          )
+        })}
+      </View>
+    ))}
+  </View>
+)
 
 /** What to do on a date. It can be left out. */
 function Ideas({

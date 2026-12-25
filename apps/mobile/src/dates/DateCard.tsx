@@ -213,7 +213,7 @@ function AboutToBegin({
     ? here.problem === "far"
       ? dates.writeIfLate(name)
       : tapsForThem
-        ? dates.keepOpen(name)
+        ? dates.lockNow
         : dates.hereChecks(name)
     : theyAre
       ? dates.enjoy

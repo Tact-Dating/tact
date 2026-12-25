@@ -1143,16 +1143,21 @@ export const en = {
     openMaps: "Open in maps",
     /** Under the card, before the day. */
     tapHere: "Tap “I'm here” when you arrive.",
-    /** Instead of that, until they answer. Then the phone taps it while Tact is open. */
+    /** Instead of that, until they answer. Then the phone taps it, once they opened Tact on the way. */
     offerTap: "Shall we tap “I'm here” for you?",
     offerTapText: (name: string) =>
-      `If Tact is open when you arrive, your phone notices and tells ${name}. We only learn a yes, never where you are.`,
+      `Open Tact on your way. Your phone then notices when you arrive, also when it's locked, and tells ${name}. We only learn a yes, never where you are.`,
     tapForMe: "Yes, do it for me",
     tapMyself: "I'll tap it myself",
-    weTapHere: "Open Tact when you arrive. We'll tap “I'm here” for you.",
+    weTapHere: "Open Tact on your way. We'll tap “I'm here” for you.",
     /** Around the time of the date. */
-    keepOpen: (name: string) =>
-      `Keep Tact open and we'll tap it for you when you arrive. ${name} sees that you're here. We only learn a yes, never where you are.`,
+    lockNow:
+      "You can lock your phone now. We'll tap it for you when you arrive. We only learn a yes, never where you are.",
+    /** What Android shows for as long as the phone looks. */
+    watching: {
+      title: "On your way",
+      text: "Tact notices when you arrive, and then stops looking.",
+    },
     /** In the details, after "I'll tap it myself". */
     offerAgain: "Tap “I'm here” for me",
     cancelInTime: "If you can't come, cancel before it starts.",

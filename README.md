@@ -361,10 +361,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,
   and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
   forgotten together with the point. Nothing follows from it yet.
-- **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`) is offered once a date has a point on the map,
-  and stays off without a yes. Then the phone looks where it is during those two hours, only while Tact is open and
-  until they have arrived, and says it for them. The answer stays on the phone. It never works with the app closed:
-  iPhones would need the permission "Always", and Google Play refuses that when a feature can do without it.
+- **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`, `locate.ts`) is offered once a date has a point
+  on the map, and stays off without a yes. When they open Tact during those two hours, the phone looks where it is until
+  they have arrived, also while it is locked, and says it for them. Both phones show that it looks. The answer stays on
+  the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
+  feature can do without it.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
@@ -705,6 +706,9 @@ Decide for each before a release whether it is on. All but the last two can be t
 - Go through "What costs money" and decide what is on.
 - Make the key for the map with the real id of the app and the SHA-1 of its real signing key. If Google Play signs
   the app, that is the SHA-1 it shows under "App signing". Then see the map on an Android phone or emulator.
+- For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
+  [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
+  it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.
 - The last of the pages for someone new says what follows after missed dates. The app has to do that by then, or

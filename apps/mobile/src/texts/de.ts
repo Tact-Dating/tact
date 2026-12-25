@@ -1031,12 +1031,16 @@ export const de: Texts = {
     tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
     offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
     offerTapText: (name) =>
-      `Wenn Tact offen ist, wenn du ankommst, merkt es dein Handy und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+      `Öffne Tact unterwegs. Dann merkt dein Handy, wenn du ankommst, auch gesperrt, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
     tapForMe: "Ja, macht das für mich",
     tapMyself: "Ich tippe selbst",
-    weTapHere: "Öffne Tact, wenn du ankommst. Wir tippen für dich auf „Ich bin hier“.",
-    keepOpen: (name) =>
-      `Lass Tact offen, dann tippen wir für dich, wenn du ankommst. ${name} sieht, dass du da bist. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    weTapHere: "Öffne Tact unterwegs. Wir tippen für dich auf „Ich bin hier“.",
+    lockNow:
+      "Du kannst dein Handy jetzt sperren. Wir tippen für dich, wenn du ankommst. Wir erfahren nur ein Ja, nie, wo du bist.",
+    watching: {
+      title: "Unterwegs zum Date",
+      text: "Tact merkt, wenn du ankommst, und schaut dann nicht mehr.",
+    },
     offerAgain: "„Ich bin hier“ für mich antippen",
     cancelInTime: "Wenn du nicht kannst, sag vor dem Beginn ab.",
     imHere: "Ich bin hier",

@@ -3,8 +3,7 @@ import type { ChatId, Spot } from "@tact/api"
 import { Effect } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as Location from "expo-location"
-import { useCallback, useEffect, useState } from "react"
-import { AppState } from "react-native"
+import { useCallback, useEffect } from "react"
 import { liveChatAtom, threadAtom, useRemember } from "../chat/atoms.ts"
 import type { Remembered } from "../chat/remembered.ts"
 import { useNow } from "../useNow.ts"
@@ -12,10 +11,11 @@ import { useOnReturn } from "../useOnReturn.ts"
 import { amThere, isExact } from "./amThere.ts"
 import { awaited } from "./awaited.ts"
 import { byItselfAtom } from "./byItself.ts"
+import { locate, locateAgain } from "./locate.ts"
 
 /**
- * Says "I'm here" for whoever wanted that, around the time of a date and only while Tact is
- * open. Where the phone is stays in here, as when they tap it.
+ * Says "I'm here" for whoever wanted that, around the time of a date. It begins when they
+ * open Tact then, and goes on when they lock the phone. Where that is stays in here.
  */
 export function WatchArrivals({ chats }: { chats: Remembered }) {
   const [byItself, setByItself] = useAtom(byItselfAtom)
@@ -51,41 +51,16 @@ function WatchArrival({ id }: { id: ChatId }) {
   )
 }
 
-const isOpen = () => AppState.currentState !== "background"
-
 function WatchSpot({ spot, onHere }: { spot: Spot; onHere: () => void }) {
-  const [open, setOpen] = useState(isOpen)
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", () => setOpen(isOpen()))
-    return () => subscription.remove()
-  }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: one date has one place and one answer
   useEffect(() => {
-    if (!open) return
-    let over = false
-    let stop = () => {
-      over = true
-    }
-    const watching = Location.watchPositionAsync(
-      {
-        accuracy: Location.Accuracy.High,
-        distanceInterval: 10,
-        timeInterval: 10_000,
-        mayShowUserSettingsDialog: false,
-      },
-      (found) => {
-        if (over || amThere(spot, found) !== "here") return
-        stop()
-        onHere()
-      },
-    )
-    stop = () => {
-      over = true
-      void watching.then((it) => it.remove()).catch(() => undefined)
-    }
-    // They can still tap it.
-    watching.catch(() => undefined)
-    return () => stop()
-  }, [open])
+    const stop = locate((found) => {
+      if (amThere(spot, found) !== "here") return
+      stop()
+      onHere()
+    })
+    return stop
+  }, [])
+  useOnReturn(locateAgain)
   return null
 }
