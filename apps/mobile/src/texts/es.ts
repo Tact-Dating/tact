@@ -488,7 +488,7 @@ export const es: Texts = {
     end: "Por ahora no hay más",
     endText: "Aquí aparecerá gente nueva cuando se una.",
     goBack: "Desliza hacia abajo para volver.",
-    toFirst: "Volver a la primera persona",
+    toFirst: "Volver a verlas",
     changeFilters: "Cambiar los filtros",
     bothHereFor: {
       date: "Buscáis lo mismo: una cita",
