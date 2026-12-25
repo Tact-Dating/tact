@@ -23,11 +23,14 @@ const PRESS = 6
  */
 export function PhotoGrid({
   ids,
+  still = 0,
   photo,
   empty,
   onOrder,
 }: {
   ids: ReadonlyArray<PhotoId>
+  /** How many at the end can't be moved yet, because they are on their way. */
+  still?: number
   /** `over` is the place it is over right now, while one is in the air. */
   photo: (at: number, over: number) => ReactNode
   /** What is in a place without a photo. */
@@ -39,6 +42,7 @@ export function PhotoGrid({
   const order = useSharedValue(ids)
   const [inAir, setInAir] = useState<ReadonlyArray<PhotoId> | null>(null)
   const key = ids.join(" ")
+  const count = ids.length - still
   // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` is a new list each time, also with the same photos
   useEffect(() => {
     order.value = ids
@@ -73,9 +77,9 @@ export function PhotoGrid({
               at={at}
               places={places}
               order={order}
-              alone={ids.length === 1}
+              count={count}
               onAir={setInAir}
-              onOrder={onOrder}
+              onOrder={(ids) => onOrder(ids.slice(0, count))}
             >
               {photo(at, inAir?.includes(id) ? inAir.indexOf(id) : at)}
             </Movable>
@@ -91,7 +95,7 @@ function Movable({
   at,
   places,
   order,
-  alone,
+  count,
   onAir,
   onOrder,
   children,
@@ -100,7 +104,8 @@ function Movable({
   at: number
   places: ReadonlyArray<Place>
   order: SharedValue<ReadonlyArray<PhotoId>>
-  alone: boolean
+  /** How many can be moved. They are the first ones. */
+  count: number
   /** The order while a photo is in the air, and null when it is not any more. */
   onAir: (ids: ReadonlyArray<PhotoId> | null) => void
   onOrder: (ids: ReadonlyArray<PhotoId>) => void
@@ -139,7 +144,7 @@ function Movable({
     minDistance: PRESS,
     maxPointers: 1,
     // Alone it has nowhere to go, and the finger can scroll the screen.
-    enabled: !alone,
+    enabled: count > 1 && at < count,
     onBegin: (event) => {
       "worklet"
       grip.value = { x: event.x / width.value, y: event.y / height.value }
@@ -161,7 +166,7 @@ function Movable({
       if (!held.value) return
       x.value = finger.value.x + translationX
       y.value = finger.value.y + translationY
-      const to = placeUnder(places, order.value.length, x.value, y.value)
+      const to = placeUnder(places, count, x.value, y.value)
       if (to >= 0 && to !== order.value.indexOf(id)) {
         order.value = moveTo(order.value, id, to)
         scheduleOnRN(onAir, order.value)

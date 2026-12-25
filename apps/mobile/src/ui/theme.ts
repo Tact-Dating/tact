@@ -112,6 +112,8 @@ export const surfaces = {
   brick: dark(colors.brick, "#93504A", ["#74302C", "#6A2B28"]),
   night: dark(colors.night, "#43557C", ["#28395D", "#223253"]),
   plum: dark("#5A3350", "#704A67", ["#532E4A", "#4A2842"]),
+  /** Far enough from pine to be a color of its own in front of it. */
+  forest: dark("#3F6638", "#5A7F53", ["#395D33", "#32532D"]),
   amber: dark("#80501F", "#97693B", ["#774A1C", "#6B4218"]),
   smoke: dark("#4A4F55", "#62676D", ["#44494F", "#3D4247"]),
 
@@ -134,7 +136,7 @@ export const lookSurfaces = {
   burgundy: "brick",
   plum: "plum",
   night: "night",
-  forest: "pine",
+  forest: "forest",
   amber: "amber",
   smoke: "smoke",
 } as const satisfies Record<Look, SurfaceName>

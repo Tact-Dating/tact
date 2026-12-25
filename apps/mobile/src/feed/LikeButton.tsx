@@ -108,6 +108,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.butter,
   },
   // A little larger, or a yellow line would stay at the edge.
-  fill: { inset: -1, borderRadius: SIZE / 2, backgroundColor: colors.ink },
+  fill: {
+    inset: -1,
+    borderRadius: SIZE / 2,
+    // The dark circle alone can't be seen on dark paper, and the rim alone not on light photos.
+    borderWidth: 4,
+    borderColor: colors.paper,
+    backgroundColor: colors.ink,
+  },
   ring: { borderRadius: SIZE / 2, borderWidth: 2, borderColor: colors.butter },
 })

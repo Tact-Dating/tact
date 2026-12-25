@@ -47,6 +47,8 @@ export class TactChat extends Cloudflare.DurableObject<
     readonly lookAgain: () => Effect.Effect<void>
     readonly play: (steps: ReadonlyArray<ChatStep>) => Effect.Effect<void>
     readonly end: () => Effect.Effect<void>
+    /** Closes the connections of one person. A phone that is still signed in connects again. */
+    readonly disconnect: (userId: UserId) => Effect.Effect<void>
     readonly copyFor: (userId: UserId) => Effect.Effect<ChatCopy>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
@@ -162,6 +164,14 @@ export const tactChat = (lifetime: Duration.Duration, dateTimes?: DateTimes) =>
               { discard: true },
             ).pipe(Effect.orDie),
           end: () => room.end,
+          disconnect: (userId: UserId) =>
+            Effect.gen(function* () {
+              for (const socket of yield* socketsOf(userId)) {
+                yield* socket
+                  .close(ChatClose.signedOutElsewhere, "Sign in again")
+                  .pipe(Effect.ignoreCause)
+              }
+            }).pipe(Effect.provideContext(runtime)),
           copyFor: room.copyFor,
           openPhoto: room.openPhoto,
           addPhoto: (userId: UserId, photo: NewChatPhoto) => whyNot(room.addPhoto(userId, photo)),

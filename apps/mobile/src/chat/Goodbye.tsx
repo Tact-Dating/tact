@@ -65,10 +65,12 @@ export function SayGoodbye({
 export function SaidGoodbye({
   name,
   line,
+  onReport,
   onClose,
 }: {
   name: string
   line: GoodbyeLine
+  onReport: () => void
   onClose: () => void
 }) {
   const texts = useTexts()
@@ -85,7 +87,14 @@ export function SaidGoodbye({
           {texts.goodbye.gotText}
         </Text>
       </View>
-      <MainButton label={texts.goodbye.toPeople} onPress={onClose} />
+      <View>
+        <MainButton label={texts.goodbye.toPeople} onPress={onClose} />
+        <LinkButton
+          label={texts.report.open}
+          onPress={onReport}
+          style={{ alignSelf: "center", marginTop: 4 }}
+        />
+      </View>
     </Screen>
   )
 }
