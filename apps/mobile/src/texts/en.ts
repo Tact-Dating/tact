@@ -711,6 +711,8 @@ export const en = {
     title: "Chats",
     titleNew: "Chats, something is new",
     new: (n: number) => `${n} new`,
+    /** Until they open the chat of a match for the first time. */
+    match: "You like each other",
     yourTurn: "Your turn",
     /** The app puts a dot after it when `yourTurn` follows. */
     newMessages: (n: number) => `${n} new ${oneOrMore(n, "message", "messages")}`,

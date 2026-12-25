@@ -91,6 +91,10 @@ it("says what a chat waits for", () => {
   assert.strictEqual(line({ endsAt: null }), "You both keep this chat")
   assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
   assert.strictEqual(line({}), until)
+  assert.strictEqual(line({ isNew: true }), "You like each other")
+  assert.strictEqual(below({ isNew: true }), until)
+  assert.strictEqual(line({ isNew: true, silence: "waiting" }), until)
+  assert.strictEqual(line({ isNew: true, yourTurn: true, unread: 1 }), "1 new message. Your turn.")
   const startsAt = new Date(2026, 11, 26, 11).getTime()
   // The time stands still, or they meet in ten days. Both move the end weeks away.
   const endsAt = 20 * 24 * HOUR

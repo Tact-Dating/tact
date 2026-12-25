@@ -85,6 +85,10 @@ export const notListed = (chats: ReadonlyArray<ChatSummary>, { news }: Inbox) =>
 
 const QUESTIONS = { answer: "asksYouOut", stillOn: "stillOn", howItWent: "howWasIt" } as const
 
+/** Two hearts opened it, and nobody has written. Whoever sent a note waits for an answer instead. */
+const isNewMatch = (news: ChatNews | undefined) =>
+  news?.isNew === true && news.unread === 0 && !news.yourTurn && news.silence !== "waiting"
+
 /** The line under the name. */
 export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) => {
   if (news?.saidGoodbye) return texts.chats.saidGoodbye
@@ -95,6 +99,8 @@ export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) 
   }
   // A chat with a date can be open for weeks too, but then the news would say so.
   if (news !== undefined && isOnHold(endsAt, now)) return texts.chats.paused
+  // They may have left the screen that told them, without reading it.
+  if (isNewMatch(news)) return texts.chats.match
   if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : openUntil(endsAt, now, texts)
   const { newMessages, yourTurn } = texts.chats
   return news.unread > 0 ? `${newMessages(news.unread)}. ${yourTurn}.` : yourTurn

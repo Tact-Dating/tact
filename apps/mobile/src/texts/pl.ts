@@ -628,6 +628,7 @@ export const pl: Texts = {
     title: "Czaty",
     titleNew: "Czaty, jest coś nowego",
     new: (n) => `Nowe: ${n}`,
+    match: "Podobacie się sobie",
     yourTurn: "Twoja kolej",
     newMessages: (n) => `Nowe wiadomości: ${n}`,
     kept: "Ten czat zostaje",

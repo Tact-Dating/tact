@@ -1,18 +1,27 @@
 import type { ChatSummary, Photo } from "@tact/api"
-import { useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { profileAtom } from "../api.ts"
 import { inCommonText, nothing } from "../profile/shared.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
+import { Appear } from "../ui/Appear.tsx"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { CoverScreen } from "../ui/CoverScreen.tsx"
+import { SLIDE } from "../ui/movement.ts"
 import { Frame } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Scene } from "../ui/Scene.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { useLoaded } from "../useLoaded.ts"
+
+/**
+ * This screen comes by itself, maybe right under a finger that is tapping something else. So
+ * nothing closes it until a second after it is in place, in milliseconds. Then the buttons
+ * come in, because gray ones would look broken.
+ */
+const BUTTONS_COME = SLIDE.duration + 1000
 
 /** Two people like each other. Here someone learns the other's name for the first time. */
 export function Match({
@@ -31,12 +40,17 @@ export function Match({
   const shown = useShownName()
   const window = useWindowDimensions()
   const onward = useRef(false)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const wait = setTimeout(() => setReady(true), BUTTONS_COME)
+    return () => clearTimeout(wait)
+  }, [])
   const { value: profile } = useLoaded(profileAtom)
   const shared = line ?? inCommonText(profile?.details ?? nothing, chat.about ?? nothing, texts)
   const { top, bottom } = useSafeAreaInsets()
   const size = Math.min(1, (window.height - top - bottom) / 800)
   return (
-    <CoverScreen onBack={onClose} onward={onward}>
+    <CoverScreen onBack={ready ? onClose : stay} onward={onward}>
       <Screen surface="butter" behind={<Scene name="circles" position="top" />}>
         <View>
           <View
@@ -64,19 +78,28 @@ export function Match({
           <Text look="lead" style={{ marginBottom: 10, textAlign: "center" }}>
             {texts.match.text}
           </Text>
-          <MainButton
-            label={texts.match.talk}
-            onPress={() => {
-              onward.current = true
-              onTalk()
-            }}
-          />
-          <BottomLink label={texts.match.browse} onPress={onClose} />
+          <Appear
+            after={BUTTONS_COME}
+            y={10}
+            style={{ gap: 8, pointerEvents: ready ? "auto" : "none" }}
+          >
+            <MainButton
+              label={texts.match.talk}
+              onPress={() => {
+                onward.current = true
+                onTalk()
+              }}
+            />
+            <BottomLink label={texts.match.browse} onPress={onClose} />
+          </Appear>
         </View>
       </Screen>
     </CoverScreen>
   )
 }
+
+/** Android's back button does nothing yet. */
+const stay = () => {}
 
 const TornPhoto = ({
   photo,

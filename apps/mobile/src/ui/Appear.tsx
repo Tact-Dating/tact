@@ -5,6 +5,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from "react-native-reanimated"
 import { useReducedMotion } from "./useReducedMotion.ts"
@@ -19,6 +20,7 @@ const COMES = {
 /** Something small that comes in place of something else: it fades in with a short way. */
 export function Appear({
   still = false,
+  after = 0,
   x = 0,
   y = 0,
   scale = 1,
@@ -27,6 +29,8 @@ export function Appear({
 }: {
   /** It was there from the beginning. */
   still?: boolean
+  /** How long it stays out of sight first, in milliseconds. It has its place already. */
+  after?: number
   /** From where it comes, in points. */
   x?: number
   y?: number
@@ -39,8 +43,8 @@ export function Appear({
   const [comes] = useState(!still)
   const progress = useSharedValue(comes ? 0 : 1)
   useEffect(() => {
-    if (comes) progress.set(withTiming(1, COMES))
-  }, [comes, progress])
+    if (comes) progress.set(withDelay(after, withTiming(1, COMES), ReduceMotion.Never))
+  }, [comes, after, progress])
   const coming = useAnimatedStyle(() => {
     const left = fades ? 0 : 1 - progress.get()
     return {
