@@ -25,6 +25,7 @@ import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
 import { NewChat } from "../../chat/NewChat.tsx"
+import { numberToAskAbout } from "../../chat/phoneNumber.ts"
 import { withoutMissed } from "../../chat/remembered.ts"
 import { waitsAbout } from "../../chat/said.ts"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
@@ -363,6 +364,8 @@ function Chat({ id }: { id: ChatId }) {
               },
             }}
             blocked={blocked}
+            name={name}
+            numberIn={(text) => numberToAskAbout(text, newest)}
             onSend={(text) => live && Effect.runFork(live.send(text))}
             onAdd={() => setAdding(true)}
             onTyping={setTyping}

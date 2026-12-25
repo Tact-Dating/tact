@@ -200,12 +200,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Without internet** the app goes on, and there is no badge for it. `watch` (`apps/mobile/src/offline/watch.ts`) finds
   out whether the internet or only our server is gone. People hear about it after three seconds, in the place where it
   matters, and everything loads and goes out by itself afterwards. For a new piece, pick one of these:
-  - *Nobody has to know*, like a like, a change of the profile, a goodbye, a block or a report: an `Action` in
+  - _Nobody has to know_, like a like, a change of the profile, a goodbye, a block or a report: an `Action` in
     `offline/actions.ts`. These wait on the phone, also while the app is closed, and go out one by one in their order.
     They can arrive twice, so the server has to count them once.
-  - *It waits, and people should know*, like a message or an answer to a date: `WaitsNote`, a small clock right where
+  - _It waits, and people should know_, like a message or an answer to a date: `WaitsNote`, a small clock right where
     it was done.
-  - *It can't wait*, like paying, signing in, deleting or the consent: `useNeedsInternet` blocks the button and says why.
+  - _It can't wait_, like paying, signing in, deleting or the consent: `useNeedsInternet` blocks the button and says why.
   - What only shows something uses `useLoaded`, which says "No internet right now" and tries again by itself.
 - **No Save buttons** in settings and profile editing. Every change saves itself, and going back is always safe
   (`useSaving` in `apps/mobile/src/saving.ts`). Choices are saved at once, typed words on the way out, and what
@@ -289,6 +289,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   with it.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
+- **Before a phone number is sent,** the app asks, in chats and in notes with a diamond (`apps/mobile/src/chat/phoneNumber.ts`).
+  The phone finds it alone, also in words or in several messages, and the server never learns it. It only asks and never
+  forbids, once for each number in a chat. Without internet it asks when the message is written, not when it goes out.
 - **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.
@@ -374,7 +377,8 @@ what people add, so they stay real pictures and never get a paper look of their 
   was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
   that was opened there, and what the server doesn't have yet: texts, decisions about the chat or a date, where an unsent
   file is, and the waiting actions. Those go out by themselves once there is a connection. When a chat ends before a
-  message got out, only the name stays for a day, so that the list can say so. Received photos, videos and recordings are not in the copy, only their colors and where to load them.
+  message got out, only the name stays for a day, so that the list can say so. Photos, videos and recordings are not in
+  the copy, only their colors and where to load them.
 - **The copy of the chats** is encrypted (`copyOnPhone.ts`). Its key is in the keychain of this phone alone, and the file is
   in the cache folder, which phones leave out of backups and may empty when they run out of space. A chat leaves the
   copy when it ends, after a goodbye or a block, and when its time runs out, even without a connection. All of it goes

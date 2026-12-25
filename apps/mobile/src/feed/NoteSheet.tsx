@@ -1,5 +1,8 @@
 import { MAX_MESSAGE_LENGTH } from "@tact/api"
+import { useState } from "react"
 import { View } from "react-native"
+import { NumberSheet } from "../chat/NumberSheet.tsx"
+import { phoneNumbersIn } from "../chat/phoneNumber.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
@@ -36,6 +39,20 @@ export function NoteSheet({
   const { waiting, problem, ask, forget } = useAsk()
   const { blocked, note } = useNeedsInternet(texts.offline.needsForNote)
   const disabled = blocked || waiting || (!isOut && text.trim() === "")
+  const [number, setNumber] = useState<string | null>(null)
+  const send = () => {
+    setNumber(null)
+    void ask(onSend)
+  }
+  const press = () => {
+    if (isOut) return onBuy()
+    const found = phoneNumbersIn(text)[0]
+    if (found === undefined) send()
+    else setNumber(found.shown)
+  }
+  if (number !== null) {
+    return <NumberSheet number={number} onSend={send} onClose={() => setNumber(null)} />
+  }
   return (
     <BottomSheet close={texts.diamonds.notNow} onClose={onClose} stays={waiting}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -75,7 +92,7 @@ export function NoteSheet({
         label={isOut ? texts.diamonds.buyMore : texts.diamonds.send}
         disabled={disabled}
         waiting={waiting && texts.loading.sending}
-        onPress={() => (isOut ? onBuy() : void ask(onSend))}
+        onPress={press}
         style={{ marginTop: 10 }}
       />
     </BottomSheet>

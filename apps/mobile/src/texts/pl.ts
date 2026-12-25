@@ -7,7 +7,7 @@ const tastes = {
   conversation: "Dobra rozmowa",
   humor: "Poczucie humoru",
   curiosity: "Ciekawość świata",
-  music: "Dobry gust muzyczny",
+  music: "Dobra muzyka",
   voice: "Miły głos",
   dancing: "Taniec",
   singing: "Śpiewanie",
@@ -304,9 +304,9 @@ export const pl: Texts = {
   },
   attracts: {
     title: "Co cię pociąga?",
-    text: "Wybierz kilka. Widzą je wszyscy.",
-    showHot: "Pokaż te gorące",
-    showCalm: "Wróć do pierwszych",
+    text: "Wybierz wszystko, co lubisz. Widzą to wszyscy.",
+    byDay: "Za dnia",
+    afterDark: "Po zmroku",
     tastes,
   },
   hereFor: {
@@ -776,6 +776,15 @@ export const pl: Texts = {
     send: "Wyślij",
     paused: "Ten czat jest wstrzymany. Teraz nie można pisać.",
     waits: (name) => `Znowu możesz pisać, gdy ${name} odpisze.`,
+  },
+  shareNumber: {
+    title: "Udostępnić ten numer telefonu?",
+    text: (name) =>
+      `${name} może się z tobą przez niego kontaktować, nawet gdy ten czat zniknie albo zablokujesz tę osobę.`,
+    personText:
+      "Ta osoba może się z tobą przez niego kontaktować, nawet gdy czat zniknie albo ją zablokujesz.",
+    notYet: "Jeszcze nie",
+    send: "Tak, wyślij",
   },
   chatPhoto: {
     take: "Zrób zdjęcie",

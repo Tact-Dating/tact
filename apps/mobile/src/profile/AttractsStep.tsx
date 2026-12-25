@@ -1,11 +1,15 @@
-import { CALM_TASTES, HOT_TASTES, type Taste } from "@tact/api"
+import { DAY_TASTES, NIGHT_TASTES } from "@tact/api"
 import { useState } from "react"
+import { useWindowDimensions, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
-import { LinkButton } from "../ui/Button.tsx"
+import { Text } from "../ui/Text.tsx"
 import { Tiles } from "../ui/Tiles.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 import { tasteStickers } from "./stickers.ts"
+
+/** Three words next to each other would be too small to read there. */
+const NARROW = 350
 
 export function AttractsStep({
   profile: { details },
@@ -16,11 +20,15 @@ export function AttractsStep({
 }: StepProps) {
   const texts = useTexts()
   const [tastes, setTastes] = useState(details.tastes)
-  const [hot, setHot] = useState(false)
-  const offered: ReadonlyArray<Taste> = hot ? HOT_TASTES : CALM_TASTES
+  const isNarrow = useWindowDimensions().width < NARROW
+  const groups = [
+    [texts.attracts.byDay, DAY_TASTES],
+    [texts.attracts.afterDark, NIGHT_TASTES],
+  ] as const
 
   return (
     <StepScreen
+      long
       title={texts.attracts.title}
       text={texts.attracts.text}
       progress={progress}
@@ -28,21 +36,23 @@ export function AttractsStep({
       onDone={onDone}
       onTakenBack={onTakenBack}
       change={{ tastes }}
-      above={
-        <LinkButton
-          label={hot ? texts.attracts.showCalm : texts.attracts.showHot}
-          onPress={() => setHot(!hot)}
-          style={{ alignSelf: "center" }}
-        />
-      }
     >
-      <Tiles
-        offered={offered}
-        picked={tastes}
-        stickers={tasteStickers}
-        words={texts.attracts.tastes}
-        onPick={setTastes}
-      />
+      {groups.map(([name, offered]) => (
+        <View key={name} style={{ marginTop: 26 }}>
+          <Text look="heading" accessibilityRole="header">
+            {name}
+          </Text>
+          <Tiles
+            offered={offered}
+            picked={tastes}
+            columns={isNarrow ? 2 : 3}
+            stickers={tasteStickers}
+            words={texts.attracts.tastes}
+            onPick={setTastes}
+            style={{ marginTop: 14 }}
+          />
+        </View>
+      ))}
     </StepScreen>
   )
 }
