@@ -219,9 +219,9 @@ export function CircleBubble({
             <Appear scale={0.6} style={{ pointerEvents: "none" }}>
               <View
                 style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
+                  width: 72,
+                  height: 72,
+                  borderRadius: 36,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: colors.butter,

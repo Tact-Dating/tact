@@ -120,6 +120,8 @@ function Chat({ id }: { id: ChatId }) {
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
   const [typing, setTyping] = useState(false)
+  /** How high everything under the messages is. */
+  const [footer, setFooter] = useState(0)
   const question = useDeeper(thread, texts)
   const [leaving, setLeaving] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -222,8 +224,6 @@ function Chat({ id }: { id: ChatId }) {
     isHeldUp && !thread.status?.paused && end !== null && end - now <= LAST_CALL && !dates.ahead
   // Next to the keyboard there is no room for either of the two, and the round window needs it.
   const hasRoom = !lastCall && !mayMiss && dates.notice === null && !typing && filming === null
-  /** How high the line above the text field is while it is empty. */
-  const lineAbove = quiet !== null || thread.limitedUntil !== null ? 0 : dates.ahead ? 12 : 44
   const asksToNotify =
     hasRoom && mayAskToNotify && quiet === null && name !== undefined && isWaiting(thread)
   return (
@@ -296,13 +296,16 @@ function Chat({ id }: { id: ChatId }) {
             )}
           </Loads>
           {filming !== null && (
-            // Down to the text field, over the empty line where the link was.
-            <Appear style={[StyleSheet.absoluteFill, { bottom: -lineAbove }]}>
-              <CircleWindow recording={filming} source={recorder.source} />
+            // Down to the end of the screen, behind the recording bar.
+            <Appear style={[StyleSheet.absoluteFill, { bottom: -footer }]}>
+              <CircleWindow below={footer} recording={filming} source={recorder.source} />
             </Appear>
           )}
         </View>
-        <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
+        <View
+          onLayout={({ nativeEvent }) => setFooter(nativeEvent.layout.height)}
+          style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}
+        >
           {filming === null && dates.notice}
           {mayMiss && away !== null && !typing && filming === null && (
             <ChatNotice
