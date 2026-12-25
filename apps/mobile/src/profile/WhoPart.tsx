@@ -1,15 +1,15 @@
-import { useAtom, useAtomSet } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import { NAME_LENGTH, nameProblem, type Sex } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
-import { useBehind } from "../ahead.ts"
-import { TactApi } from "../api.ts"
+import { useSendBehind } from "../offline/outbox.ts"
 import { useSaving } from "../saving.ts"
 import { sessionAtom } from "../session.ts"
 import { Choices } from "../signup/Who.tsx"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { Field } from "../ui/Field.tsx"
 import { Text } from "../ui/Text.tsx"
+import { wordListsAtom } from "../wordLists.ts"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 
@@ -18,15 +18,15 @@ export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: S
   const texts = useTexts()
   const shown = useShownName()
   const [session, setSession] = useAtom(sessionAtom)
-  const saveName = useAtomSet(TactApi.mutation("SetName"), { mode: "promiseExit" })
   const known = session?.me.name ?? ""
   const [typed, setTyped] = useState(shown(known))
   const [sex, setSex] = useState<Sex>(details.sex)
   const [wantsToMeet, setWantsToMeet] = useState(details.wantsToMeet)
   const [typing, setTyping] = useState(false)
-  const behind = useBehind()
+  const send = useSendBehind()
   const name = typed.trim().replace(/\s+/g, " ")
-  const wrong = nameProblem(name)
+  const lists = useAtomValue(wordListsAtom)
+  const wrong = nameProblem(name, lists)
   const note =
     wrong === null
       ? null
@@ -34,18 +34,13 @@ export function WhoPart({ profile: { details }, onBack, onDone, onTakenBack }: S
         ? texts.name.length(NAME_LENGTH.min, NAME_LENGTH.max)
         : texts.name[wrong]
 
-  const showName = (name: string) =>
-    setSession((session) => session && { ...session, me: { ...session.me, name } })
   const leave = useSaving({
     value: name,
     typing,
     wrong: note,
-    save: (name) => {
-      showName(name)
-      return behind(
-        () => saveName({ payload: { name } }),
-        (saved) => saved ?? showName(known),
-      )
+    save: async (name) => {
+      setSession((session) => session && { ...session, me: { ...session.me, name } })
+      return (await send({ _tag: "SetName", name: name }))._tag !== "Refused"
     },
     onTakenBack,
   })

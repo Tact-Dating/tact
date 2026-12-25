@@ -51,6 +51,40 @@ export const pl: Texts = {
     born: "Wybierz dzień, miesiąc i rok.",
     number: "Polski numer ma dziewięć cyfr po +48.",
     code: "Wpisz wszystkie sześć cyfr.",
+    invite: "Kod ma sześć liter i cyfr. Sprawdź go jeszcze raz.",
+  },
+  offline: {
+    title: "Nie ma teraz internetu",
+    people: "Nowe osoby pojawią się same, gdy wróci. Wszystkie Twoje czaty są tutaj.",
+    openChats: "Otwórz czaty",
+    other: "Wczyta się samo, gdy wróci.",
+    down: "Nie możemy połączyć się z Tact",
+    downPeople:
+      "To nasza wina, nie Twojego internetu. Próbujemy dalej, a osoby pojawią się, gdy wszystko znów zadziała.",
+    downOther: "To nasza wina, nie Twojego internetu. Próbujemy dalej.",
+    photo: {
+      noInternet: "Wczyta się, gdy wróci internet",
+      down: "Wczyta się, gdy Tact znów zadziała",
+    },
+    sends: {
+      noInternet: "Wyśle się, gdy wróci internet",
+      down: "Wyśle się, gdy Tact znów zadziała",
+    },
+    starts: {
+      noInternet: "Zacznie działać, gdy wróci internet.",
+      down: "Zacznie działać, gdy Tact znów zadziała.",
+    },
+    stillSeen: "Do tego czasu inni nadal mogą Cię widzieć.",
+    endsAt: (time) => `Ten czat kończy się o ${time}`,
+    endsText: {
+      noInternet: (name) =>
+        `${name} dostanie Twoją wiadomość tylko wtedy, gdy internet wróci wcześniej.`,
+      down: (name) => `${name} dostanie Twoją wiadomość tylko wtedy, gdy Tact zadziała wcześniej.`,
+    },
+    missed: "Ten czat się skończył",
+    missedText: "Twoja ostatnia wiadomość nie dotarła na czas",
+    needs: "Do tego potrzebny jest internet.",
+    needsForNote: "Żeby to wysłać, potrzebny jest internet. Twój tekst tu zostanie.",
   },
   loading: {
     now: "Wczytujemy",
@@ -86,7 +120,7 @@ export const pl: Texts = {
       "Ten sposób logowania należy do innego konta. Jeśli to twoje konto, wyloguj się tutaj i zaloguj na tamto.",
     otherWay: "Masz już konto z tym adresem e-mail. Zaloguj się tak jak wcześniej.",
     confirmFirst: "To trwało za długo. Zacznij od nowa.",
-    lastWay: "To twój jedyny sposób logowania, więc zostaje.",
+    lastWay: "Ten sposób logowania musi zostać.",
     banned: "To konto jest zablokowane za łamanie naszych zasad.",
     tooYoung: "Tact jest od 18 lat.",
   },
@@ -95,6 +129,37 @@ export const pl: Texts = {
     text: "Powiedz, czego chcesz, spotkajcie się i razem zdecydujcie, co dalej.",
     start: "Zaczynamy",
     known: "Mam już konto",
+  },
+  invite: {
+    row: "Zaproś kogoś",
+    rowText: "Linkiem, który wyślesz osobiście",
+    text: "Ktoś dołącza z twoim linkiem. Jeśli obie strony tego chcą, macie czat.",
+    message:
+      "Jestem w Tact, aplikacji randkowej, w której ludzie naprawdę się spotykają. Dołącz z tym linkiem.",
+    yourCode: "Twój kod",
+    privacy:
+      "Link nie pokazuje imienia ani zdjęcia. Twój profil widzą tylko osoby, które z nim dołączyły i przeszły test twarzy.",
+    send: "Wyślij mój link",
+    off: "Wyłącz ten link",
+    isOff:
+      "Twój link jest wyłączony. Kto go jeszcze ma, może dołączyć do Tact, ale cię nie zobaczy.",
+    again: "Utwórz nowy link",
+    have: "Mam zaproszenie",
+    codeTitle: "Twój kod zaproszenia",
+    codeText: "Jest na stronie, z której tu trafiasz.",
+    code: "Kod",
+    paste: "Wklej",
+    without: "Dołącz bez kodu",
+    inviter: "Zaprasza cię ta osoba",
+    inviterText:
+      "Przywitaj się, a ta osoba zobaczy twój profil. W przeciwnym razie nigdy się nie dowie, że tu jesteś, i nie spotkacie się w Tact.",
+    hello: "Przywitaj się",
+    keep: "Zachowaj to dla siebie",
+    joined: "Z twojego linku",
+    joinedText: "Te osoby chcą się przywitać. Polub je, a będziecie mieć dobę na rozmowę.",
+    notNow: "Nie teraz",
+    joinedWith: (name) => `${name} jest tu z twojego linku.`,
+    sayHello: (n) => `${n} ${polishForm(n, "osoba się wita", "osoby się witają", "osób się wita")}`,
   },
   born: {
     title: "Kiedy masz urodziny?",
@@ -143,9 +208,14 @@ export const pl: Texts = {
     title: "Jaki masz numer?",
     newTitle: "Twój nowy numer",
     text: "Wyślemy kod, żeby sprawdzić, czy jest twój. Nikt w Tact nie widzi twojego numeru.",
+    why: "Jeden numer, jedno konto. Dzięki temu trudniej wrócić po blokadzie. Wyślemy kod, żeby sprawdzić, czy numer jest twój. Nikt w Tact go nie widzi.",
+    taken: "Jeden numer otwiera jedno konto. Jeśli tamto konto jest twoje, przejdź do niego.",
+    addsLogin: (provider) =>
+      `Jeśli nie ma jeszcze logowania przez ${providerNames[provider]}, dodamy twoje.`,
+    openOther: "Otwórz tamto konto",
+    notNow: "Nie możemy teraz wysyłać SMS-ów. Spróbuj później.",
     label: "Numer telefonu",
-    onlyPolish:
-      "Na razie wysyłamy SMS-y tylko na polskie numery, te z +48. Google i Apple działają wszędzie.",
+    onlyPolish: "Na razie wysyłamy SMS-y tylko na polskie numery, te z +48.",
     send: "Wyślij kod",
   },
   code: {
@@ -765,6 +835,30 @@ export const pl: Texts = {
       "Ta osoba może się z tobą przez niego kontaktować, nawet gdy czat zniknie albo ją zablokujesz.",
     notYet: "Jeszcze nie",
     send: "Tak, wyślij",
+  },
+  shareHandle: {
+    title: (app) => (app === null ? "Podać swoją nazwę użytkownika?" : `Podać swój ${app}?`),
+    text: (name) =>
+      `${name} może tam do ciebie pisać, nawet gdy tutaj zablokujesz tę osobę, a my nie pomożemy, jeśli coś pójdzie nie tak.`,
+    personText:
+      "Ta osoba może tam do ciebie pisać, nawet gdy ją tutaj zablokujesz, a my nie pomożemy, jeśli coś pójdzie nie tak.",
+  },
+  links: {
+    hidden: "Wiadomość z linkiem",
+    open: "Dotknij, aby zobaczyć",
+    close: "Zamknij",
+    title: "W tej wiadomości jest link",
+    text: "Prowadzi poza Tact i nie wiemy, co tam jest. Nigdy nie wpisuj na takiej stronie hasła, kodu ani numeru karty.",
+    imitates:
+      "Uwaga: w tym adresie są litery, które tylko wyglądają jak inne. Tak często podrabia się znane strony. Nigdy nie wpisuj tam hasła, kodu ani numeru karty.",
+    show: "Pokaż wiadomość",
+    wrong: (name) => `Zablokuj lub zgłoś: ${name}`,
+  },
+  money: {
+    title: (name) => `${name} prosi o pieniądze?`,
+    text: "Nigdy nie wysyłaj pieniędzy ani kodów BLIK komuś, kogo nie znasz na żywo, bez względu na powód.",
+    fine: "Wszystko w porządku",
+    wrong: "Zablokuj lub zgłoś",
   },
   chatPhoto: {
     take: "Zrób zdjęcie",

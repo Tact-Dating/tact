@@ -1,5 +1,5 @@
 import { Unauthorized } from "@tact/api"
-import { MODERATION_PATH, ModerationRpcs, NothingToDecide } from "@tact/api/moderation"
+import { MODERATION_PATH, ModerationRpcs, NoReport, NothingToDecide } from "@tact/api/moderation"
 import { Cause, type Exit, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomRpc } from "effect/reactivity"
@@ -31,6 +31,7 @@ export class Moderation extends AtomRpc.Service<Moderation>()("@tact/moderation/
 
 export const QUEUE = "queue"
 export const LOG = "log"
+export const HELD = "held"
 
 export const queueAtom = Moderation.query("GetQueue", undefined, { reactivityKeys: [QUEUE] })
 
@@ -42,6 +43,8 @@ export const problemOf = (cause: Cause.Cause<unknown>) => {
   if (error instanceof Unauthorized) return "Your key doesn't work any more. Sign in again."
   if (error instanceof NothingToDecide)
     return "Nothing to decide here. Someone may have been faster."
+  if (error instanceof NoReport)
+    return "There is no report by or about this person, so pick another reason."
   return "The server can't be reached. Try again."
 }
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { TextInput, type TextInputProps } from "react-native"
+import { TextInput, type TextInputProps, View } from "react-native"
 import { Paper } from "./Paper.tsx"
 import { useSurface } from "./surface.tsx"
 import { Text } from "./Text.tsx"
@@ -9,6 +9,7 @@ import { colors, fonts, titleFont } from "./theme.ts"
 export function Field({
   label,
   before,
+  after,
   style,
   value,
   ...props
@@ -17,6 +18,8 @@ export function Field({
   label?: string
   /** What stands before the words, on the same line. */
   before?: ReactNode
+  /** Stands next to the words, like a button that fills them in. */
+  after?: ReactNode
 }) {
   return (
     <Paper surface="butter" seed={7} style={{ paddingHorizontal: 22, paddingVertical: 14 }}>
@@ -26,30 +29,34 @@ export function Field({
         </Text>
       )}
       {before}
-      <TextInput
-        placeholderTextColor="rgba(23,48,47,0.5)"
-        selectionColor={colors.pine}
-        keyboardAppearance="light"
-        {...(label !== undefined && { accessibilityLabel: label })}
-        {...props}
-        value={value}
-        style={[
-          {
-            // Otherwise the browser puts it under the paper.
-            position: "relative",
-            width: "100%",
-            height: 46,
-            padding: 0,
-            color: colors.ink,
-            fontFamily: titleFont(value ?? ""),
-            fontSize: 32,
-            // The browser's own line around it would lie over the paper.
-            outlineStyle: "solid",
-            outlineWidth: 0,
-          },
-          style,
-        ]}
-      />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <TextInput
+          placeholderTextColor="rgba(23,48,47,0.5)"
+          selectionColor={colors.pine}
+          keyboardAppearance="light"
+          {...(label !== undefined && { accessibilityLabel: label })}
+          {...props}
+          value={value}
+          style={[
+            {
+              // Otherwise the browser puts it under the paper.
+              position: "relative",
+              flex: 1,
+              minWidth: 0,
+              height: 46,
+              padding: 0,
+              color: colors.ink,
+              fontFamily: titleFont(value ?? ""),
+              fontSize: 32,
+              // The browser's own line around it would lie over the paper.
+              outlineStyle: "solid",
+              outlineWidth: 0,
+            },
+            style,
+          ]}
+        />
+        {after}
+      </View>
     </Paper>
   )
 }

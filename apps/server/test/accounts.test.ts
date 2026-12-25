@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ADULT_AGE, Language, PhoneNumber } from "@tact/api"
-import { Duration, Effect, Ref } from "effect"
+import { ADULT_AGE, Language, type Me, PhoneNumber } from "@tact/api"
+import { Duration, Effect, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { checkedPersonOf, personOf } from "../src/accounts/Accounts.ts"
 import { codeText } from "../src/accounts/codeText.ts"
@@ -8,6 +8,7 @@ import { networkOf } from "../src/accounts/network.ts"
 import { CODE_LIMITS } from "../src/accounts/PhoneCodes.ts"
 import { dayInCountry } from "../src/country.ts"
 import { testProof } from "../src/dev/testProof.ts"
+import { isTestToken } from "../src/dev/testProvider.ts"
 import { newDecisionId } from "../src/region.ts"
 import { phoneOf, reasonOf, startAccounts } from "./startAccounts.ts"
 
@@ -374,6 +375,149 @@ describe("sign-up", () => {
   )
 })
 
+describe("the number that every account needs", () => {
+  const start = (settings?: Parameters<typeof startAccounts>[0]) =>
+    Effect.gen(function* () {
+      const all = yield* startAccounts(settings)
+      const { accounts, signInWith } = all
+      /** Someone who came with Google and has told us their date of birth. */
+      const comes = Effect.fnUntraced(function* (email: string) {
+        const guest = yield* signInWith(yield* testProof("google", email))
+        return { ...guest, me: yield* accounts.setBirthDate(guest.me, ADULT) }
+      })
+      const finish = Effect.fnUntraced(function* (me: Me) {
+        yield* accounts.setName(me, "Ania")
+        const consent = { version: 1, language: "en" } as const
+        return yield* accounts.setMatching(me, { sex: "woman", wantsToMeet: ["man"], consent })
+      })
+      return { ...all, comes, finish }
+    })
+  const withGoogle = { clientIds: { google: ["test"], apple: ["test"] }, isTestToken }
+
+  it.effect("is asked after the date of birth, and nothing works without it", () =>
+    Effect.gen(function* () {
+      const { accounts, comes, finish, phoneProof, signInWith } = yield* start()
+      const { me, token } = yield* comes("ania@example.com")
+      assert.strictEqual(me.next, "phone")
+      const skipped = yield* finish(me)
+      assert.strictEqual(skipped.next, "phone")
+      const refused = yield* Effect.flip(personOf(yield* accounts.verify(token)))
+      assert.strictEqual(refused._tag, "SignUpUnfinished")
+
+      const proof = yield* phoneProof(phoneOf(1))
+      const wrong = { ...proof, code: proof.code === "000000" ? "000001" : "000000" }
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, wrong)), "wrongCode")
+      assert.isNull((yield* accounts.setPhone(me, proof)).next)
+      yield* personOf(yield* accounts.verify(token))
+      yield* TestClock.adjust("1 minute")
+      assert.strictEqual((yield* signInWith(yield* phoneProof(phoneOf(1)))).userId, me.id)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("opens its own account instead, which then has both logins", () =>
+    Effect.gen(function* () {
+      const { accounts, comes, count, finish, logins, phoneProof, signInWith } = yield* start()
+      const ania = yield* signInWith(yield* phoneProof(phoneOf(1)))
+      yield* finish(yield* accounts.setBirthDate(ania.me, ADULT))
+      yield* TestClock.adjust("1 minute")
+
+      const { me } = yield* comes("ania@example.com")
+      const proof = yield* phoneProof(phoneOf(1))
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, proof)), "taken")
+      // The same code, so nobody waits for a second one. After that it is used up.
+      const other = yield* accounts.switchAccount(me, proof)
+      assert.strictEqual(other.me.id, ania.userId)
+      assert.isNull(other.me.next)
+      assert.strictEqual(yield* reasonOf(accounts.signIn(proof)), "codeExpired")
+      assert.strictEqual(yield* count("user"), 1)
+      assert.deepStrictEqual(
+        (yield* logins.list(ania.userId)).map((login) => login.kind),
+        ["google", "phone"],
+      )
+      const google = yield* testProof("google", "ania@example.com")
+      assert.strictEqual((yield* signInWith(google)).userId, ania.userId)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("never costs anyone a finished account", () =>
+    Effect.gen(function* () {
+      const { accounts, comes, count, finish, phoneProof, signInWith } = yield* start()
+      yield* signInWith(yield* phoneProof(phoneOf(1)))
+      const old = yield* finish((yield* comes("old@example.com")).me)
+      yield* TestClock.adjust("1 minute")
+      yield* accounts.switchAccount(old, yield* phoneProof(phoneOf(1)))
+      assert.strictEqual(yield* count("user"), 2)
+      const google = yield* testProof("google", "old@example.com")
+      assert.strictEqual((yield* signInWith(google)).userId, old.id)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can't be one that rests, or that was banned with an account", () =>
+    Effect.gen(function* () {
+      const { accounts, comes, finish, logins, phoneProof } = yield* start()
+      const first = yield* comes("first@example.com")
+      yield* finish(yield* accounts.setPhone(first.me, yield* phoneProof(phoneOf(1))))
+      yield* TestClock.adjust("1 minute")
+      yield* logins.confirm(first, {
+        _tag: "OwnPhone",
+        code: (yield* phoneProof(phoneOf(1))).code,
+      })
+      yield* logins.connect(first, yield* phoneProof(phoneOf(2)))
+
+      const second = yield* comes("second@example.com")
+      const tries = Effect.fnUntraced(function* (n: number) {
+        yield* TestClock.adjust("1 minute")
+        return yield* reasonOf(accounts.setPhone(second.me, yield* phoneProof(phoneOf(n))))
+      })
+      assert.strictEqual(yield* tries(1), "resting")
+      // The number that was swapped for another just before counts too.
+      yield* accounts.close(first.userId, newDecisionId())
+      yield* TestClock.adjust("40 days")
+      assert.strictEqual(yield* tries(1), "banned")
+      yield* accounts.deleteAccount(first.userId)
+      assert.strictEqual(yield* tries(2), "banned")
+      yield* TestClock.adjust("40 days")
+      assert.strictEqual(yield* tries(2), "banned")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("of the reviewers opens their account, and nobody's login is added to it", () =>
+    Effect.gen(function* () {
+      const phone = PhoneNumber.make("+48107654321")
+      const reviewer = { phone, code: Redacted.make("482913") }
+      const { accounts, codes, comes, count, logins } = yield* start({ ...withGoogle, reviewer })
+      const { me } = yield* comes("reviewer@example.com")
+      yield* codes.send(phone, "en", undefined)
+      const proof = { _tag: "Phone", phone, code: "482913" } as const
+      // Also when nobody has signed in with it before.
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, proof)), "taken")
+      const demo = yield* accounts.switchAccount(me, proof)
+      assert.strictEqual(yield* count("user"), 1)
+      assert.deepStrictEqual(
+        (yield* logins.list(demo.me.id)).map((login) => login.kind),
+        ["phone"],
+      )
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can be a test number, and its code decides here too", () =>
+    Effect.gen(function* () {
+      const { accounts, comes } = yield* start({ ...withGoogle, testNumbers: true })
+      const phone = PhoneNumber.make("+48100000007")
+      const proof = (code: string) => ({ _tag: "Phone", phone, code }) as const
+      const { me } = yield* comes("ania@example.com")
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, proof("700005"))), "banned")
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, proof("700003"))), "resting")
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(me, proof("123456"))), "wrongCode")
+      const closed = yield* accounts.setPhone(me, proof("700002"))
+      assert.deepInclude(closed.decision, { measure: "closed" })
+      const other = yield* comes("marek@example.com")
+      assert.strictEqual(yield* reasonOf(accounts.setPhone(other.me, proof("700001"))), "taken")
+      assert.isNull((yield* accounts.switchAccount(other.me, proof("700001"))).me.decision)
+    }).pipe(Effect.scoped),
+  )
+})
+
 it("counts a whole IPv6 network as one address", () => {
   assert.strictEqual(networkOf("83.12.4.1"), "83.12.4.1")
   assert.strictEqual(networkOf("2A02:a310:8000:1:aaaa::1"), "2a02:a310:8000:1")
@@ -385,8 +529,8 @@ it("counts a whole IPv6 network as one address", () => {
 describe("the face check", () => {
   it.effect("can wait, but nobody can act without it", () =>
     Effect.gen(function* () {
-      const { accounts, signInWith, sql, now } = yield* startAccounts()
-      const { token, me } = yield* signInWith(yield* testProof("google", "ania@example.com"))
+      const { accounts, signInWith, phoneProof, sql, now } = yield* startAccounts()
+      const { token, me } = yield* signInWith(yield* phoneProof(phoneOf(1)))
       yield* accounts.setBirthDate(me, ADULT)
       yield* accounts.setName(me, "Ania")
       yield* accounts.setMatching(me, {

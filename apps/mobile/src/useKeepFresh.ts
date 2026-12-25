@@ -3,6 +3,7 @@ import type { AsyncResult, Atom } from "effect/reactivity"
 import { useFocusEffect, useIsFocused } from "expo-router"
 import { useCallback, useContext } from "react"
 import { isOld } from "./isOld.ts"
+import { useOnBack } from "./offline/useReach.ts"
 import { useOnReturn } from "./useOnReturn.ts"
 
 /** Asks again, but only if the last answer is old or was none. */
@@ -18,5 +19,7 @@ export const useKeepFresh = <A, E>(atom: Atom.Atom<AsyncResult.AsyncResult<A, E>
   const refresh = useRefreshOld(atom)
   const focused = useIsFocused()
   useFocusEffect(refresh)
-  useOnReturn(useCallback(() => focused && refresh(), [focused, refresh]))
+  const refreshShown = useCallback(() => focused && refresh(), [focused, refresh])
+  useOnReturn(refreshShown)
+  useOnBack(refreshShown)
 }

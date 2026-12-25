@@ -3,25 +3,27 @@ import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
+import type { Contact } from "./contact.ts"
 
-/** Asks before a phone number goes out. Every way out but "Yes" leaves the message as it was. */
-export function NumberSheet({
-  number,
+/** Asks before a phone number or a name in another app goes out. Every way out but "Yes" leaves the message as it was. */
+export function ContactSheet({
+  contact,
   name,
   onSend,
   onClose,
 }: {
-  number: string
+  contact: Contact
   /** Who would get it. Missing for someone from the feed. */
   name?: string
   onSend: () => void
   onClose: () => void
 }) {
-  const texts = useTexts().shareNumber
+  const { shareNumber, shareHandle } = useTexts()
+  const texts = contact.kind === "number" ? shareNumber : shareHandle
   return (
-    <BottomSheet close={texts.notYet} onClose={onClose}>
+    <BottomSheet close={shareNumber.notYet} onClose={onClose}>
       <Text look="step" accessibilityRole="header">
-        {texts.title}
+        {contact.kind === "number" ? shareNumber.title : shareHandle.title(contact.app)}
       </Text>
       <Paper
         surface="butter"
@@ -36,14 +38,14 @@ export function NumberSheet({
         }}
       >
         <Text look="strong" style={{ fontSize: 21, lineHeight: 27, fontVariant: ["tabular-nums"] }}>
-          {number}
+          {contact.shown}
         </Text>
       </Paper>
       <Text color="soft" style={{ marginTop: 8, marginBottom: 14 }}>
         {name === undefined ? texts.personText : texts.text(name)}
       </Text>
-      <MainButton label={texts.notYet} onPress={onClose} />
-      <BottomLink label={texts.send} onPress={onSend} />
+      <MainButton label={shareNumber.notYet} onPress={onClose} />
+      <BottomLink label={shareNumber.send} onPress={onSend} />
     </BottomSheet>
   )
 }

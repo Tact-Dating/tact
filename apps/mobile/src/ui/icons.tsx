@@ -265,6 +265,10 @@ export const Pencil = () => (
     width={1.7}
   />
 )
+/** Sends something with another app. */
+export const ShareIcon = () => (
+  <Line d="M12 15 V3 M7.5 7.5 L12 3 L16.5 7.5 M5 12 V21 H19 V12" size={28} width={1.7} />
+)
 export const SoundOff = ({ size = 24 }: { size?: number }) => (
   <Line
     d="M4 9 H8 L13 5 V19 L8 15 H4 Z M17 9.5 L21 14.5 M21 9.5 L17 14.5"
@@ -386,6 +390,23 @@ export const Lock = () => (
     <Line d="M6 11H18V20H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0V11" size={22} width={1.7} />
     <Line d="M6 15L12 9L18 15" size={20} width={1.7} />
   </>
+)
+export const LinkIcon = ({ color }: { color: string }) => (
+  <Line
+    d="M10 14a4 4 0 0 0 6 0l3 -3a4.200 4.200 0 0 0 -6 -6l-1.500 1.500M14 10a4 4 0 0 0 -6 0l-3 3a4.200 4.200 0 0 0 6 6l1.500 -1.500"
+    color={color}
+  />
+)
+/** Something waits for the internet. */
+export const WaitClock = ({ color, size = 16 }: { color: string; size?: number }) => (
+  <Line d="M12 4a8 8 0 1 0 0.010 0Z M12 8V12L14.500 14" color={color} size={size} width={2} />
+)
+export const NoInternet = ({ color, size = 20 }: { color: string; size?: number }) => (
+  <Line
+    d="M8.500 16a5 5 0 0 1 7 0 M5 12.500a10 10 0 0 1 5 -2.700M14.500 10a10 10 0 0 1 4.500 2.500 M2 9a14.500 14.500 0 0 1 4.500 -2.900M10.500 5a14.500 14.500 0 0 1 11.500 4 M12 19.500h0.010 M4 3L20 21"
+    color={color}
+    size={size}
+  />
 )
 export const SendArrow = ({ color }: { color: string }) => (
   <Line d="M12 20V5M5.500 11L12 4.500L18.500 11" color={color} size={22} width={2} />

@@ -56,6 +56,32 @@ describe("a phone number in a message", () => {
   ])("is found in %s", (text, shown) => assert.deepStrictEqual(shownIn(text), [shown]))
 
   it.each([
+    "5I2 345 678",
+    "5l2 E45 67B",
+    "512 З45 678",
+    "5 I 2 3 4 5 6 7 8",
+    "S12-34S-G7B",
+    "5*1*2*3*4*5*6*7*8",
+    "5 . 1 . 2 . 3 . 4 . 5 . 6 . 7 . 8",
+    "512 and 345 and 678",
+    "512, 345, 678",
+    "5🙂1🙂2🙂3🙂4🙂5🙂6🙂7🙂8",
+    "５１２ ３４５ ６７８",
+    "٥١٢ ٣٤٥ ٦٧٨",
+    "५१२ ३४५ ६७८",
+    "⑤①② ③④⑤ ⑥⑦⑧",
+    "𝟓𝟏𝟐 𝟑𝟒𝟓 𝟔𝟕𝟖",
+    "5\u200b1\u200b2 345 678",
+  ])("is found in disguise: %s", (text) => assert.deepStrictEqual(shownIn(text), ["512 345 678"]))
+
+  it("is found with zeros that are letters", () => {
+    assert.deepStrictEqual(shownIn("5OO 6O7 8O9"), ["500 607 809"])
+    assert.deepStrictEqual(shownIn("500 OOO 809"), ["500 000 809"])
+    assert.deepStrictEqual(shownIn("5оо 6о7 8о9"), ["500 607 809"])
+    assert.deepStrictEqual(shownIn("+48 5O1 2O3 4O5"), ["+48 501 203 405"])
+  })
+
+  it.each([
     "five one two three four five six seven eight",
     "pięć jeden dwa trzy cztery pięć sześć siedem osiem",
     "piec jeden dwa trzy cztery piec szesc siedem osiem",
@@ -77,6 +103,12 @@ describe("a phone number in a message", () => {
     "52.2296756, 21.0122287",
     "I was born in 1995, moved in 2014 and again in 2020",
     "one of two, three at most",
+    "O 18 i 20 o 512 zł",
+    "Spotkajmy się o 18 albo o 19, ul. Solec 81b",
+    "Bus 507 o 18, 509 o 19 i 512 o 20",
+    "3x10 squats, 3x12 lunges, 3x15 situps",
+    "SOS! 100 zl",
+    "At 10, 11, 12 or 13?",
     "60 1234 5678 9012 3456 7890 1234",
     "https://example.com/watch?v=512345678",
     "my_name512345678",

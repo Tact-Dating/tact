@@ -4,6 +4,7 @@ import { useState } from "react"
 import { addressOf, usePlace } from "./address.ts"
 import { isWrongKey, keyAtom, queueAtom } from "./api.ts"
 import { CasePage } from "./CasePage.tsx"
+import { KeptPage } from "./KeptPage.tsx"
 import { LogPage } from "./LogPage.tsx"
 import { PhotoPage } from "./PhotoPage.tsx"
 import { QueuePage } from "./QueuePage.tsx"
@@ -59,6 +60,7 @@ function Inside() {
         <h1 className="mr-4 text-lg font-semibold">Tact moderation</h1>
         <nav className="flex gap-1">
           <Tab at="queue" now={place.at === "queue"} label="Waiting" />
+          <Tab at="kept" now={place.at === "kept"} label="Kept copies" />
           <Tab at="log" now={place.at === "log"} label="Log" />
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{name}</span>
@@ -68,6 +70,7 @@ function Inside() {
       </header>
       <main>
         {place.at === "queue" && <QueuePage />}
+        {place.at === "kept" && <KeptPage key={place.id} who={place.id ?? ""} />}
         {place.at === "log" && <LogPage />}
         {place.at === "case" && <CasePage key={place.id} id={place.id} />}
         {place.at === "photo" && <PhotoPage key={place.id} id={place.id} />}
@@ -76,7 +79,7 @@ function Inside() {
   )
 }
 
-const Tab = ({ at, now, label }: { at: "queue" | "log"; now: boolean; label: string }) => (
+const Tab = ({ at, now, label }: { at: "queue" | "kept" | "log"; now: boolean; label: string }) => (
   <Button asChild size="small" variant="ghost" className={now ? "bg-muted" : ""}>
     <a href={addressOf({ at })} aria-current={now ? "page" : undefined}>
       {label}

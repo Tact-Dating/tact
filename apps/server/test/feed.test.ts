@@ -77,6 +77,52 @@ describe("the feed", () => {
     }),
   )
 
+  it.effect("brings those who were skipped back last, but never leaves the feed empty", () =>
+    Effect.gen(function* () {
+      const { feeds, likes, seenIn, women, marek } = yield* startFeed
+      const all = yield* women(4)
+      const nextDay = Effect.gen(function* () {
+        yield* TestClock.adjust("1 day")
+        for (const { id } of all) yield* feeds.wasHere(id)
+        return yield* seenIn(marek.id)
+      })
+      const [a, b, c, d] = (yield* seenIn(marek.id)) as [UserId, UserId, UserId, UserId]
+      yield* feeds.skip(marek.id, [a])
+      yield* TestClock.adjust("1 minute")
+      yield* feeds.skip(marek.id, [c])
+      // For the rest of the day, they are still there to go back to.
+      assert.deepStrictEqual(yield* seenIn(marek.id), [a, b, c, d])
+      const next = yield* nextDay
+      assert.sameMembers(next.slice(0, 2), [b, d])
+      assert.deepStrictEqual(next.slice(2), [a, c])
+
+      // A like brings someone to the top, also after they were skipped.
+      const person = all.find(({ id }) => id === c) ?? assert.fail("Nobody")
+      yield* seenIn(person.id)
+      yield* likes.like(person, marek.id)
+      const liked = yield* nextDay
+      assert.deepStrictEqual([liked[0], liked[3]], [c, a])
+      // But only once, if they are skipped again.
+      yield* feeds.skip(marek.id, [c])
+      assert.deepStrictEqual((yield* nextDay).slice(2), [a, c])
+    }),
+  )
+
+  it.effect("doesn't show the same people to everyone, and new ones more often", () =>
+    Effect.gen(function* () {
+      const { feeds, join, seenIn, women } = yield* startFeed
+      const all = yield* women(FEED_SIZE * 2)
+      yield* TestClock.adjust("4 days")
+      const fresh = yield* join("woman", ["man"])
+      for (const { id } of all) yield* feeds.wasHere(id)
+      const men = yield* Effect.forEach(Array.from({ length: 16 }), () => join("man", ["woman"]))
+      const shown = yield* Effect.forEach(men, ({ id }) => seenIn(id))
+      // Chance decides, so these are far below what is likely: all 21, and nearly all 16.
+      assert.isAtLeast(new Set(shown.flat()).size, 16)
+      assert.isAtLeast(shown.filter((people) => people.includes(fresh.id)).length, 12)
+    }),
+  )
+
   it.effect("follows the filters, and hides photos until a match", () =>
     Effect.gen(function* () {
       const { feeds, join, seenIn, marek } = yield* startFeed

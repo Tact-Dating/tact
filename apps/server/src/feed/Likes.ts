@@ -120,12 +120,16 @@ export class Likes extends Context.Service<
         const missing = yield* missingIn(me)
         if (missing !== null) return yield* new LikeRefused({ reason: missing })
 
-        // Only someone from their feed. Otherwise a changed app could like everyone.
+        // Only someone from their feed, or who joined with their link and says hello.
+        // Otherwise a changed app could like everyone.
         const now = yield* Clock.currentTimeMillis
         yield* sql`
           INSERT INTO likes (from_id, to_id, liked_at)
-          SELECT user_id, shown_id, ${now} FROM feed
-          WHERE user_id = ${me.id} AND shown_id = ${to} AND added_at > ${now - SHOWN_FOR}
+          SELECT ${me.id}, ${to}, ${now}
+          WHERE (EXISTS (SELECT 1 FROM feed
+              WHERE user_id = ${me.id} AND shown_id = ${to} AND added_at > ${now - SHOWN_FOR})
+            OR EXISTS (SELECT 1 FROM invited
+              WHERE inviter_id = ${me.id} AND invited.user_id = ${to} AND answer = 'hello'))
             AND NOT EXISTS (SELECT 1 FROM blocks
               WHERE (blocks.user_id = ${me.id} AND blocked_id = ${to})
                 OR (blocks.user_id = ${to} AND blocked_id = ${me.id}))

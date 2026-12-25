@@ -1,6 +1,7 @@
 import { MATCHING_CONSENT, type Matching, Sex } from "@tact/api"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { Choice, MainButton } from "../ui/Button.tsx"
 import { Tick } from "../ui/icons.tsx"
@@ -24,6 +25,7 @@ export function Who({
   const [wantsToMeet, setWantsToMeet] = useState<ReadonlyArray<Sex>>([])
   const [agreed, setAgreed] = useState(false)
   const { waiting, problem, ask } = useAsk()
+  const { blocked, note: needs } = useNeedsInternet()
   const { isReady, gapOf } = useMissing({
     sex: sex === null ? texts.missing.one : null,
     wantsToMeet: wantsToMeet.length === 0 ? texts.missing.some : null,
@@ -95,9 +97,10 @@ export function Who({
         <Text look="small" color="soft" style={{ marginBottom: 2 }}>
           {texts.who.shown}
         </Text>
-        <Problem text={problem} />
+        {needs ?? <Problem text={problem} />}
         <MainButton
           label={texts.common.continue}
+          disabled={blocked}
           waiting={waiting && texts.loading.saving}
           onPress={() =>
             isReady() &&

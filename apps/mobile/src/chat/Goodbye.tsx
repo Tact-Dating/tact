@@ -12,12 +12,10 @@ import { Bubble } from "./Bubble.tsx"
 /** Leaving with one line, so that nobody is left waiting. */
 export function SayGoodbye({
   name,
-  sending,
   onSend,
   onClose,
 }: {
   name: string
-  sending: boolean
   onSend: (line: GoodbyeLine) => void
   onClose: () => void
 }) {
@@ -46,11 +44,7 @@ export function SayGoodbye({
         </View>
       </View>
       <View style={{ gap: 8 }}>
-        <MainButton
-          label={texts.goodbye.send}
-          waiting={sending && texts.loading.sending}
-          onPress={() => onSend(picked)}
-        />
+        <MainButton label={texts.goodbye.send} onPress={() => onSend(picked)} />
         <BottomLink label={texts.goodbye.back} onPress={onClose} />
       </View>
     </QuestionScreen>

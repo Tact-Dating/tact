@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import Svg, { Path } from "react-native-svg"
+import { useAway } from "../offline/useReach.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { SecondButton } from "./Button.tsx"
 import { SHAPES_AFTER, SHAPES_COME } from "./shapes.ts"
@@ -115,13 +116,34 @@ export const useSlow = (waiting: boolean) => {
  * On or under what is still loading, or can't be loaded. While it loads, nobody has to
  * press the button.
  */
-export function SlowNote({ failed = false, onAgain }: { failed?: boolean; onAgain: () => void }) {
-  const texts = useTexts()
+export function SlowNote({
+  failed = false,
+  onAgain,
+  onChats,
+}: {
+  failed?: boolean
+  onAgain: () => void
+  /** Only in the feed, where new people would be. Without internet there is something else to do. */
+  onChats?: (() => void) | undefined
+}) {
+  const { common, loading, offline } = useTexts()
+  const away = useAway()
+  const inFeed = onChats !== undefined
+  const [title, text] =
+    away === "noInternet"
+      ? [offline.title, inFeed ? offline.people : offline.other]
+      : away === "down"
+        ? [offline.down, inFeed ? offline.downPeople : offline.downOther]
+        : failed
+          ? [common.unreachable, null]
+          : [loading.slow, loading.slowText]
+  const [label, onPress] =
+    away !== "noInternet" ? [common.tryAgain, onAgain] : [offline.openChats, onChats]
   return (
     <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
-      <Text look="step">{failed ? texts.common.unreachable : texts.loading.slow}</Text>
-      {!failed && <Text color="soft">{texts.loading.slowText}</Text>}
-      <SecondButton label={texts.common.tryAgain} onPress={onAgain} style={{ marginTop: 14 }} />
+      <Text look="step">{title}</Text>
+      {text !== null && <Text color="soft">{text}</Text>}
+      {onPress && <SecondButton label={label} onPress={onPress} style={{ marginTop: 14 }} />}
     </View>
   )
 }

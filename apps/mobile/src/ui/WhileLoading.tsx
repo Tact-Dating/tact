@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { View } from "react-native"
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated"
+import { useAway } from "../offline/useReach.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import type { Loaded } from "../useLoaded.ts"
 import { SlowNote, useSlow } from "./Loading.tsx"
@@ -23,6 +24,7 @@ export function WhileLoading({
   children?: ReactNode
 }) {
   const texts = useTexts()
+  const away = useAway()
   const { slow, startOver } = useSlow(!failed)
   return (
     <>
@@ -36,7 +38,7 @@ export function WhileLoading({
           {children}
         </Animated.View>
       )}
-      {(slow || failed) && (
+      {(slow || failed || away !== null) && (
         <View style={{ marginVertical: 24 }}>
           <SlowNote
             failed={failed}

@@ -20,7 +20,7 @@ const decodeBlocked = Schema.decodeUnknownEffect(
 export class Blocks extends Context.Service<
   Blocks,
   {
-    /** Whether someone could have seen this person, in the feed or in a chat. */
+    /** Whether someone could have seen this person, in the feed, in a chat or through a link. */
     readonly haveMet: (me: UserId, other: UserId) => Effect.Effect<boolean>
     /** Ends their chat without a goodbye. Does nothing about someone they never met. */
     readonly add: (me: UserId, other: UserId) => Effect.Effect<void>
@@ -43,7 +43,9 @@ export class Blocks extends Context.Service<
           UNION ALL SELECT 1 FROM blocks WHERE user_id = ${me} AND blocked_id = ${other}
           UNION ALL SELECT 1 FROM ended_chats WHERE user_id = ${me} AND other_id = ${other}
           UNION ALL SELECT 1 FROM chats WHERE (person_a = ${me} AND person_b = ${other})
-            OR (person_a = ${other} AND person_b = ${me})`.pipe(Effect.orDie)
+            OR (person_a = ${other} AND person_b = ${me})
+          UNION ALL SELECT 1 FROM invited WHERE (user_id = ${me} AND inviter_id = ${other})
+            OR (user_id = ${other} AND inviter_id = ${me} AND answer = 'hello')`.pipe(Effect.orDie)
         return found.length > 0
       })
 

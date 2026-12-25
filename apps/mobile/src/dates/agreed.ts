@@ -1,16 +1,7 @@
 import type { Message } from "@tact/api"
+import { wordsOf } from "@tact/api"
 import type { Thread } from "../chat/thread.ts"
 import { nextDays, startOf } from "./days.ts"
-
-/** Accents and apostrophes are often left out on a phone, so nothing here has them. */
-const wordsOf = (text: string): ReadonlyArray<string> =>
-  text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\p{M}'’ʼ`]/gu, "")
-    .replaceAll("ł", "l")
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
 
 const list = (words: string) => new Set(wordsOf(words))
 

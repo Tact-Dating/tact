@@ -27,24 +27,28 @@ import type { ChatStep, NewChat } from "../src/chat/ChatDirectory.ts"
 import type { ChatCopy } from "../src/chat/ChatRoom.ts"
 import { ChatsOf } from "../src/chat/ChatsOf.ts"
 import { CopyFiles } from "../src/chat/CopyFiles.ts"
+import { readCopyKeys } from "../src/chat/copyKeys.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
+import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
 import { Photos } from "../src/profiles/Photos.ts"
+import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
+import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
-import { copyFilesInMemory } from "./copyFilesInMemory.ts"
+import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 
 const folder = new URL("../migrations/", import.meta.url)
 const migrations = readdirSync(folder)
@@ -103,20 +107,29 @@ export const startAccounts = (
     const disconnected: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
+    const copyFiles = copyFilesInMemory()
+    const copyKeys = yield* Effect.orDie(readCopyKeys(TEST_COPY_KEYS))
     const services = yield* Layer.build(
       CleanUp.layer.pipe(
         Layer.provideMerge(
-          Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer),
-        ),
-        Layer.provideMerge(Layer.merge(profilesLayer, Purse.layer)),
-        Layer.provide([
-          Store.standIn,
-          ChatCopies.layer([]).pipe(
-            Layer.provide([
-              Layer.succeed(CopyFiles, copyFilesInMemory().service),
-              SqliteClient.layer({ filename }),
-            ]),
+          Layer.mergeAll(
+            Invites.layer.pipe(Layer.provideMerge(Feeds.layer)),
+            Likes.layer,
+            safetyLayer,
+            DemoAccount.layer,
           ),
+        ),
+        Layer.provideMerge(
+          Layer.mergeAll(
+            profilesLayer,
+            Purse.layer,
+            ChatCopies.layer(copyKeys),
+            ProfileCopies.layer(copyKeys),
+          ),
+        ),
+        Layer.provide([
+          Layer.succeed(CopyFiles, copyFiles.service),
+          Store.standIn,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
@@ -210,11 +223,15 @@ export const startAccounts = (
       blocks: Context.get(services, Blocks),
       badges: Context.get(services, Badges),
       codes,
+      copies: Context.get(services, ChatCopies),
+      copyFiles,
+      kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
+      invites: Context.get(services, Invites),
       logins,
       opened,
       phoneProof,
@@ -223,6 +240,7 @@ export const startAccounts = (
       played,
       photos: Context.get(services, Photos),
       purse: Context.get(services, Purse),
+      profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
       said,

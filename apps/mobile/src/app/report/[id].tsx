@@ -12,7 +12,7 @@ import { Choice, MainButton } from "../../ui/Button.tsx"
 import { NoteField } from "../../ui/NoteField.tsx"
 import { Screen } from "../../ui/Screen.tsx"
 import { Slides } from "../../ui/Slides.tsx"
-import { Problem, Text } from "../../ui/Text.tsx"
+import { Text } from "../../ui/Text.tsx"
 
 const ORDER = ["form", "sent"] as const
 
@@ -38,7 +38,7 @@ function Report({
 }) {
   const texts = useTexts()
   const router = useRouter()
-  const { waiting, problem, report } = useLeaving()
+  const { report } = useLeaving()
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [note, setNote] = useState("")
   const [sent, setSent] = useState(false)
@@ -90,13 +90,13 @@ function Report({
             />
           </View>
           <View style={{ gap: 12 }}>
-            <Problem text={problem} />
             <MainButton
               label={texts.report.send}
               disabled={reason === null}
-              waiting={waiting && texts.loading.sending}
-              onPress={async () => {
-                if (reason !== null && (await report(id, reason, note, page))) setSent(true)
+              onPress={() => {
+                if (reason === null) return
+                report(id, reason, note, page)
+                setSent(true)
               }}
             />
           </View>

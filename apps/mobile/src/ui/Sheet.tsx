@@ -27,6 +27,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
 import { scheduleOnRN } from "react-native-worklets"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { useBack } from "../useBack.ts"
 import { BottomLink, MainButton } from "./Button.tsx"
@@ -303,6 +304,7 @@ export function Sheet({
   text,
   asks = false,
   danger = false,
+  needsInternet = false,
   blocked,
 }: {
   title: string
@@ -318,6 +320,8 @@ export function Sheet({
   text: string
   /** The action can't be undone, so staying is the main button. */
   danger?: boolean
+  /** The action has to reach the server right away. */
+  needsInternet?: boolean
   /**
    * For the last of two questions, together with `danger`. The action says this for a few
    * seconds, and can't be pressed until then. It also stands above the way out, so tapping
@@ -326,8 +330,16 @@ export function Sheet({
   blocked?: (seconds: number) => string
 }) {
   const texts = useTexts()
+  const internet = useNeedsInternet()
+  const isBlocked = needsInternet && internet.blocked
   const dangerous = (
-    <DangerousAction label={action} blocked={blocked} waiting={waiting} onPress={onAction} />
+    <DangerousAction
+      label={action}
+      blocked={blocked}
+      disabled={isBlocked}
+      waiting={waiting}
+      onPress={onAction}
+    />
   )
   return (
     <BottomSheet close={keep} onClose={onClose} stays={danger && waiting}>
@@ -337,7 +349,7 @@ export function Sheet({
       <Text color="soft" style={{ marginBottom: 14 }}>
         {text}
       </Text>
-      <Problem text={problem} />
+      {isBlocked ? internet.note : <Problem text={problem} />}
       {danger ? (
         <>
           {blocked && dangerous}
@@ -346,7 +358,12 @@ export function Sheet({
         </>
       ) : (
         <>
-          <MainButton label={action} waiting={waiting && texts.loading.moment} onPress={onAction} />
+          <MainButton
+            label={action}
+            disabled={isBlocked}
+            waiting={waiting && texts.loading.moment}
+            onPress={onAction}
+          />
           {asks && <BottomLink label={keep} onPress={onClose} />}
         </>
       )}
@@ -357,11 +374,13 @@ export function Sheet({
 function DangerousAction({
   label,
   blocked,
+  disabled,
   waiting,
   onPress,
 }: {
   label: string
   blocked: ((seconds: number) => string) | undefined
+  disabled: boolean
   waiting: boolean
   onPress: () => void
 }) {
@@ -372,7 +391,7 @@ function DangerousAction({
       <BottomLink
         danger
         label={waiting ? texts.loading.moment : label}
-        disabled={waiting}
+        disabled={waiting || disabled}
         onPress={onPress}
       />
     )
@@ -382,6 +401,7 @@ function DangerousAction({
   ) : (
     <MainButton
       label={label}
+      disabled={disabled}
       waiting={waiting && texts.loading.moment}
       onPress={onPress}
       style={{ backgroundColor: colors.brick }}

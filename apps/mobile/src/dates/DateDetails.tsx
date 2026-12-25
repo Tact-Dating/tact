@@ -14,7 +14,6 @@ export function DateDetails({
   date,
   name,
   kept,
-  connected,
   startsWithCancel,
   onCancel,
   onClose,
@@ -23,7 +22,6 @@ export function DateDetails({
   name: string
   /** The chat has no end. */
   kept: boolean
-  connected: boolean
   /** They already said that they can't make it. */
   startsWithCancel: boolean
   onCancel: (another: boolean) => void
@@ -48,16 +46,8 @@ export function DateDetails({
         <Text color="soft" style={{ marginBottom: 14 }}>
           {texts.dates.cancelText(name)}
         </Text>
-        <MainButton
-          label={texts.dates.cancelAndAsk}
-          disabled={!connected}
-          onPress={() => onCancel(true)}
-        />
-        <SecondButton
-          label={texts.dates.onlyCancel}
-          disabled={!connected}
-          onPress={() => onCancel(false)}
-        />
+        <MainButton label={texts.dates.cancelAndAsk} onPress={() => onCancel(true)} />
+        <SecondButton label={texts.dates.onlyCancel} onPress={() => onCancel(false)} />
         <BottomLink label={texts.dates.keepIt} onPress={onClose} />
       </BottomSheet>
     )

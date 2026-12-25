@@ -41,6 +41,51 @@ export const en = {
     born: "Choose the day, month and year.",
     number: "A Polish number has nine digits after +48.",
     code: "Type all six digits.",
+    invite: "A code has six letters and numbers. Check this one again.",
+  },
+  offline: {
+    title: "No internet right now",
+    /** In the feed, before anyone was loaded. */
+    people: "New people show up by themselves when it's back. Your chats are all here.",
+    openChats: "Open your chats",
+    /** Everywhere else. */
+    other: "This loads by itself when it's back.",
+    /** The internet works, but our server doesn't. */
+    down: "Can't reach Tact",
+    downPeople:
+      "It's on our side, not your internet. We keep trying, and people show up when it works again.",
+    downOther: "It's on our side, not your internet. We keep trying.",
+    /** In the place of a photo in the feed. */
+    photo: {
+      noInternet: "Loads when the internet is back",
+      down: "Loads when Tact works again",
+    },
+    /** Under a message or a date. */
+    sends: {
+      noInternet: "Sends when the internet is back",
+      down: "Sends when Tact works again",
+    },
+    /** Under who sees them. */
+    starts: {
+      noInternet: "Starts when the internet is back.",
+      down: "Starts when Tact works again.",
+    },
+    /** After `starts`, when they want to be seen less. */
+    stillSeen: "Until then people can still see you.",
+    /** While a message waits. `time` is like 19:40. */
+    endsAt: (time: string) => `This chat ends at ${time}`,
+    endsText: {
+      noInternet: (name: string) =>
+        `${name} gets your message only if the internet is back before then.`,
+      down: (name: string) => `${name} gets your message only if Tact works again before then.`,
+    },
+    /** In the list of chats, like the line under it. */
+    missed: "This chat has ended",
+    missedText: "Your last message didn't arrive in time",
+    /** Over a button that can't be pressed now. */
+    needs: "You need the internet for this.",
+    /** The same in the sheet of a diamond. */
+    needsForNote: "You need the internet to send this. Your note stays here.",
   },
   loading: {
     /** Only for screen readers. */
@@ -81,7 +126,7 @@ export const en = {
       "This login is on another account. If that account is yours, sign out here and sign in with it.",
     otherWay: "You already have an account with this email. Sign in the way you did before.",
     confirmFirst: "That took too long. Please start again.",
-    lastWay: "This is your only way in, so it stays.",
+    lastWay: "This way in has to stay.",
     banned: "This account is banned for breaking our rules.",
     tooYoung: "You need to be 18 to join.",
   },
@@ -89,7 +134,41 @@ export const en = {
     title: "Less ghosting. More getting to\u00a0know.",
     text: "Say what you want, meet, and decide together what comes next.",
     start: "Get started",
-    known: "I already have an account",
+    known: "I have an account",
+  },
+  /** The link that someone sends to people who are not in Tact yet, and what comes of it. */
+  invite: {
+    row: "Invite someone",
+    rowText: "With a link you send yourself",
+    text: "They join with your link. If you both want to, you get a chat.",
+    /** Sent through other apps, with the link after it. */
+    message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
+    yourCode: "Your code",
+    privacy:
+      "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",
+    send: "Send my link",
+    off: "Switch this link off",
+    isOff: "Your link is off. People who still have it can join Tact, but they don't see you.",
+    again: "Make a new link",
+    /** Before signing up, for someone who got a link. */
+    have: "I have an invitation",
+    codeTitle: "Your invitation code",
+    codeText: "It's on the page you came from.",
+    code: "Code",
+    paste: "Paste",
+    without: "Join without a code",
+    /** After signing up. */
+    inviter: "This is who invited you",
+    inviterText:
+      "Say hello, and they see your profile. Otherwise they never learn that you joined, and you two don't meet in Tact.",
+    hello: "Say hello",
+    keep: "Keep it to myself",
+    /** For whoever sent the link. */
+    joined: "Joined with your\u00a0link",
+    joinedText: "They'd like to say hello. Like them back, and you have a day to talk.",
+    notNow: "Not now",
+    joinedWith: (name: string) => `${name} joined with your link.`,
+    sayHello: (n: number) => `${n} ${oneOrMore(n, "person says", "people say")} hello`,
   },
   born: {
     title: "When were you born?",
@@ -139,9 +218,17 @@ export const en = {
     title: "What's your number?",
     newTitle: "Your new number",
     text: "We send a code to check it's yours. Nobody in Tact sees your number.",
+    /** Instead of `text` after Google or Apple. */
+    why: "One number, one account. That makes it harder to come back after a ban. We send a code to check it's yours, and nobody in Tact sees it.",
+    /** Under "This number is on another account". */
+    taken: "One number opens one account. If that one is yours, go on with it.",
+    /** After `taken`. */
+    addsLogin: (provider: Provider) =>
+      `If it has no ${providerNames[provider]} login yet, we add yours.`,
+    openOther: "Open that account",
+    notNow: "We can't send texts right now. Try again later.",
     label: "Phone number",
-    onlyPolish:
-      "For now we can only text Polish numbers, the ones that start with +48. Google and Apple work from anywhere.",
+    onlyPolish: "For now we can only text Polish numbers, the ones that start with +48.",
     send: "Send code",
   },
   code: {
@@ -847,6 +934,33 @@ export const en = {
     send: "Yes, send it",
   },
   /** Photos in a chat. */
+  shareHandle: {
+    /** Without an app when nothing says which one it is for. */
+    title: (app: string | null) => (app === null ? "Share your username?" : `Share your ${app}?`),
+    text: (name: string) =>
+      `There, ${name} can still write to you if you block them here, and we can't help when something goes wrong.`,
+    /** For someone from the feed. */
+    personText:
+      "There, they can still write to you if you block them here, and we can't help when something goes wrong.",
+  },
+  links: {
+    hidden: "A message with a link",
+    open: "Tap to see it",
+    close: "Close",
+    title: "This message has a link",
+    text: "It leads out of Tact, and we don't know what is there. Never type a password, a code or your card number on a page like this.",
+    /** Instead of `text`, when the address imitates another one. */
+    imitates:
+      "Careful: this address has letters that only look like others, a common way to copy a known page. Never type a password, a code or your card number there.",
+    show: "Show the message",
+    wrong: (name: string) => `Block or report ${name}`,
+  },
+  money: {
+    title: (name: string) => `Is ${name} asking for money?`,
+    text: "Never send money or BLIK codes to someone you haven't met, whatever the reason.",
+    fine: "It's fine",
+    wrong: "Block or report",
+  },
   chatPhoto: {
     take: "Take a photo",
     turn: "Turn the camera round",

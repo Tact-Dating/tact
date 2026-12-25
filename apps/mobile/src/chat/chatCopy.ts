@@ -1,8 +1,10 @@
 import {
+  ChatCommand,
   ChatId,
   ChatNews,
   ChatStatus,
   ChatSummary,
+  ClipKind,
   DateOutcome,
   Message,
   MessageId,
@@ -11,8 +13,25 @@ import {
 } from "@tact/api"
 import { Option, Schema } from "effect"
 import { emptyInbox, type Inbox, isListed } from "../inbox/news.ts"
-import { type Remembered, startOf } from "./remembered.ts"
-import { emptyThread } from "./thread.ts"
+import { Entry, isWaiting } from "../offline/actions.ts"
+import { type Remembered, startOf, unsent } from "./remembered.ts"
+import { emptyThread, type LocalFile, type PendingMessage, type Said } from "./thread.ts"
+
+/** A file that still has to be sent. The path is the part that stays when the app is updated. */
+const UnsentFile = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("photo"),
+    path: Schema.String,
+    width: Schema.Number,
+    height: Schema.Number,
+  }),
+  Schema.Struct({
+    kind: ClipKind,
+    path: Schema.String,
+    seconds: Schema.Number,
+    bars: Schema.String,
+  }),
+])
 
 /** The chats as the phone keeps them while the app is closed. */
 export const ChatCopy = Schema.Struct({
@@ -29,10 +48,23 @@ export const ChatCopy = Schema.Struct({
       messages: Schema.Array(Message),
       hasOlder: Schema.Boolean,
       outcome: Schema.NullOr(DateOutcome),
-      /** Written, but not with the server yet. Photos and recordings are not in here. */
-      unsent: Schema.Array(Schema.Struct({ id: MessageId, text: Schema.String })),
+      /** Written, but not with the server yet. Of a file this is only where it is. */
+      unsent: Schema.Array(
+        Schema.Struct({
+          id: MessageId,
+          text: Schema.String,
+          file: Schema.optionalKey(UnsentFile),
+          asksPerson: Schema.optionalKey(Schema.Boolean),
+        }),
+      ),
+      /** The same for what they decided about the chat or a date. */
+      said: Schema.optionalKey(Schema.Array(ChatCommand)),
+      /** It was over before a message got there. */
+      missed: Schema.optionalKey(Schema.Boolean),
     }),
   ),
+  /** What else the server doesn't know yet. */
+  waiting: Schema.optionalKey(Schema.Array(Entry)),
 })
 export type ChatCopy = typeof ChatCopy.Type
 
@@ -47,9 +79,15 @@ export interface Chats {
   readonly chats: ReadonlyArray<ChatSummary>
   readonly inbox: Inbox
   readonly remembered: Remembered
+  readonly waiting: ReadonlyArray<Entry>
 }
 
-export const noChats: Chats = { chats: [], inbox: emptyInbox, remembered: new Map() }
+export const noChats: Chats = {
+  chats: [],
+  inbox: emptyInbox,
+  remembered: new Map(),
+  waiting: [],
+}
 
 /** When the last chat ran out of time, or 0. */
 export const lastEnd = ({ chats, inbox, remembered }: Chats, now: number) =>
@@ -58,8 +96,30 @@ export const lastEnd = ({ chats, inbox, remembered }: Chats, now: number) =>
     .filter((endsAt) => endsAt <= now)
     .reduce((last, endsAt) => Math.max(last, endsAt), 0)
 
-/** Nothing of a chat that is over gets into the copy. */
-export const copyOf = (person: UserId, all: Chats, now: number): ChatCopy => {
+const isSaid = (command: typeof ChatCommand.Type): command is Said["command"] =>
+  command._tag === "Keep" || command._tag === "PickBadges" || /Date$|^Say/.test(command._tag)
+
+type PathOf = (uri: string) => string | null
+
+const unsentOf = ({ id, text, file, asksPerson }: PendingMessage, pathOf: PathOf) => {
+  if (file === null) return [{ id, text }]
+  const { uri, ...about } = file
+  const path = pathOf(uri)
+  // Browsers can't keep files.
+  if (path === null) return []
+  return [{ id, text, file: { ...about, path }, ...(asksPerson && { asksPerson }) }]
+}
+
+/**
+ * Nothing of a chat that is over gets into the copy, only what this person wrote and the
+ * server doesn't have. `pathOf` answers with the part of a file's address that stays.
+ */
+export const copyOf = (
+  person: UserId,
+  all: Chats,
+  now: number,
+  pathOf: PathOf = (uri) => uri,
+): ChatCopy => {
   const { inbox, remembered } = all
   const isOpen = (id: ChatId, endsAt: number | null) =>
     isListed(inbox, id) && (endsAt === null || endsAt > now)
@@ -67,8 +127,11 @@ export const copyOf = (person: UserId, all: Chats, now: number): ChatCopy => {
     // The inbox hears first when a chat gets more time.
     .map((chat) => ({ ...chat, endsAt: (inbox.news.get(chat.id) ?? chat).endsAt }))
     .filter(({ id, endsAt }) => isOpen(id, endsAt))
+  const waits = new Set(unsent(remembered))
   const isOver = (id: ChatId) =>
-    all.chats.some((chat) => chat.id === id) && !chats.some((chat) => chat.id === id)
+    !waits.has(id) &&
+    all.chats.some((chat) => chat.id === id) &&
+    !chats.some((chat) => chat.id === id)
   return {
     person,
     chats,
@@ -76,7 +139,7 @@ export const copyOf = (person: UserId, all: Chats, now: number): ChatCopy => {
     threads: [...remembered.keys()].flatMap((id) => {
       const thread = startOf(remembered, id, inbox, now)
       if (thread === emptyThread || isOver(id)) return []
-      const { me, peer, status, messages, older, outcome, pending } = thread
+      const { me, peer, status, messages, older, outcome, pending, said, phase } = thread
       return {
         id,
         me,
@@ -85,34 +148,54 @@ export const copyOf = (person: UserId, all: Chats, now: number): ChatCopy => {
         messages,
         hasOlder: older !== "none",
         outcome,
-        unsent: pending.map(({ id, text }) => ({ id, text })),
+        unsent: pending.flatMap((message) => unsentOf(message, pathOf)),
+        said: said.map(({ command }) => command),
+        ...(phase === "ended" && { missed: true }),
       }
     }),
+    waiting: all.waiting.filter(isWaiting),
   }
 }
 
 /** What the app starts with. A chat can have run out of time while the app was closed. */
-export const chatsIn = (copy: ChatCopy, now: number): Chats => {
-  const all: Chats = {
-    chats: copy.chats,
-    inbox: { ...emptyInbox, news: new Map(copy.news.map((news) => [news.id, news])) },
-    remembered: new Map(
-      copy.threads.map(({ id, hasOlder, unsent, ...thread }) => [
-        id,
-        {
-          ...emptyThread,
-          ...thread,
-          fromBefore: true,
-          older: hasOlder ? "more" : "none",
-          pending: unsent.map((text) => ({ ...text, file: null, trouble: null })),
-        },
-      ]),
-    ),
-  }
+export const chatsIn = (
+  copy: ChatCopy,
+  now: number,
+  uriOf: (path: string) => string = (path) => path,
+): Chats => {
+  const inbox = { ...emptyInbox, news: new Map(copy.news.map((news) => [news.id, news])) }
+  const kept: Remembered = new Map(
+    copy.threads.map(({ id, hasOlder, unsent, said = [], missed = false, ...thread }) => [
+      id,
+      {
+        ...emptyThread,
+        ...thread,
+        phase: missed ? "ended" : "connecting",
+        fromBefore: !missed,
+        older: hasOlder ? "more" : "none",
+        pending: unsent.map(({ file, ...message }) => ({
+          ...message,
+          file: file === undefined ? null : fileOf(file, uriOf),
+          trouble: null,
+        })),
+        said: said.filter(isSaid).map((command) => ({ command, late: true, sent: false })),
+      },
+    ]),
+  )
+  const remembered: Remembered = new Map(
+    [...kept.keys()].map((id) => [id, startOf(kept, id, inbox, now)]),
+  )
+  const all = { chats: copy.chats, inbox, remembered, waiting: copy.waiting ?? [] }
   const { chats, news, threads } = copyOf(copy.person, all, now)
   return {
+    ...all,
     chats,
     inbox: { ...emptyInbox, news: new Map(news.map((each) => [each.id, each])) },
-    remembered: new Map([...all.remembered].filter(([id]) => threads.some((t) => t.id === id))),
+    remembered: new Map([...remembered].filter(([id]) => threads.some((t) => t.id === id))),
   }
 }
+
+const fileOf = (
+  { path, ...about }: typeof UnsentFile.Type,
+  uriOf: (path: string) => string,
+): LocalFile => ({ ...about, uri: uriOf(path) })

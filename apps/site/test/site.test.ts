@@ -2,10 +2,11 @@ import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { SITE_ADDRESS } from "@tact/api"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { build } from "../src/build.ts"
 import { html } from "../src/html.ts"
-import { folderOf } from "../src/page.ts"
+import { folderOf, INVITATION } from "../src/page.ts"
 import { languages } from "../src/texts/all.ts"
 
 let out: string
@@ -16,6 +17,7 @@ beforeAll(async () => {
 afterAll(() => rm(out, { recursive: true }))
 
 const pageOf = (language: string) => join(folderOf(language), "index.html")
+const invitationOf = (language: string) => join(folderOf(language), INVITATION, "index.html")
 const addresses = (text: string) =>
   [...text.matchAll(/(?:href|src)="([^"]*)"|url\(([^#)][^)]*)\)/g)].map(
     (found) => found[1] ?? found[2] ?? "",
@@ -23,17 +25,21 @@ const addresses = (text: string) =>
 
 describe.each([...languages.keys()])("the page in %s", (language) => {
   it("links only to files that are there", async () => {
-    const links = addresses(await readFile(join(out, pageOf(language)), "utf8"))
-    expect(links.length).toBeGreaterThan(languages.size)
-    for (const link of links) {
-      const path = join(out, folderOf(language), link)
-      expect(existsSync(link.endsWith("/") ? join(path, "index.html") : path), link).toBe(true)
+    for (const page of [pageOf(language), invitationOf(language)]) {
+      const links = addresses(await readFile(join(out, page), "utf8"))
+      expect(links.length).toBeGreaterThan(languages.size)
+      for (const link of links) {
+        const path = join(out, dirname(page), link)
+        expect(existsSync(link.endsWith("/") ? join(path, "index.html") : path), link).toBe(true)
+      }
     }
   })
 
   it("loads nothing from anyone else, and has no styles the server would refuse", async () => {
-    const page = await readFile(join(out, pageOf(language)), "utf8")
-    expect(page).not.toMatch(/https?:|\sstyle=|<style|undefined|\[object/)
+    for (const name of [pageOf(language), invitationOf(language)]) {
+      const page = await readFile(join(out, name), "utf8")
+      expect(page).not.toMatch(/https?:|\sstyle=|<style|undefined|\[object/)
+    }
   })
 })
 
@@ -54,8 +60,28 @@ it("names other languages to search engines once it has an address", async () =>
   expect(page).toContain('hreflang="pl" href="https://example.com/">')
 })
 
+it("sends people from an invitation to the stores once the app is there", async () => {
+  const there = await mkdtemp(join(tmpdir(), "tact-site-"))
+  const stores = { iphone: "https://example.com/iphone", android: "https://example.com/android" }
+  await build(there, undefined, stores)
+  const page = await readFile(join(there, "en/i/index.html"), "utf8")
+  await rm(there, { recursive: true })
+  for (const link of Object.values(stores)) expect(page).toContain(`href="${link}"`)
+  expect(page).not.toContain("<button")
+  expect(await readFile(join(out, "en/i/index.html"), "utf8")).toContain("<button")
+})
+
 it("escapes texts, and keeps single letters and dashes where they belong", () => {
   expect(html`<p>${'<b> & "w domu"'}</p>`.text).toBe("<p>&lt;b&gt; &amp; &quot;w domu&quot;</p>")
   expect(html`${"spotkanie w Warszawie"}`.text).toBe("spotkanie w\u00a0Warszawie")
   expect(html`${"Конец — тоже ответ"}`.text).toBe("Конец\u00a0— тоже ответ")
+})
+
+it("stays out of search engines as long as its address is only borrowed", async () => {
+  const there = await mkdtemp(join(tmpdir(), "tact-site-"))
+  await build(there, SITE_ADDRESS)
+  expect(await readFile(join(there, "_headers"), "utf8")).toContain("X-Robots-Tag: noindex")
+  await build(there, "https://example.com")
+  expect(await readFile(join(there, "_headers"), "utf8")).not.toContain("noindex")
+  await rm(there, { recursive: true })
 })
