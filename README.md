@@ -325,6 +325,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
   on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
+- **Playing a round video** (`CircleBubble.tsx`): small, it moves without sound. A tap makes it large and plays it with
+  sound, the next one pauses it, and a finger on the ring goes back or forward. It gets small again at its end, when
+  scrolled away, or when another message plays. In a browser the chat doesn't scroll from on top of a large one.
 - **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
   the language of the app. Round videos have none on purpose.
 - **Long chats** open with their newest 50 messages. The app asks for earlier ones over the same connection, before

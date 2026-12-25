@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { type ChatDate, linksIn, type Message, type MessageId } from "@tact/api"
 import { Effect } from "effect"
-import { type ReactElement, useMemo, useState } from "react"
+import { type ComponentRef, type ReactElement, useCallback, useMemo, useRef, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { DateLine, LINE_ROOM } from "../dates/DateLine.tsx"
@@ -20,6 +20,7 @@ import { fineAtom, openedLinksAtom, sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
 import { OlderShapes } from "./ChatShapes.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
+import { makeRoom } from "./circle.ts"
 import { LinkSheet } from "./LinkSheet.tsx"
 import type { LiveChat } from "./liveChat.ts"
 import { MoneyNote } from "./MoneyNote.tsx"
@@ -73,6 +74,9 @@ export function Messages({
   beginning: ReactElement | undefined
 } & Hearing) {
   const shown = useShownName()
+  const list = useRef<FlatList<Listed>>(null)
+  /** How far it is scrolled up from the newest message. */
+  const scrolled = useRef(0)
   const fades = useReducedMotion()
   const now = useNow()
   const away = useAway()
@@ -115,8 +119,28 @@ export function Messages({
     const at = newestFirst.length - placeOf(date, thread.messages)
     newestFirst.splice(at, 0, { id: date.id, date })
   }
-  const { list, card, look, isAway } = useIsAway(date?.id)
+  const { frame, card, look, isAway } = useIsAway(date?.id)
   const hasLine = isAway && date !== null && isOpen(date, now)
+  const onGrow = useCallback(
+    (circle: ComponentRef<typeof View>, size: number) => {
+      circle.measureInWindow((_x, circleTop, _width, height) => {
+        frame.current?.measureInWindow((_x, y, _width, high) => {
+          // The strip of the date covers the upper end.
+          const top = y + (hasLine ? LINE_ROOM : 0)
+          const by = makeRoom({ top: circleTop, bottom: circleTop + height }, size, {
+            top,
+            bottom: y + high,
+          })
+          if (by === 0) return
+          list.current?.scrollToOffset({
+            offset: Math.max(0, scrolled.current + by),
+            animated: true,
+          })
+        })
+      })
+    },
+    [frame, hasLine],
+  )
   const rowOf = (item: Listed) => {
     if ("date" in item) {
       return (
@@ -132,6 +156,8 @@ export function Messages({
       visible: visible.has(item.id),
       playing: hearing.playing === item.id,
       connected: thread.phase === "open" && away === null,
+      othersPlay: hearing.playing !== null && hearing.playing !== item.id,
+      onGrow,
       onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
     }
     const mine = item.isPending || item.from === thread.me
@@ -156,7 +182,7 @@ export function Messages({
     return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
   }
   return (
-    <>
+    <View ref={frame} collapsable={false} style={{ flex: 1 }}>
       {asked !== null && (
         <LinkSheet
           links={linksIn(asked.text)}
@@ -172,46 +198,48 @@ export function Messages({
           onClose={() => setAsked(null)}
         />
       )}
-      <View ref={list} collapsable={false} style={{ flex: 1 }}>
-        {hasLine && <DateLine date={date} me={me} name={name} onOpen={dates.onOpen} />}
-        <FlatList
-          inverted
-          data={newestFirst}
-          extraData={[visible, hearing.playing, opened, warnsAbout]}
-          keyExtractor={(message) => message.id}
-          onEndReached={() => live && Effect.runFork(live.loadOlder)}
-          onEndReachedThreshold={1.5}
-          ListHeaderComponent={
-            isLost ? (
-              <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
-            ) : undefined
-          }
-          ListFooterComponent={
-            getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
-          }
-          // While there are few messages, the beginning stands in the middle of the room above
-          // them, so each new one pushes it up a little.
-          ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
-          onScroll={look}
-          scrollEventThrottle={100}
-          onContentSizeChange={look}
-          onLayout={look}
-          onViewableItemsChanged={onViewableItemsChanged}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            // The upper end, because the list stands on its head.
-            paddingBottom: hasLine ? LINE_ROOM : 2,
-          }}
-          renderItem={({ item }) => (
-            <Arriving isNew={isNew(item.id)} fades={fades}>
-              {rowOf(item)}
-            </Arriving>
-          )}
-        />
-      </View>
-    </>
+      {hasLine && <DateLine date={date} me={me} name={name} onOpen={dates.onOpen} />}
+      <FlatList
+        ref={list}
+        inverted
+        onScroll={({ nativeEvent }) => {
+          scrolled.current = nativeEvent.contentOffset.y
+          look()
+        }}
+        scrollEventThrottle={16}
+        onContentSizeChange={look}
+        onLayout={look}
+        data={newestFirst}
+        extraData={[visible, hearing.playing, opened, warnsAbout]}
+        keyExtractor={(message) => message.id}
+        onEndReached={() => live && Effect.runFork(live.loadOlder)}
+        onEndReachedThreshold={1.5}
+        ListHeaderComponent={
+          isLost ? (
+            <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
+          ) : undefined
+        }
+        ListFooterComponent={
+          getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
+        }
+        // While there are few messages, the beginning stands in the middle of the room above
+        // them, so each new one pushes it up a little.
+        ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
+        onViewableItemsChanged={onViewableItemsChanged}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          // The upper end, because the list stands on its head.
+          paddingBottom: hasLine ? LINE_ROOM : 2,
+        }}
+        renderItem={({ item }) => (
+          <Arriving isNew={isNew(item.id)} fades={fades}>
+            {rowOf(item)}
+          </Arriving>
+        )}
+      />
+    </View>
   )
 }
 
@@ -227,7 +255,9 @@ interface Shared {
   readonly connected: boolean
   readonly visible: boolean
   readonly playing: boolean
+  readonly othersPlay: boolean
   readonly onPlay: (play: boolean) => void
+  readonly onGrow: (circle: ComponentRef<typeof View>, size: number) => void
 }
 
 /** Photos and round videos, sent or on their way. */
