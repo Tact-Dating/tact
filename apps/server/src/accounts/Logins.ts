@@ -1,6 +1,7 @@
 import {
   AccountError,
   type AccountProblem,
+  DecisionId,
   type Language,
   type Login,
   LoginKind,
@@ -8,6 +9,7 @@ import {
   type OwnProof,
   PhoneNumber,
   type PhoneProof,
+  ReportReason,
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -49,6 +51,11 @@ const LoginRow = Schema.Struct({
 const decodeLogins = Schema.decodeUnknownEffect(Schema.Array(LoginRow))
 const decodeOwners = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ userId: UserId })))
 const decodeUntil = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ until: Schema.Int })))
+
+/** Without a decision when that is older than we keep them. */
+const decodeBans = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: Schema.NullOr(DecisionId), rule: Schema.NullOr(ReportReason) })),
+)
 
 const KIND_ORDER = LoginKind.literals
 
@@ -168,11 +175,22 @@ export class Logins extends Context.Service<
       const checkNotBanned = Effect.fnUntraced(function* (login: ProvenLogin) {
         if (testNumbers && login.kind === "phone" && isTestNumber(PhoneNumber.make(login.id)))
           return
-        const banned = yield* sql`
-          SELECT 1 FROM banned_logins
-          WHERE login IN ${sql.in(yield* keysOf(login))}
-            AND until > ${yield* Clock.currentTimeMillis} LIMIT 1`.pipe(Effect.orDie)
-        if (banned.length > 0) return yield* refuse("banned")
+        const now = yield* Clock.currentTimeMillis
+        const [banned] = yield* sql`
+          SELECT decisions.id, rule FROM banned_logins
+          LEFT JOIN decisions ON about_id = user_id AND measure = 'closed' AND reversed IS NOT 1
+          WHERE login IN ${sql.in(yield* keysOf(login))} AND until > ${now}
+          ORDER BY decided_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeBans), Effect.orDie)
+        if (banned === undefined) return
+        // Whoever had deleted the account learns of the decision here, and can appeal from now on.
+        yield* sql`
+          UPDATE decisions SET read_at = ${now} WHERE id = ${banned.id} AND read_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM "user" WHERE "id" = about_id)`.pipe(Effect.orDie)
+        return yield* new AccountError({
+          reason: "banned",
+          retryAfter: null,
+          ...(banned.rule && { rule: banned.rule }),
+        })
       })
 
       const checkFree = Effect.fn("Logins.checkFree")(function* (login: ProvenLogin) {

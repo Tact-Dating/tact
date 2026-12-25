@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newChatId, newDecisionId } from "../src/region.ts"
-import { phoneOf, reasonOf } from "./startAccounts.ts"
+import { phoneOf } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
 
 const photo = new Uint8Array([1, 2, 3])
@@ -178,7 +178,8 @@ describe("a report about someone who deleted the account", () => {
 
   it.effect("can still ban the logins after they have stopped resting", () =>
     Effect.gen(function* () {
-      const { ania, count, logins, moderation, phoneProof, report } = yield* startLeft
+      const { ania, count, logins, moderation, phoneProof, profileCopies, report } =
+        yield* startLeft
       yield* TestClock.adjust("60 days")
       yield* logins.cleanUp
       assert.strictEqual(yield* count("released_logins"), 0)
@@ -198,7 +199,53 @@ describe("a report about someone who deleted the account", () => {
       })
       // Codes can't be asked for again at once.
       yield* TestClock.adjust("1 hour")
-      assert.strictEqual(yield* reasonOf(comesBack), "banned")
+      const refusal = yield* Effect.flip(comesBack)
+      assert.deepInclude(refusal, { reason: "banned", rule: "money" })
+
+      // Now they know, and have six months to write to us, also when the copy is gone.
+      yield* TestClock.adjust("150 days")
+      yield* profileCopies.cleanUp
+      assert.strictEqual(yield* count("profile_copies"), 0)
+      assert.deepStrictEqual(yield* moderation.findDecided("Ola", phoneOf(2)), [ania.id])
+      assert.deepStrictEqual(yield* moderation.findDecided("Ola", phoneOf(1)), [])
+      const [decision] = (yield* moderation.openCase("Ola", ania.id)).decisions
+      if (decision === undefined) return assert.fail("No decision")
+      assert.isTrue(decision.canAppeal)
+      yield* moderation.writeDownAppeal("Ola", decision.id, "That was a joke")
+      const twice = yield* Effect.flip(moderation.writeDownAppeal("Ola", decision.id, "Again"))
+      assert.strictEqual(twice._tag, "NothingToDecide")
+      assert.lengthOf((yield* moderation.queue).appeals, 1)
+      yield* moderation.decideAppeal("Ewa", decision.id, true)
+      yield* comesBack
+    }),
+  )
+
+  it.effect("can be appealed for six months after they learn of it", () =>
+    Effect.gen(function* () {
+      const { ania, logins, moderation, phoneProof, report } = yield* startLeft
+      yield* report
+      const { reports } = yield* moderation.openCase("Ola", ania.id)
+      const id = newDecisionId()
+      yield* moderation.decideCase("Ola", {
+        id,
+        about: ania.id,
+        reports: reports.map((each) => each.id),
+        measure: "closed",
+        rule: "money",
+        note: "",
+      })
+      const canAppeal = Effect.map(
+        moderation.openCase("Ola", ania.id),
+        ({ decisions }) => decisions[0]?.canAppeal,
+      )
+      yield* TestClock.adjust("300 days")
+      assert.isTrue(yield* canAppeal)
+      const login = yield* Effect.flatMap(phoneProof(phoneOf(2)), logins.prove)
+      yield* Effect.flip(logins.checkFree(login))
+      yield* TestClock.adjust("184 days")
+      assert.isFalse(yield* canAppeal)
+      const late = yield* Effect.flip(moderation.writeDownAppeal("Ola", id, "Please"))
+      assert.strictEqual(late._tag, "NothingToDecide")
     }),
   )
 

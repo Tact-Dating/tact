@@ -761,6 +761,7 @@ export const pl: Texts = {
     finalText:
       "Sprawdziliśmy wszystko jeszcze raz i zgadzamy się z pierwszą decyzją. Nie otworzymy tego konta ponownie.",
     gone: "Twój profil zniknął z Tact i nikt go nie widzi.",
+    byEmail: "Jeśli uważasz, że to błąd, napisz do nas e-mail. Adres znajdziesz w Regulaminie.",
   },
   appeal: {
     title: "Co poszło nie tak?",

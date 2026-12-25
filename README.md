@@ -212,7 +212,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
   is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
   somebody who has deleted the account bans the logins that still rest (`released_logins`) and those with the copy of the profile. If they opened a
-  new account in the meantime, that one stays. Whatever shows someone to
+  new account in the meantime, that one stays. When a banned login tries to sign in, the app says which rule it was
+  about, and the six months for an appeal by email start. A moderator finds the decision by the login ("An appeal
+  came by email?") and writes the appeal down. Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.

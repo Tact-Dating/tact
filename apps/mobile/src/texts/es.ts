@@ -760,6 +760,8 @@ export const es: Texts = {
     finalText:
       "Lo hemos revisado todo otra vez y estamos de acuerdo con la primera decisión. No volveremos a abrir esta cuenta.",
     gone: "Tu perfil ya no está en Tact y nadie puede verlo.",
+    byEmail:
+      "Si crees que nos equivocamos, escríbenos un correo. La dirección está en los Términos del servicio.",
   },
   appeal: {
     title: "¿En qué nos hemos equivocado?",

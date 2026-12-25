@@ -98,6 +98,8 @@ export const deeds: Record<LogEntry["did"], string> = {
   decidedCase: "Decided a case",
   decidedPhoto: "Decided about a photo or video",
   decidedAppeal: "Answered an appeal",
+  searchedDecisions: "Looked up whom an appeal by email is from",
+  wroteDownAppeal: "Wrote down an appeal by email",
   lockedMaterial: "Locked material for the police",
   searchedCopies: "Looked for kept copies",
   openedChat: "Opened an ended chat",
