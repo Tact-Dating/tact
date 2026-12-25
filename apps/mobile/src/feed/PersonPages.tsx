@@ -20,12 +20,19 @@ import { Sticker } from "../ui/Sticker.tsx"
 import { BACK_LEFT, BACK_SIZE } from "../ui/space.ts"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
+import { TopShade } from "../ui/TopShade.tsx"
 import { colors, lookSurfaces, surfaces } from "../ui/theme.ts"
 import { Details } from "./Details.tsx"
-import { FirstPage, PICTURE, WordsPaper } from "./FirstPage.tsx"
+import { FirstPage, useFirstPage, WordsPaper } from "./FirstPage.tsx"
 import { LikeButton } from "./LikeButton.tsx"
 import { PersonVideo } from "./PersonVideo.tsx"
 import { type Sideways, type Swipes, useSideways, useSwipes } from "./swiping.ts"
+
+/** Their own line, as large as in the design. */
+const LARGE = { fontSize: 32, lineHeight: 36 }
+const SMALLER = { fontSize: 24, lineHeight: 28 }
+const SMALL_PAGE = 620
+const LONG_LINE = 70
 
 interface PersonPagesProps {
   readonly person: FeedPerson
@@ -112,13 +119,16 @@ export const PersonPages = memo(function PersonPages({
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.value }] }))
   // The photo is as large as it is alone, and drawn smaller while the words are under it.
   // When they leave, it stays where it is and grows into the room.
-  const wide = Math.round(width / PICTURE)
+  const firstPage = useFirstPage(height)
+  const part = firstPage.picture / height
+  // A little wider, or a line of the ground would show at its sides.
+  const wide = Math.ceil(width / part) + 2
   const alone = useDerivedValue(() =>
     interpolate(offset.value, [width, width * 2], [0, 1], Extrapolation.CLAMP),
   )
   const still = useAnimatedStyle(() => {
     const gone = alone.value
-    return { transform: [{ translateX: gone * width }, { scale: PICTURE + gone * (1 - PICTURE) }] }
+    return { transform: [{ translateX: gone * width }, { scale: part + gone * (1 - part) }] }
   })
 
   // The paper below the photo is gone once the photo fills the screen.
@@ -149,14 +159,16 @@ export const PersonPages = memo(function PersonPages({
 
   const hasButtons = onLike !== undefined
   const { hereFor } = details
+  // On a small phone, a long one would leave little of the photo.
+  const isTight = height < SMALL_PAGE && details.line.length > LONG_LINE
   const words = (
     <>
       {details.line !== "" && (
-        <Text look="step" style={{ fontSize: 32, lineHeight: 36 }}>
+        <Text look="step" style={[isTight ? SMALLER : LARGE, { marginBottom: 14 }]}>
           {details.line}
         </Text>
       )}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         {hereFor && <Sticker name={hereForStickers[hereFor]} height={54} />}
         <View style={{ flex: 1 }}>
           {hereFor && <Text look="strong">{texts.feed.hereFor[hereFor]}</Text>}
@@ -184,7 +196,7 @@ export const PersonPages = memo(function PersonPages({
                   height,
                   transformOrigin: "top",
                 },
-                copy ? { transform: [{ scale: PICTURE }] } : still,
+                copy ? { transform: [{ scale: part }] } : still,
               ]}
             >
               <View style={{ flex: 1, overflow: "hidden" }}>
@@ -201,20 +213,24 @@ export const PersonPages = memo(function PersonPages({
               )}
             </Animated.View>
             <Loose place={place} width={width} offset={offset}>
-              <WordsPaper height={height} buttons={hasButtons}>
+              <WordsPaper words={copy ? undefined : firstPage.words} buttons={hasButtons}>
                 {words}
               </WordsPaper>
             </Loose>
           </>
         ) : (
-          <FirstPage height={height} buttons={hasButtons} picture={<NoPhotos person={person} />}>
+          <FirstPage
+            page={copy ? { ...firstPage, words: undefined } : firstPage}
+            buttons={hasButtons}
+            picture={<NoPhotos person={person} />}
+          >
             {words}
           </FirstPage>
         )}
         <PhotoButton
           label={main ? texts.photos.one(1) : texts.feed.more}
           hidden={main !== undefined && isHidden(main)}
-          upTo={PICTURE}
+          upTo={part}
           onPress={() => press(main)}
         />
         {note}
@@ -278,6 +294,7 @@ export const PersonPages = memo(function PersonPages({
           {first(count + 1)}
         </Animated.View>
 
+        <TopShade height={inset + 36} />
         <View
           style={{
             position: "absolute",
