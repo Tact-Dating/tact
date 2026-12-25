@@ -13,9 +13,12 @@ import type { RecorderState, Recording } from "./useRecorder.ts"
 export function CircleWindow({
   recording,
   source,
+  below,
 }: {
   recording: Recording
   source: RecorderState["source"]
+  /** How much of it lies behind the recording bar, in points. */
+  below: number
 }) {
   const texts = useTexts()
   const { width, height } = useWindowDimensions()
@@ -37,6 +40,7 @@ export function CircleWindow({
           alignItems: "center",
           justifyContent: "center",
           gap: 22,
+          paddingBottom: below,
           backgroundColor: colors.shade,
         },
       ]}

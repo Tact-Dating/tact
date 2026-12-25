@@ -977,6 +977,7 @@ export const es: Texts = {
     bothComing: (name) => `${name} también irá`,
     youAreComing: "Nos vemos allí",
     notAnswered: (name) => `${name} aún no ha respondido.`,
+    unanswered: "aún sin respuesta",
     howTitle: (name) => `¿Quieres volver a quedar con ${name}?`,
     howText: (name) =>
       `${name} recibe la misma pregunta. El sí solo se ve si lo decís ambas partes.`,
@@ -1030,6 +1031,8 @@ export const es: Texts = {
     onlyName: (place) => `Usar «${place}» sin el mapa`,
     pinned: "El sitio en el mapa",
     openMaps: "Abrir en mapas",
+    seeOnMap: "Ver en el mapa",
+    findInMaps: "Buscar en mapas",
     tapHere: "Toca «Estoy aquí» cuando llegues.",
     offerTap: "¿Tocamos «Estoy aquí» por ti?",
     offerTapText: (name) =>

@@ -1,10 +1,12 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { type ChatDate, linksIn, type Message, type MessageId } from "@tact/api"
 import { Effect } from "effect"
-import { type ReactElement, useMemo, useState } from "react"
+import { type ComponentRef, type ReactElement, useCallback, useMemo, useRef, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
-import { isLast, isLoadedAt, isShown, placeOf } from "../dates/place.ts"
+import { DateLine, LINE_ROOM } from "../dates/DateLine.tsx"
+import { isLoadedAt, isOpen, isShown, placeOf } from "../dates/place.ts"
+import { useIsAway } from "../dates/useIsAway.ts"
 import { WaitsNote } from "../offline/Notes.tsx"
 import { useAway } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
@@ -18,6 +20,7 @@ import { fineAtom, openedLinksAtom, sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
 import { OlderShapes } from "./ChatShapes.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
+import { makeRoom } from "./circle.ts"
 import { LinkSheet } from "./LinkSheet.tsx"
 import type { LiveChat } from "./liveChat.ts"
 import { MoneyNote } from "./MoneyNote.tsx"
@@ -71,6 +74,9 @@ export function Messages({
   beginning: ReactElement | undefined
 } & Hearing) {
   const shown = useShownName()
+  const list = useRef<FlatList<Listed>>(null)
+  /** How far it is scrolled up from the newest message. */
+  const scrolled = useRef(0)
   const fades = useReducedMotion()
   const now = useNow()
   const away = useAway()
@@ -108,16 +114,38 @@ export function Messages({
   ]
   const date = thread.status?.date ?? null
   // It comes with the messages around it.
-  if (isShown(date, now) && isLoadedAt(date, thread, now)) {
+  if (isShown(date, now) && isLoadedAt(date, thread)) {
     // The list goes from the newest to the oldest, and starts with what is still on its way.
-    const at = isLast(date, now) ? 0 : newestFirst.length - placeOf(date, thread.messages, now)
+    const at = newestFirst.length - placeOf(date, thread.messages)
     newestFirst.splice(at, 0, { id: date.id, date })
   }
+  const { frame, card, look, isAway } = useIsAway(date?.id)
+  const hasLine = isAway && date !== null && isOpen(date, now)
+  const onGrow = useCallback(
+    (circle: ComponentRef<typeof View>, size: number) => {
+      circle.measureInWindow((_x, circleTop, _width, height) => {
+        frame.current?.measureInWindow((_x, y, _width, high) => {
+          // The strip of the date covers the upper end.
+          const top = y + (hasLine ? LINE_ROOM : 0)
+          const by = makeRoom({ top: circleTop, bottom: circleTop + height }, size, {
+            top,
+            bottom: y + high,
+          })
+          if (by === 0) return
+          list.current?.scrollToOffset({
+            offset: Math.max(0, scrolled.current + by),
+            animated: true,
+          })
+        })
+      })
+    },
+    [frame, hasLine],
+  )
   const rowOf = (item: Listed) => {
     if ("date" in item) {
       return (
         <View>
-          <DateCard date={item.date} me={thread.me} name={name} {...dates} />
+          <DateCard cardRef={card} date={item.date} me={thread.me} name={name} {...dates} />
           {away !== null && waitsAbout(thread, "date") && (
             <WaitsNote style={{ alignSelf: "center", marginBottom: 10 }} />
           )}
@@ -128,6 +156,8 @@ export function Messages({
       visible: visible.has(item.id),
       playing: hearing.playing === item.id,
       connected: thread.phase === "open" && away === null,
+      othersPlay: hearing.playing !== null && hearing.playing !== item.id,
+      onGrow,
       onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
     }
     const mine = item.isPending || item.from === thread.me
@@ -152,7 +182,7 @@ export function Messages({
     return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
   }
   return (
-    <>
+    <View ref={frame} collapsable={false} style={{ flex: 1 }}>
       {asked !== null && (
         <LinkSheet
           links={linksIn(asked.text)}
@@ -168,8 +198,17 @@ export function Messages({
           onClose={() => setAsked(null)}
         />
       )}
+      {hasLine && <DateLine date={date} me={me} name={name} onOpen={dates.onOpen} />}
       <FlatList
+        ref={list}
         inverted
+        onScroll={({ nativeEvent }) => {
+          scrolled.current = nativeEvent.contentOffset.y
+          look()
+        }}
+        scrollEventThrottle={16}
+        onContentSizeChange={look}
+        onLayout={look}
         data={newestFirst}
         extraData={[visible, hearing.playing, opened, warnsAbout]}
         keyExtractor={(message) => message.id}
@@ -191,7 +230,8 @@ export function Messages({
           flexGrow: 1,
           paddingHorizontal: 16,
           paddingTop: 12,
-          paddingBottom: 2,
+          // The upper end, because the list stands on its head.
+          paddingBottom: hasLine ? LINE_ROOM : 2,
         }}
         renderItem={({ item }) => (
           <Arriving isNew={isNew(item.id)} fades={fades}>
@@ -199,7 +239,7 @@ export function Messages({
           </Arriving>
         )}
       />
-    </>
+    </View>
   )
 }
 
@@ -215,7 +255,9 @@ interface Shared {
   readonly connected: boolean
   readonly visible: boolean
   readonly playing: boolean
+  readonly othersPlay: boolean
   readonly onPlay: (play: boolean) => void
+  readonly onGrow: (circle: ComponentRef<typeof View>, size: number) => void
 }
 
 /** Photos and round videos, sent or on their way. */

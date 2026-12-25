@@ -980,6 +980,7 @@ export const pl: Texts = {
     bothComing: (name) => `${name} też będzie`,
     youAreComing: "Do zobaczenia na miejscu",
     notAnswered: (name) => `${name} jeszcze nie odpowiada.`,
+    unanswered: "jeszcze bez odpowiedzi",
     howTitle: () => "Chcesz spotkać się jeszcze\u00a0raz?",
     howText: (name) =>
       `${name} dostaje to samo pytanie. „Tak” zobaczycie tylko wtedy, gdy padnie z obu stron.`,
@@ -1031,6 +1032,8 @@ export const pl: Texts = {
     onlyName: (place) => `Użyj „${place}” bez mapy`,
     pinned: "Miejsce na mapie",
     openMaps: "Otwórz w mapach",
+    seeOnMap: "Zobacz na mapie",
+    findInMaps: "Znajdź w mapach",
     tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
     offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
     offerTapText: (name) =>

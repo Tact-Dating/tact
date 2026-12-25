@@ -981,6 +981,7 @@ export const de: Texts = {
     bothComing: (name) => `${name} kommt auch`,
     youAreComing: "Bis gleich",
     notAnswered: (name) => `${name} hat noch nicht geantwortet.`,
+    unanswered: "noch keine Antwort",
     howTitle: (name) => `Möchtest du ${name} wiedersehen?`,
     howText: (name) =>
       `${name} bekommt dieselbe Frage. Ein Ja seht ihr nur, wenn ihr es beide sagt.`,
@@ -1032,6 +1033,8 @@ export const de: Texts = {
     onlyName: (place) => `„${place}“ ohne Karte nehmen`,
     pinned: "Der Ort auf der Karte",
     openMaps: "In Karten öffnen",
+    seeOnMap: "Auf der Karte ansehen",
+    findInMaps: "In Karten suchen",
     tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
     offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
     offerTapText: (name) =>

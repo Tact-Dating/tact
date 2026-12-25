@@ -12,12 +12,14 @@ import { type ReactNode, useEffect, useState } from "react"
 import { PickBadges } from "../badges/PickBadges.tsx"
 import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
+import { PlaceView } from "../places/PlaceView.tsx"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
+import { BottomSheet } from "../ui/Sheet.tsx"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
 import { BothHere } from "./BothHere.tsx"
-import type { DateActions } from "./DateCard.tsx"
+import { type DateActions, DateCard } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
 import { BothLiked, HowItWent } from "./HowItWent.tsx"
@@ -69,6 +71,17 @@ export const useChatDates = ({
   const asks = question === "answer" ? null : question
 
   const [open, setOpen] = useState<Open>("nothing")
+  /** The card lies over the chat. */
+  const [card, setCard] = useState(false)
+  const stateNow = date && `${date.id} ${date.state}`
+  // Answered or cancelled meanwhile, also by the other person. The chat says so.
+  const [stateBefore, setStateBefore] = useState(stateNow)
+  if (stateBefore !== stateNow) {
+    setStateBefore(stateNow)
+    setCard(false)
+    if (open === "details" || open === "cancel") setOpen("nothing")
+  }
+  const [onMap, setOnMap] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   // A question fills the screen only when they come in. It never interrupts what they write.
   const [cameIn, setCameIn] = useState(false)
@@ -109,8 +122,16 @@ export const useChatDates = ({
   const actions: DateActions = {
     onAnswer: (yes) => date && tell({ _tag: "AnswerDate", id: date.id, yes }),
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
-    onAsk: () => setOpen("ask"),
-    onDetails: () => setOpen("details"),
+    onAsk: () => {
+      setCard(false)
+      setOpen("ask")
+    },
+    onDetails: () => {
+      setCard(false)
+      setOpen("details")
+    },
+    onMap: () => setOnMap(true),
+    onOpen: () => (date !== null && canSayHere(date, now) ? setCard(true) : setOpen("details")),
     onHere: () => date && tell({ _tag: "ImHere", id: date.id }),
     photo,
   }
@@ -141,8 +162,42 @@ export const useChatDates = ({
         />
       )
     }
+    if (card && date !== null) {
+      return (
+        <BottomSheet close={texts.dates.back} onClose={() => setCard(false)}>
+          <DateCard {...actions} date={date} me={me} name={name} />
+        </BottomSheet>
+      )
+    }
     if (open === "bothLiked") return <BothLiked onClose={close} />
-    if (date === null || date.state !== "agreed") return null
+    if (date === null) return null
+    const details = (
+      <DateDetails
+        key={open}
+        date={date}
+        me={me}
+        name={name}
+        kept={status?.endsAt === null}
+        startsWithCancel={open === "cancel"}
+        onAnswer={(yes) => {
+          actions.onAnswer(yes)
+          close()
+        }}
+        onChange={actions.onAsk}
+        onTakeBack={() => {
+          actions.onTakeBack()
+          close()
+        }}
+        onCancel={(another) => {
+          tell({ _tag: "CancelDate", id: date.id })
+          setOpen(another ? "ask" : "nothing")
+        }}
+        onMap={actions.onMap}
+        onClose={close}
+      />
+    )
+    if (date.state === "asked" && open === "details") return details
+    if (date.state !== "agreed") return null
     if (open === "stillOn") {
       return (
         <StillOn
@@ -184,21 +239,7 @@ export const useChatDates = ({
         />
       )
     }
-    if (open === "nothing") return null
-    return (
-      <DateDetails
-        key={open}
-        date={date}
-        name={name}
-        kept={status?.endsAt === null}
-        startsWithCancel={open === "cancel"}
-        onCancel={(another) => {
-          tell({ _tag: "CancelDate", id: date.id })
-          setOpen(another ? "ask" : "nothing")
-        }}
-        onClose={close}
-      />
-    )
+    return open === "nothing" ? null : details
   }
 
   const notice = () => {
@@ -252,6 +293,13 @@ export const useChatDates = ({
     openDate: () => setOpen(ahead ? "details" : "ask"),
     ahead,
     notice: notice(),
-    over: over(),
+    over: (
+      <>
+        {over()}
+        {onMap && date?.spot && (
+          <PlaceView date={date} spot={date.spot} onBack={() => setOnMap(false)} />
+        )}
+      </>
+    ),
   }
 }

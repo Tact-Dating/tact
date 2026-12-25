@@ -327,6 +327,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
   on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
+- **Playing a round video** (`CircleBubble.tsx`): small, it moves without sound. A tap makes it large and plays it with
+  sound, the next one pauses it, and a finger on the ring goes back or forward. It gets small again at its end, when
+  scrolled away, or when another message plays. In a browser the chat doesn't scroll from on top of a large one.
 - **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
   the language of the app. Round videos have none on purpose.
 - **Long chats** open with their newest 50 messages. The app asks for earlier ones over the same connection, before
@@ -359,6 +362,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   Without a key for that search, or when it fails, people move the map or type a name. Without a key for the map, people write down where to meet, as on older
   iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
   Copies for moderators don't have it.
+- **The card of a date** stands between the messages, where the date was asked or answered. While it is out of sight,
+  a strip at the top of the chat (`apps/mobile/src/dates/DateLine.tsx`) shows the date until it is over, and a tap opens
+  everything about it. The place can be seen on a map (`PlaceView`), and from there in the phone's own maps app.
 - **"I'm here"** can be said from 30 minutes before a date until 90 minutes after its start, if it has a point on the
   map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
   away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,

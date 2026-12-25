@@ -1,22 +1,55 @@
 import type { ChatClip } from "@tact/api"
 import { useEventListener } from "expo"
 import { useVideoPlayer, VideoView } from "expo-video"
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
-import { Pressable, StyleSheet, View } from "react-native"
+import {
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native"
+import { GestureDetector, GestureStateManager, usePanGesture } from "react-native-gesture-handler"
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
+import { scheduleOnRN } from "react-native-worklets"
 import { useTexts } from "../texts/useTexts.ts"
+import { Appear } from "../ui/Appear.tsx"
 import { BlurView } from "../ui/BlurView.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
-import { Eye, SoundOff, SoundOn } from "../ui/icons.tsx"
+import { Eye, Play, SoundOff } from "../ui/icons.tsx"
+import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
+import { isOnRing, partAt, slideTo } from "./circle.ts"
 import { Ring } from "./Ring.tsx"
 
-const SIZE = 188
-/** With the ring around it, which shows how far it is. */
-const AROUND = 204
+const SMALL = 200
+/** As large as the screen allows, with the ring around it. */
+const LARGEST = 344
+/** Between the video and the outer edge of the ring. */
+const EDGE = 16
+/** Of the line that shows how much is sent or loaded. */
+const LINE = 4
+const GROWS = { duration: 260, easing: Easing.out(Easing.cubic) }
+/** Farther than this, a finger is not just pressing any more. */
+const PRESS = 6
+/** After a jump, a player still tells for a moment where it was before. In milliseconds. */
+const SETTLES = 300
 
-/** A round video. It moves without sound, and a tap plays it from the start with sound. */
+/**
+ * A round video. It moves without sound while it is small. A tap makes it large and plays
+ * it from the start with sound, another one pauses it, and a finger on the ring goes back
+ * or forward. At its end, or when something else is played, it gets small again.
+ */
 export function CircleBubble({
   uri,
   seconds,
@@ -26,7 +59,9 @@ export function CircleBubble({
   blur,
   visible,
   playing,
+  othersPlay,
   onPlay,
+  onGrow,
 }: {
   uri: string
   seconds: number
@@ -39,22 +74,56 @@ export function CircleBubble({
   /** Nothing is loaded for one that is scrolled away. */
   visible: boolean
   playing: boolean
+  /** Another message can be heard right now. */
+  othersPlay: boolean
   onPlay: (play: boolean) => void
+  /** It is about to get this high. */
+  onGrow: (circle: ComponentRef<typeof View>, size: number) => void
 }) {
   const texts = useTexts()
+  const { width } = useWindowDimensions()
+  const large = Math.min(LARGEST, width - 32)
   const [revealed, setRevealed] = useState(mine)
+  const [open, setOpen] = useState(false)
+  if (open && (!visible || othersPlay)) setOpen(false)
   // An own one goes on from the phone until the one from the server can take its place.
   const [shown, setShown] = useState(uri)
   const [ready, setReady] = useState<string | null>(null)
   const at = useRef(0)
   const [done, setDone] = useState(0)
-  if (shown !== uri && ((ready === uri && !playing) || !visible)) setShown(uri)
+  /** Where a finger holds it, from 0 to 1. */
+  const [held, setHeld] = useState<number | null>(null)
+  if (shown !== uri && ((ready === uri && !open) || !visible)) setShown(uri)
+
+  const box = useRef<ComponentRef<typeof View>>(null)
+  // Scrolled away it must not go on, and not start again by itself on the way back.
+  useEffect(() => {
+    if (playing && !visible) onPlay(false)
+  }, [playing, visible, onPlay])
+
+  const size = useSharedValue(SMALL)
+  useEffect(() => {
+    size.set(withTiming(open ? large : SMALL, GROWS))
+  }, [size, open, large])
+  const room = useAnimatedStyle(() => ({ width: size.get(), height: size.get() }))
+  const drawn = large - 2 * EDGE
+  // The video always has its full size and is only drawn smaller, so it never has to be laid
+  // out again on the way. While it is small, it takes the room of the ring too.
+  const scaled = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(size.get(), [SMALL, large], [SMALL / drawn, 1], "clamp") }],
+  }))
+  const ringed = useAnimatedStyle(() => ({
+    opacity: interpolate(size.get(), [SMALL, large], [0, 1], "clamp"),
+    transform: [{ scale: size.get() / large }],
+  }))
+  const slide = useSlide(open, large, setHeld)
+
   const label = `${mine ? texts.clips.yours.circle : texts.clips.theirs.circle}, ${clock(seconds)}`
   const side = mine ? "flex-end" : "flex-start"
 
   if (state === "checking" || state === "refused") {
     return (
-      <Disc side={side}>
+      <Disc size={SMALL} style={{ alignSelf: side }}>
         <Text look="small" color="soft" style={{ padding: 20, textAlign: "center" }}>
           {texts.clips[state]}
         </Text>
@@ -67,67 +136,185 @@ export function CircleBubble({
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${texts.feed.tapToSee}`}
         onPress={() => setRevealed(true)}
+        style={{ alignSelf: side }}
       >
-        <Disc side={side}>
+        <Disc size={SMALL}>
           <Eye />
           <Text look="label">{texts.feed.tapToSee}</Text>
         </Disc>
       </Pressable>
     )
   }
+
+  const press = () => {
+    // A finger that slid along the ring didn't tap.
+    if (slide.isSliding.get()) return
+    if (!open) {
+      setOpen(true)
+      setDone(0)
+      if (box.current) onGrow(box.current, large)
+    }
+    onPlay(!playing)
+  }
+  // Its line gets thinner with the video.
+  const thickness = (LINE * drawn) / SMALL
   return (
-    <View style={{ opacity: sent === null ? 0.55 : 1 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${playing ? texts.feed.soundOff : texts.feed.soundOn}`}
-        onPress={() => onPlay(!playing)}
-        style={{ alignSelf: side, alignItems: "center", gap: 6 }}
-      >
-        <View style={{ padding: (AROUND - SIZE) / 2 }}>
-          <Ring size={AROUND} done={done} color={colors.pine} rest={colors.mint} />
-          <Disc side={side}>
-            <BlurView blur={blur} gone={false} />
-            {visible && shown !== uri && (
-              <Film key={uri} uri={uri} blur={blur} at={at} behind onReady={() => setReady(uri)} />
-            )}
-            {visible && (
-              <Film
-                key={shown}
-                uri={shown}
-                blur={blur}
-                at={at}
-                aloud={playing}
-                onDone={setDone}
-                onEnd={() => onPlay(false)}
-              />
-            )}
-            {sent !== null && sent < 1 && (
-              <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} done={sent} />
-            )}
-          </Disc>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {playing ? <SoundOn size={16} /> : <SoundOff size={16} />}
-          <Text look="small">{clock(seconds)}</Text>
-        </View>
-      </Pressable>
-    </View>
+    <Animated.View
+      ref={box}
+      collapsable={false}
+      style={[{ alignSelf: side, opacity: sent === null ? 0.55 : 1 }, room]}
+    >
+      <GestureDetector gesture={slide.gesture}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${playing ? texts.video.pause : texts.video.play}`}
+          onPress={press}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <Animated.View style={[{ position: "absolute", width: large, height: large }, ringed]}>
+            <Ring size={large} done={held ?? done} color={colors.pine} rest={colors.mint} knob />
+          </Animated.View>
+          <Animated.View style={[{ position: "absolute" }, scaled]}>
+            <Disc size={drawn}>
+              <BlurView blur={blur} gone={false} />
+              {visible && shown !== uri && (
+                <Film
+                  key={uri}
+                  uri={uri}
+                  blur={blur}
+                  at={at}
+                  behind
+                  thickness={thickness}
+                  onReady={() => setReady(uri)}
+                />
+              )}
+              {visible && (
+                <Film
+                  key={shown}
+                  uri={shown}
+                  blur={blur}
+                  at={at}
+                  open={open}
+                  runs={!open || playing}
+                  held={held}
+                  thickness={thickness}
+                  onDone={setDone}
+                  onEnd={() => {
+                    setOpen(false)
+                    onPlay(false)
+                  }}
+                />
+              )}
+              {sent !== null && sent < 1 && (
+                <EdgeLine
+                  radius={drawn / 2}
+                  thickness={thickness}
+                  color={colors.butter}
+                  done={sent}
+                />
+              )}
+            </Disc>
+          </Animated.View>
+          {open && !playing && held === null && (
+            <Appear scale={0.6} style={{ pointerEvents: "none" }}>
+              <View
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: 36,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.butter,
+                }}
+              >
+                <Play />
+              </View>
+            </Appear>
+          )}
+          <View
+            style={{
+              position: "absolute",
+              bottom: open ? 34 : 14,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              height: 26,
+              paddingHorizontal: 10,
+              borderRadius: 13,
+              backgroundColor: colors.label,
+              pointerEvents: "none",
+            }}
+          >
+            <On surface="pine">
+              {!open && <SoundOff size={16} />}
+              <Text look="small" style={{ fontVariant: ["tabular-nums"] }}>
+                {clock(open ? (held ?? done) * seconds : seconds)}
+              </Text>
+            </On>
+          </View>
+        </Pressable>
+      </GestureDetector>
+    </Animated.View>
   )
 }
 
-const Disc = ({ side, children }: { side: "flex-start" | "flex-end"; children: ReactNode }) => (
+/** A finger on the ring. The middle stays free for taps, and for scrolling the chat. */
+function useSlide(open: boolean, size: number, onHeld: (part: number | null) => void) {
+  const isSliding = useSharedValue(false)
+  const part = useSharedValue(0)
+  const gesture = usePanGesture({
+    enabled: open,
+    minDistance: PRESS,
+    maxPointers: 1,
+    onTouchesDown: ({ handlerTag, allTouches }) => {
+      "worklet"
+      isSliding.set(false)
+      const touch = allTouches[0]
+      if (touch && !isOnRing(touch.x, touch.y, size)) GestureStateManager.fail(handlerTag)
+    },
+    onActivate: ({ x, y }) => {
+      "worklet"
+      isSliding.set(true)
+      part.set(partAt(x, y, size))
+      scheduleOnRN(onHeld, part.get())
+    },
+    onUpdate: ({ x, y }) => {
+      "worklet"
+      if (!isSliding.get()) return
+      part.set(slideTo(part.get(), partAt(x, y, size)))
+      scheduleOnRN(onHeld, part.get())
+    },
+    onDeactivate: () => {
+      "worklet"
+      scheduleOnRN(onHeld, null)
+    },
+  })
+  return useMemo(() => ({ gesture, isSliding }), [gesture, isSliding])
+}
+
+const Disc = ({
+  size,
+  style,
+  children,
+}: {
+  size: number
+  style?: { alignSelf: "flex-start" | "flex-end" }
+  children: ReactNode
+}) => (
   <View
-    style={{
-      alignSelf: side,
-      width: SIZE,
-      height: SIZE,
-      borderRadius: SIZE / 2,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      backgroundColor: colors.mint,
-    }}
+    style={[
+      {
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        backgroundColor: colors.mint,
+      },
+      style,
+    ]}
   >
     {children}
   </View>
@@ -137,8 +324,11 @@ function Film({
   uri,
   blur,
   at,
-  aloud = false,
+  open = false,
+  runs = true,
+  held = null,
   behind = false,
+  thickness,
   onReady,
   onDone,
   onEnd,
@@ -147,9 +337,14 @@ function Film({
   blur: string | null
   /** The second that the one in front shows. */
   at: RefObject<number>
-  aloud?: boolean
+  /** With sound, and only once. */
+  open?: boolean
+  runs?: boolean
+  /** Where a finger holds it, from 0 to 1. */
+  held?: number | null
   /** It gets ready behind another one, and starts where that one is. */
   behind?: boolean
+  thickness: number
   onReady?: () => void
   /** How far it is, from 0 to 1. */
   onDone?: (done: number) => void
@@ -166,24 +361,43 @@ function Film({
     player.timeUpdateEventInterval = 0.1
     player.play()
   })
+  const was = useRef({ open: false, held: null as number | null, letGoAt: 0 })
   useEffect(() => {
-    player.loop = !aloud
-    player.muted = !aloud
-    player.audioMixingMode = aloud ? "doNotMix" : "mixWithOthers"
-    if (aloud) {
-      player.currentTime = 0
-      onDone?.(0)
+    if (was.current.open === open) return
+    was.current.open = open
+    player.loop = !open
+    player.muted = !open
+    player.audioMixingMode = open ? "doNotMix" : "mixWithOthers"
+    player.currentTime = 0
+    was.current.letGoAt = Date.now()
+  }, [player, open])
+  useEffect(() => {
+    if (held === null) {
+      if (was.current.held !== null) was.current.letGoAt = Date.now()
+    } else {
+      // At the very end it would be over under the finger.
+      const time = Math.min(held * player.duration, player.duration - 0.1)
+      player.currentTime = Math.max(0, time)
+      onDone?.(held)
     }
-    player.play()
-  }, [player, aloud, onDone])
+    was.current.held = held
+  }, [player, held, onDone])
+  const moves = runs && held === null
+  // Also after `open` changed, because a player stops at the end of a film.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    if (moves) player.play()
+    else player.pause()
+  }, [player, moves, open])
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
-    onDone?.(currentTime / Math.max(1, player.duration))
     if (!behind) at.current = currentTime
     // The first pictures after the jump are there.
     else if (seen && currentTime > at.current - 0.5) onReady?.()
+    if (open && held === null && Date.now() - was.current.letGoAt > SETTLES)
+      onDone?.(currentTime / Math.max(1, player.duration))
   })
   useEventListener(player, "playToEnd", () => {
-    if (aloud) onEnd?.()
+    if (open && held === null) onEnd?.()
   })
   return (
     <>
@@ -201,7 +415,9 @@ function Film({
         style={StyleSheet.absoluteFill}
       />
       {waits && <BlurView blur={blur} gone={seen} />}
-      {waits && !seen && <EdgeLine radius={SIZE / 2} thickness={4} color={colors.butter} />}
+      {waits && !seen && (
+        <EdgeLine radius={LARGEST / 2} thickness={thickness} color={colors.butter} />
+      )}
     </>
   )
 }

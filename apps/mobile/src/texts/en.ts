@@ -1088,6 +1088,8 @@ export const en = {
     bothComing: (name: string) => `${name} will be there too`,
     youAreComing: "See you there",
     notAnswered: (name: string) => `${name} hasn't answered yet.`,
+    /** After a day and a time. */
+    unanswered: "no answer yet",
     howTitle: (name: string) => `Would you like to see ${name} again?`,
     howText: (name: string) =>
       `${name} gets the same question. A yes shows only if you both say it.`,
@@ -1145,6 +1147,9 @@ export const en = {
     /** When nobody knows what the place is called. */
     pinned: "The place on the map",
     openMaps: "Open in maps",
+    seeOnMap: "See it on the map",
+    /** For a place that someone only wrote down. */
+    findInMaps: "Find it in maps",
     /** Under the card, before the day. */
     tapHere: "Tap “I'm here” when you arrive.",
     /** Instead of that, until they answer. Then the phone taps it, once they opened Tact on the way. */
