@@ -45,7 +45,7 @@ export function CaptionScreen({
   const result = cleanCaptions(lines ?? phrasesOfText(typed, seconds))
   const refused = captionsHideContact(result)
   useEventListener(player, "timeUpdate", ({ currentTime }) =>
-    setCaption(captionAt(result, currentTime)),
+    setCaption(captionAt(result, currentTime)?.text ?? null),
   )
   const playFrom = (at: number) => {
     player.currentTime = at
