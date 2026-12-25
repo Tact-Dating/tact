@@ -289,9 +289,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   with it.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
-- **Before a phone number is sent,** the app asks, in chats and in notes with a diamond (`apps/mobile/src/chat/phoneNumber.ts`).
-  The phone finds it alone, also in words or in several messages, and the server never learns it. It only asks and never
-  forbids, once for each number in a chat. Without internet it asks when the message is written, not when it goes out.
+- **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond
+  (`contact.ts` in `apps/mobile/src/chat`). The phone finds it alone, with rules for all six languages: numbers also
+  in words, in several messages or with letters in place of digits, names by a link, an "@", or the app that was just
+  talked about. The server never learns it. It only asks and never forbids, once for each in a chat. Without internet
+  it asks when the message is written, not when it goes out.
+- **A message with a link** is hidden from the one who gets it (`TheirWords.tsx`). A tap tells first where it leads
+  (`link.ts`), and offers to block or report. Links that Tact itself writes would stay visible.
+- **Under a message that seems to ask for money** (`money.ts`), the one who is asked gets a warning, for a day or until
+  they say it's fine. The one who wrote it never learns that. What people opened or found fine is forgotten when the
+  app is closed.
 - **The rules** people agree to are texts in the app (`apps/mobile/src/safety/Rules.tsx`), in every language.
 - **Messages from Tact** are texts in the app, not a chat on the server. A new rule about chats belongs there
   too.

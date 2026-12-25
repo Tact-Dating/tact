@@ -786,6 +786,30 @@ export const pl: Texts = {
     notYet: "Jeszcze nie",
     send: "Tak, wyślij",
   },
+  shareHandle: {
+    title: (app) => (app === null ? "Podać swoją nazwę użytkownika?" : `Podać swój ${app}?`),
+    text: (name) =>
+      `${name} może tam do ciebie pisać, nawet gdy tutaj zablokujesz tę osobę, a my nie pomożemy, jeśli coś pójdzie nie tak.`,
+    personText:
+      "Ta osoba może tam do ciebie pisać, nawet gdy ją tutaj zablokujesz, a my nie pomożemy, jeśli coś pójdzie nie tak.",
+  },
+  links: {
+    hidden: "Wiadomość z linkiem",
+    open: "Dotknij, aby zobaczyć",
+    close: "Zamknij",
+    title: "W tej wiadomości jest link",
+    text: "Prowadzi poza Tact i nie wiemy, co tam jest. Nigdy nie wpisuj na takiej stronie hasła, kodu ani numeru karty.",
+    imitates:
+      "Uwaga: w tym adresie są litery, które tylko wyglądają jak inne. Tak często podrabia się znane strony. Nigdy nie wpisuj tam hasła, kodu ani numeru karty.",
+    show: "Pokaż wiadomość",
+    wrong: (name) => `Zablokuj lub zgłoś: ${name}`,
+  },
+  money: {
+    title: (name) => `${name} prosi o pieniądze?`,
+    text: "Nigdy nie wysyłaj pieniędzy ani kodów BLIK komuś, kogo nie znasz na żywo, bez względu na powód.",
+    fine: "Wszystko w porządku",
+    wrong: "Zablokuj lub zgłoś",
+  },
   chatPhoto: {
     take: "Zrób zdjęcie",
     turn: "Obróć aparat",

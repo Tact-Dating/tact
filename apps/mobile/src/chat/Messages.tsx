@@ -1,7 +1,7 @@
-import { useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import type { ChatDate, Message, MessageId } from "@tact/api"
 import { Effect } from "effect"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { isLoadedAt, isShown, placeOf } from "../dates/place.ts"
@@ -13,14 +13,19 @@ import { useShapes } from "../ui/shapes.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
 import { Arriving } from "./Arriving.tsx"
-import { sentAtom } from "./atoms.ts"
+import { fineAtom, openedLinksAtom, sentAtom } from "./atoms.ts"
 import { Bubble } from "./Bubble.tsx"
 import { OlderShapes } from "./ChatShapes.tsx"
 import { CircleBubble } from "./CircleBubble.tsx"
+import { LinkSheet } from "./LinkSheet.tsx"
+import { linksIn } from "./link.ts"
 import type { LiveChat } from "./liveChat.ts"
+import { MoneyNote } from "./MoneyNote.tsx"
+import { asksForMoney } from "./money.ts"
 import { NotSent } from "./NotSent.tsx"
 import { PhotoBubble } from "./PhotoBubble.tsx"
 import { waitsAbout } from "./said.ts"
+import { TheirWords } from "./TheirWords.tsx"
 import {
   type FileTrouble,
   type LocalFile,
@@ -29,6 +34,9 @@ import {
   type Thread,
 } from "./thread.ts"
 import { VoiceBubble } from "./VoiceBubble.tsx"
+
+/** Later the warning is of no use anymore. In milliseconds. */
+const DAY = 24 * 60 * 60 * 1000
 
 type Viewable = Parameters<NonNullable<FlatListProps<unknown>["onViewableItemsChanged"]>>[0]
 
@@ -47,12 +55,15 @@ export function Messages({
   thread,
   live,
   dates,
+  onWrong,
   isNew,
   ...hearing
 }: {
   thread: Thread
   live: LiveChat | null
   dates: DateActions
+  /** They want to block or report the other person. */
+  onWrong: () => void
   /** Whether a message or a date came while the chat was open. */
   isNew: (id: string) => boolean
 } & Hearing) {
@@ -69,6 +80,24 @@ export function Messages({
       ({ viewableItems }: Viewable) =>
         setVisible(new Set(viewableItems.map(({ key }) => key))),
   )
+  const name = shown(thread.peer?.name ?? "")
+  const [opened, setOpened] = useAtom(openedLinksAtom)
+  const [fine, setFine] = useAtom(fineAtom)
+  /** The message with links that they were just told about. */
+  const [asked, setAsked] = useState<Message | null>(null)
+  const { me, messages } = thread
+  const wantsMoney = useMemo(
+    () => messages.findLast(({ from, text }) => from !== me && asksForMoney(text)),
+    [me, messages],
+  )
+  const warnsAbout =
+    wantsMoney !== undefined &&
+    now - wantsMoney.sentAt < DAY &&
+    !fine.has(wantsMoney.id) &&
+    // Nobody has read it yet.
+    (opened.has(wantsMoney.id) || linksIn(wantsMoney.text).length === 0)
+      ? wantsMoney.id
+      : null
   const newestFirst: Array<Listed> = [
     ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
@@ -84,12 +113,7 @@ export function Messages({
     if ("date" in item) {
       return (
         <View>
-          <DateCard
-            date={item.date}
-            me={thread.me}
-            name={shown(thread.peer?.name ?? "")}
-            {...dates}
-          />
+          <DateCard date={item.date} me={thread.me} name={name} {...dates} />
           {away !== null && waitsAbout(thread, "date") && (
             <WaitsNote style={{ alignSelf: "center", marginBottom: 10 }} />
           )}
@@ -105,32 +129,63 @@ export function Messages({
     const mine = item.isPending || item.from === thread.me
     if (isPicture(item)) return <Picture message={item} mine={mine} live={live} {...shared} />
     if (item.isPending) return <Pending message={item} live={live} {...shared} />
-    if (item.clip === null) return <Bubble mine={mine}>{item.text}</Bubble>
+    if (item.clip === null) {
+      if (mine) return <Bubble mine>{item.text}</Bubble>
+      return (
+        <View>
+          <TheirWords text={item.text} isOpen={opened.has(item.id)} onOpen={() => setAsked(item)} />
+          {warnsAbout === item.id && (
+            <MoneyNote
+              name={name}
+              onFine={() => setFine((all) => new Set(all).add(item.id))}
+              onWrong={onWrong}
+            />
+          )}
+        </View>
+      )
+    }
     const uri = `${SERVER_URL}${item.clip.path}`
     return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
   }
   return (
-    <FlatList
-      inverted
-      data={newestFirst}
-      extraData={[visible, hearing.playing]}
-      keyExtractor={(message) => message.id}
-      onEndReached={() => live && Effect.runFork(live.loadOlder)}
-      onEndReachedThreshold={1.5}
-      ListHeaderComponent={
-        isLost ? (
-          <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
-        ) : undefined
-      }
-      ListFooterComponent={getsOlder ? <OlderShapes /> : undefined}
-      onViewableItemsChanged={onViewableItemsChanged}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
-      renderItem={({ item }) => (
-        <Arriving isNew={isNew(item.id)} fades={fades}>
-          {rowOf(item)}
-        </Arriving>
+    <>
+      {asked !== null && (
+        <LinkSheet
+          links={linksIn(asked.text)}
+          name={name}
+          onShow={() => {
+            setOpened((all) => new Set(all).add(asked.id))
+            setAsked(null)
+          }}
+          onWrong={() => {
+            setAsked(null)
+            onWrong()
+          }}
+          onClose={() => setAsked(null)}
+        />
       )}
-    />
+      <FlatList
+        inverted
+        data={newestFirst}
+        extraData={[visible, hearing.playing, opened, warnsAbout]}
+        keyExtractor={(message) => message.id}
+        onEndReached={() => live && Effect.runFork(live.loadOlder)}
+        onEndReachedThreshold={1.5}
+        ListHeaderComponent={
+          isLost ? (
+            <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
+          ) : undefined
+        }
+        ListFooterComponent={getsOlder ? <OlderShapes /> : undefined}
+        onViewableItemsChanged={onViewableItemsChanged}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 }}
+        renderItem={({ item }) => (
+          <Arriving isNew={isNew(item.id)} fades={fades}>
+            {rowOf(item)}
+          </Arriving>
+        )}
+      />
+    </>
   )
 }
 

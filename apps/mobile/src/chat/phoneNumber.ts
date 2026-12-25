@@ -1,12 +1,6 @@
 import { type CountryCode, parsePhoneNumberFromString } from "libphonenumber-js/mobile"
+import { plain } from "../words.ts"
 import type { Thread } from "./thread.ts"
-
-/** Compares words without accents and apostrophes, which people often leave out. */
-const plain = (word: string) =>
-  word
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\p{M}'’ʼ`]/gu, "")
 
 // From 0 to 9. People write in any language, whatever the app is set to.
 const DIGITS = new Map(
@@ -42,19 +36,59 @@ const OTHERS = [
   /\d{1,3}(?:[\s.,]?\d{3})*(?:[.,]\d{2})?\s?(?:[€$£₽₴]|(?:zł|zl|pln|eur|euro|usd|gbp|uah|грн|руб|rub)(?!\p{L}))/giu,
 ]
 
+/** Digits of other alphabets. Each set of ten starts at a multiple of 16, or 6 after one. */
+const digitOf = (digit: string) => {
+  const code = digit.codePointAt(0) ?? 0
+  const start = code - (code % 16)
+  return String(code - (/\p{Nd}/u.test(String.fromCodePoint(start)) ? start : start + 6))
+}
+
 /** The text with every digit as a digit, and without what only looks like a number. */
 const prepare = (text: string) => {
   const digits = text
     .normalize("NFKC")
     // Among them are the parts that make an emoji out of a digit.
     .replace(/[\u200b-\u200f\u2060]|\u20e3|\ufe0f/g, "")
+    .replace(/(?![0-9])\p{Nd}/gu, digitOf)
     .replace(/\p{Pd}/gu, "-")
     .replace(/\p{L}[\p{L}\p{M}'’ʼ`]*/gu, (word) => DIGITS.get(plain(word)) ?? word)
   return OTHERS.reduce((left, other) => left.replace(other, " ; "), digits)
 }
 
+/** Letters that look like a digit, Latin and Cyrillic ones. */
+const LOOK_ALIKES = new Map(
+  ["oOоОοΟQD", "lIiіІıӏ|!", "zZ", "зЗэЭE", "чЧA", "sSѕЅ", "bбG", "T", "BВ", "gq"].flatMap(
+    (letters, digit) => [...letters].map((letter) => [letter, String(digit)] as const),
+  ),
+)
+const lookAlikes = [...LOOK_ALIKES.keys()].join("").replace("|", "\\|")
+const DISGUISED = new RegExp(`(?<![\\p{L}\\d])[\\d${lookAlikes}]+(?![\\p{L}\\d])`, "gu")
+const ends = { before: /(\d*)[\s()./-]*$/, after: /^[\s()./-]*(\d*)/ }
+
+/**
+ * Puts digits where letters stand for them: "5I2 34S 678". Short words are made of such letters
+ * too, so without a digit in it, a word counts only between digits, and a single letter only
+ * between single ones.
+ */
+const undisguise = (text: string) =>
+  text.replace(DISGUISED, (word, at: number) => {
+    if (/^\d+$/.test(word)) return word
+    // At the end it is only a loud sentence.
+    const [, letters = "", loud = ""] = word.match(/^(.*?)([!|]*)$/) ?? []
+    if (!/\d/.test(letters)) {
+      const before = text.slice(0, at).match(ends.before)?.[1] ?? ""
+      const after = text.slice(at + word.length).match(ends.after)?.[1] ?? ""
+      if (before === "" || after === "") return word
+      if (letters.length < 2 && (before.length > 1 || after.length > 1)) return word
+    }
+    return [...letters].map((letter) => LOOK_ALIKES.get(letter) ?? letter).join("") + loud
+  })
+
 /** Digits with only a little between them. A part of a name or a link isn't one. */
 const RUN = /(?<![\p{L}\d_=@])(?:\+\s?)?\(?\d(?:[\s()./-]{0,3}\d)*/gu
+
+/** The same thing again and again between digits: "5*1*2", "512 and 345 and 678". */
+const DIVIDED = /\d{1,4}(\D{1,10}?)\d{1,4}(?:\1\d{1,4})+/gu
 
 /** Whoever writes a number without its country has it from one of these. */
 const countriesOf = (digits: string): ReadonlyArray<CountryCode> => {
@@ -95,8 +129,17 @@ const read = (run: string): PhoneNumber | null => {
 const readRun = (run: string) =>
   read(run) ?? read(run.replace(/^\d{1,2}\s+/, "")) ?? read(run.replace(/\s+\d{1,2}$/, ""))
 
-export const phoneNumbersIn = (text: string): ReadonlyArray<PhoneNumber> =>
-  [...prepare(text).matchAll(RUN)].flatMap(([run]) => readRun(run) ?? [])
+const inRuns = (text: string) => [...text.matchAll(RUN)].flatMap(([run]) => readRun(run) ?? [])
+
+export const phoneNumbersIn = (text: string): ReadonlyArray<PhoneNumber> => {
+  const prepared = prepare(text)
+  const found = inRuns(prepared)
+  if (found.length > 0) return found
+  const plainly = undisguise(prepared)
+  const disguised = plainly === prepared ? [] : inRuns(plainly)
+  if (disguised.length > 0) return disguised
+  return [...plainly.matchAll(DIVIDED)].flatMap(([run]) => read(run) ?? [])
+}
 
 /** So many messages can have a part of the number. */
 const PARTS = 9

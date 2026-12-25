@@ -23,7 +23,8 @@ import { colors, fonts, surfaces } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { Bars } from "./Bars.tsx"
 import { clipSources } from "./ClipSource.tsx"
-import { NumberSheet } from "./NumberSheet.tsx"
+import { ContactSheet } from "./ContactSheet.tsx"
+import type { Contact } from "./contact.ts"
 import { pullOf } from "./recording.ts"
 import type { RecorderState, Recording } from "./useRecorder.ts"
 
@@ -48,7 +49,7 @@ export function Composer({
   blocked,
   recorder,
   name,
-  numberIn,
+  contactIn,
   onSend,
   onAdd,
   onTyping,
@@ -58,8 +59,8 @@ export function Composer({
   recorder: RecorderState
   /** Who gets the messages. */
   name: string | undefined
-  /** The phone number in a text that people are asked about before it is sent. */
-  numberIn: (text: string) => string | null
+  /** What a text gives away, that people are asked about before it is sent. */
+  contactIn: (text: string) => Contact | null
   onSend: (text: string) => void
   onAdd: () => void
   /** Whether the keyboard is there for this field. */
@@ -67,7 +68,7 @@ export function Composer({
 }) {
   const texts = useTexts()
   const [draft, setDraft] = useState("")
-  const [number, setNumber] = useState<string | null>(null)
+  const [contact, setContact] = useState<Contact | null>(null)
   const [kind, setKind] = useState<ClipKind>("voice")
   /** Before that everything is where it belongs, and nothing has to appear. */
   const [used, setUsed] = useState(false)
@@ -76,26 +77,26 @@ export function Composer({
   const canSend = text !== "" && !blocked
   const { recording, note } = recorder
   const send = () => {
-    setNumber(null)
+    setContact(null)
     if (!canSend) return
     onSend(text)
     setDraft("")
   }
   const askOrSend = () => {
-    const found = canSend ? numberIn(text) : null
+    const found = canSend ? contactIn(text) : null
     if (found === null) send()
-    else setNumber(found)
+    else setContact(found)
   }
   const VoiceSource = clipSources.voice
 
   return (
     <View>
-      {number !== null && (
-        <NumberSheet
-          number={number}
+      {contact !== null && (
+        <ContactSheet
+          contact={contact}
           {...(name !== undefined && { name })}
           onSend={send}
-          onClose={() => setNumber(null)}
+          onClose={() => setContact(null)}
         />
       )}
       {recording?.kind === "voice" && recording.clip === null && VoiceSource && (

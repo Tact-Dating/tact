@@ -376,6 +376,12 @@ export const Lock = () => (
     <Line d="M6 15L12 9L18 15" size={20} width={1.7} />
   </>
 )
+export const LinkIcon = ({ color }: { color: string }) => (
+  <Line
+    d="M10 14a4 4 0 0 0 6 0l3 -3a4.200 4.200 0 0 0 -6 -6l-1.500 1.500M14 10a4 4 0 0 0 -6 0l-3 3a4.200 4.200 0 0 0 6 6l1.500 -1.500"
+    color={color}
+  />
+)
 /** Something waits for the internet. */
 export const WaitClock = ({ color, size = 16 }: { color: string; size?: number }) => (
   <Line d="M12 4a8 8 0 1 0 0.010 0Z M12 8V12L14.500 14" color={color} size={size} width={2} />

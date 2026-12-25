@@ -39,6 +39,14 @@ export const useRemember = (id: ChatId) => {
   useEffect(() => set((all) => remember(all, id, thread, Date.now())), [set, id, thread])
 }
 
+/** Messages with links that someone wanted to see. Only until the app is closed. */
+export const openedLinksAtom = Atom.keepAlive(
+  Atom.make<ReadonlySet<MessageId>>(new Set<MessageId>()),
+)
+
+/** Messages that seem to ask for money, and are fine. Only until the app is closed. */
+export const fineAtom = Atom.keepAlive(Atom.make<ReadonlySet<MessageId>>(new Set<MessageId>()))
+
 /** The chats on the screen. Another one can be connected only to send what was written. */
 const shown = new Set<ChatId>()
 

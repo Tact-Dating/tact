@@ -865,6 +865,33 @@ export const en = {
     send: "Yes, send it",
   },
   /** Photos in a chat. */
+  shareHandle: {
+    /** Without an app when nothing says which one it is for. */
+    title: (app: string | null) => (app === null ? "Share your username?" : `Share your ${app}?`),
+    text: (name: string) =>
+      `There, ${name} can still write to you if you block them here, and we can't help when something goes wrong.`,
+    /** For someone from the feed. */
+    personText:
+      "There, they can still write to you if you block them here, and we can't help when something goes wrong.",
+  },
+  links: {
+    hidden: "A message with a link",
+    open: "Tap to see it",
+    close: "Close",
+    title: "This message has a link",
+    text: "It leads out of Tact, and we don't know what is there. Never type a password, a code or your card number on a page like this.",
+    /** Instead of `text`, when the address imitates another one. */
+    imitates:
+      "Careful: this address has letters that only look like others, a common way to copy a known page. Never type a password, a code or your card number there.",
+    show: "Show the message",
+    wrong: (name: string) => `Block or report ${name}`,
+  },
+  money: {
+    title: (name: string) => `Is ${name} asking for money?`,
+    text: "Never send money or BLIK codes to someone you haven't met, whatever the reason.",
+    fine: "It's fine",
+    wrong: "Block or report",
+  },
   chatPhoto: {
     take: "Take a photo",
     turn: "Turn the camera round",
