@@ -7,6 +7,8 @@ declare const process: {
      * each file, next to the `require`: only then does a real release drop the code.
      */
     readonly EXPO_PUBLIC_TEST_TOOLS?: string
+    /** "yes" once Apple and Google let the app notify. See the README. */
+    readonly EXPO_PUBLIC_NOTIFICATIONS?: string
     readonly EXPO_PUBLIC_GOOGLE_CLIENT_ID?: string
     readonly EXPO_PUBLIC_APPLE_SERVICES_ID?: string
   }

@@ -15,6 +15,7 @@ import type { Thread } from "../chat/thread.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet } from "./AskDateSheet.tsx"
+import { agreedDay } from "./agreed.ts"
 import type { DateActions } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
@@ -73,11 +74,17 @@ export const useChatDates = ({
   }
   const [later, setLater] = useState<string | null>(null)
   const [notYet, setNotYet] = useState(() => saidNotYet(id))
+  const agreed = agreedDay(thread, now)
+  /** The day that they said "Not yet" to while this is open. */
+  const [notThen, setNotThen] = useState<number | null>(null)
+  /** The day that they seemed to agree on, for the sheet. */
+  const [day, setDay] = useState<Date | null>(null)
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
   const close = () => {
     setIdea(null)
+    setDay(null)
     setOpen("nothing")
   }
   const tell = (command: DateCommand) => live && Effect.runFork(live.aboutDate(command))
@@ -107,6 +114,7 @@ export const useChatDates = ({
           thread={thread}
           before={mine ? date : null}
           idea={idea}
+          day={day}
           onAsk={tell}
           onClose={close}
         />
@@ -193,6 +201,26 @@ export const useChatDates = ({
           action={texts.dates.answer}
           onAction={() => setOpen(asks)}
           onLater={() => setLater(`${date.id} ${asks}`)}
+        />
+      )
+    }
+    if (agreed !== null && agreed.getTime() !== notThen && !saidNotYet(id, agreed)) {
+      return (
+        <DateNotice
+          title={texts.dates.agreedOn(texts.dates.onWeekdays[agreed.getDay()] ?? "")}
+          text={texts.dates.setItUp}
+          action={texts.dates.yesSetUp}
+          onAction={() => {
+            setDay(agreed)
+            setOpen("ask")
+          }}
+          onLater={() => {
+            sayNotYet(id, agreed)
+            setNotThen(agreed.getTime())
+            // The next question would be the same one again.
+            sayNotYet(id)
+            setNotYet(true)
+          }}
         />
       )
     }

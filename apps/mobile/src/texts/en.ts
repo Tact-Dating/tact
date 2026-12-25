@@ -462,6 +462,74 @@ export const en = {
     title: "See how far away people are",
     text: "Your phone will ask for your location.",
   },
+  /** In short what the terms say about it. */
+  rules: {
+    title: "The rules",
+    read: "Read the rules",
+    short: "Be kind, be yourself, and take a no for a no.",
+    parts: [
+      {
+        title: "How we treat each other",
+        lines: [
+          "No threats, harassment, stalking or hate.",
+          "No pressure for sex, and no sexual words or pictures that the other person doesn't want.",
+          "Don't save or share other people's profiles, photos or chats.",
+        ],
+      },
+      {
+        title: "Your profile",
+        lines: [
+          "It shows you. No photos of other people, and no pretending to be someone else.",
+          "No nudity and no sex. Revealing photos are allowed, but they are marked 18+ and blurred.",
+          "No contact details, links or insults in your name or profile.",
+          "Nothing sexual that involves minors, ever.",
+        ],
+      },
+      {
+        title: "What Tact is not for",
+        lines: [
+          "Asking for money, scams and blackmail.",
+          "Sex or company for money or gifts.",
+          "Ads and spam.",
+          "Encouraging violence, suicide or self-harm.",
+          "Bots, copying profiles in bulk, and breaking in.",
+          "Anything else that is against the law.",
+        ],
+      },
+      {
+        title: "When someone breaks them",
+        lines: [
+          "Report them from their profile or your chat.",
+          "We can blur or remove something, warn someone, limit what they can do, ask for a new face check, or close the account.",
+          "If you are in danger, call 112.",
+        ],
+      },
+    ],
+  },
+  notifications: {
+    title: "Notifications",
+    options: {
+      onlyNew: {
+        title: "Only that it's new",
+        text: "Nobody who sees your phone learns who wrote.",
+      },
+      withName: { title: "With the name", text: "Still never the message itself." },
+      nothing: { title: "Nothing", text: "You see new messages when you open the app." },
+    },
+    /** In the settings: what was chosen, or that the phone doesn't allow it. */
+    now: {
+      onlyNew: "Only “New message”",
+      withName: "“New message” with the name",
+      nothing: "Nothing",
+    },
+    notYet: "Not turned on yet",
+    /** In a chat, for someone who waits for an answer. */
+    know: (name: string) => `Know when ${name} answers`,
+    willAsk: "Your phone will ask to allow notifications.",
+    off: "Notifications from Tact are off in your phone's settings.",
+    /** How Android calls these notifications in its settings. */
+    channel: "Messages",
+  },
   seenBy: {
     title: "Who sees you",
     options: {
@@ -824,6 +892,10 @@ export const en = {
     nextTime: "Next time",
     planNext: "Plan the next one",
     /** After some messages. */
+    /** The app noticed it in the chat. `on` is one of `onWeekdays`. */
+    agreedOn: (on: string) => `Did you just agree on ${on}?`,
+    setItUp: "Set it up so this chat stays open.",
+    yesSetUp: "Yes, set it up",
     want: (name: string) => `Want to meet ${name}?`,
     notYet: "Not yet",
     answer: "Answer",

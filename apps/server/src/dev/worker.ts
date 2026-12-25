@@ -19,6 +19,8 @@ import { Purse } from "../diamonds/Purse.ts"
 import { Store } from "../diamonds/Store.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Likes } from "../feed/Likes.ts"
+import { Notifications } from "../notifications/Notifications.ts"
+import { PushService } from "../notifications/PushService.ts"
 import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
@@ -45,6 +47,12 @@ const testTexts = Layer.succeed(TextMessages, {
       Effect.sync(() => texts.unshift({ to, text })),
       Effect.log(`Text to ${to}: ${text}`),
     ),
+})
+
+/** Phones are told nothing. The log shows what they would have been told. */
+const testPushes = Layer.succeed(PushService, {
+  send: ({ platform }, line) =>
+    Effect.as(Effect.log(`Notification to ${platform}: ${line}`), "sent" as const),
 })
 
 /** Asks both questions soon after a yes, whatever day they picked. */
@@ -135,7 +143,7 @@ export default Cloudflare.Worker(
       RpcSerialization.layerJson,
     ).pipe(
       Layer.provideMerge(Layer.mergeAll(Feeds.layer, Likes.layer, safetyLayer, DemoAccount.layer)),
-      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer)),
+      Layer.provideMerge(Layer.mergeAll(profilesLayer, chatsOf, Purse.layer, Notifications.layer)),
       Layer.provideMerge(accountsLayer),
       Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn),
@@ -159,7 +167,7 @@ export default Cloudflare.Worker(
             Config.withDefault(CHAT_LIFETIME),
           )
           const after = yield* Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
-          return tactChat(lifetime, Option.getOrUndefined(Option.map(after, soon)))
+          return tactChat(lifetime, testPushes, Option.getOrUndefined(Option.map(after, soon)))
         }),
       ),
     ),

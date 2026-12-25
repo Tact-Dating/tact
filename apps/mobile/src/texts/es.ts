@@ -421,6 +421,70 @@ export const es: Texts = {
     title: "Mira a qué distancia están",
     text: "Tu teléfono te pedirá la ubicación.",
   },
+  rules: {
+    title: "Las normas",
+    read: "Leer las normas",
+    short: "Trata bien a los demás, sé tú y acepta un no.",
+    parts: [
+      {
+        title: "Cómo nos tratamos",
+        lines: [
+          "Nada de amenazas, acoso, persecución ni odio.",
+          "Nada de presión para tener sexo, ni palabras o imágenes sexuales que la otra persona no quiera.",
+          "No guardes ni compartas perfiles, fotos o chats de otras personas.",
+        ],
+      },
+      {
+        title: "Tu perfil",
+        lines: [
+          "Muestra quién eres. Sin fotos de otras personas y sin hacerte pasar por nadie.",
+          "Sin desnudos ni sexo. Las fotos atrevidas se permiten, pero llevan la marca 18+ y se ven borrosas.",
+          "Sin datos de contacto, enlaces ni insultos en el nombre o el perfil.",
+          "Nunca nada sexual con menores.",
+        ],
+      },
+      {
+        title: "Para qué no es Tact",
+        lines: [
+          "Pedir dinero, estafas y chantaje.",
+          "Sexo o compañía a cambio de dinero o regalos.",
+          "Publicidad y spam.",
+          "Animar a la violencia, al suicidio o a autolesionarse.",
+          "Bots, copiar perfiles en masa y ataques a la app.",
+          "Cualquier otra cosa que vaya contra la ley.",
+        ],
+      },
+      {
+        title: "Cuando alguien no las cumple",
+        lines: [
+          "Denuncia a esa persona desde su perfil o vuestro chat.",
+          "Podemos difuminar o quitar algo, avisar, limitar lo que puede hacer, pedir otra prueba facial o cerrar la cuenta.",
+          "Si corres peligro, llama al 112.",
+        ],
+      },
+    ],
+  },
+  notifications: {
+    title: "Notificaciones",
+    options: {
+      onlyNew: {
+        title: "Solo que hay algo nuevo",
+        text: "Quien vea tu móvil no sabrá quién ha escrito.",
+      },
+      withName: { title: "Con el nombre", text: "El mensaje en sí no se ve nunca." },
+      nothing: { title: "Nada", text: "Ves los mensajes nuevos al abrir la app." },
+    },
+    now: {
+      onlyNew: "Solo «Mensaje nuevo»",
+      withName: "«Mensaje nuevo» con el nombre",
+      nothing: "Nada",
+    },
+    notYet: "Sin activar todavía",
+    know: (name) => `Entérate cuando ${name} responda`,
+    willAsk: "El móvil te pedirá permiso para las notificaciones.",
+    off: "Las notificaciones de Tact están desactivadas en los ajustes del móvil.",
+    channel: "Mensajes",
+  },
   seenBy: {
     title: "Quién te ve",
     options: {
@@ -762,6 +826,9 @@ export const es: Texts = {
     bothLikedText: "Este chat ya no tiene límite de tiempo. Id a vuestro ritmo.",
     nextTime: "La próxima vez",
     planNext: "Planear la próxima",
+    agreedOn: (on) => `¿Habéis quedado ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
+    setItUp: "Organiza la cita y el chat seguirá abierto.",
+    yesSetUp: "Sí, organizarla",
     want: (name) => `¿Quedar con ${name}?`,
     notYet: "Todavía no",
     answer: "Responder",

@@ -16,6 +16,7 @@ const allTexts = (texts: Texts) => {
     else if (typeof value === "function") {
       if (path === "time.date") return found.push([path, value(24, "May", 2026)])
       if (path === "match.both") return found.push([path, value("One thing", "Another thing")])
+      if (path === "dates.agreedOn") return found.push([path, value(texts.dates.onWeekdays[6])])
       const isWait = /tooManyCodes|tooMany/.test(path)
       if (isWait) {
         found.push([`${path} minutes`, value(texts.time.minutes(5))])

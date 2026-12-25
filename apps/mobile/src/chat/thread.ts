@@ -184,6 +184,10 @@ export const isLastCall = (thread: Thread, now: number) => {
   return theirs && leaving === null && status.endsAt - now <= LAST_CALL
 }
 
+/** The last word is this person's, so they may want to know when an answer comes. */
+export const isWaiting = ({ phase, me, messages, pending, leaving }: Thread) =>
+  phase === "open" && leaving === null && (pending.length > 0 || messages.at(-1)?.from === me)
+
 /** Why nobody or only the other person can write now. Null when this person can. */
 export const silence = ({ status, me }: Pick<Thread, "status" | "me">): Silence | null => {
   if (status === null) return null

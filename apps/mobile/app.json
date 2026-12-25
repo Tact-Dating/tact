@@ -91,7 +91,8 @@
       ],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
       "./plugins/appleSignIn.js",
-      "./plugins/faceDetector.js"
+      "./plugins/faceDetector.js",
+      "./plugins/notifications.js"
     ],
     "experiments": {
       "typedRoutes": true,
