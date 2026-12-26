@@ -37,3 +37,13 @@ tap("Try viewing"); time.sleep(10); shot("view"); say("view")
 log = adb("logcat", "-d").decode(errors="replace")
 for l in log.splitlines():
     if re.search(r"ReactNativeJS|AndroidRuntime|Fatal signal|[Mm]ap[Ll]ibre|Mbgl|MLRN", l): print(l[:300])
+subprocess.run(["pip", "install", "-q", "pillow"])
+import base64, glob, io
+from PIL import Image
+pics = [Image.open(p).convert("RGB") for p in sorted(glob.glob("shots/*.png"))]
+pics = [p.resize((420, p.height * 420 // p.width)) for p in pics]
+sheet = Image.new("RGB", (430 * len(pics), pics[0].height))
+for i, p in enumerate(pics): sheet.paste(p, (430 * i, 0))
+out = io.BytesIO(); sheet.save(out, "JPEG", quality=75)
+code = base64.b64encode(out.getvalue()).decode()
+for at in range(0, len(code), 4000): print("SHEET " + code[at:at + 4000])
