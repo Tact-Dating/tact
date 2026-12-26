@@ -1,6 +1,7 @@
 import { FILTER_AGE, type Filters } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { hoursOrMinutes } from "../chat/timeLeft.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { Choices } from "../signup/Who.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -15,12 +16,15 @@ import { DistanceFilter } from "./DistanceFilter.tsx"
 export function FilterSheet({
   filters,
   hasLocation,
+  moreAt,
   onLocation,
   onShow,
   onClose,
 }: {
   filters: Filters
   hasLocation: boolean
+  /** When others come, if they saw enough for a day. Null otherwise. */
+  moreAt: number | null
   onLocation: () => Promise<boolean>
   onShow: (filters: Filters) => void
   onClose: () => void
@@ -77,6 +81,11 @@ export function FilterSheet({
           }
         />
       </View>
+      {moreAt !== null && (
+        <Text color="soft" style={{ marginBottom: 12 }}>
+          {texts.feed.fullText(hoursOrMinutes(moreAt - Date.now(), texts))} {texts.feed.onlyToday}
+        </Text>
+      )}
       {note}
       <MainButton
         label={texts.filters.show}

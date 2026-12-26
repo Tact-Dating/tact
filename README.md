@@ -228,7 +228,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   deletes it, because the police may need it.
 - **Feed:** people come ten at once, and near the end the app says whom someone went past and asks again. After
   40 people in 24 hours (`MOST_A_DAY`) the feed stops, so that people choose with care, and a changed app can't
-  collect all profiles. After 20 people in a row without a like, the app suggests a rest (`REST_AFTER`). Everyone comes once a day at most, and after the last one the app says that
+  collect all profiles. Everyone who was sent counts, whatever the filters are. So other filters never bring more
+  people, and after the 40 they only choose among these. After 20 people in a row without a like, the app suggests a rest (`REST_AFTER`). Everyone comes once a day at most, and after the last one the app says that
   this is everyone for now. The rules for who is shown to whom are in `mayBeShown` in
   `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Each
   ten opens with up to three people who joined in the last week (`NEW_ON_TOP`). After them comes whoever

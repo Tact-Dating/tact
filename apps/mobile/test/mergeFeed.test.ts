@@ -7,12 +7,19 @@ const ids = (people: ReadonlyArray<FeedPerson>) => people.map(({ id }) => id).jo
 
 it("keeps everyone in their place when the feed is loaded again", () => {
   const shown = [person("a"), person("b"), person("c"), person("d")]
-  const newest = [person("e"), person("d", 31), person("a")]
+  const newest = { people: [person("e"), person("d", 31), person("a")], gonePast: [] }
   // "b" was liked, so the server leaves them out. "c" is gone.
   const merged = mergeFeed(shown, newest, new Map([["b" as UserId, 0]]))
   assert.strictEqual(ids(merged), "a b d e")
   assert.strictEqual(merged[2]?.age, 31)
   assert.strictEqual(ids(mergeFeed([], newest, new Map())), "e d a")
+})
+
+it("puts those from earlier in front when they come back", () => {
+  const people = ["a", "b", "c", "d", "e"].map((id) => person(id))
+  const gonePast = ["a", "b", "c"] as unknown as ReadonlyArray<UserId>
+  const merged = mergeFeed([person("c"), person("d")], { people, gonePast }, new Map())
+  assert.strictEqual(ids(merged), "a b c d e")
 })
 
 it("forgets a like once the server shows that person again", () => {

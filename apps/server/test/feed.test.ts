@@ -7,7 +7,6 @@ import {
   kilometersBetween,
   LIKES_STAY,
   MOST_A_DAY,
-  MOST_SENT_A_DAY,
   NEW_FOR,
   NEW_ON_TOP,
   PhotoId,
@@ -137,35 +136,52 @@ describe("the feed", () => {
     }),
   )
 
-  it.effect("doesn't count those who stopped fitting, but only up to a limit", () =>
-    Effect.gen(function* () {
-      const { feeds, marek, sql, women } = yield* startFeed
-      const all = yield* women(FEED_STEP + 1)
-      const sent = Effect.map(feeds.open(marek.id), ({ people }) => people.map(({ id }) => id))
-      const first = yield* sent
-      for (const id of first) yield* feeds.setSeenBy(id, "nobody")
-      const [last] = yield* sent
-      assert.notInclude(first, last)
-      assert.strictEqual(first.length + 1, all.length)
-      assert.isNull((yield* feeds.open(marek.id)).moreAt)
+  it.effect(
+    "never has more people for other filters, and then they choose among the same ones",
+    () =>
+      Effect.gen(function* () {
+        const { feeds, join, marek, women } = yield* startFeed
+        yield* women(MOST_A_DAY)
+        const men = yield* Effect.forEach(Array.from({ length: FEED_STEP }), () =>
+          join("man", ["man"]),
+        )
+        const seen = new Set<UserId>()
+        const open = Effect.gen(function* () {
+          const { people, gonePast, moreAt } = yield* feeds.open(marek.id)
+          for (const { id } of people) seen.add(id)
+          return { ids: people.map(({ id }) => id), gonePast, moreAt }
+        })
+        const filters: Filters = { minAge: 18, maxAge: 60, maxDistance: 50, wantsToMeet: ["woman"] }
+        const lookFor = (over: Partial<Filters>) =>
+          feeds.setFilters(marek.id, { ...filters, ...over })
 
-      // Accounts that are not ready, because so many real ones would take long.
-      const now = yield* Clock.currentTimeMillis
-      const extra = MOST_SENT_A_DAY - all.length - 1
-      yield* sql`
-        WITH RECURSIVE numbers (n) AS (
-          SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < ${extra})
-        INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
-        SELECT 'extra' || n, '', 'extra' || n, 0, 0, 0 FROM numbers`
-      yield* sql`INSERT INTO profiles (user_id, country, created_at) SELECT "id", 'PL', 0 FROM "user" WHERE "id" LIKE 'extra%'`
-      yield* sql`
-        INSERT INTO feed (user_id, shown_id, added_at, place)
-        SELECT ${marek.id}, "id", ${now}, 1 FROM "user" WHERE "id" LIKE 'extra%'`
-      yield* women(3)
-      const { people, moreAt } = yield* feeds.open(marek.id)
-      assert.lengthOf(people, 2)
-      assert.isNotNull(moreAt)
-    }),
+        // He goes past nobody, only changes the filters again and again.
+        yield* lookFor({ wantsToMeet: ["man"] })
+        const { ids: first } = yield* open
+        assert.sameMembers(
+          first,
+          men.map(({ id }) => id),
+        )
+        for (let step = 1; step < MOST_A_DAY / FEED_STEP; step++) {
+          yield* lookFor({ wantsToMeet: ["woman"] })
+          const { ids } = yield* open
+          yield* TestClock.adjust("1 minute")
+          yield* feeds.skip(marek.id, ids)
+        }
+        yield* open
+        assert.strictEqual(seen.size, MOST_A_DAY)
+
+        // All of today's women are there again, and only they.
+        const again = yield* open
+        assert.lengthOf(again.ids, MOST_A_DAY - FEED_STEP)
+        assert.sameMembers([...again.gonePast], again.ids)
+        assert.isNotNull(again.moreAt)
+        yield* lookFor({ wantsToMeet: ["man"] })
+        assert.sameMembers((yield* open).ids, first)
+        yield* lookFor({ wantsToMeet: ["woman", "man"], maxAge: 59 })
+        yield* open
+        assert.strictEqual(seen.size, MOST_A_DAY)
+      }),
   )
 
   it.effect("brings those who were skipped back last, but never leaves the feed empty", () =>

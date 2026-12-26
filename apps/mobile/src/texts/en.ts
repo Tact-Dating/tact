@@ -570,6 +570,8 @@ export const en = {
     full: "That's all for\u00a0today",
     /** `wait` is like "5 h". Some languages end that with a dot of its own. */
     fullText: (wait: string) => `More people come in ${wait}.`,
+    /** Follows `fullText`, there and with the filters. */
+    onlyToday: "Until then, filters only work among the people from today.",
     /** After many people without a like. */
     rest: {
       title: "Time for a break?",

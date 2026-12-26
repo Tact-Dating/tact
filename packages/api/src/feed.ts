@@ -22,15 +22,12 @@ export const ASK_AT = 3
 /** So many of those someone went past are still there to go back to. */
 export const FEED_BEHIND = 10
 
-/** So many people someone sees in 24 hours. Then the feed stops until the first ones are a day old. */
-export const MOST_A_DAY = 40
-
 /**
- * Those who stopped fitting before someone got to them, like after other filters, don't count for
- * `MOST_A_DAY`. All together there are never more than this, or a changed app could collect
- * everyone by changing the filters.
+ * So many people someone gets in 24 hours. Then the feed stops until the first ones are a day old.
+ * Whoever was sent counts, also when they don't fit any more. So other filters never bring more
+ * people. Afterwards they only choose among these.
  */
-export const MOST_SENT_A_DAY = 100
+export const MOST_A_DAY = 40
 
 /** Someone who has not been here for longer is not shown to others. */
 export const ACTIVE_FOR = Duration.days(3)
