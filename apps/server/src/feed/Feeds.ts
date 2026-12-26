@@ -12,7 +12,6 @@ import {
   LIKES_STAY,
   MAX_BADGES,
   MOST_A_DAY,
-  MOST_SENT_A_DAY,
   NEW_FOR,
   NEW_ON_TOP,
   ONLINE_FOR,
@@ -80,9 +79,7 @@ const decodeCount = Schema.decodeUnknownEffect(
     Schema.Struct({
       sent: Schema.Int,
       ahead: Schema.Int,
-      seen: Schema.Int,
-      first_sent: Schema.NullOr(Schema.Int),
-      first_seen: Schema.NullOr(Schema.Int),
+      first: Schema.NullOr(Schema.Int),
     }),
   ),
 )
@@ -255,27 +252,18 @@ export class Feeds extends Context.Service<
         /** On a row of `feed`. A skip from an earlier time doesn't count. */
         const isPast = sql`(COALESCE(skipped_at, 0) >= added_at)`
         const count = yield* sql`
-          SELECT COUNT(*) AS sent, MIN(added_at) AS first_sent,
-            COALESCE(SUM(fits AND NOT past), 0) AS ahead,
-            COALESCE(SUM(fits OR past OR chosen), 0) AS seen,
-            MIN(IIF(fits OR past OR chosen, added_at, NULL)) AS first_seen
-          FROM (
-            SELECT added_at, ${isPast} AS past, (${shown}) AS fits,
-              (EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id)
-                OR EXISTS (SELECT 1 FROM matches
-                  WHERE (person_a = ${id} AND person_b = shown_id)
-                    OR (person_b = ${id} AND person_a = shown_id))) AS chosen
-            FROM feed JOIN profiles ON profiles.user_id = shown_id
-            WHERE feed.user_id = ${id} AND added_at > ${today}
-          )`.pipe(
+          SELECT COUNT(*) AS sent, MIN(added_at) AS first,
+            COALESCE(SUM(NOT ${isPast} AND (${shown})), 0) AS ahead
+          FROM feed JOIN profiles ON profiles.user_id = shown_id
+          WHERE feed.user_id = ${id} AND added_at > ${today}`.pipe(
           Effect.flatMap(decodeCount),
           Effect.flatMap(([count]) =>
             count === undefined ? Effect.die("A count without a row") : Effect.succeed(count),
           ),
           Effect.orDie,
         )
-        const [unseen, unsent] = [MOST_A_DAY - count.seen, MOST_SENT_A_DAY - count.sent]
-        const room = Math.min(unseen, unsent)
+        // Whatever the filters say now, or they would be a way to get everyone.
+        const room = Math.max(0, MOST_A_DAY - count.sent)
         // Looking for others reads everyone who fits, so it happens for several at once.
         const more = count.ahead > FEED_LOW ? 0 : Math.min(FEED_STEP, room)
         if (more > 0) {
@@ -304,7 +292,9 @@ export class Feeds extends Context.Service<
                 ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
               WHERE (${shown}))
             )
-            WHERE seen_at <= ${today}
+            -- Nobody asked at the same time, or the two together would add too many.
+            WHERE seen_at <= ${today} AND ${count.sent} = (
+              SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})
             ORDER BY on_top DESC, likes_them DESC, skipped, seen_at, turn, person
             LIMIT ${more}
             ON CONFLICT (user_id, shown_id)
@@ -312,9 +302,10 @@ export class Feeds extends Context.Service<
         }
 
         // Without anybody else, waiting would be for nothing.
-        const first = unseen <= unsent ? count.first_seen : count.first_sent
+        const { first } = count
+        const isFull = room <= more
         const others =
-          room > more || first === null
+          !isFull || first === null
             ? []
             : yield* sql`
                 SELECT 1 FROM profiles
@@ -323,6 +314,8 @@ export class Feeds extends Context.Service<
                 LIMIT 1`.pipe(Effect.orDie)
         const moreAt = others.length > 0 && first !== null ? first + DAY : null
 
+        // When nobody new comes, they can look through the whole day again, also with other filters.
+        const behind = isFull ? MOST_A_DAY : FEED_BEHIND
         const rows = yield* sql`
           SELECT profiles.*, ${onlyByLikes(sql, id, sql`profiles.user_id`)} AS only_by_likes,
             ${isPast} AS is_past
@@ -331,7 +324,7 @@ export class Feeds extends Context.Service<
             AND (NOT ${isPast} OR shown_id IN (
               SELECT shown_id FROM feed
               WHERE user_id = ${id} AND added_at > ${today} AND ${isPast}
-              ORDER BY skipped_at DESC, added_at DESC, place DESC LIMIT ${FEED_BEHIND}))
+              ORDER BY skipped_at DESC, added_at DESC, place DESC LIMIT ${behind}))
             AND (${shown})
           ORDER BY added_at, place`.pipe(Effect.flatMap(decodePeople), Effect.orDie)
         const people = yield* look(viewer, rows, now)

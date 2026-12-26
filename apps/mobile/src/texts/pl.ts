@@ -491,6 +491,7 @@ export const pl: Texts = {
     toFirst: "Przejrzyj jeszcze raz",
     full: "Na dziś to\u00a0wszystko",
     fullText: (wait) => `Za ${wait} pojawią się kolejne osoby.`,
+    onlyToday: "Do tego czasu filtry działają tylko wśród dzisiejszych osób.",
     rest: {
       title: "Może chwila przerwy?",
       text: (people) =>

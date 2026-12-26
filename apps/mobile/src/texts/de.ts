@@ -493,6 +493,7 @@ export const de: Texts = {
     toFirst: "Noch einmal ansehen",
     full: "Das war's für\u00a0heute",
     fullText: (wait) => `In ${wait} kommen weitere Leute.`,
+    onlyToday: "Bis dahin gelten Filter nur für die Leute von heute.",
     rest: {
       title: "Zeit für eine Pause?",
       text: (people) =>

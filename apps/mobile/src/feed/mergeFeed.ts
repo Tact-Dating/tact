@@ -1,4 +1,4 @@
-import type { FeedPerson, UserId } from "@tact/api"
+import type { Feed, FeedPerson, UserId } from "@tact/api"
 
 /** Whom someone liked since the app was opened, and when. */
 export type Liked = ReadonlyMap<UserId, number>
@@ -25,11 +25,12 @@ export const stillLiked = (
 /**
  * Puts a newer answer of the server into what is on the screen. Nobody changes
  * places, so the person someone looks at stays. Those they liked are not in the
- * server's answer any more, but stay here until the app is opened again.
+ * server's answer any more, but stay here until the app is opened again. After enough people
+ * for a day the server also names those from earlier again, and they belong in front.
  */
 export const mergeFeed = (
   shown: ReadonlyArray<FeedPerson>,
-  newest: ReadonlyArray<FeedPerson>,
+  { people: newest, gonePast }: Pick<Feed, "people" | "gonePast">,
   liked: Liked,
 ): ReadonlyArray<FeedPerson> => {
   const left = new Map(newest.map((person) => [person.id, person]))
@@ -38,5 +39,8 @@ export const mergeFeed = (
     left.delete(person.id)
     return now ? [now] : liked.has(person.id) ? [person] : []
   })
-  return [...stay, ...left.values()]
+  if (stay.length === 0) return newest
+  const others = [...left.values()]
+  const isEarlier = ({ id }: FeedPerson) => gonePast.includes(id)
+  return [...others.filter(isEarlier), ...stay, ...others.filter((each) => !isEarlier(each))]
 }

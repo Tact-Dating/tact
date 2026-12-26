@@ -124,6 +124,8 @@ function People({ checked }: { checked: boolean }) {
   const [newest, setNewest] = useState<Feed | null>(null)
   /** Whom the feed opens with. Null for its end, when they went past everyone already. */
   const [opening, setOpening] = useState<UserId | null>(null)
+  /** They have just chosen other filters. */
+  const filtered = useRef(false)
   /** Since they came close to the end, until the answer is there. */
   const [asksForMore, setAsksForMore] = useState(false)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
@@ -131,10 +133,14 @@ function People({ checked }: { checked: boolean }) {
     setNewest(answer)
     const still = stillLiked(liked, answer.people, waitingLikes(outbox), Date.now())
     setLiked(still)
-    setPeople(mergeFeed(everyone ?? [], answer.people, still))
+    setPeople(mergeFeed(everyone ?? [], answer, still))
     setAsksForMore(false)
     if (everyone === null) {
-      setOpening(answer.people.find(({ id }) => !answer.gonePast.includes(id))?.id ?? null)
+      const next = answer.people.find(({ id }) => !answer.gonePast.includes(id))
+      // After enough people for a day, other filters choose among those they went past.
+      const again = filtered.current ? answer.people[0] : undefined
+      setOpening((next ?? again)?.id ?? null)
+      filtered.current = false
     }
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
@@ -314,6 +320,7 @@ function People({ checked }: { checked: boolean }) {
       payload: { filters },
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
+    filtered.current = exit._tag === "Success"
     if (exit._tag === "Success") return setLiked(new Map())
     setPeople(everyone)
     tell(texts.problems.notSaved)
@@ -440,6 +447,7 @@ function People({ checked }: { checked: boolean }) {
         <FilterSheet
           filters={newest.filters}
           hasLocation={newest.hasLocation}
+          moreAt={newest.moreAt}
           onLocation={location.ask}
           onClose={() => setFiltering(false)}
           onShow={(filters) => void show(filters)}
@@ -521,7 +529,7 @@ function End({
   height: number
   /** There was nobody before it either. */
   empty: boolean
-  /** When others come, if they saw enough for a day. Other filters bring nobody until then. */
+  /** When others come, if they saw enough for a day. */
   moreAt: number | null
   onFirst: () => void
   onFilters: () => void
@@ -531,11 +539,12 @@ function End({
   const { ground } = surfaces.night
   const isFull = moreAt !== null
   const text = isFull
-    ? texts.feed.fullText(hoursOrMinutes(moreAt - Date.now(), texts))
+    ? `${texts.feed.fullText(hoursOrMinutes(moreAt - Date.now(), texts))} ${texts.feed.onlyToday}`
     : texts.feed.endText
-  const [other, onOther] = isFull
-    ? [texts.feed.rest.chats, onChats]
-    : [texts.feed.changeFilters, onFilters]
+  const toFilters = [texts.feed.changeFilters, onFilters] as const
+  // Without anybody here, other filters can still bring those from today back.
+  const [other, onOther] =
+    isFull && !empty ? ([texts.feed.rest.chats, onChats] as const) : toFilters
   return (
     <On surface="night">
       <View style={{ height, backgroundColor: ground }}>
