@@ -93,4 +93,4 @@ jobs:
           TACT_PHOTO_CHECK_AI: "yes"
           TACT_PURCHASE_STAND_IN: "yes"
           TACT_MISSED_DATES: "yes"
-          TACT_FEED_SCORE: "yes"
+          TACT_FEED_SCORE: "trial"

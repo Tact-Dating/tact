@@ -7,6 +7,12 @@ export const SCORE_LOOKS_BACK = Duration.days(30)
 /** A chat counts as ignored when someone left the last message waiting for at least so long. */
 export const IGNORED_AFTER = Duration.hours(6)
 
+/**
+ * The first version of the consent that says what decides the order. Without it nobody gets a
+ * score, and what they hope for and what attracts them doesn't change who comes first.
+ */
+export const SCORE_SINCE_CONSENT = 3
+
 /** For whoever has no score yet, or doesn't want one. */
 export const MIDDLE_POINTS = 40
 
@@ -28,6 +34,8 @@ export const FIT = {
   ],
   /** When we don't know where one of the two is, so that nobody loses for not sharing it. */
   distanceUnknown: 10,
+  /** Half of `hereFor` and `taste`, for whoever hasn't agreed that these change the order. */
+  notAgreed: 32,
   language: 16,
 } as const
 

@@ -65,7 +65,7 @@ export default Cloudflare.Worker(
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
     const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
-    const scores = Scores.layer({ isOn: yield* feedScoreConfig })
+    const scores = Scores.layer(yield* feedScoreConfig)
     const { copies, chatsOf, database, fetch, photoFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
@@ -146,7 +146,7 @@ export default Cloudflare.Worker(
             yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
             MissedDates.layer({ isOn: yield* missedDatesConfig }),
-            Scores.layer({ isOn: yield* feedScoreConfig }),
+            Scores.layer(yield* feedScoreConfig),
           )
         }),
       ),

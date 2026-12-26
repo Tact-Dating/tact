@@ -39,7 +39,7 @@ describe("the hourly clean-up", () => {
       assert.strictEqual(yield* count("released_logins"), 0)
       assert.strictEqual(yield* count("phone_codes"), 0)
       const late = yield* cleanUp.late
-      assert.include(late, "Not done: accounts, chatCopies, photos.")
+      assert.include(late, "Not done: accounts, chatCopies, photos, scores.")
 
       yield* sql`ALTER TABLE away RENAME TO consents`
       yield* Ref.set(picturesDown, false)

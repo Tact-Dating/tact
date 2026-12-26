@@ -36,6 +36,7 @@ import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { Scores } from "../src/feed/Scores.ts"
+import { SCORE_SINCE_CONSENT } from "../src/feed/score.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
@@ -127,7 +128,7 @@ export const startAccounts = (
             profilesLayer,
             Purse.layer,
             MissedDates.layer({ isOn: true }),
-            Scores.layer({ isOn: withScores }),
+            Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),
