@@ -32,7 +32,7 @@ import {
   startedChatsAtom,
   TactApi,
 } from "../../api.ts"
-import { untilText } from "../../chat/timeLeft.ts"
+import { hoursOrMinutes, untilText } from "../../chat/timeLeft.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
 import { isNearEnd } from "../../feed/isNearEnd.ts"
 import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
@@ -44,6 +44,8 @@ import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { passed } from "../../feed/passed.ts"
+import { RestSheet } from "../../feed/RestSheet.tsx"
+import { addSkips, noSkips, REST_AFTER } from "../../feed/skipsInRow.ts"
 import { useLocation } from "../../feed/useLocation.ts"
 import { useSkips } from "../../feed/useSkips.ts"
 import { type Entry, hiddenPeople, isWaiting } from "../../offline/actions.ts"
@@ -156,6 +158,8 @@ function People({ checked }: { checked: boolean }) {
   /** Undefined until the row says it. Null at the end. */
   const [front, setFront] = useState<UserId | null | undefined>(undefined)
   const { skip, tellNow } = useSkips()
+  const inRow = useRef(noSkips)
+  const [resting, setResting] = useState(false)
   const askForMore = useCallback(async () => {
     setAsksForMore(true)
     await tellNow()
@@ -168,7 +172,14 @@ function People({ checked }: { checked: boolean }) {
   const onFront = useCallback(
     (id: UserId | null) => {
       const { people, liked } = latest.current
-      skip(passed(people ?? [], inFront.current, id, liked))
+      const skipped = passed(people ?? [], inFront.current, id, liked)
+      skip(skipped)
+      inRow.current = addSkips(inRow.current, skipped, Date.now())
+      // The end says it is over anyway.
+      if (inRow.current.ids.size >= REST_AFTER && id !== null) {
+        inRow.current = noSkips
+        setResting(true)
+      }
       const last = people?.at(-1)?.id ?? null
       if (isNearEnd(people ?? [], inFront.current, id) && askedAfter.current !== last) {
         askedAfter.current = last
@@ -191,13 +202,14 @@ function People({ checked }: { checked: boolean }) {
   const isLoading = useLinger(people === null || waits, APPEAR)
 
   const focused = useIsFocused()
-  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
+  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null || resting
   const covered = !focused || isAsking
 
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
     setProblem(null)
     setLiked((now) => new Map(now).set(person.id, Date.now()))
+    inRow.current = noSkips
     const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
     const outcome = await send({ _tag: "Like", id: person.id })
     if (outcome._tag !== "Refused") {
@@ -244,6 +256,7 @@ function People({ checked }: { checked: boolean }) {
       reactivityKeys: [CHATS_KEY, DIAMONDS_KEY],
     })
     if (exit._tag === "Success") {
+      inRow.current = noSkips
       const { chat } = exit.value
       if (chat) setStarted((all) => [...all, { ...chat, silence: "waiting" }])
       setWritingTo(null)
@@ -397,6 +410,8 @@ function People({ checked }: { checked: boolean }) {
                 <End
                   height={endHeight}
                   empty={isEmpty}
+                  moreAt={newest?.moreAt ?? null}
+                  onChats={() => router.push("/chats")}
                   onFirst={() => row.current?.toFirst()}
                   onFilters={openFilters}
                 />
@@ -451,6 +466,15 @@ function People({ checked }: { checked: boolean }) {
           onClose={() => setLeaving(null)}
         />
       )}
+      {resting && (
+        <RestSheet
+          onChats={() => {
+            setResting(false)
+            router.push("/chats")
+          }}
+          onClose={() => setResting(false)}
+        />
+      )}
       {match !== null && (
         <Match
           chat={match}
@@ -489,17 +513,29 @@ interface Note {
 function End({
   height,
   empty,
+  moreAt,
   onFirst,
   onFilters,
+  onChats,
 }: {
   height: number
   /** There was nobody before it either. */
   empty: boolean
+  /** When others come, if they saw enough for a day. Other filters bring nobody until then. */
+  moreAt: number | null
   onFirst: () => void
   onFilters: () => void
+  onChats: () => void
 }) {
   const texts = useTexts()
   const { ground } = surfaces.night
+  const isFull = moreAt !== null
+  const text = isFull
+    ? texts.feed.fullText(hoursOrMinutes(moreAt - Date.now(), texts))
+    : texts.feed.endText
+  const [other, onOther] = isFull
+    ? [texts.feed.rest.chats, onChats]
+    : [texts.feed.changeFilters, onFilters]
   return (
     <On surface="night">
       <View style={{ height, backgroundColor: ground }}>
@@ -512,20 +548,20 @@ function End({
         <View style={{ flex: 1, paddingTop: 24, paddingHorizontal: 24, paddingBottom: 28 }}>
           <TornEdge style={{ top: -11 }} />
           <Text look="title" accessibilityRole="header">
-            {texts.feed.end}
+            {isFull ? texts.feed.full : texts.feed.end}
           </Text>
           <Text look="lead" color="soft" style={{ marginTop: 14 }}>
-            {empty ? texts.feed.endText : `${texts.feed.endText} ${texts.feed.goBack}`}
+            {empty ? text : `${text} ${texts.feed.goBack}`}
           </Text>
           <View style={{ flex: 1, minHeight: 20 }} />
           {empty ? (
-            <MainButton label={texts.feed.changeFilters} onPress={onFilters} />
+            <MainButton label={other} onPress={onOther} />
           ) : (
             <>
               <MainButton label={texts.feed.toFirst} onPress={onFirst} />
               <LinkButton
-                label={texts.feed.changeFilters}
-                onPress={onFilters}
+                label={other}
+                onPress={onOther}
                 style={{ alignSelf: "center", marginTop: 4 }}
               />
             </>

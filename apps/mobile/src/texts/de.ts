@@ -491,6 +491,15 @@ export const de: Texts = {
     endText: "Neue Leute erscheinen hier, sobald sie dazukommen.",
     goBack: "Wische nach unten, um zurückzugehen.",
     toFirst: "Noch einmal ansehen",
+    full: "Das war's für\u00a0heute",
+    fullText: (wait) => `In ${wait} kommen weitere Leute.`,
+    rest: {
+      title: "Zeit für eine Pause?",
+      text: (people) =>
+        `Unter den letzten ${people}\u00a0Leuten war niemand für dich dabei. Das macht nichts. Eine kurze Pause hilft, und hier sind auch später noch Leute.`,
+      chats: "Zu meinen Chats",
+      goOn: "Weiter ansehen",
+    },
     changeFilters: "Filter ändern",
     bothHereFor: {
       date: "Ihr sucht beide ein Date",

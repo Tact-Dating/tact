@@ -489,6 +489,15 @@ export const es: Texts = {
     endText: "Aquí aparecerá gente nueva cuando se una.",
     goBack: "Desliza hacia abajo para volver.",
     toFirst: "Volver a verlas",
+    full: "Eso es todo por\u00a0hoy",
+    fullText: (wait) => `En ${wait} llegará más gente.`,
+    rest: {
+      title: "¿Un descanso?",
+      text: (people) =>
+        `Entre las últimas ${people}\u00a0personas no hubo nadie para ti. No pasa nada. Un descanso corto ayuda, y aquí seguirá habiendo gente cuando vuelvas.`,
+      chats: "A mis chats",
+      goOn: "Seguir mirando",
+    },
     changeFilters: "Cambiar los filtros",
     bothHereFor: {
       date: "Buscáis lo mismo: una cita",

@@ -10,7 +10,7 @@ import { Sign } from "./sign.ts"
 import { Square } from "./square.ts"
 import { Video } from "./video.ts"
 
-/** So many people come at once. Nothing limits how many someone sees in a day. */
+/** So many people come at once. */
 export const FEED_STEP = 10
 
 /** More come when only so many are left that someone has not gone past. */
@@ -22,11 +22,15 @@ export const ASK_AT = 3
 /** So many of those someone went past are still there to go back to. */
 export const FEED_BEHIND = 10
 
+/** So many people someone sees in 24 hours. Then the feed stops until the first ones are a day old. */
+export const MOST_A_DAY = 40
+
 /**
- * Far more than anyone looks at in a day. It only stops a changed app that collects everyone,
- * and keeps it from using up the database.
+ * Those who stopped fitting before someone got to them, like after other filters, don't count for
+ * `MOST_A_DAY`. All together there are never more than this, or a changed app could collect
+ * everyone by changing the filters.
  */
-export const MOST_A_DAY = 500
+export const MOST_SENT_A_DAY = 100
 
 /** Someone who has not been here for longer is not shown to others. */
 export const ACTIVE_FOR = Duration.days(3)
@@ -46,11 +50,11 @@ export const RESTS_FOR = { ranOut: Duration.days(1), left: Duration.days(7) } as
 /** So long someone who was skipped comes after everyone else. Then it is forgotten. */
 export const SKIPS_STAY = Duration.days(30)
 
-/**
- * People whom someone has not seen come in a random order, so that not everyone gets the
- * same ones first. Someone who joined within `ACTIVE_FOR` is so many times closer to the top.
- */
-export const NEW_AHEAD = 3
+/** Someone counts as a new joiner for so long after finishing their profile. */
+export const NEW_FOR = Duration.days(7)
+
+/** So many new joiners, whom someone has not seen, open each `FEED_STEP`. */
+export const NEW_ON_TOP = 3
 
 /** Someone in the feed, or behind a chat. Their name is not here: only a chat shows it. */
 export const FeedPerson = Schema.Struct({
@@ -100,6 +104,8 @@ export const Feed = Schema.Struct({
   people: Schema.Array(FeedPerson),
   /** Those among them whom someone went past already. The app opens with the first of the others. */
   gonePast: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  /** When others come, for someone who saw enough for a day. Null while nobody is held back. */
+  moreAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   filters: Filters,
   /** We know roughly where the person asking is. */
   hasLocation: Schema.Boolean,
