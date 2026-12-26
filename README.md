@@ -699,7 +699,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
 | `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
-| `TACT_FEED_SCORE`           | Optional. "yes" (or "trial") uses the hidden score, see above and "To do" |
+| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"  |
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
