@@ -18,6 +18,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { SqlClient } from "effect/sql"
 import { Database } from "../Database.ts"
 import { Files } from "../Files.ts"
+import type { Scores } from "../feed/Scores.ts"
 import { addLate, LateNotifications } from "../notifications/LateNotifications.ts"
 import type { LateNotification } from "../notifications/Pushes.ts"
 import { Pushes } from "../notifications/Pushes.ts"
@@ -88,6 +89,7 @@ export const tactChat = (
   pushService: Layer.Layer<PushService, never, SqlClient.SqlClient>,
   copyKeys: ReadonlyArray<CopyKey>,
   missedDates: Layer.Layer<MissedDates, never, SqlClient.SqlClient>,
+  scores: Layer.Layer<Scores, never, SqlClient.SqlClient>,
   dateTimes?: DateTimes,
 ) =>
   TactChat.make(
@@ -100,6 +102,7 @@ export const tactChat = (
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
         missedDates,
+        scores,
         ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
         Badges.layer,
         Pushes.layer.pipe(Layer.provide(pushService)),

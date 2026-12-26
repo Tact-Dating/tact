@@ -17,6 +17,7 @@ import { Store } from "./diamonds/Store.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
+import { Scores } from "./feed/Scores.ts"
 import { Notifications } from "./notifications/Notifications.ts"
 import { Pushes } from "./notifications/Pushes.ts"
 import { PushService } from "./notifications/PushService.ts"
@@ -25,7 +26,13 @@ import { PlaceService } from "./places/Places.ts"
 import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
-import { copyKeysConfig, missedDatesConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
+import {
+  copyKeysConfig,
+  feedScoreConfig,
+  missedDatesConfig,
+  pushConfig,
+  releaseConfig,
+} from "./releaseConfig.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
@@ -58,6 +65,7 @@ export default Cloudflare.Worker(
     const moderators = yield* Effect.orDie(readModerators(moderatorKeys))
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
     const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
+    const scores = Scores.layer({ isOn: yield* feedScoreConfig })
     const { copies, chatsOf, database, fetch, photoFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
@@ -107,6 +115,7 @@ export default Cloudflare.Worker(
           copies,
           Purse.layer,
           missedDates,
+          scores,
           Notifications.layer,
           places.pipe(Layer.provide(placeService)),
         ),
@@ -137,6 +146,7 @@ export default Cloudflare.Worker(
             yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
             MissedDates.layer({ isOn: yield* missedDatesConfig }),
+            Scores.layer({ isOn: yield* feedScoreConfig }),
           )
         }),
       ),

@@ -22,6 +22,7 @@ import { Store } from "../diamonds/Store.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Invites } from "../feed/Invites.ts"
 import { Likes } from "../feed/Likes.ts"
+import { Scores } from "../feed/Scores.ts"
 import { Notifications } from "../notifications/Notifications.ts"
 import { Pushes } from "../notifications/Pushes.ts"
 import { PushService } from "../notifications/PushService.ts"
@@ -203,6 +204,7 @@ export default Cloudflare.Worker(
           copies,
           Purse.layer,
           missedDatesWith(yield* questionsAfter),
+          Scores.layer({ isOn: true }),
           Notifications.layer,
           places.pipe(Layer.provide(testPlaces)),
         ),
@@ -237,6 +239,7 @@ export default Cloudflare.Worker(
             testPushes,
             copyKeys,
             missedDatesWith(after),
+            Scores.layer({ isOn: true }),
             Option.getOrUndefined(Option.map(after, soon)),
           )
         }),

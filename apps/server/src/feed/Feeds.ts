@@ -23,6 +23,7 @@ import {
   UserId,
   WantsToMeet,
 } from "@tact/api"
+import { RankedPerson } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
@@ -32,6 +33,8 @@ import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { type More, runAll } from "../runAll.ts"
 import { bornBetween } from "./bornBetween.ts"
 import { onlyByLikes } from "./onlyByLikes.ts"
+import { Scores } from "./Scores.ts"
+import { FIT, MIDDLE_POINTS, PICKS, RANK, VISIT_POINTS } from "./score.ts"
 
 const DAY = Duration.toMillis(Duration.days(1))
 
@@ -57,6 +60,10 @@ const Viewer = Schema.Struct({
   max_age: Schema.Int,
   seen_by: SeenBy,
   demo: Schema.Int,
+  here_for: Schema.NullOr(Schema.String),
+  /** JSON lists, which only the database looks into. */
+  tastes: Schema.String,
+  languages: Schema.String,
 })
 const decodeViewers = Schema.decodeUnknownEffect(Schema.Array(Viewer))
 
@@ -73,6 +80,9 @@ const PersonRow = Schema.Struct({
   is_past: Schema.optionalKey(Schema.BooleanFromBit),
 })
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
+const decodeRanked = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ ...RankedPerson.fields, wasSkipped: Schema.BooleanFromBit })),
+)
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeCount = Schema.decodeUnknownEffect(
   Schema.Array(
@@ -114,6 +124,11 @@ export class Feeds extends Context.Service<
     readonly setSeenBy: (id: UserId, seenBy: SeenBy) => Effect.Effect<void>
     /** Those among them who show their photos only after a match. */
     readonly hidingPhotos: (ids: ReadonlyArray<UserId>) => Effect.Effect<ReadonlySet<UserId>>
+    /**
+     * Who would come next, and why, for the moderators' page of a test server. Only with scores.
+     * It adds nobody.
+     */
+    readonly explain: (id: UserId) => Effect.Effect<ReadonlyArray<RankedPerson>>
     /** Notes that they are using the app. */
     readonly wasHere: (id: UserId) => Effect.Effect<void>
     readonly cleanUp: Effect.Effect<More>
@@ -125,6 +140,7 @@ export class Feeds extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
       const badges = yield* Badges
+      const scores = yield* Scores
 
       const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
         const now = yield* Clock.currentTimeMillis
@@ -139,7 +155,7 @@ export class Feeds extends Context.Service<
       const viewerOf = (id: UserId) =>
         sql`
           SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
-            max_distance, square_north, square_east
+            max_distance, square_north, square_east, here_for, tastes, languages
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>
@@ -173,6 +189,99 @@ export class Feeds extends Context.Service<
             OR (person_b = ${id} AND person_a = profiles.user_id)))`
 
       /**
+       * On a row of `profiles`: at most so many kilometers from here. The database can't be relied on
+       * for more than plain sums. For so few kilometers it is enough to treat the earth as flat.
+       */
+      const isWithin = (here: Square, kilometers: number) => {
+        const size = squareSize(here)
+        const north = sql`((square_north - ${here.north}) * ${size.north})`
+        const east = sql`((square_east - ${here.east}) * ${size.east})`
+        return sql`${north} * ${north} + ${east} * ${east} < ${(kilometers + 0.5) ** 2}`
+      }
+
+      /** A number from the code, written out. A statement takes only 100 values at Cloudflare. */
+      const fixed = (number: number) => sql.literal(String(number))
+
+      /** On a row of `profiles`: how well they fit this person, up to 100. */
+      const fitWith = (viewer: typeof Viewer.Type) => {
+        const { hereFor, taste, distance, distanceUnknown, language } = FIT
+        const here = squareIn(viewer)
+        const steps = (here: Square) =>
+          distance.map(
+            ({ upTo, points }) => sql`WHEN ${isWithin(here, upTo)} THEN ${fixed(points)}`,
+          )
+        const near =
+          here === null
+            ? sql`${fixed(distanceUnknown)}`
+            : sql`CASE WHEN square_north IS NULL OR square_east IS NULL THEN ${fixed(distanceUnknown)}
+                ${sql.join(" ", false)(steps(here))} ELSE 0 END`
+        return sql`(
+          IIF(here_for = ${viewer.here_for}, ${fixed(hereFor)}, 0)
+          + MIN(${fixed(taste.most)}, ${fixed(taste.each)} * (SELECT COUNT(*) FROM json_each(profiles.tastes)
+            WHERE value IN (SELECT value FROM json_each(${viewer.tastes}))))
+          + ${near}
+          + IIF(EXISTS (SELECT 1 FROM json_each(profiles.languages)
+            WHERE value IN (SELECT value FROM json_each(${viewer.languages}))), ${fixed(language)}, 0))`
+      }
+
+      /**
+       * Everyone who could come next, with the reason and the order in which they are picked. New
+       * joiners and those who like this person already are first, each only a few. A few others come
+       * by chance, so that nobody disappears. The rest are the best ones, by how well the two fit
+       * and by their score. Whoever was skipped comes after everyone else.
+       */
+      const ranked = (id: UserId, viewer: typeof Viewer.Type, now: number) => {
+        const visit = sql`CASE WHEN last_active_at > ${now - DAY} THEN ${fixed(VISIT_POINTS.today)}
+          WHEN last_active_at > ${now - 2 * DAY} THEN ${fixed(VISIT_POINTS.yesterday)}
+          ELSE ${fixed(VISIT_POINTS.before)} END`
+        return sql`
+          SELECT *, ROW_NUMBER() OVER (
+            ORDER BY was_skipped, why = 'best', IIF(was_skipped, skipped, 0), rank DESC, turn, person) AS pick
+          FROM (
+            SELECT *, CASE
+              WHEN is_new AND nth_new <= ${fixed(NEW_ON_TOP)} THEN 'new'
+              WHEN nth_liker <= ${fixed(PICKS.likers)} THEN 'likedThem'
+              WHEN NOT was_skipped AND ROW_NUMBER() OVER (
+                PARTITION BY was_skipped, is_new AND nth_new <= ${fixed(NEW_ON_TOP)},
+                  COALESCE(nth_liker <= ${fixed(PICKS.likers)}, 0) ORDER BY turn) <= ${fixed(PICKS.random)} THEN 'random'
+              ELSE 'best' END AS why
+            FROM (
+              SELECT *, IIF(likes_them AND NOT (is_new AND nth_new <= ${fixed(NEW_ON_TOP)}),
+                ROW_NUMBER() OVER (
+                  PARTITION BY likes_them, is_new AND nth_new <= ${fixed(NEW_ON_TOP)}
+                  ORDER BY liked_at, person), NULL) AS nth_liker
+              FROM (
+                SELECT *, ROW_NUMBER() OVER (
+                  PARTITION BY is_new ORDER BY likes_them DESC, rank DESC, turn) AS nth_new
+                FROM (
+                  SELECT *, ${fixed(RANK.fit)} * fit + ${fixed(RANK.score)} * score - waiting AS rank,
+                    skipped > 0 AND NOT likes_them AS was_skipped
+                  FROM (
+                    SELECT profiles.user_id AS person, profiles.name AS name, liked_at,
+                      liked_at IS NOT NULL AS likes_them,
+                      COALESCE(earlier.skipped_at, 0) AS skipped,
+                      COALESCE(earlier.added_at, 0) AS seen_at,
+                      earlier.shown_id IS NULL
+                        AND set_up_at > ${now - Duration.toMillis(NEW_FOR)} AS is_new,
+                      ${fitWith(viewer)} AS fit,
+                      MAX(0, COALESCE(points, ${fixed(MIDDLE_POINTS)}) + ${visit}) AS score,
+                      COALESCE(waiting, 0) AS waiting,
+                      RANDOM() AS turn
+                    FROM profiles
+                    LEFT JOIN feed AS earlier
+                      ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
+                    LEFT JOIN likes ON from_id = profiles.user_id AND to_id = ${id}
+                      AND liked_at > COALESCE(earlier.skipped_at, 0)
+                    LEFT JOIN scores ON scores.user_id = profiles.user_id
+                    WHERE (${mayBeShown(id, viewer, now)})
+                  ) WHERE seen_at <= ${now - DAY}
+                )
+              )
+            )
+          )`
+      }
+
+      /**
        * Everyone who may be shown to someone now, as a condition on `profiles`. It is
        * asked again each time, so nobody stays in a feed after hiding or leaving.
        */
@@ -181,13 +290,8 @@ export class Feeds extends Context.Service<
         const here = squareIn(viewer)
         const near = () => {
           if (here === null || viewer.max_distance >= FILTER_DISTANCE.max) return sql``
-          // The database can't be relied on for more than plain sums. For so few
-          // kilometers it is enough to treat the earth as flat.
-          const size = squareSize(here)
-          const north = sql`((square_north - ${here.north}) * ${size.north})`
-          const east = sql`((square_east - ${here.east}) * ${size.east})`
           return sql`AND square_north IS NOT NULL AND square_east IS NOT NULL
-            AND ${north} * ${north} + ${east} * ${east} < ${(viewer.max_distance + 0.5) ** 2}`
+            AND ${isWithin(here, viewer.max_distance)}`
         }
         return sql`
           ${isThere(id, viewer)}
@@ -266,7 +370,19 @@ export class Feeds extends Context.Service<
         const room = Math.max(0, MOST_A_DAY - count.sent)
         // Looking for others reads everyone who fits, so it happens for several at once.
         const more = count.ahead > FEED_LOW ? 0 : Math.min(FEED_STEP, room)
-        if (more > 0) {
+        // Nobody asked at the same time, or the two together would add too many.
+        const isAlone = sql`${count.sent} = (
+          SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})`
+        if (more > 0 && scores.isOn) {
+          // Shuffled, so that nobody's place tells why they are here. Only new joiners come first.
+          yield* sql`
+            INSERT INTO feed (user_id, shown_id, added_at, place)
+            SELECT ${id}, person, ${now}, ROW_NUMBER() OVER (
+              ORDER BY why = 'new' DESC, was_skipped, turn)
+            FROM (${ranked(id, viewer, now)}) WHERE pick <= ${more} AND ${isAlone}
+            ON CONFLICT (user_id, shown_id)
+              DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
+        } else if (more > 0) {
           // New joiners open each group, because the first days decide whether they stay. Then
           // comes whoever liked them, which the app never says, unless they went past them
           // since. Then those they have not skipped, first the ones who were never in their
@@ -292,9 +408,7 @@ export class Feeds extends Context.Service<
                 ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
               WHERE (${shown}))
             )
-            -- Nobody asked at the same time, or the two together would add too many.
-            WHERE seen_at <= ${today} AND ${count.sent} = (
-              SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})
+            WHERE seen_at <= ${today} AND ${isAlone}
             ORDER BY on_top DESC, likes_them DESC, skipped, seen_at, turn, person
             LIMIT ${more}
             ON CONFLICT (user_id, shown_id)
@@ -337,6 +451,17 @@ export class Feeds extends Context.Service<
 
       return Feeds.of({
         open,
+        explain: Effect.fn("Feeds.explain")(function* (id) {
+          if (!scores.isOn) return []
+          const known = yield* sql`SELECT 1 FROM profiles WHERE user_id = ${id}`.pipe(Effect.orDie)
+          if (known.length === 0) return []
+          const now = yield* Clock.currentTimeMillis
+          return yield* sql`
+            SELECT person AS id, COALESCE(name, '') AS name, why, was_skipped AS wasSkipped, fit,
+              score, waiting, rank
+            FROM (${ranked(id, yield* viewerOf(id), now)})
+            ORDER BY pick LIMIT ${MOST_A_DAY}`.pipe(Effect.flatMap(decodeRanked), Effect.orDie)
+        }),
         wasHere,
         person: Effect.fn("Feeds.person")(function* (id, other, { unanswered }) {
           const now = yield* Clock.currentTimeMillis

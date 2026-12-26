@@ -35,6 +35,7 @@ import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
+import { Scores } from "../src/feed/Scores.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
@@ -65,6 +66,7 @@ export const startAccounts = (
     clientIds: { google: ["test"], apple: ["test"] },
     isTestToken,
   },
+  withScores = false,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -125,6 +127,7 @@ export const startAccounts = (
             profilesLayer,
             Purse.layer,
             MissedDates.layer({ isOn: true }),
+            Scores.layer({ isOn: withScores }),
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),
@@ -247,6 +250,7 @@ export const startAccounts = (
       profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
+      scores: Context.get(services, Scores),
       said,
       decidedInChat,
       disconnected,

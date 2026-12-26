@@ -329,6 +329,49 @@ export type OpenedKeptChat = typeof OpenedKeptChat.Type
 export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
 export type WhoLooks = typeof WhoLooks.Type
 
+/** The points that someone's hidden score is made of. Those below 0 are taken away. */
+export const ScoreParts = Schema.Struct({
+  answers: Schema.Int,
+  dates: Schema.Int,
+  badges: Schema.Int,
+  photos: Schema.Int,
+  video: Schema.Int,
+  line: Schema.Int,
+  picks: Schema.Int,
+  reports: Schema.Int,
+  blocks: Schema.Int,
+  likes: Schema.Int,
+})
+export type ScoreParts = typeof ScoreParts.Type
+
+export const ScoredPerson = Schema.Struct({
+  id: UserId,
+  name: Schema.String,
+  /** Without those for the last visit, which are added when the feed is made. */
+  points: Schema.Int,
+  parts: ScoreParts,
+  /** What they lose in the order because many people wait for their answer already. */
+  waiting: Schema.Int,
+})
+export type ScoredPerson = typeof ScoredPerson.Type
+
+/** Someone who would come next in a feed, and why. */
+export const RankedPerson = Schema.Struct({
+  id: UserId,
+  name: Schema.String,
+  why: Schema.Literals(["new", "likedThem", "random", "best"]),
+  /** They were skipped before, so they come after everyone else. */
+  wasSkipped: Schema.Boolean,
+  /** How well the two fit, up to 100. */
+  fit: Schema.Int,
+  /** With the points for the last visit, up to 100. */
+  score: Schema.Int,
+  waiting: Schema.Int,
+  /** What the three make together. The higher, the earlier among the best. */
+  rank: Schema.Number,
+})
+export type RankedPerson = typeof RankedPerson.Type
+
 export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("GetQueue", {
     success: Schema.Struct({
@@ -336,10 +379,19 @@ export class ModerationRpcs extends RpcGroup.make(
       queue: Queue,
       /** Null on a server for real people, where nobody can switch the check off. */
       whoLooks: Schema.NullOr(Schema.Struct({ now: WhoLooks, hasAi: Schema.Boolean })),
+      /** Whether the two calls about scores answer. Never on a server for real people. */
+      hasScores: Schema.Boolean,
     }),
   }),
   /** Does nothing on a server for real people. */
   Rpc.make("SetWhoLooks", { payload: { who: WhoLooks } }),
+  /** Everyone's hidden score. Empty on a server for real people. */
+  Rpc.make("ListScores", { success: Schema.Array(ScoredPerson) }),
+  /** Who would come next in someone's feed, if it was picked now. Chance decides anew each time. */
+  Rpc.make("ExplainFeed", {
+    payload: { whose: UserId },
+    success: Schema.Array(RankedPerson),
+  }),
   /** Only for someone with a report or a decision. Opening it is written into the log. */
   Rpc.make("OpenCase", {
     payload: { about: UserId },

@@ -16,7 +16,7 @@ import {
   type Person,
   UserId,
 } from "@tact/api"
-import { Context, Duration, Effect, Exit, Fiber, Layer, Redacted, Ref } from "effect"
+import { Clock, Context, Duration, Effect, Exit, Fiber, Layer, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatCopies, COPIES_SINCE_CONSENT, COPIES_STAY } from "../src/chat/ChatCopies.ts"
@@ -38,6 +38,7 @@ import {
 } from "../src/chat/ChatRoom.ts"
 import { CopyFiles } from "../src/chat/CopyFiles.ts"
 import { readCopyKeys, seal, unseal } from "../src/chat/copyKeys.ts"
+import { type ScoreNote, Scores } from "../src/feed/Scores.ts"
 import type { DateNews } from "../src/notifications/dateNews.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { MissedDates, type SaidMissed } from "../src/safety/MissedDates.ts"
@@ -70,7 +71,7 @@ const TABLES = [
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
   ...["date_spots", "date_arrivals", "date_missed", "quiet"],
   ...["date_reminders", "date_for_phones"],
-  ...["ended", "to_copy"],
+  ...["ended", "to_copy", "score_notes"],
 ]
 
 const folder = new URL("../migrations/", import.meta.url)
@@ -132,6 +133,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
   const sentTo = yield* Ref.make<ReadonlyArray<readonly [UserId, ChatEvent]>>([])
   /** What the database knows about missed dates. */
   const missed = new Map<DateId, SaidMissed>()
+  /** What the chat said about how the two behaved. */
+  const scoreNotes: Array<ScoreNote> = []
   const inboxes = new Map<UserId, ChatNews>()
   /** Inboxes that were told of something while the phones should stay quiet. */
   const quietly: Array<UserId> = []
@@ -229,6 +232,12 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
           }),
           Layer.succeed(SqlClient.SqlClient, sql),
           Layer.succeed(ChatCopies, copies),
+          Layer.succeed(Scores, {
+            isOn: true,
+            note: (note) => Effect.sync(() => void scoreNotes.push(note)),
+            all: Effect.succeed([]),
+            cleanUp: Effect.undefined,
+          }),
           Layer.succeed(Badges, {
             pick: (by, about, badges) =>
               Ref.update(picks, (all) => [...all, [by, about, badges] as const]),
@@ -313,6 +322,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
     sentTo,
     inboxes,
     missed,
+    scoreNotes,
     phones,
     quietly,
     inboxesDown,
@@ -1160,6 +1170,9 @@ describe("an inbox", () => {
             Layer.succeed(ChatDirectory, directory),
             Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
+            Scores.layer({ isOn: false }).pipe(
+              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+            ),
             MissedDates.layer({ isOn: false }).pipe(
               Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
             ),
@@ -1789,6 +1802,128 @@ describe("a date", () => {
       yield* room.handle(ania.id, askOut())
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date", null)
       assert.deepInclude(inboxes.get(marek.id), { date: null })
+    }).pipe(Effect.scoped),
+  )
+})
+
+describe("what a chat says for the score", () => {
+  /** Who did what. The ids and times are checked on their own. */
+  const saidIn = (notes: ReadonlyArray<ScoreNote>) =>
+    notes.map(({ person, kind }) => [person === ania.id ? "Ania" : "Marek", kind])
+
+  it.effect("is who let the other one wait until the time ran out", () =>
+    Effect.gen(function* () {
+      const { room, scoreNotes } = yield* startChat
+      yield* room.handle(marek.id, say("Hi"))
+      yield* TestClock.adjust("1 hour")
+      yield* room.handle(ania.id, say("Hi!"))
+      assert.lengthOf(scoreNotes, 0)
+      yield* TestClock.adjust("23 hours")
+      assert.sameDeepMembers(saidIn(scoreNotes), [
+        ["Ania", "answered"],
+        ["Marek", "ignored"],
+      ])
+      // Nothing in them tells that the two belong together.
+      assert.strictEqual(new Set(scoreNotes.map(({ id }) => id)).size, 2)
+      assert.isTrue(scoreNotes.every(({ id }) => !id.includes(chat.id)))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is good for both when the last message came shortly before the end", () =>
+    Effect.gen(function* () {
+      const { room, scoreNotes } = yield* startChat
+      yield* room.handle(marek.id, say("Hi"))
+      yield* room.handle(ania.id, say("Hi!"))
+      yield* TestClock.adjust("20 hours")
+      yield* room.handle(ania.id, say("Are you there?"))
+      yield* TestClock.adjust("4 hours")
+      assert.sameDeepMembers(saidIn(scoreNotes), [
+        ["Ania", "answered"],
+        ["Marek", "answered"],
+      ])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is nothing after a goodbye, a block, a pause, or without a word", () =>
+    Effect.gen(function* () {
+      const left = yield* startChat
+      yield* left.room.handle(marek.id, say("Hi"))
+      yield* TestClock.adjust("10 hours")
+      yield* left.room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
+
+      const blocked = yield* startChat
+      yield* blocked.room.handle(marek.id, say("Hi"))
+      yield* TestClock.adjust("10 hours")
+      yield* Ref.set(blocked.standing, "gone")
+      yield* blocked.room.lookAgain
+
+      const stopped = yield* startChat
+      yield* stopped.room.handle(marek.id, say("Hi"))
+      yield* Ref.set(stopped.standing, "stopped")
+      yield* stopped.room.lookAgain
+      yield* TestClock.adjust("1 hour")
+      yield* Ref.set(stopped.standing, "open")
+      yield* stopped.room.lookAgain
+
+      const silent = yield* startChat
+      yield* TestClock.adjust("3 days")
+      for (const { scoreNotes, storedTables } of [left, blocked, stopped, silent]) {
+        assert.strictEqual(yield* storedTables, 0)
+        assert.lengthOf(scoreNotes, 0)
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is nothing about a note with a diamond that got no answer", () =>
+    Effect.gen(function* () {
+      const id = MessageId.make(crypto.randomUUID())
+      const note = { id, from: ania.id, text: "which class is it?" }
+      const { scoreNotes, storedTables } = yield* startWith({ ...chat, note })
+      yield* TestClock.adjust("24 hours")
+      assert.strictEqual(yield* storedTables, 0)
+      assert.lengthOf(scoreNotes, 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is good once both keep the chat, whatever comes later", () =>
+    Effect.gen(function* () {
+      const { room, scoreNotes } = yield* startChat
+      yield* room.handle(ania.id, keep(true))
+      assert.lengthOf(scoreNotes, 0)
+      yield* room.handle(marek.id, keep(true))
+      const good = [
+        ["Ania", "answered"],
+        ["Marek", "answered"],
+      ]
+      assert.sameDeepMembers(saidIn(scoreNotes), good)
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust("9 days")
+      yield* room.end
+      assert.sameDeepMembers(saidIn(scoreNotes), good)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is that both came to their date, once", () =>
+    Effect.gen(function* () {
+      const { room, scoreNotes, id } = yield* agreeOnDate
+      const now = yield* Clock.currentTimeMillis
+      yield* TestClock.adjust(plan.startsAt - now)
+      yield* room.handle(ania.id, { _tag: "ImHere", id })
+      assert.lengthOf(scoreNotes, 0)
+      yield* room.handle(marek.id, { _tag: "ImHere", id })
+      const both = [
+        ["Ania", "came"],
+        ["Marek", "came"],
+        ["Ania", "answered"],
+        ["Marek", "answered"],
+      ]
+      assert.sameDeepMembers(saidIn(scoreNotes), both)
+      yield* TestClock.adjust("4 hours")
+      yield* room.handle(ania.id, { _tag: "SayHowItWent", id, outcome: "liked" })
+      yield* room.handle(marek.id, { _tag: "SayHowItWent", id, outcome: "notForMe" })
+      yield* room.handle(ania.id, say("Hi"))
+      yield* TestClock.adjust("9 days")
+      assert.sameDeepMembers(saidIn(scoreNotes), both)
     }).pipe(Effect.scoped),
   )
 })
