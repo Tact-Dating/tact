@@ -26,14 +26,11 @@ shell("settings put global hide_error_dialogs 1")
 print(adb("install", "try.apk", timeout=240).decode())
 adb("logcat", "-c")
 shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-tap("Try picking", 90)
-time.sleep(15); shot("city"); say("city")
-# To the middle of the map stays, a tap moves and comes close.
-shell("input tap 640 700"); time.sleep(12); shot("tapped"); say("tapped")
-for i, (x, y) in enumerate([(600, 900), (300, 1000), (800, 700)]):
-    shell(f"input swipe {x} {y} {x-250} {y-120} 400"); time.sleep(6); shot(f"moved{i}"); say(f"moved{i}")
-tap("^Meet here$|Meet here"); shot("picked"); say("picked")
-tap("Try viewing"); time.sleep(10); shot("view"); say("view")
+tap("Variant liberty", 90)
+time.sleep(15); shot("liberty"); tap("Leave this")
+for v in ["ours", "oursSurface", "noBelow", "plainText"]:
+    tap(f"Variant {v}[.]"); time.sleep(12); shot(v); tap("Leave this")
+tap("Try picking"); time.sleep(8); shell("input tap 640 700"); time.sleep(12); shot("picker"); say("picker")
 log = adb("logcat", "-d").decode(errors="replace")
 for l in log.splitlines():
     if re.search(r"ReactNativeJS|AndroidRuntime|Fatal signal|[Mm]ap[Ll]ibre|Mbgl|MLRN", l): print(l[:300])
