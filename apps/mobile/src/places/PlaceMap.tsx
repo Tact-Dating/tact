@@ -1,88 +1,111 @@
+import {
+  Camera,
+  type CameraRef,
+  Map as LibreMap,
+  type MapRef,
+  Marker,
+  type ViewStateChangeEvent,
+} from "@maplibre/maplibre-react-native"
 import type { Spot } from "@tact/api"
-import { AppleMaps, type CameraMoveEvent, type Coordinates, GoogleMaps } from "expo-maps"
 import { useImperativeHandle, useRef } from "react"
-import { Platform } from "react-native"
+import { Linking, type NativeSyntheticEvent, Pressable, View } from "react-native"
+import { HeartPin } from "../ui/icons.tsx"
 import { EDGE } from "../ui/Paper.tsx"
-import { colors } from "../ui/theme.ts"
+import { Text } from "../ui/Text.tsx"
+import { mapStyle } from "./mapStyle.ts"
+import { nameAt } from "./nameAt.ts"
 import type { PlaceMapProps } from "./placeMapProps.ts"
 
 const FILL = { position: "absolute", inset: 0 } as const
 
 /** Close enough to read the names of cafés. */
-const CLOSE = 16
+const CLOSE = 15.5
+const CITY = 11.5
 
-const spotOf = ({ latitude, longitude }: Coordinates): Spot | null =>
-  latitude === undefined || longitude === undefined ? null : { latitude, longitude }
+type LngLat = [longitude: number, latitude: number]
+const pointOf = ({ latitude, longitude }: Spot): LngLat => [longitude, latitude]
+const spotOf = ([longitude, latitude]: LngLat): Spot => ({ latitude, longitude })
 
 /**
- * The map of the phone's maker. To pick a place, its middle is the place, so the pin over it
- * never moves. To look at one, it has a `pin` of its own.
+ * The same map on every phone: OpenStreetMap, in our colors. To pick a place, its middle is the
+ * place, so the pin over it never moves. To look at one, it has a `pin` of its own.
  */
 export function PlaceMap({ ref, start, onMove, pin }: PlaceMapProps) {
-  const apple = useRef<AppleMaps.MapView>(null)
-  const google = useRef<GoogleMaps.MapView>(null)
+  const camera = useRef<CameraRef>(null)
   // Later changes would move the map while someone holds it.
-  const camera = useRef({ coordinates: start.spot, zoom: start.isClose ? CLOSE : 12 }).current
-  const show = (spot: Spot) => {
-    const there = { coordinates: spot, zoom: CLOSE }
-    // Another one can come before it is there, which is no trouble.
-    void apple.current?.setCameraPosition(there)
-    google.current?.setCameraPosition({ ...there, duration: 500 }).catch(() => undefined)
-  }
-  useImperativeHandle(ref, () => ({ show }))
-  const move = ({ coordinates }: CameraMoveEvent) => {
-    const spot = spotOf(coordinates)
-    if (spot !== null) onMove?.(spot)
-  }
-  const goTo = ({ coordinates }: { coordinates: Coordinates }) => {
-    const spot = spotOf(coordinates)
-    if (spot !== null && pin === undefined) show(spot)
-  }
+  const first = useRef({ center: pointOf(start.spot), zoom: start.isClose ? CLOSE : CITY }).current
+  const show = (spot: Spot) =>
+    camera.current?.easeTo({ center: pointOf(spot), zoom: CLOSE, duration: 500 })
+  const map = useRef<MapRef>(null)
+  useImperativeHandle(ref, () => ({ show, nameAt: (spot) => nameAt(map.current, spot) }))
+  const moved = ({ nativeEvent }: NativeSyntheticEvent<ViewStateChangeEvent>) =>
+    onMove?.(spotOf(nativeEvent.center))
 
-  const marker = pin !== undefined && { coordinates: camera.coordinates, title: pin }
-
-  if (Platform.OS === "ios") {
-    return (
-      <AppleMaps.View
-        ref={apple}
-        style={FILL}
-        cameraPosition={camera}
-        {...(marker && {
-          markers: [{ ...marker, systemImage: "heart.fill", tintColor: colors.brick }],
-        })}
-        colorScheme={AppleMaps.MapColorScheme.LIGHT}
-        uiSettings={{
-          compassEnabled: false,
-          myLocationButtonEnabled: false,
-          togglePitchEnabled: false,
-        }}
-        onCameraMove={move}
-        onMapClick={goTo}
-      />
-    )
-  }
   return (
-    <GoogleMaps.View
-      ref={google}
-      style={FILL}
-      cameraPosition={camera}
-      {...(marker && { markers: [marker] })}
-      colorScheme={GoogleMaps.MapColorScheme.LIGHT}
-      // Google wants its name to be seen, and the torn paper lies over the edge. The same above
-      // keeps the middle in the middle.
-      contentPadding={{ top: EDGE, bottom: EDGE }}
-      uiSettings={{
-        compassEnabled: false,
-        mapToolbarEnabled: false,
-        myLocationButtonEnabled: false,
-        rotationGesturesEnabled: false,
-        tiltGesturesEnabled: false,
-        zoomControlsEnabled: false,
-      }}
-      onCameraMove={move}
-      onMapClick={goTo}
-      // Without its name, because nobody may keep what Google's map says.
-      onPOIClick={goTo}
-    />
+    <View style={FILL}>
+      <LibreMap
+        ref={map}
+        mapStyle={mapStyle}
+        style={FILL}
+        // Only this one moves together with the screen that it is on.
+        androidView="texture"
+        attribution={false}
+        logo={false}
+        compass={false}
+        touchRotate={false}
+        touchPitch={false}
+        onRegionIsChanging={moved}
+        onRegionDidChange={moved}
+        onPress={({ nativeEvent }) => {
+          if (pin === undefined) show(spotOf(nativeEvent.lngLat as LngLat))
+        }}
+      >
+        <Camera ref={camera} initialViewState={first} minZoom={3} maxZoom={19} />
+        {pin !== undefined && (
+          <Marker lngLat={first.center}>
+            <View accessible accessibilityLabel={pin}>
+              <HeartPin />
+            </View>
+          </Marker>
+        )}
+      </LibreMap>
+      <Credits />
+    </View>
   )
 }
+
+/** Their licenses ask for these names on the map. */
+const CREDITS = [
+  ["OpenFreeMap", "https://openfreemap.org"],
+  ["© OpenMapTiles", "https://www.openmaptiles.org/"],
+  ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+] as const
+
+const Credits = () => (
+  <View
+    style={{
+      position: "absolute",
+      // The torn paper lies over the edge.
+      bottom: EDGE + 2,
+      right: 6,
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 6,
+      borderRadius: 8,
+      backgroundColor: "rgba(251,246,234,0.8)",
+    }}
+  >
+    {CREDITS.map(([name, link]) => (
+      <Pressable
+        key={name}
+        accessibilityRole="link"
+        hitSlop={{ top: 14, bottom: 14 }}
+        onPress={() => void Linking.openURL(link)}
+      >
+        <Text look="small" style={{ fontSize: 10, lineHeight: 16 }}>
+          {name}
+        </Text>
+      </Pressable>
+    ))}
+  </View>
+)

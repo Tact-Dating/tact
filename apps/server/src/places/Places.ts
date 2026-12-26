@@ -1,105 +1,91 @@
-import {
-  FoundPlace,
-  type Language,
-  type PlaceSearch,
-  type Spot,
-  spotIn,
-  type UserId,
-} from "@tact/api"
+import type { ReadWriteBucketClient } from "@alchemy.run/cloudflare/R2"
+import type { FoundPlace, PlaceSearch, UserId } from "@tact/api"
+import { spotIn } from "@tact/api"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
-import { Cause, Context, Effect, Layer, Redacted, Schema } from "effect"
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
+import { Context, Effect, Layer } from "effect"
+import { CURRENT, type Current, findIn, type Range, type Read } from "./placeFile.ts"
 
-/** Whoever has the answers. It can cost money, so it can be left out. */
+/** Whoever has the answers. */
 export class PlaceService extends Context.Service<
   PlaceService,
   {
     readonly find: (search: PlaceSearch) => Effect.Effect<ReadonlyArray<FoundPlace>, unknown>
-    /** What stands there. */
-    readonly nameAt: (spot: Spot, language: Language) => Effect.Effect<string | null, unknown>
-  } | null
+  }
 >()("@tact/server/PlaceService") {
-  static readonly none = Layer.succeed(PlaceService, null)
-
   /**
-   * https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/. Its places come from
-   * OpenStreetMap, so they may be kept and shown on any map. Google forbids both for its own.
-   * It learns what someone types and what part of the map they look at, but not who asks.
+   * Our own files, so nobody else learns what someone looks for. A GitHub workflow makes them, see
+   * "The map" in the README. Call this once, so that it remembers where the pieces are. To keep the
+   * places somewhere else, write another one of these: nothing else knows about the files.
    */
-  static readonly geoapify = (key: Redacted.Redacted<string>) =>
-    Layer.effect(
+  static readonly inFiles = (bucket: ReadWriteBucketClient) => {
+    let current: Current | null = null
+    let known = new Map<string, unknown>()
+    let until = 0
+    return Layer.effect(
       PlaceService,
       Effect.gen(function* () {
-        const http = yield* HttpClient.HttpClient
-        const ask = (path: string, params: Record<string, string | number>) =>
-          HttpClientRequest.get(`${GEOAPIFY}/${path}`).pipe(
-            HttpClientRequest.setUrlParams({
-              ...params,
-              format: "json",
-              apiKey: Redacted.value(key),
-            }),
-            http.execute,
-            Effect.flatMap(HttpClientResponse.filterStatusOk),
-            Effect.flatMap(HttpClientResponse.schemaBodyJson(Found)),
-            Effect.timeout("5 seconds"),
-            Effect.map(({ results }) => results),
-          )
-        return PlaceService.of({
-          find: ({ text, near, language }) => {
-            const { latitude, longitude } = spotIn(near)
-            const bias = `proximity:${longitude},${latitude}`
-            return ask("autocomplete", { text, lang: language, bias, limit: 5 }).pipe(
-              Effect.map((found) =>
-                found.map(({ address_line1, address_line2 = "", lat, lon }) => ({
-                  name: address_line1,
-                  address: address_line2,
-                  spot: { latitude: lat, longitude: lon },
-                })),
-              ),
+        const runtime = yield* Effect.context<RuntimeContext>()
+        const load = Effect.fnUntraced(function* (key: string, range?: Range) {
+          const part = range && { offset: range[0], length: range[1] }
+          const found = yield* bucket.get(key, part ? { range: part } : {})
+          if (found === null) return yield* Effect.fail(new Error(`There is no ${key}`))
+          const bytes = new Uint8Array(yield* found.arrayBuffer())
+          // We wrote it ourselves, and checking it would take longer than reading it.
+          return (yield* Effect.tryPromise(() => jsonIn(bytes))) as unknown
+        })
+        const find = Effect.fnUntraced(function* ({ text, near }: PlaceSearch) {
+          if (current === null || until < Date.now() || known.size > MOST_REMEMBERED) {
+            const next = (yield* load(CURRENT)) as Current
+            if (next.folder !== current?.folder || known.size > MOST_REMEMBERED) known = new Map()
+            current = next
+            until = Date.now() + REMEMBERED
+          }
+          const { folder, files } = current
+          const remembered = known
+          const read: Read = async <A>(file: string, range: Range, keep: boolean) => {
+            // Nobody lives there.
+            if (!files.includes(file)) return null
+            const key = `${file} ${range[0]}`
+            if (remembered.has(key)) return remembered.get(key) as A
+            const part = await Effect.runPromise(
+              load(`${folder}/${file}`, range).pipe(Effect.provideContext(runtime)),
             )
-          },
-          nameAt: ({ latitude, longitude }, language) =>
-            ask("reverse", { lat: latitude, lon: longitude, lang: language, limit: 1 }).pipe(
-              Effect.map(([found]) => found?.address_line1 ?? null),
-            ),
+            if (keep) remembered.set(key, part)
+            return part as A
+          }
+          return yield* Effect.tryPromise(() => findIn(read, text, spotIn(near)))
+        })
+        return PlaceService.of({
+          find: (search) =>
+            find(search).pipe(Effect.timeout("5 seconds"), Effect.provideContext(runtime)),
         })
       }),
     )
+  }
 }
 
-/** This address stays in the EU. The usual one goes through a network all over the world. */
-const GEOAPIFY = "https://api-eu.geoapify.com/v1/geocode"
-
-const Found = Schema.Struct({
-  results: Schema.Array(
-    Schema.Struct({
-      /** The name, or the street when it has none. */
-      address_line1: Schema.String,
-      address_line2: Schema.optionalKey(Schema.String),
-      lat: FoundPlace.fields.spot.fields.latitude,
-      lon: FoundPlace.fields.spot.fields.longitude,
-    }),
-  ),
-})
-
-/** The whole error holds the address, and in it the key and what someone looked for. */
-const inShort = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause)
-  if (HttpClientError.isHttpClientError(error)) return error.response?.status ?? "no answer"
-  return Cause.isTimeoutError(error) ? "too slow" : "not what we expected"
+/** Only the beginning of a file isn't compressed. */
+const jsonIn = (bytes: Uint8Array<ArrayBuffer>) => {
+  const isPacked = bytes[0] === 0x1f && bytes[1] === 0x8b
+  const { body } = new Response(bytes)
+  if (!isPacked || body === null) return new Response(bytes).json()
+  return new Response(body.pipeThrough(new DecompressionStream("gzip"))).json()
 }
 
-/** Finds places for the map on Android phones. */
+/** The older files stay for longer than this. */
+const REMEMBERED = 10 * 60_000
+/** Each is where the pieces of a patch or a file are, at most 100 KB. */
+const MOST_REMEMBERED = 200
+
+/** Finds places for the map. */
 export class Places extends Context.Service<
   Places,
   {
-    /** Null when it is switched off, doesn't work or was asked too often. People can type then. */
+    /** Null when it doesn't work or was asked too often. People can type then. */
     readonly find: (
       who: UserId,
       search: PlaceSearch,
     ) => Effect.Effect<ReadonlyArray<FoundPlace> | null>
-    /** The same goes for what stands somewhere. */
-    readonly nameAt: (who: UserId, spot: Spot, language: Language) => Effect.Effect<string | null>
   }
 >()("@tact/server/Places") {
   static readonly layer = <E>(
@@ -111,21 +97,17 @@ export class Places extends Context.Service<
       Effect.gen(function* () {
         const service = yield* PlaceService
         const runtime = yield* Effect.context<RuntimeContext>()
-        const ask = Effect.fnUntraced(
-          function* <A>(who: UserId, work: Effect.Effect<A, unknown>) {
-            const wait = yield* count(who).pipe(Effect.provideContext(runtime))
-            return wait > 0 ? null : yield* work
-          },
-          (work) =>
-            Effect.catchCause(work, (cause) =>
-              Effect.as(Effect.logError("The search for places failed", inShort(cause)), null),
-            ),
-        )
-        const off = Effect.succeed(null)
         return Places.of({
-          find: (who, search) => (service === null ? off : ask(who, service.find(search))),
-          nameAt: (who, spot, language) =>
-            service === null ? off : ask(who, service.nameAt(spot, language)),
+          find: Effect.fnUntraced(
+            function* (who, search) {
+              const wait = yield* count(who).pipe(Effect.provideContext(runtime))
+              return wait > 0 ? null : yield* service.find(search)
+            },
+            (work) =>
+              Effect.catchCause(work, (cause) =>
+                Effect.as(Effect.logError("The search for places failed", cause), null),
+              ),
+          ),
         })
       }),
     )

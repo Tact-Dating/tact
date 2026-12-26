@@ -28,7 +28,7 @@ export function TestMap({ ref, start, onMove, pin }: PlaceMapProps) {
     setMiddle(spot)
     onMove?.(spot)
   }
-  useImperativeHandle(ref, () => ({ show }))
+  useImperativeHandle(ref, () => ({ show, nameAt: async () => "Riverside 12" }))
   // Real maps say it once at the start, too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only at the start
   useEffect(() => onMove?.(start.spot), [])

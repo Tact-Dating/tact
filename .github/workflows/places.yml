@@ -1,0 +1,39 @@
+name: Places
+
+# Makes the files that the search for places reads, and puts them into the test server's bucket.
+# Start it by hand after the first deploy, and whenever the places should be newer.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places
+
+jobs:
+  update:
+    name: Update the places
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Get them from Overture Maps
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install --quiet pyarrow==27.0.0
+          "$RUNNER_TEMP/python/bin/python" scripts/places/fetch.py found
+      - name: Pack them
+        run: node apps/server/src/places/packPlaces.ts found packed
+      - name: Put them into the bucket
+        run: bash scripts/places/upload.sh packed tact-eu-places-test
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
