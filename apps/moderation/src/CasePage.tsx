@@ -336,10 +336,20 @@ export function Dates({
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Dates they asked for</h3>
       <ul className="flex flex-col divide-y divide-border text-sm">
-        {dates.map(({ askedBy, askedAt, startsAt, idea, place, state, endedBy }) => (
+        {dates.map(({ askedBy, askedAt, startsAt, times, idea, place, state, endedBy }) => (
           <li key={askedAt} className="flex flex-col gap-1 py-2">
             <span className="break-words">
-              {[timeOf(startsAt), idea && ideas[idea], place].filter(Boolean).join(", ")}
+              {[
+                // Until they agreed, each of them was only offered.
+                ...(state === "agreed" || state === "cancelled" || times.length === 0
+                  ? [startsAt]
+                  : times
+                ).map(timeOf),
+                idea && ideas[idea],
+                place,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </span>
             <span className="text-muted-foreground">
               Asked by: {nameOf(askedBy)}, {timeOf(askedAt)}. {dateStates[state]}

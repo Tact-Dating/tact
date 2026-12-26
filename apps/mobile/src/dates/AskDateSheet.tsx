@@ -1,4 +1,4 @@
-import { type ChatDate, DateId, DateIdea } from "@tact/api"
+import { type ChatDate, DateId, DateIdea, MAX_DATE_TIMES, openTimes } from "@tact/api"
 import * as Crypto from "expo-crypto"
 import { type ReactNode, useEffect, useState } from "react"
 import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
@@ -12,16 +12,17 @@ import { BottomSheet } from "../ui/Sheet.tsx"
 import { Sticker, type StickerName } from "../ui/Sticker.tsx"
 import { useSurface } from "../ui/surface.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import {
   askTitle,
+  briefList,
   DAY_PARTS,
   type DayPart,
   nextDays,
   partOf,
   startOf,
   TIMES,
-  timeText,
 } from "./days.ts"
 import { ideaStickers, partStickers } from "./stickers.ts"
 
@@ -29,9 +30,9 @@ type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
 
 /** What someone picked and wrote before they closed the sheet without asking. */
 export interface Draft {
-  /** The question that it would change. */
+  /** The question that it would change or answer. */
   readonly of: DateId | null
-  readonly startsAt: number
+  readonly times: ReadonlyArray<number>
   readonly idea: DateIdea | null
   readonly place: PickedPlace | null
 }
@@ -40,22 +41,19 @@ export interface Draft {
 const placeIn = ({ place, spot }: ChatDate): PickedPlace | null =>
   place === "" ? null : { name: place, spot }
 
-/** Until they pick something else. Today it can be too late for that. */
-const FIRST = { part: "evening", time: "19:00" } as const
+/** This part of the day, or the first one that still has a time. */
+const partWith = (day: Date, wanted: DayPart, now: number) =>
+  [wanted, ...DAY_PARTS].find((part) => TIMES[part].some((time) => startOf(day, time) > now)) ??
+  wanted
 
-const firstTime = (day: Date, now: number): { part: DayPart; time: string } => {
-  const isAhead = (time: string) => startOf(day, time) > now
-  if (isAhead(FIRST.time)) return FIRST
-  const time = [...TIMES.evening, ...TIMES.night].find(isAhead)
-  return time === undefined ? FIRST : timeOf(startOf(day, time))
-}
-
-const timeOf = (at: number) => ({ part: partOf(at), time: timeText(at) })
-
-/** A day, a part of it, a time, and what to do. Everything but the place is a tap. */
+/**
+ * Days and times that suit them, and what to do. Everything but the place is a tap. No time is
+ * picked beforehand, because every tap on one adds it.
+ */
 export function AskDateSheet({
   thread,
   before,
+  theirs,
   draft,
   day: agreed,
   onAsk,
@@ -64,6 +62,8 @@ export function AskDateSheet({
   thread: Thread
   /** An own question that they change. */
   before: ChatDate | null
+  /** The question of the other person, if they suggest something else instead. */
+  theirs: ChatDate | null
   /** From the last time this was open. */
   draft: Draft | null
   /** The day that the two seem to have agreed on. */
@@ -77,28 +77,43 @@ export function AskDateSheet({
   const now = useNow()
   // Tomorrow, if they have no other day yet. Midnight can pass while this is open, but the days stay the ones they are looking at.
   const [days] = useState(() => nextDays(now))
-  const of = before?.id ?? null
+  // Stays the one that they are answering, whatever comes in meanwhile.
+  const [answered] = useState(theirs)
+  const about = before ?? answered
+  const of = about?.id ?? null
   const [from] = useState(() =>
-    draft?.of === of && draft.startsAt > now
-      ? draft
-      : before && { ...before, place: placeIn(before) },
+    draft?.of === of ? draft : about && { ...about, times: [], place: placeIn(about) },
   )
-  // A day they just agreed on is newer than the one in the draft.
-  const wanted = (before === null ? agreed : null) ?? (from && new Date(from.startsAt))
-  const firstDay = days.findIndex((day) => day.toDateString() === wanted?.toDateString())
-  const [day, setDay] = useState(firstDay < 0 ? (days[1] as Date) : (days[firstDay] as Date))
+  // A day they just agreed on is newer than what is in the draft.
+  const [picks, setPicks] = useState<ReadonlyArray<number>>(() =>
+    of === null && agreed !== null
+      ? []
+      : draft?.of === of
+        ? draft.times
+        : before === null
+          ? []
+          : openTimes(before, now),
+  )
   const [start] = useState(() => {
-    const kept = from && timeOf(from.startsAt)
-    return kept && startOf(day, kept.time) > now ? kept : firstTime(day, now)
+    const [first] = picks.filter((at) => at > now)
+    const wanted = agreed ?? new Date(first ?? answered?.startsAt ?? Number.NaN)
+    const day = days.find((day) => day.toDateString() === wanted.toDateString()) ?? days[1]
+    return {
+      day: day as Date,
+      part: partWith(day as Date, first === undefined ? "evening" : partOf(first), now),
+    }
   })
+  const [day, setDay] = useState(start.day)
   const [part, setPart] = useState(start.part)
-  const [time, setTime] = useState<string>(start.time)
   const [idea, setIdea] = useState(from?.idea ?? null)
   const [place, setPlace] = useState(from?.place ?? null)
   /** The server knows it by its id, so it can go out again after a lost connection. */
   const [sent, setSent] = useState<DateId | null>(null)
 
-  const startsAt = startOf(day, time)
+  // One can pass while this is open.
+  const times = picks.filter((at) => at > now).sort((a, b) => a - b)
+  const last = times.at(-1)
+  const isFull = times.length === MAX_DATE_TIMES
   const isGone = (each: string) => startOf(day, each) <= now
 
   const { refused, said, status } = thread
@@ -116,24 +131,41 @@ export function AskDateSheet({
   }, [done])
   const waiting = sent !== null && reason === null
 
-  /** Another day or part can leave a time that is over, or is no time of that part. */
-  const pick = (nextDay: Date, nextPart: typeof part) => {
-    const isAhead = (each: string) => startOf(nextDay, each) > now
-    const parts = [nextPart, ...DAY_PARTS]
-    const fits = parts.find((each) => TIMES[each].some(isAhead)) ?? nextPart
-    const times: ReadonlyArray<string> = TIMES[fits]
-    setDay(nextDay)
-    setPart(fits)
-    if (!times.includes(time) || !isAhead(time)) setTime(times.find(isAhead) ?? time)
+  const openDay = (next: Date) => {
+    setDay(next)
+    setPart(partWith(next, part, now))
+  }
+  const toggle = (time: string) => {
+    const at = startOf(day, time)
+    setPicks(times.includes(at) ? times.filter((each) => each !== at) : [...times, at])
   }
 
-  const leave = () => onClose(waiting ? null : { of, startsAt, idea, place })
+  const leave = () => onClose(waiting ? null : { of, times, idea, place })
+  const name = shown(thread.peer?.name ?? "")
+  const { dates } = texts
+  const offered = answered === null ? "" : briefList(openTimes(answered, now), now, texts)
+  const note =
+    times.length > 1
+      ? [isFull && dates.allPicked, dates.theyPick(name)].filter(Boolean).join(" ")
+      : offered === ""
+        ? null
+        : dates.theyOffered(name, offered)
 
   return (
     <BottomSheet close={texts.dates.notNow} onClose={leave}>
-      <Text look="step" accessibilityRole="header" style={{ marginBottom: 14 }}>
-        {askTitle(startsAt, idea && texts.dates.forIdeas[idea], texts)}
-      </Text>
+      <View accessibilityLiveRegion="polite" style={{ gap: 6, marginBottom: 14 }}>
+        <Text look="step" accessibilityRole="header">
+          {times.length === 0 && answered !== null
+            ? dates.anotherTitle
+            : askTitle(times, now, idea && dates.forIdeas[idea], texts)}
+        </Text>
+        {/* Up here, because the sheet grows upwards and the times stay under the finger. */}
+        {note !== null && (
+          <Text color="soft" style={{ fontSize: 15, lineHeight: 21 }}>
+            {note}
+          </Text>
+        )}
+      </View>
       <ScrollView
         horizontal
         accessibilityRole="radiogroup"
@@ -150,7 +182,7 @@ export function AskDateSheet({
               !Object.values(TIMES).some((times) => times.some((time) => startOf(each, time) > now))
             }
             label={texts.dates.day(texts.dates.weekdays[each.getDay()] ?? "", each.getDate())}
-            onPress={() => pick(each, part)}
+            onPress={() => openDay(each)}
             style={{ width: 62, height: 66, flexGrow: 0, flexBasis: "auto", borderRadius: 16 }}
           >
             <Text
@@ -163,6 +195,7 @@ export function AskDateSheet({
             <Text look="heading" color={each === day ? "onMain" : "text"} style={{ marginTop: -4 }}>
               {String(each.getDate())}
             </Text>
+            {times.some((at) => new Date(at).toDateString() === each.toDateString()) && <Dot />}
           </Tile>
         ))}
       </ScrollView>
@@ -173,17 +206,18 @@ export function AskDateSheet({
             picked={each === part}
             disabled={TIMES[each].every(isGone)}
             label={texts.dates.parts[each]}
-            onPress={() => pick(day, each)}
+            onPress={() => setPart(each)}
             sticker={partStickers[each]}
           />
         ))}
       </Four>
       <Times
         times={TIMES[part]}
-        picked={time}
+        isPicked={(time) => times.includes(startOf(day, time))}
+        isFull={isFull}
         isGone={isGone}
         label={texts.dates.whichTime}
-        onPick={setTime}
+        onPick={toggle}
       />
       <Ideas picked={idea} onPick={setIdea} />
       <Text look="label" style={{ fontSize: 15, marginTop: 4 }}>
@@ -192,19 +226,22 @@ export function AskDateSheet({
       <PlaceRow place={place} onChange={setPlace} />
       <Problem text={reason === null || reason === "taken" ? null : texts.dates.problems[reason]} />
       <MainButton
-        label={texts.dates.ask(shown(thread.peer?.name ?? ""))}
-        disabled={startsAt <= now}
+        label={answered === null ? dates.ask(name) : dates.suggest(name)}
+        disabled={last === undefined}
         waiting={waiting && texts.loading.sending}
         onPress={() => {
+          if (last === undefined) return
           const id = DateId.make(Crypto.randomUUID())
           setSent(id)
           onAsk({
             _tag: "AskForDate",
             id,
-            startsAt,
+            startsAt: last,
+            times,
             idea,
             place: place?.name.trim() ?? "",
             spot: place?.spot ?? null,
+            insteadOf: answered?.id ?? null,
           })
         }}
         style={{ marginTop: 8 }}
@@ -213,21 +250,39 @@ export function AskDateSheet({
   )
 }
 
+/** Marks a day on which a time is picked. */
+const Dot = () => (
+  <View
+    style={{
+      position: "absolute",
+      top: 7,
+      right: 7,
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: colors.peach,
+    }}
+  />
+)
+
 /** In rows of four. The night has fewer, and keeps their size. */
 const Times = ({
   times,
-  picked,
+  isPicked,
+  isFull,
   isGone,
   label,
   onPick,
 }: {
   times: ReadonlyArray<string>
-  picked: string
+  isPicked: (time: string) => boolean
+  /** As many are picked as can be, so only those can be tapped. */
+  isFull: boolean
   isGone: (time: string) => boolean
   label: string
   onPick: (time: string) => void
 }) => (
-  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: 6 }}>
+  <View accessibilityLabel={label} style={{ gap: 6 }}>
     {[0, 4].map((from) => (
       <View key={from} style={{ flexDirection: "row", gap: 6 }}>
         {[0, 1, 2, 3].map((at) => {
@@ -237,8 +292,9 @@ const Times = ({
           ) : (
             <Tile
               key={time}
-              picked={time === picked}
-              disabled={isGone(time)}
+              role="checkbox"
+              picked={isPicked(time)}
+              disabled={isGone(time) || (isFull && !isPicked(time))}
               label={time}
               onPress={() => onPick(time)}
               style={{ height: 44 }}
@@ -287,6 +343,7 @@ const Four = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /** With a picture they are white until they are picked, and otherwise light green. */
 function Tile({
+  role = "radio",
   picked,
   disabled = false,
   sticker,
@@ -295,6 +352,8 @@ function Tile({
   style,
   children,
 }: {
+  /** A checkbox if others can be picked with it. */
+  role?: "radio" | "checkbox"
   picked: boolean
   disabled?: boolean
   /** Stands over the label. */
@@ -309,7 +368,7 @@ function Tile({
   const plain = sticker === undefined ? surface.tile : undefined
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ checked: picked, disabled }}
       aria-checked={picked}

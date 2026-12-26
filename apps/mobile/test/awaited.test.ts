@@ -21,6 +21,8 @@ const date: ChatDate = {
   hereBy: [],
   waiting: null,
   howFrom: null,
+  times: [],
+  instead: false,
   bothLiked: false,
 }
 const chat = (changes: Partial<ChatDate>, more: Partial<Thread> = {}): Thread => ({

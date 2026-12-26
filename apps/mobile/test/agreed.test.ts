@@ -108,6 +108,8 @@ describe("a day that two people agree on", () => {
       hereBy: [],
       waiting: null,
       howFrom: null,
+      times: [],
+      instead: false,
       bothLiked: false,
     } as const
     assert.isNotNull(agreedDay(thread, NOW))

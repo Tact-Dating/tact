@@ -523,6 +523,8 @@ it.effect("keeps a goodbye open while someone waits at the date", () =>
       hereBy: [me],
       waiting: { by: me, until: 1000 },
       howFrom: null,
+      times: [],
+      instead: false,
       bothLiked: false,
     }
     const goodbye = { _tag: "SaidGoodbye", peer, line: "noMatch" } as const

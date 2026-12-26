@@ -2,7 +2,7 @@ import type { ChatDate, Spot } from "@tact/api"
 import { useRef } from "react"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { longWhen } from "../dates/days.ts"
+import { whenOf } from "../dates/days.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { Clock } from "../ui/Clock.tsx"
@@ -20,17 +20,18 @@ import type { PlaceMapHandle } from "./placeMapProps.ts"
 
 /** Where they meet, on a map over the whole screen. Nothing can be changed here. */
 export function PlaceView({
-  date: { place, startsAt },
+  date,
   spot,
   onBack,
 }: {
-  date: Pick<ChatDate, "place" | "startsAt">
+  date: ChatDate
   spot: Spot
   onBack: () => void
 }) {
   const texts = useTexts()
   const insets = useSafeAreaInsets()
   const now = useNow()
+  const { place } = date
   const map = useRef<PlaceMapHandle>(null)
   return (
     <CoverScreen onBack={onBack}>
@@ -53,7 +54,7 @@ export function PlaceView({
               }}
             >
               <Text look="label" style={{ fontSize: 15 }}>
-                {longWhen(startsAt, now, texts)}
+                {whenOf(date, now, texts)}
               </Text>
               <Text
                 look="step"

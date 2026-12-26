@@ -1103,6 +1103,37 @@ export const en = {
     /** Starts with one of `onWeekdays`. */
     askTitle: (on: string, time: string) => `${on} at ${time}?`,
     askTitleFor: (on: string, time: string, idea: string) => `${on} at ${time}, ${idea}?`,
+    /** Like "Fri 2 at 19:00", next to others. `day` is a short weekday with its number. */
+    shortAt: (day: string, time: string) => `${day} at ${time}`,
+    /** The title of the sheet until a time is picked. */
+    whenFree: "When are you free?",
+    /** `times` is one time or two with a comma, like "Fri 19:00". */
+    or: (times: string, last: string) => `${times} or ${last}`,
+    askTimes: (times: string) => `${times}?`,
+    askTimesFor: (times: string, idea: string) => `${times}, ${idea}?`,
+    /** Under the title, once several times are picked. */
+    theyPick: (name: string) =>
+      `${name} picks one, and it's a date. So offer only times when you're free.`,
+    allPicked: "That's all three.",
+    /** On the own card. */
+    theyPickOne: (name: string) => `${name} picks one of these.`,
+    /** On the card of whoever was asked. */
+    pickTime: "Tap a time, and it's a date.",
+    /** After "pickTime", when they had offered something themselves. */
+    replaces: "This replaces what you offered.",
+    /** A button, next to "yes" and "no". */
+    anotherTime: "Suggest another time",
+    anotherTitle: "Another time?",
+    /** `times` is a list like "Fri 19:00, Sat 18:00". */
+    theyOffered: (name: string, times: string) => `${name} offered ${times}.`,
+    /** Instead of "ask", as an answer. */
+    suggest: (name: string) => `Suggest it to ${name}`,
+    theySuggest: (name: string) => `${name} suggests another time`,
+    youSuggest: "You suggested another time",
+    /** Two or three. "unanswered" follows. */
+    severalTimes: (n: number) => `${n} times`,
+    /** Two or three. */
+    timesToPick: (n: number) => `${n} times to choose from`,
     whichDay: "Day",
     whichPart: "Part of the day",
     whichTime: "Time",

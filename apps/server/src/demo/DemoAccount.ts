@@ -114,9 +114,11 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
               _tag: "AskForDate",
               id: DateId.make(crypto.randomUUID()),
               startsAt: inDays(asksOut.inDays, now),
+              times: [inDays(asksOut.inDays, now)],
               idea: asksOut.idea,
               place: asksOut.place,
               spot: null,
+              insteadOf: null,
             },
           ] satisfies ChatStep,
         ]

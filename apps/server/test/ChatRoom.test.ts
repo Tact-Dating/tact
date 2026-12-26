@@ -69,7 +69,7 @@ const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
-  ...["date_spots", "date_arrivals", "date_missed", "quiet"],
+  ...["date_spots", "date_times", "date_instead", "date_arrivals", "date_missed", "quiet"],
   ...["date_reminders", "date_for_phones"],
   ...["ended", "to_copy", "score_notes"],
 ]
@@ -1299,10 +1299,18 @@ const MINUTE = Duration.toMillis("1 minute")
 const spot = { latitude: 52.2297, longitude: 21.0122 }
 const plan = { startsAt: 48 * HOUR, idea: "coffee", place: "By the river", spot } as const
 const askOut = (
-  change: { readonly startsAt?: number; readonly place?: string; readonly spot?: null } = {},
+  change: {
+    readonly startsAt?: number
+    readonly times?: ReadonlyArray<number>
+    readonly place?: string
+    readonly spot?: null
+    readonly insteadOf?: DateId
+  } = {},
 ) => {
   const id = DateId.make(crypto.randomUUID())
-  return { _tag: "AskForDate", id, ...plan, ...change } satisfies ChatAction
+  const { startsAt } = { ...plan, ...change }
+  const all = { ...plan, times: [startsAt], insteadOf: null, ...change }
+  return { _tag: "AskForDate", id, ...all } satisfies ChatAction
 }
 
 /** A chat in which both agreed to meet at this time. */
@@ -1312,7 +1320,7 @@ const agreeAt = Effect.fnUntraced(function* (startsAt: number) {
   const ask = askOut({ startsAt })
   const { id } = ask
   yield* room.handle(ania.id, ask)
-  yield* room.handle(marek.id, { _tag: "AnswerDate", id, yes: true })
+  yield* room.handle(marek.id, { _tag: "AnswerDate", id, yes: true, startsAt: null })
   const dateFor = (userId: UserId) =>
     room
       .enter(userId)
@@ -1350,7 +1358,7 @@ describe("a date", () => {
         date: { startsAt: plan.startsAt, asks: "answer" },
       })
       assert.deepInclude(inboxes.get(ania.id), { unread: 0, date: null })
-      yield* room.handle(ania.id, { _tag: "AnswerDate", id: ask.id, yes: true })
+      yield* room.handle(ania.id, { _tag: "AnswerDate", id: ask.id, yes: true, startsAt: null })
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.state", "asked")
 
       // Two questions at once would leave open which one a yes is for.
@@ -1360,7 +1368,7 @@ describe("a date", () => {
         marek.id,
         { _tag: "DateRefused", id: other.id, reason: "taken" },
       ])
-      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: false })
+      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: false, startsAt: null })
       assert.deepInclude(inboxes.get(ania.id), { unread: 1, date: null })
       assert.deepInclude(inboxes.get(marek.id), { unread: 0, date: null })
       yield* room.handle(ania.id, read(0))
@@ -1368,6 +1376,91 @@ describe("a date", () => {
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.endsAt", 24 * HOUR)
       yield* room.handle(marek.id, other)
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.askedBy", marek.id)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can be offered at several times, and one tap picks one", () =>
+    Effect.gen(function* () {
+      const { room, inboxes } = yield* startChat
+      const times = [30 * HOUR, 48 * HOUR, 60 * HOUR]
+      const ask = askOut({ startsAt: 60 * HOUR, times: [48 * HOUR, 60 * HOUR, 30 * HOUR] })
+      yield* room.handle(ania.id, ask)
+      const asked = { state: "asked", startsAt: 60 * HOUR, times, instead: false } as const
+      const dateNow = Effect.map(room.enter(marek.id), (event) =>
+        event._tag === "Opened" ? event.status.date : null,
+      )
+      assert.deepInclude(yield* dateNow, asked)
+      const pick = (startsAt: number) =>
+        room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true, startsAt })
+      // Nobody offered that one, and later the first of them is over.
+      yield* pick(31 * HOUR)
+      assert.deepInclude(yield* dateNow, asked)
+      yield* room.handle(ania.id, { _tag: "Keep", keep: true })
+      yield* room.handle(marek.id, { _tag: "Keep", keep: true })
+      yield* TestClock.adjust("30 hours")
+      yield* pick(30 * HOUR)
+      assert.deepInclude(yield* dateNow, asked)
+      assert.nestedPropertyVal(inboxes.get(marek.id), "date.asks", "answer")
+      yield* pick(48 * HOUR)
+      assert.deepInclude(yield* dateNow, {
+        state: "agreed",
+        startsAt: 48 * HOUR,
+        stillOnFrom: 42 * HOUR,
+        howFrom: 51 * HOUR,
+      })
+      assert.deepInclude(inboxes.get(ania.id)?.date, { startsAt: 48 * HOUR })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is over as a question when all of its times are", () =>
+    Effect.gen(function* () {
+      const { room, sentTo } = yield* startChat
+      yield* TestClock.adjust("2 hours")
+      const refusal = Effect.map(Ref.get(sentTo), (all) => all.at(-1)?.[1])
+      const gone = askOut({ startsAt: 2 * HOUR, times: [HOUR, 2 * HOUR] })
+      yield* room.handle(ania.id, gone)
+      assert.deepInclude(yield* refusal, { id: gone.id, reason: "time" })
+      const far = askOut({ times: [3 * HOUR, 15 * 24 * HOUR] })
+      yield* room.handle(ania.id, far)
+      assert.deepInclude(yield* refusal, { id: far.id, reason: "time" })
+      // Offered without a connection, and one of them passed meanwhile.
+      yield* room.handle(ania.id, askOut({ startsAt: 5 * HOUR, times: [HOUR, 5 * HOUR] }))
+      assert.deepNestedPropertyVal(yield* room.enter(marek.id), "status.date.times", [5 * HOUR])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can be answered with another time, which takes the place of the first", () =>
+    Effect.gen(function* () {
+      const { room, inboxes, sentTo } = yield* startChat
+      const first = askOut()
+      const changed = askOut({ startsAt: 50 * HOUR })
+      yield* room.handle(ania.id, first)
+      yield* room.handle(ania.id, changed)
+      // It answers what is no longer asked.
+      const late = askOut({ insteadOf: first.id })
+      yield* room.handle(marek.id, late)
+      assert.deepInclude((yield* Ref.get(sentTo)).at(-1)?.[1], { id: late.id, reason: "taken" })
+
+      const other = askOut({ startsAt: 52 * HOUR, insteadOf: changed.id })
+      yield* room.handle(marek.id, other)
+      const now = yield* room.enter(ania.id)
+      assert.nestedPropertyVal(now, "status.date.id", other.id)
+      assert.nestedPropertyVal(now, "status.date.instead", true)
+      assert.nestedPropertyVal(inboxes.get(ania.id), "date.asks", "answer")
+      assert.nestedPropertyVal(inboxes.get(marek.id), "date", null)
+      yield* room.handle(marek.id, {
+        _tag: "AnswerDate",
+        id: changed.id,
+        yes: true,
+        startsAt: 50 * HOUR,
+      })
+      const again = askOut({ startsAt: 53 * HOUR })
+      yield* room.handle(marek.id, again)
+      assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.startsAt", 53 * HOUR)
+      assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.instead", true)
+      yield* room.handle(marek.id, { _tag: "CancelDate", id: again.id })
+      yield* room.handle(ania.id, askOut())
+      assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.instead", false)
     }).pipe(Effect.scoped),
   )
 
@@ -1388,7 +1481,7 @@ describe("a date", () => {
       yield* room.handle(ania.id, ask)
       yield* room.handle(ania.id, { _tag: "CancelDate", id: ask.id })
       assert.nestedPropertyVal(yield* room.enter(marek.id), "status.date", null)
-      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true })
+      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true, startsAt: null })
       assert.nestedPropertyVal(yield* room.enter(marek.id), "status.date", null)
       for (let n = 2; n <= DATES_A_DAY; n++) {
         yield* room.handle(ania.id, askOut({ place: `Place ${n}` }))
@@ -1431,7 +1524,12 @@ describe("a date", () => {
       const now = 48 * HOUR
       const ask = askOut({ startsAt: now + 5 * HOUR })
       yield* today.room.handle(ania.id, ask)
-      yield* today.room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true })
+      yield* today.room.handle(marek.id, {
+        _tag: "AnswerDate",
+        id: ask.id,
+        yes: true,
+        startsAt: null,
+      })
       assert.nestedPropertyVal(yield* today.room.enter(ania.id), "status.date.stillOnFrom", null)
     }).pipe(Effect.scoped),
   )
@@ -1660,7 +1758,7 @@ describe("a date", () => {
       const { room } = yield* startChat
       const ask = askOut({ spot: null })
       yield* room.handle(ania.id, ask)
-      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true })
+      yield* room.handle(marek.id, { _tag: "AnswerDate", id: ask.id, yes: true, startsAt: null })
       yield* TestClock.adjust("48 hours")
       yield* room.handle(ania.id, { _tag: "ImHere", id: ask.id })
       assert.nestedPropertyVal(yield* room.enter(ania.id), "status.date.hereBy.length", 0)
@@ -1793,7 +1891,7 @@ describe("a date", () => {
       yield* room.handle(marek.id, askOut({ place: "At my place" }))
       // Nor where on the map it was.
       const { spot: _, ...said } = plan
-      const asked = { ...said, askedAt: 0, endedBy: null }
+      const asked = { ...said, times: [plan.startsAt], askedAt: 0, endedBy: null }
       assert.deepStrictEqual((yield* room.copyFor(ania.id)).dates, [
         { ...asked, askedBy: ania.id, state: "cancelled", endedBy: marek.id },
         { ...asked, askedBy: marek.id, state: "asked", place: "At my place" },

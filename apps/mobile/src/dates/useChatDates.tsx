@@ -60,7 +60,7 @@ export const useChatDates = ({
   onWrong: () => void
 }): {
   readonly actions: DateActions
-  /** From the "+" menu: asks for a date, or shows the one there is. */
+  /** From the "+" menu: asks for a date, or shows the one there is or that waits for a yes. */
   readonly openDate: () => void
   /** They agreed on one, and it has not begun. */
   readonly ahead: boolean
@@ -82,6 +82,10 @@ export const useChatDates = ({
       : dateQuestion(date, me, outcome, now)
   const isAlone = date !== null && me !== null && canSayMissed(date, me, now)
   const asks = isAlone ? "alone" : question === "answer" ? null : question
+
+  const isAsked = date?.state === "asked" && date.startsAt > now
+  /** Their question, which waits for an answer. */
+  const theirs = isAsked && date.askedBy !== me ? date : null
 
   const [open, setOpen] = useState<Open>("nothing")
   /** The card lies over the chat. */
@@ -133,7 +137,14 @@ export const useChatDates = ({
   }, [said, outcome, onGoodbye])
 
   const actions: DateActions = {
-    onAnswer: (yes) => date && tell({ _tag: "AnswerDate", id: date.id, yes }),
+    onAnswer: (startsAt) =>
+      date && tell({ _tag: "AnswerDate", id: date.id, yes: startsAt !== null, startsAt }),
+    onSuggest: status?.paused
+      ? null
+      : () => {
+          setCard(false)
+          setOpen("ask")
+        },
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
     onAsk: () => {
       setCard(false)
@@ -160,11 +171,11 @@ export const useChatDates = ({
         />
       )
     if (open === "ask") {
-      const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (
         <AskDateSheet
           thread={thread}
-          before={mine ? date : null}
+          before={isAsked && theirs === null ? date : null}
+          theirs={theirs}
           draft={draft}
           day={day}
           onAsk={tell}
@@ -192,10 +203,11 @@ export const useChatDates = ({
         name={name}
         kept={status?.endsAt === null}
         startsWithCancel={open === "cancel"}
-        onAnswer={(yes) => {
-          actions.onAnswer(yes)
+        onAnswer={(startsAt) => {
+          actions.onAnswer(startsAt)
           close()
         }}
+        onSuggest={actions.onSuggest}
         onChange={actions.onAsk}
         onTakeBack={() => {
           actions.onTakeBack()
@@ -322,7 +334,7 @@ export const useChatDates = ({
   const ahead = isAhead(date, now)
   return {
     actions,
-    openDate: () => setOpen(ahead ? "details" : "ask"),
+    openDate: () => setOpen(ahead || theirs !== null ? "details" : "ask"),
     ahead,
     notice: notice(),
     over: (

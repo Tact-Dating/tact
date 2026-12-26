@@ -107,6 +107,7 @@ describe("the queue and a case", () => {
         state: "declined",
         endedBy: marek.id,
         startsAt: 3,
+        times: [3],
         idea: null,
         place: "At my place",
       } as const

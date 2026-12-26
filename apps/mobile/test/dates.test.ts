@@ -1,7 +1,9 @@
 import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
+import { withSaid } from "../src/chat/said.ts"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
 import {
+  askTitle,
   DAY_PARTS,
   longWhen,
   nextDays,
@@ -9,6 +11,7 @@ import {
   startOf,
   stillOnTitle,
   TIMES,
+  whenOf,
 } from "../src/dates/days.ts"
 import { isLoadedAt, isOpen, isShown, placeOf, waitsFor } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
@@ -33,6 +36,8 @@ const date = (more: Partial<ChatDate> = {}): ChatDate => ({
   hereBy: [],
   waiting: null,
   howFrom: null,
+  times: [],
+  instead: false,
   bothLiked: false,
   ...more,
 })
@@ -81,6 +86,35 @@ describe("picking a time", () => {
     const at = (day: number) => longWhen(new Date(2026, 11, day, 11).getTime(), now, en)
     expect(at(26)).toBe("Saturday, 11:00")
     expect(at(31)).toContain("31")
+  })
+})
+
+describe("several times", () => {
+  const now = new Date(2026, 11, 24, 12).getTime()
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime()
+  const plain = (text: string) => text.replaceAll("\u00a0", " ")
+
+  it("are in the title, and one alone reads as before", () => {
+    const title = (...times: ReadonlyArray<number>) => plain(askTitle(times, now, "coffee", en))
+    expect(title()).toBe("When are you free?")
+    expect(title(at(26, 18))).toBe("Saturday at 18:00, coffee?")
+    expect(title(at(25, 19), at(26, 18))).toBe("Fri 19:00 or Sat 18:00, coffee?")
+    // A weekday alone could be the one of this week.
+    expect(title(at(25, 19), at(26, 18), at(33, 9))).toBe(
+      "Fri 19:00, Sat 18:00 or Sat 2 at 9:00, coffee?",
+    )
+  })
+
+  it("leave the card one by one as they pass, and stand alone once one is agreed on", () => {
+    const times = [at(25, 19), at(26, 18)]
+    const asked = date({ startsAt: at(26, 18), times })
+    expect(plain(whenOf(asked, now, en))).toBe("Fri 19:00, Sat 18:00")
+    expect(whenOf(asked, at(25, 20), en)).toBe("Saturday, 18:00")
+    const picked = { _tag: "AnswerDate", id: asked.id, yes: true, startsAt: at(25, 19) } as const
+    const said = [{ command: picked, late: true, sent: false }]
+    const agreed = withSaid({ ...chat(asked), said }).status?.date
+    expect(agreed).toMatchObject({ state: "agreed", startsAt: at(25, 19) })
+    expect(agreed && whenOf(agreed, now, en)).toBe("Friday, 19:00")
   })
 })
 
