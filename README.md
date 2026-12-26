@@ -534,7 +534,7 @@ what people add, so they stay real pictures and never get a paper look of their 
   `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
   on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
-  until it is there, and `BlurView` does that for a video. Keep one `BlurView` over a video that comes and goes, because a new one is empty for a moment. `TextBar` and `Breathing` stand where text and other
+  until it is there, and `OverBlur` does that for a video. It keeps a blur under the video too, because iPhones draw it later than they say. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
