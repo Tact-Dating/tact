@@ -198,8 +198,6 @@ const layers = [
   line("streets", STREET, paper.street, wide(0.8, 9, 38)),
   line("mainRoads", MAIN, paper.mainRoad, wide(2.2, 13, 48)),
   streetNames("laneNames", [...LANE, "path"], 16),
-  streetNames("streetNames", STREET, 14.5),
-  streetNames("mainNames", MAIN, 13),
   {
     id: "waterNames",
     type: "symbol",
@@ -217,6 +215,9 @@ const layers = [
   },
   names("sights", SIGHTS, paper.sight, 14),
   names("food", FOOD, paper.food, 14.5),
+  // What comes later gets its room first: people find their way by the streets.
+  streetNames("streetNames", STREET, 14.5),
+  streetNames("mainNames", MAIN, 13),
   towns("quarters", ["suburb", "quarter", "neighbourhood"], 13, { minzoom: 11, maxzoom: 15 }),
   towns("towns", ["town", "village"], 14, { minzoom: 8, maxzoom: 14 }),
   towns("cities", ["city"], 18, { minzoom: 3, maxzoom: 12 }),
