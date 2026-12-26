@@ -93,11 +93,11 @@
         }
       ],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
+      "@maplibre/maplibre-react-native",
       "./plugins/appleSignIn.js",
       "./plugins/arrivals.js",
       "./plugins/faceDetector.js",
       "./plugins/invitationLinks.js",
-      "./plugins/maps.js",
       "./plugins/notifications.js"
     ],
     "experiments": {

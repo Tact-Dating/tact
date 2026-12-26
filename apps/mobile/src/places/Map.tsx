@@ -1,6 +1,7 @@
 import type { ComponentType } from "react"
 import { Platform } from "react-native"
 import { hasMap } from "./hasMap.ts"
+import { paper } from "./mapStyle.ts"
 import type { PlaceMapProps } from "./placeMapProps.ts"
 
 // Expo Go doesn't have what it needs and would stop at the start.
@@ -14,4 +15,4 @@ const TestMap: ComponentType<PlaceMapProps> | null =
 export const PlaceMap = PhoneMap ?? TestMap
 
 /** The color of the land, before the map is there. */
-export const MAP_GROUND = "#F1E5CB"
+export const MAP_GROUND = paper.ground

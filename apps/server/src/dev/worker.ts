@@ -82,7 +82,6 @@ const testPlaces = Layer.succeed(PlaceService, {
         spot: { latitude: 52.2297, longitude: 21.0122 },
       },
     ]),
-  nameAt: () => Effect.succeed("Riverside 12"),
 })
 
 /** Asks both questions soon after a yes, whatever day they picked. */

@@ -382,12 +382,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the date begins before noon) and how it went (3 hours after the start). How it went for one person is never sent to the other, in no form: only when both liked it do both
   learn that, and the chat stays. A block ends the date too. Only a missed date outlives the chat, see below.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
-- **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. iPhones show
-  Apple's map and ask Apple for places, from iOS 17 on. Android shows Google's map, and our server asks Geoapify for
-  places (`apps/server/src/places/Places.ts`), so it doesn't learn who searches or from which address. It gets the words
-  and the square, about a kilometer wide, around the middle of the map, or the point that was picked, to name it.
-  Without a key for that search, or when it fails, people move the map or type a name. Without a key for the map, people write down where to meet, as on older
-  iPhones. The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
+- **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. Both phones
+  show the same map, and both ask our server for places (`apps/server/src/places`). It gets the words and the square,
+  about a kilometer wide, around the middle of the map, and asks nobody else. What stands at the pin, the phone reads
+  from the map itself. When the search fails, people move the map or type a name. See "The map" below.
+  The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
   Copies for moderators don't have it.
 - **The card of a date** stands between the messages, where the date was asked or answered. While it is out of sight,
   a strip at the top of the chat (`apps/mobile/src/dates/DateLine.tsx`) shows the date until it is over, and a tap opens
@@ -650,8 +649,6 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                            |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
-| `TACT_GEOAPIFY_KEY`     | Optional. For the place search on Android, see "The map on Android"                                   |
-| `TACT_GOOGLE_MAPS_KEY`  | Optional. For the Android build, not the server. See "The map on Android"                             |
 
 The deploy also puts the moderators' page online. Its address is in the same summary.
 
@@ -711,7 +708,6 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
 | `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
 | `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
-| `TACT_GEOAPIFY_KEY`         | Optional. A key for the place search on Android, see below               |
 
 **Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
 release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
@@ -733,46 +729,44 @@ mentions them. An iPhone build with it needs the paid developer membership and f
 `TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
 four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
-### The map on Android
+### The map
 
-The map is Google's and free, but its project in Google Cloud needs a billing account with a card.
+Nothing here needs a key or an account.
 
-1. Turn on "Maps SDK for Android" in the project.
-2. Make a key. Under "Application restrictions" choose Android apps, with the app's id and the SHA-1 of the key that
-   signs it. For the builds from GitHub that is `dating.tact.development` and
-   `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. Under "API restrictions" choose only the Maps SDK.
-3. GitHub builds the app with the secret `TACT_GOOGLE_MAPS_KEY`, other builds with `EXPO_PUBLIC_GOOGLE_MAPS_KEY`.
-   Anyone can read the key out of the app, so the restrictions matter.
+**What it shows** comes from [OpenFreeMap](https://openfreemap.org), which gives away maps made of OpenStreetMap,
+also to businesses. It promises nothing about being there tomorrow, so if it ever fails too often, put another
+source with the OpenMapTiles schema into `TILES` in `apps/mobile/src/places/mapStyle.ts`: a paid one, or our own copy
+of the files that it offers. Phones ask it for the part of the map that they show, so it sees their internet address.
+The names on the map have to stay. The colors are in the same file, in `paper`.
 
-The search is by [Geoapify](https://www.geoapify.com/), with places from OpenStreetMap. Make an account and a project
-there, and give its key to the server as `TACT_GEOAPIFY_KEY`. On 2026-12-25 it was free for 3,000 searches a day,
-without a card, and $59 a month for 10,000 a day ([prices](https://geoapify.com/pricing)). Every pause while someone
-types is one search. Our server stops anyone after 60 in a minute or 400 in a day. Its name and
-OpenStreetMap's have to stand under what it finds. It processes data for us, so accept its
-[agreement](https://www.geoapify.com/data-processing-agreement/) in the account, or ask Geoapify how to. iPhones need no key and cost nothing.
+**The search** reads our own files with the places of the whole world, in the bucket `places`. How they are built is in
+`apps/server/src/places/placeFile.ts`. They hold where people could meet (`KINDS` in `scripts/places/fetch.py`), and
+the streets and towns of those places, but no house numbers. What is close to the middle of the map comes first. Farther
+away it finds towns, and places if the town is named too. The names are from Meta, Microsoft, Foursquare and others,
+whose licenses want the [page that names them](https://docs.overturemaps.org/attribution) linked under what is found.
+
+The workflow "Places" makes the files out of [Overture Maps](https://overturemaps.org), which has a new release
+every month. Start it by hand on GitHub: after the first deploy, because until then the search finds nothing, when
+the places should be newer, and after a change to how the files are built. It puts the new files next to the old
+ones, changes the search over, and deletes the old ones. Dates keep the name and the point that they have.
 
 Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
-the names it finds together with a map, and nobody may keep them. The same goes for its "Android Geocoder SDK", which may
-mean what Android looks up by itself, so the app doesn't use that either.
+the names it finds together with a map, and nobody may keep them.
 
 ### What costs money
 
-Decide for each before a release whether it is on. All but the last two can be turned off later without a new app.
+Decide for each before a release whether it is on. All but the last one can be turned off later without a new app.
 
-| Service                                          | Turned on by                               | Without it                                                   |
-| ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------ |
-| Geoapify's place search, Android                 | `TACT_GEOAPIFY_KEY`                        | Android has the map, but no search and no names              |
-| Texts with codes, SMSAPI                         | `TACT_SMSAPI_TOKEN`                        | Nobody can confirm a phone number                            |
-| AI that looks at photos, Cloudflare              | `TACT_PHOTO_CHECK_AI`                      | Moderators look at every photo                               |
-| Cloudflare itself, above the free amounts        | The account's plan                         | The server stops for the day at the free limits              |
-| Google's map, Android (free, but needs the card) | `EXPO_PUBLIC_GOOGLE_MAPS_KEY` in the build | People write down where to meet, and there is no "I'm here"  |
-| Apple's developer membership                     | The account                                | No App Store, sign-in with Apple or notifications on iPhones |
+| Service                                   | Turned on by          | Without it                                                   |
+| ----------------------------------------- | --------------------- | ------------------------------------------------------------ |
+| Texts with codes, SMSAPI                  | `TACT_SMSAPI_TOKEN`   | Nobody can confirm a phone number                            |
+| AI that looks at photos, Cloudflare       | `TACT_PHOTO_CHECK_AI` | Moderators look at every photo                               |
+| Cloudflare itself, above the free amounts | The account's plan    | The server stops for the day at the free limits              |
+| Apple's developer membership              | The account           | No App Store, sign-in with Apple or notifications on iPhones |
 
 ### To do
 
 - Go through "What costs money" and decide what is on.
-- Make the key for the map with the real id of the app and the SHA-1 of its real signing key. If Google Play signs
-  the app, that is the SHA-1 it shows under "App signing". Then see the map on an Android phone or emulator.
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
