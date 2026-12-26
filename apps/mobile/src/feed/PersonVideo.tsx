@@ -5,9 +5,9 @@ import { type RefObject, useEffect, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { BlurView } from "../ui/BlurView.tsx"
 import { PictureButton } from "../ui/icons.tsx"
 import { LoadingLine } from "../ui/LoadingLine.tsx"
+import { OverBlur } from "../ui/OverBlur.tsx"
 import { colors } from "../ui/theme.ts"
 import { CaptionPaper } from "../video/CaptionPaper.tsx"
 
@@ -29,6 +29,7 @@ export function PersonVideo({
   const [muted, setMuted] = useState(true)
   const [done, setDone] = useState(0)
   const [seconds, setSeconds] = useState(0)
+  const [isReady, setReady] = useState(false)
   const [seen, setSeen] = useState(false)
   const player = useVideoPlayer(`${SERVER_URL}${video.path}`, (player) => {
     player.loop = true
@@ -46,6 +47,7 @@ export function PersonVideo({
     player.audioMixingMode = muted ? "mixWithOthers" : "auto"
   }, [player, muted])
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    if (isReady && currentTime > 0) setSeen(true)
     second.current = currentTime
     setDone(Math.min(1, currentTime / Math.max(1, player.duration)))
     setSeconds(currentTime)
@@ -53,15 +55,16 @@ export function PersonVideo({
 
   return (
     <>
-      <VideoView
-        player={player}
-        nativeControls={false}
-        contentFit="cover"
-        playsInline
-        onFirstFrameRender={() => setSeen(true)}
-        style={StyleSheet.absoluteFill}
-      />
-      <BlurView blur={video.blur} gone={seen} />
+      <OverBlur blur={video.blur} seen={seen}>
+        <VideoView
+          player={player}
+          nativeControls={false}
+          contentFit="cover"
+          playsInline
+          onFirstFrameRender={() => setReady(true)}
+          style={StyleSheet.absoluteFill}
+        />
+      </OverBlur>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={texts.feed.video}
