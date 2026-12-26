@@ -23,6 +23,13 @@ export const stillLiked = (
 }
 
 /**
+ * Whom the feed opens with: the first one they haven't gone past, or else the first of all. Never
+ * its end, which would look like a mistake. Null only when nobody is there.
+ */
+export const opensWith = ({ people, gonePast }: Pick<Feed, "people" | "gonePast">): UserId | null =>
+  (people.find(({ id }) => !gonePast.includes(id)) ?? people[0])?.id ?? null
+
+/**
  * Puts a newer answer of the server into what is on the screen. Nobody changes
  * places, so the person someone looks at stays. Those they liked are not in the
  * server's answer any more, but stay here until the app is opened again. After enough people
