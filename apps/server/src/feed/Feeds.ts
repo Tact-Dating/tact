@@ -12,7 +12,9 @@ import {
   LIKES_STAY,
   MAX_BADGES,
   MOST_A_DAY,
-  NEW_AHEAD,
+  MOST_SENT_A_DAY,
+  NEW_FOR,
+  NEW_ON_TOP,
   ONLINE_FOR,
   SeenBy,
   SKIPS_STAY,
@@ -74,7 +76,15 @@ const PersonRow = Schema.Struct({
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ user_id: UserId })))
 const decodeCount = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ ahead: Schema.Int, today: Schema.Int })),
+  Schema.Array(
+    Schema.Struct({
+      sent: Schema.Int,
+      ahead: Schema.Int,
+      seen: Schema.Int,
+      first_sent: Schema.NullOr(Schema.Int),
+      first_seen: Schema.NullOr(Schema.Int),
+    }),
+  ),
 )
 
 /** Who sees whom. */
@@ -244,23 +254,33 @@ export class Feeds extends Context.Service<
 
         /** On a row of `feed`. A skip from an earlier time doesn't count. */
         const isPast = sql`(COALESCE(skipped_at, 0) >= added_at)`
-        const [row] = yield* sql`
-          SELECT
-            (SELECT COUNT(*) FROM feed JOIN profiles ON profiles.user_id = shown_id
-              WHERE feed.user_id = ${id} AND added_at > ${today} AND NOT ${isPast}
-                AND (${shown})) AS ahead,
-            (SELECT COUNT(*) FROM feed
-              WHERE user_id = ${id} AND added_at > ${today}) AS today`.pipe(
+        const count = yield* sql`
+          SELECT COUNT(*) AS sent, MIN(added_at) AS first_sent,
+            COALESCE(SUM(fits AND NOT past), 0) AS ahead,
+            COALESCE(SUM(fits OR past OR chosen), 0) AS seen,
+            MIN(IIF(fits OR past OR chosen, added_at, NULL)) AS first_seen
+          FROM (
+            SELECT added_at, ${isPast} AS past, (${shown}) AS fits,
+              (EXISTS (SELECT 1 FROM likes WHERE from_id = ${id} AND to_id = shown_id)
+                OR EXISTS (SELECT 1 FROM matches
+                  WHERE (person_a = ${id} AND person_b = shown_id)
+                    OR (person_b = ${id} AND person_a = shown_id))) AS chosen
+            FROM feed JOIN profiles ON profiles.user_id = shown_id
+            WHERE feed.user_id = ${id} AND added_at > ${today}
+          )`.pipe(
           Effect.flatMap(decodeCount),
+          Effect.flatMap(([count]) =>
+            count === undefined ? Effect.die("A count without a row") : Effect.succeed(count),
+          ),
           Effect.orDie,
         )
+        const [unseen, unsent] = [MOST_A_DAY - count.seen, MOST_SENT_A_DAY - count.sent]
+        const room = Math.min(unseen, unsent)
         // Looking for others reads everyone who fits, so it happens for several at once.
-        const more =
-          row === undefined || row.ahead > FEED_LOW
-            ? 0
-            : Math.min(FEED_STEP, MOST_A_DAY - row.today)
+        const more = count.ahead > FEED_LOW ? 0 : Math.min(FEED_STEP, room)
         if (more > 0) {
-          // First whoever liked them, which the app never says, unless they went past them
+          // New joiners open each group, because the first days decide whether they stay. Then
+          // comes whoever liked them, which the app never says, unless they went past them
           // since. Then those they have not skipped, first the ones who were never in their
           // feed. Chance decides among these, because an order by the last visit gave everyone
           // the same ten, and counting how often someone was shown reads too many rows. Those
@@ -268,26 +288,40 @@ export class Feeds extends Context.Service<
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
             SELECT ${id}, person, ${now}, ROW_NUMBER() OVER (
-              ORDER BY likes_them DESC, skipped, seen_at, turn, person)
+              ORDER BY on_top DESC, likes_them DESC, skipped, seen_at, turn, person)
             FROM (
-              SELECT profiles.user_id AS person,
+              SELECT *, is_new AND ROW_NUMBER() OVER (
+                PARTITION BY is_new ORDER BY likes_them DESC, turn, person) <= ${NEW_ON_TOP} AS on_top
+              FROM (SELECT profiles.user_id AS person,
                 EXISTS (SELECT 1 FROM likes
                   WHERE from_id = profiles.user_id AND to_id = ${id}
                     AND liked_at > COALESCE(earlier.skipped_at, 0)) AS likes_them,
                 COALESCE(earlier.skipped_at, 0) AS skipped,
                 COALESCE(earlier.added_at, 0) AS seen_at,
-                ABS(RANDOM() % 1000000)
-                  / IIF(set_up_at > ${now - Duration.toMillis(ACTIVE_FOR)}, ${NEW_AHEAD}, 1) AS turn
+                earlier.shown_id IS NULL AND set_up_at > ${now - Duration.toMillis(NEW_FOR)} AS is_new,
+                RANDOM() AS turn
               FROM profiles LEFT JOIN feed AS earlier
                 ON earlier.user_id = ${id} AND earlier.shown_id = profiles.user_id
-              WHERE (${shown})
+              WHERE (${shown}))
             )
             WHERE seen_at <= ${today}
-            ORDER BY likes_them DESC, skipped, seen_at, turn, person
+            ORDER BY on_top DESC, likes_them DESC, skipped, seen_at, turn, person
             LIMIT ${more}
             ON CONFLICT (user_id, shown_id)
               DO UPDATE SET added_at = excluded.added_at, place = excluded.place`.pipe(Effect.orDie)
         }
+
+        // Without anybody else, waiting would be for nothing.
+        const first = unseen <= unsent ? count.first_seen : count.first_sent
+        const others =
+          room > more || first === null
+            ? []
+            : yield* sql`
+                SELECT 1 FROM profiles
+                WHERE (${shown}) AND NOT EXISTS (SELECT 1 FROM feed
+                  WHERE feed.user_id = ${id} AND shown_id = profiles.user_id AND added_at > ${today})
+                LIMIT 1`.pipe(Effect.orDie)
+        const moreAt = others.length > 0 && first !== null ? first + DAY : null
 
         const rows = yield* sql`
           SELECT profiles.*, ${onlyByLikes(sql, id, sql`profiles.user_id`)} AS only_by_likes,
@@ -305,7 +339,7 @@ export class Feeds extends Context.Service<
         const filters = { minAge, maxAge, maxDistance: viewer.max_distance, wantsToMeet }
         const square = squareIn(viewer)
         const gonePast = rows.filter((each) => each.is_past).map((each) => each.user_id)
-        return { people, gonePast, filters, hasLocation: square !== null, square }
+        return { people, gonePast, moreAt, filters, hasLocation: square !== null, square }
       })
 
       return Feeds.of({

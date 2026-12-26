@@ -7,12 +7,15 @@ import {
   kilometersBetween,
   LIKES_STAY,
   MOST_A_DAY,
+  MOST_SENT_A_DAY,
+  NEW_FOR,
+  NEW_ON_TOP,
   PhotoId,
   type SeenBy,
   squareOf,
   type UserId,
 } from "@tact/api"
-import { Clock, Effect } from "effect"
+import { Clock, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { bornBetween } from "../src/feed/bornBetween.ts"
 import { COUNTS_AFTER } from "../src/profiles/Badges.ts"
@@ -102,28 +105,66 @@ describe("the feed", () => {
     }),
   )
 
-  it.effect("stops someone who goes past more people than anyone could look at", () =>
+  it.effect("stops for the day after enough people, and says when others come", () =>
     Effect.gen(function* () {
-      const { marek, seenIn, sql, women } = yield* startFeed
-      yield* women(4)
-      const [first] = yield* seenIn(marek.id)
+      const { feeds, marek, seenIn, women } = yield* startFeed
+      const all = yield* women(MOST_A_DAY + 2)
+      const start = yield* Clock.currentTimeMillis
+      const seen = new Set<UserId>()
+      const goPast = Effect.gen(function* () {
+        const { people, moreAt } = yield* feeds.open(marek.id)
+        const next = people.map(({ id }) => id).filter((id) => !seen.has(id))
+        for (const id of next) seen.add(id)
+        yield* TestClock.adjust("1 minute")
+        yield* feeds.skip(marek.id, next)
+        return moreAt
+      })
+      for (let step = 1; step < MOST_A_DAY / FEED_STEP; step++) assert.isNull(yield* goPast)
+      const day = Duration.toMillis(Duration.days(1))
+      assert.strictEqual(yield* goPast, start + day)
+      assert.strictEqual(seen.size, MOST_A_DAY)
+      assert.strictEqual(yield* goPast, start + day)
+      assert.strictEqual(seen.size, MOST_A_DAY)
+
+      // The first ten are a day old now, so there is room again.
+      yield* TestClock.setTime(start + day)
+      for (const { id } of all) yield* feeds.wasHere(id)
+      const next = yield* seenIn(marek.id)
+      assert.lengthOf(
+        next.filter((id) => !seen.has(id)),
+        2,
+      )
+    }),
+  )
+
+  it.effect("doesn't count those who stopped fitting, but only up to a limit", () =>
+    Effect.gen(function* () {
+      const { feeds, marek, sql, women } = yield* startFeed
+      const all = yield* women(FEED_STEP + 1)
+      const sent = Effect.map(feeds.open(marek.id), ({ people }) => people.map(({ id }) => id))
+      const first = yield* sent
+      for (const id of first) yield* feeds.setSeenBy(id, "nobody")
+      const [last] = yield* sent
+      assert.notInclude(first, last)
+      assert.strictEqual(first.length + 1, all.length)
+      assert.isNull((yield* feeds.open(marek.id)).moreAt)
+
+      // Accounts that are not ready, because so many real ones would take long.
       const now = yield* Clock.currentTimeMillis
-      // Made-up accounts, because so many real ones would take long.
+      const extra = MOST_SENT_A_DAY - all.length - 1
       yield* sql`
-        WITH RECURSIVE numbers (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers
-          WHERE n < ${MOST_A_DAY - 5})
+        WITH RECURSIVE numbers (n) AS (
+          SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < ${extra})
         INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
         SELECT 'extra' || n, '', 'extra' || n, 0, 0, 0 FROM numbers`
+      yield* sql`INSERT INTO profiles (user_id, country, created_at) SELECT "id", 'PL', 0 FROM "user" WHERE "id" LIKE 'extra%'`
       yield* sql`
-        INSERT INTO feed (user_id, shown_id, added_at, place, skipped_at)
-        SELECT ${marek.id}, "id", ${now}, 1, ${now} FROM "user" WHERE "id" LIKE 'extra%'`
-      const more = yield* women(4)
-      const people = yield* seenIn(marek.id)
-      assert.include(people, first)
-      assert.lengthOf(
-        more.filter(({ id }) => people.includes(id)),
-        1,
-      )
+        INSERT INTO feed (user_id, shown_id, added_at, place)
+        SELECT ${marek.id}, "id", ${now}, 1 FROM "user" WHERE "id" LIKE 'extra%'`
+      yield* women(3)
+      const { people, moreAt } = yield* feeds.open(marek.id)
+      assert.lengthOf(people, 2)
+      assert.isNotNull(moreAt)
     }),
   )
 
@@ -158,18 +199,32 @@ describe("the feed", () => {
     }),
   )
 
-  it.effect("doesn't show the same people to everyone, and new ones more often", () =>
+  it.effect("doesn't show the same people to everyone, and opens with new joiners", () =>
     Effect.gen(function* () {
-      const { feeds, join, seenIn, women } = yield* startFeed
+      const { feeds, join, likes, seenIn, women } = yield* startFeed
       const all = yield* women(FEED_STEP * 2)
-      yield* TestClock.adjust("4 days")
-      const fresh = yield* join("woman", ["man"])
+      yield* TestClock.adjust(NEW_FOR)
+      const fresh = (yield* women(NEW_ON_TOP + 1)).map(({ id }) => id)
       for (const { id } of all) yield* feeds.wasHere(id)
       const men = yield* Effect.forEach(Array.from({ length: 16 }), () => join("man", ["woman"]))
       const shown = yield* Effect.forEach(men, ({ id }) => seenIn(id))
-      // Chance decides, so these are far below what is likely: all 21, and nearly all 16.
-      assert.isAtLeast(new Set(shown.flat()).size, 16)
-      assert.isAtLeast(shown.filter((people) => people.includes(fresh.id)).length, 12)
+      // Chance decides, so this is far below what is likely: all 24.
+      assert.isAtLeast(new Set(shown.flat()).size, 18)
+      for (const people of shown) {
+        assert.lengthOf(
+          people.slice(0, NEW_ON_TOP).filter((id) => fresh.includes(id)),
+          NEW_ON_TOP,
+        )
+      }
+      // Somebody who liked them comes next.
+      const [ania] = all
+      if (ania === undefined) return assert.fail("Nobody")
+      yield* seenIn(ania.id)
+      const newMan = yield* join("man", ["woman"])
+      yield* TestClock.adjust("1 day")
+      yield* seenIn(ania.id)
+      yield* likes.like(ania, newMan.id)
+      assert.strictEqual((yield* seenIn(newMan.id))[NEW_ON_TOP], ania.id)
     }),
   )
 

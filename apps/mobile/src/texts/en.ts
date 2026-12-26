@@ -566,6 +566,18 @@ export const en = {
     endText: "New people show up here as they join.",
     goBack: "Swipe down to go back.",
     toFirst: "Look through them again",
+    /** Instead of `end`, when they saw enough for a day. */
+    full: "That's all for\u00a0today",
+    /** `wait` is like "5 h". Some languages end that with a dot of its own. */
+    fullText: (wait: string) => `More people come in ${wait}.`,
+    /** After many people without a like. */
+    rest: {
+      title: "Time for a break?",
+      text: (people: number) =>
+        `Nobody was right for you among the last ${people}\u00a0people. That's fine. A short rest helps, and people stay here until you're back.`,
+      chats: "To my chats",
+      goOn: "Keep looking",
+    },
     changeFilters: "Change filters",
     /** Instead of `hereFor`, when both picked the same. */
     bothHereFor: {
