@@ -1,4 +1,4 @@
-import { DATE_DAYS } from "@tact/api"
+import { type ChatDate, DATE_DAYS, openTimes } from "@tact/api"
 import type { Texts } from "../texts/languages.ts"
 
 export type DayPart = keyof Texts["dates"]["parts"]
@@ -82,8 +82,44 @@ export const stillOnTitle = (at: number, now: number, { dates }: Texts) =>
 export const weAskText = (at: number, { dates }: Texts) =>
   dates.weAsk(weekday(dates.onWeekdays, at), dates.inParts[partOf(at)])
 
+/** Like "Fri 19:00", for several next to each other. */
+const briefWhen = (at: number, now: number, texts: Texts) => {
+  const { dates } = texts
+  const when =
+    Math.abs(at - now) < WEEK
+      ? `${weekday(dates.shortWeekdays, at)} ${timeText(at)}`
+      : dates.shortAt(shortDay(at, texts), timeText(at))
+  return when.replaceAll(" ", "\u00a0")
+}
+
+/** Like "Fri 19:00, Sat 18:00". */
+export const briefList = (times: ReadonlyArray<number>, now: number, texts: Texts) =>
+  times.map((at) => briefWhen(at, now, texts)).join(", ")
+
+/** When a date is, or all the times that can still be picked. */
+export const whenOf = (date: ChatDate, now: number, texts: Texts) => {
+  const times = date.state === "asked" ? openTimes(date, now) : []
+  return times.length > 1
+    ? briefList(times, now, texts)
+    : longWhen(times[0] ?? date.startsAt, now, texts)
+}
+
 /** The question at the top of the sheet, like "Saturday at 11:00, coffee?". */
-export const askTitle = (at: number, idea: string | null, { dates }: Texts) => {
+export const askTitle = (
+  times: ReadonlyArray<number>,
+  now: number,
+  idea: string | null,
+  texts: Texts,
+) => {
+  const { dates } = texts
+  const [at] = times
+  if (at === undefined) return dates.whenFree
+  if (times.length > 1) {
+    const last = briefWhen(times.at(-1) ?? at, now, texts)
+    const all = dates.or(briefList(times.slice(0, -1), now, texts), last)
+    const start = all.charAt(0).toUpperCase() + all.slice(1)
+    return idea === null ? dates.askTimes(start) : dates.askTimesFor(start, idea)
+  }
   const on = weekday(dates.onWeekdays, at)
   const time = timeText(at)
   return idea === null ? dates.askTitle(on, time) : dates.askTitleFor(on, time, idea)

@@ -17,12 +17,20 @@ export const DATE_DAYS = 14
 /** How often one person can ask in one chat within a day. */
 export const DATES_A_DAY = 5
 
+/** So many times can be offered at once. The other person picks one. */
+export const MAX_DATE_TIMES = 3
+
 /** A chat with an agreed date stays open for so long after it. */
 export const OPEN_AFTER_DATE = Duration.hours(24)
 
 /** What someone suggests. Times are milliseconds since 1970. */
 export const DatePlan = Schema.Struct({
+  /** When it begins. Until someone has picked, this is the last of `times`. */
   startsAt: Schema.Int,
+  /** All that were offered, the earliest first. Empty from apps that can offer only one. */
+  times: Schema.Array(Schema.Int)
+    .check(Schema.isMaxLength(MAX_DATE_TIMES))
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   idea: Schema.NullOr(DateIdea),
   /** A place or an idea of their own. Empty when they left it out. */
   place: Schema.String.check(
@@ -46,6 +54,8 @@ export const ChatDate = Schema.Struct({
   ...DatePlan.fields,
   spot: DateSpot,
   askedBy: UserId,
+  /** They were asked themselves, and suggest something else instead. */
+  instead: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   state: Schema.Literals(["asked", "agreed", "declined", "cancelled"]),
   /** Who said no or cancelled. */
   endedBy: Schema.NullOr(UserId),
@@ -70,6 +80,12 @@ export const ChatDate = Schema.Struct({
   bothLiked: Schema.Boolean,
 })
 export type ChatDate = typeof ChatDate.Type
+
+/** The times that can still be picked. */
+export const openTimes = (
+  { startsAt, times }: Pick<ChatDate, "startsAt" | "times">,
+  now: number,
+): ReadonlyArray<number> => (times.length === 0 ? [startsAt] : times).filter((at) => at > now)
 
 /** How it went, for one of the two. The other one never learns it. */
 export const DateOutcome = Schema.Literals([
@@ -138,7 +154,7 @@ export const canSayMissed = ({ state, waiting, startsAt }: ChatDate, me: UserId,
 
 /** The server didn't take a date. */
 export const DateRefusal = Schema.Literals([
-  /** The time is over, or too far away. */
+  /** All times are over, or one is too far away. */
   "time",
   /** They asked DATES_A_DAY times within a day. */
   "tooMany",

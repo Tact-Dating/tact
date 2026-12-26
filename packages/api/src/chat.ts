@@ -196,8 +196,19 @@ export const ChatCommand = Schema.Union([
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
   /** Asks the other person out, or changes what this person asked before. */
-  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields, spot: DateSpot }),
-  Schema.TaggedStruct("AnswerDate", { id: DateId, yes: Schema.Boolean }),
+  Schema.TaggedStruct("AskForDate", {
+    id: DateId,
+    ...DatePlan.fields,
+    spot: DateSpot,
+    /** The question of the other person that this answers with something else. */
+    insteadOf: Schema.NullOr(DateId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
+  Schema.TaggedStruct("AnswerDate", {
+    id: DateId,
+    yes: Schema.Boolean,
+    /** Which of the times they picked. Null from apps that know only one. */
+    startsAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
   /** Takes back a question, or cancels what both agreed on. */
   Schema.TaggedStruct("CancelDate", { id: DateId }),
   /** "I'll be there", on the day. */

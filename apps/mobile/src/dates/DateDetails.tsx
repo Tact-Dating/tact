@@ -1,16 +1,18 @@
 import { useAtom } from "@effect/atom-react"
-import { type ChatDate, isAhead, type UserId } from "@tact/api"
+import { type ChatDate, isAhead, openTimes, type UserId } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import { PlaceLink } from "../places/PlaceLink.tsx"
 import { useTexts } from "../texts/useTexts.ts"
-import { BottomLink, MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
+import { BottomLink, MainButton, SecondButton } from "../ui/Button.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
 import { surfaces } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
+import { Answering } from "./Answering.tsx"
 import { byItselfAtom } from "./byItself.ts"
-import { agreedWhen } from "./days.ts"
+import { agreedWhen, whenOf } from "./days.ts"
+import { askedTitle } from "./looks.ts"
 
 /**
  * What both agreed on, or what one of them asked. The way to cancel is here, and nowhere in
@@ -23,6 +25,7 @@ export function DateDetails({
   startsWithCancel,
   me,
   onAnswer,
+  onSuggest,
   onChange,
   onTakeBack,
   onCancel,
@@ -37,7 +40,8 @@ export function DateDetails({
   startsWithCancel: boolean
   me: UserId | null
   /** For a question that waits. */
-  onAnswer: (yes: boolean) => void
+  onAnswer: (startsAt: number | null) => void
+  onSuggest: (() => void) | null
   onChange: () => void
   onTakeBack: () => void
   onCancel: (another: boolean) => void
@@ -70,7 +74,12 @@ export function DateDetails({
   const mine = date.askedBy === me
   const { line } = surfaces.paper
   const lines = [
-    [texts.dates.when, agreedWhen(date.startsAt, now, texts)],
+    [
+      texts.dates.when,
+      state === "asked" && openTimes(date, now).length !== 0
+        ? whenOf(date, now, texts)
+        : agreedWhen(date.startsAt, now, texts),
+    ],
     ...(date.idea === null ? [] : [[texts.dates.idea, texts.dates.ideas[date.idea]]]),
     ...(date.place === "" ? [] : [[texts.dates.where, date.place]]),
     ...(state === "agreed"
@@ -82,11 +91,7 @@ export function DateDetails({
   return (
     <BottomSheet close={texts.dates.back} onClose={onClose}>
       <Text look="step" accessibilityRole="header" style={{ marginBottom: 6 }}>
-        {state === "agreed"
-          ? texts.dates.detailsTitle(name)
-          : mine
-            ? texts.dates.youAsk(name)
-            : texts.dates.theyAsk(name)}
+        {state === "agreed" ? texts.dates.detailsTitle(name) : askedTitle(date, me, name, texts)}
       </Text>
       {lines.map(([label, value]) => (
         <View
@@ -115,18 +120,8 @@ export function DateDetails({
       {state === "asked" && !mine ? (
         <>
           <PlaceLink date={date} onMap={onMap} style={{ alignSelf: "flex-start" }} />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
-            <SmallButton
-              main={false}
-              label={texts.dates.no}
-              onPress={() => onAnswer(false)}
-              style={{ flexGrow: 1 }}
-            />
-            <SmallButton
-              label={texts.dates.yes}
-              onPress={() => onAnswer(true)}
-              style={{ flexGrow: 1 }}
-            />
+          <View style={{ marginTop: 8 }}>
+            <Answering date={date} onAnswer={onAnswer} onSuggest={onSuggest} />
           </View>
         </>
       ) : (

@@ -218,7 +218,7 @@ export interface DemoChat {
   /** The other person spent a diamond on this, and waits for an answer. */
   readonly note?: string
   /** The other person asks for this date. */
-  readonly asksOut?: Omit<DatePlan, "startsAt"> & { readonly inDays: number }
+  readonly asksOut?: Omit<DatePlan, "startsAt" | "times"> & { readonly inDays: number }
   /** In hours, when it is not the usual day. */
   readonly endsIn?: number
 }

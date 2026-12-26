@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { ChatDate, UserId } from "@tact/api"
+import { type ChatDate, openTimes, type UserId } from "@tact/api"
 import { Pressable, StyleSheet, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { Appear } from "../ui/Appear.tsx"
@@ -11,8 +11,8 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { byItselfAtom } from "./byItself.ts"
-import { longWhen, timeText } from "./days.ts"
-import { sceneOf, titleOf } from "./looks.ts"
+import { timeText, whenOf } from "./days.ts"
+import { askedTitle, sceneOf, seedOf, titleOf } from "./looks.ts"
 import { waitsFor } from "./place.ts"
 
 /** How much of the messages it covers. */
@@ -43,13 +43,17 @@ export function DateLine({
   const waits = !weTap && todo
   const quiet = state === "asked" && askedBy === me
   const label = waits && { answer: texts.dates.answer, here: texts.dates.imHere }[waits]
-  const when = longWhen(startsAt, now, texts)
+  const times = state === "asked" ? openTimes(date, now).length : 1
+  const when = whenOf(date, now, texts)
   const [title, line] =
     state !== "asked"
       ? [titleOf(date, texts), weTap ? texts.dates.weTapAt(timeText(startsAt)) : when]
       : quiet
-        ? [texts.dates.youAsk(name), `${when}, ${texts.dates.unanswered}`]
-        : [texts.dates.theyAsk(name), when]
+        ? [
+            askedTitle(date, me, name, texts),
+            `${times > 1 ? texts.dates.severalTimes(times) : when}, ${texts.dates.unanswered}`,
+          ]
+        : [askedTitle(date, me, name, texts), times > 1 ? texts.dates.timesToPick(times) : when]
   return (
     <Appear y={-TOP} style={styles.place}>
       <View style={[styles.behind, { backgroundColor: ground }]} />
@@ -62,7 +66,7 @@ export function DateLine({
       >
         <Paper
           surface={quiet ? "sage" : "butter"}
-          seed={(startsAt / 3_600_000) % 50}
+          seed={seedOf(date)}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 7 }}
         >
           <View style={{ width: 46, height: 46, overflow: "hidden" }}>

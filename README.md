@@ -382,6 +382,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the date begins before noon) and how it went (3 hours after the start). How it went for one person is never sent to the other, in no form: only when both liked it do both
   learn that, and the chat stays. A block ends the date too. Only a missed date outlives the chat, see below.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
+- **An invitation to a date** offers up to three times (`times`), and one tap of the other person picks one. Until then
+  `startsAt` is the last of them, so the question ends when all are over; those that have passed leave the card.
+  Afterwards it is the picked one, and only that counts. "Suggest another time" asks back with `insteadOf`, the id of
+  the question it answers, and takes its place in one step. If that question has changed meanwhile, it is refused.
 - **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. Both phones
   show the same map, and both ask our server for places (`apps/server/src/places`). It gets the words and the square,
   about a kilometer wide, around the middle of the map, and asks nobody else. What stands at the pin, the phone reads

@@ -1,5 +1,5 @@
 import { useAtom } from "@effect/atom-react"
-import { type ChatDate, canSayHere, type Photo, type Spot, type UserId } from "@tact/api"
+import { type ChatDate, canSayHere, openTimes, type Photo, type Spot, type UserId } from "@tact/api"
 import type { ReactNode, Ref } from "react"
 import { View, type ViewInstance } from "react-native"
 import { profileAtom } from "../api.ts"
@@ -12,15 +12,19 @@ import { Scene, type SceneName } from "../ui/Scene.tsx"
 import { Text } from "../ui/Text.tsx"
 import { useLoaded } from "../useLoaded.ts"
 import { useNow } from "../useNow.ts"
+import { Answering, OfferedTimes } from "./Answering.tsx"
 import { Faces, ImHere } from "./Arriving.tsx"
 import { byItselfAtom } from "./byItself.ts"
 import { agreedWhen, longWhen, weAskText } from "./days.ts"
-import { sceneOf, titleOf } from "./looks.ts"
+import { askedTitle, sceneOf, seedOf, titleOf } from "./looks.ts"
 import { OfferByItself } from "./OfferByItself.tsx"
 import { useImHere } from "./useImHere.ts"
 
 export interface DateActions {
-  readonly onAnswer: (yes: boolean) => void
+  /** Yes to one of the times, or no. */
+  readonly onAnswer: (startsAt: number | null) => void
+  /** Something else instead of what they were asked. Null while they can't ask for a date. */
+  readonly onSuggest: (() => void) | null
   readonly onTakeBack: () => void
   /** Opens the sheet, with what they asked before or for another date. */
   readonly onAsk: () => void
@@ -40,6 +44,7 @@ export function DateCard({
   me,
   name,
   onAnswer,
+  onSuggest,
   onTakeBack,
   onAsk,
   onDetails,
@@ -58,8 +63,7 @@ export function DateCard({
   const now = useNow()
   const [byItself, setByItself] = useAtom(byItselfAtom)
   const { state, startsAt, idea, place } = date
-  // Always the same edge for the same date.
-  const seed = (startsAt / 3_600_000) % 50
+  const seed = seedOf(date)
 
   if (state === "declined" || state === "cancelled") {
     const mine = date.endedBy === me
@@ -86,10 +90,21 @@ export function DateCard({
 
   const title = titleOf(date, texts)
   const scene = sceneOf(date)
-  const when = state === "agreed" ? agreedWhen : longWhen
+  const times = state === "asked" ? openTimes(date, now) : []
+  const several = times.length > 1
+  const when =
+    state === "agreed"
+      ? agreedWhen(startsAt, now, texts)
+      : !several && longWhen(times[0] ?? startsAt, now, texts)
+  const lines = [when, idea !== null && place].filter(Boolean).join("\n")
   const about = (
-    <View style={{ marginTop: 8, marginBottom: date.spot === null ? 16 : 8 }}>
-      <Text>{[when(startsAt, now, texts), idea !== null && place].filter(Boolean).join("\n")}</Text>
+    <View
+      style={{
+        marginTop: lines === "" ? 0 : 8,
+        marginBottom: date.spot !== null ? 8 : lines === "" ? 10 : 16,
+      }}
+    >
+      {lines !== "" && <Text>{lines}</Text>}
       <PlaceLink date={date} onMap={onMap} style={{ alignSelf: "flex-start" }} />
     </View>
   )
@@ -159,12 +174,18 @@ export function DateCard({
   const mine = date.askedBy === me
   return (
     <Card cardRef={cardRef} scene={scene} seed={seed} quiet={mine}>
-      <Label>{mine ? texts.dates.youAsk(name) : texts.dates.theyAsk(name)}</Label>
+      <Label>{askedTitle(date, me, name, texts)}</Label>
       <Title>{title}</Title>
       {about}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {mine ? (
-          <>
+      {mine ? (
+        <>
+          {several && (
+            <View style={{ gap: 10, marginBottom: 12 }}>
+              <Text style={{ fontSize: 15, lineHeight: 21 }}>{texts.dates.theyPickOne(name)}</Text>
+              <OfferedTimes times={times} />
+            </View>
+          )}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <LinkButton
               label={texts.dates.takeBack}
               onPress={onTakeBack}
@@ -176,23 +197,11 @@ export function DateCard({
               onPress={onAsk}
               style={{ flexGrow: 1 }}
             />
-          </>
-        ) : (
-          <>
-            <SmallButton
-              main={false}
-              label={texts.dates.no}
-              onPress={() => onAnswer(false)}
-              style={{ flexGrow: 1 }}
-            />
-            <SmallButton
-              label={texts.dates.yes}
-              onPress={() => onAnswer(true)}
-              style={{ flexGrow: 1 }}
-            />
-          </>
-        )}
-      </View>
+          </View>
+        </>
+      ) : (
+        <Answering date={date} onAnswer={onAnswer} onSuggest={onSuggest} />
+      )}
     </Card>
   )
 }

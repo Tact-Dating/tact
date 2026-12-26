@@ -12,6 +12,7 @@ import {
   dateQuestion,
   isAhead,
   OPEN_AFTER_DATE,
+  openTimes,
   Spot,
   UserId,
   WAITS_FOR,
@@ -88,7 +89,12 @@ const decodeMissed = Schema.decodeUnknownEffect(
   ),
 )
 const decodeDates = Schema.decodeUnknownEffect(Schema.Array(DateRow))
-const decodeAsked = Schema.decodeUnknownEffect(Schema.Array(CopiedDate))
+const decodeAsked = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({ ...CopiedDate.fields, times: Schema.fromJsonString(Schema.Array(Schema.Int)) }),
+  ),
+)
+const decodeTimes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ at: Schema.Int })))
 const decodePeople = Schema.decodeUnknownEffect(Schema.Array(PersonRow))
 const decodeReminders = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ date: DateId, at: Schema.Int })),
@@ -156,6 +162,11 @@ export const makeDates = (
       date TEXT PRIMARY KEY, latitude REAL NOT NULL, longitude REAL NOT NULL)`
     yield* sql`CREATE TABLE IF NOT EXISTS date_arrivals (
       date TEXT NOT NULL, person TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (date, person))`
+    // Every time that was offered. Dates from before there could be several have none here.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_times (
+      date TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (date, at))`
+    // Those that were asked instead of what the other person had asked.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_instead (date TEXT PRIMARY KEY)`
     // The same without a time, from the first version.
     yield* sql`DROP TABLE IF EXISTS date_here`
     // Stays after a goodbye, until the database has it.
@@ -188,6 +199,10 @@ export const makeDates = (
       SELECT latitude, longitude FROM date_spots WHERE date = ${row.id}`.pipe(
       Effect.flatMap(decodeSpots),
     )
+    const offered = yield* sql`SELECT at FROM date_times WHERE date = ${row.id} ORDER BY at`.pipe(
+      Effect.flatMap(decodeTimes),
+    )
+    const instead = yield* sql`SELECT 1 FROM date_instead WHERE date = ${row.id}`
     const here =
       yield* sql`SELECT person, at FROM date_arrivals WHERE date = ${row.id} ORDER BY person`.pipe(
         Effect.flatMap(decodeHere),
@@ -203,6 +218,8 @@ export const makeDates = (
         state: row.state,
         endedBy: row.ended_by,
         startsAt: row.starts_at,
+        times: offered.map(({ at }) => at),
+        instead: instead.length > 0,
         idea: row.idea,
         place: row.place,
         spot: spot ?? null,
@@ -229,8 +246,10 @@ export const makeDates = (
   /** The newest dates for a report, the oldest of them first. Not how they went, which stays secret. */
   const asked = sql`
     SELECT asked_by AS askedBy, asked_at AS askedAt, state, ended_by AS endedBy,
-      starts_at AS startsAt, idea, place
-    FROM (SELECT * FROM dates ORDER BY nth DESC LIMIT ${DATES_IN_COPY}) ORDER BY nth`.pipe(
+      starts_at AS startsAt, idea, place,
+      (SELECT json_group_array(at) FROM (SELECT at FROM date_times WHERE date = asked.id ORDER BY at))
+        AS times
+    FROM (SELECT * FROM dates ORDER BY nth DESC LIMIT ${DATES_IN_COPY}) AS asked ORDER BY nth`.pipe(
     Effect.flatMap(decodeAsked),
   )
 
@@ -245,20 +264,24 @@ export const makeDates = (
 
   const ask = Effect.fnUntraced(function* (
     userId: UserId,
-    { id, startsAt, idea, place, spot }: Command<"AskForDate">,
+    { id, startsAt, times: offered, idea, place, spot, insteadOf }: Command<"AskForDate">,
     now: number,
   ) {
     const refuse = (reason: DateRefusal) => Effect.succeed(reason)
     // The phone asks again when it did not hear back.
     const known = yield* sql`SELECT 1 FROM dates WHERE id = ${id}`
     if (known.length > 0) return null
-    if (startsAt <= now || startsAt > now + Duration.toMillis(Duration.days(DATE_DAYS))) {
+    // One can be over by now, when it was offered without a connection.
+    const times = openTimes({ startsAt, times: [...new Set(offered)].sort((a, b) => a - b) }, now)
+    const last = times.at(-1)
+    if (last === undefined || last > now + Duration.toMillis(Duration.days(DATE_DAYS))) {
       return yield* refuse("time")
     }
     const before = (yield* current)?.date ?? null
     const theirs = before?.state === "asked" && before.askedBy !== userId && before.startsAt > now
     const isOn = before?.state === "agreed" && now < (before.howFrom ?? before.startsAt)
-    if (theirs || isOn) return yield* refuse("taken")
+    // Their question may have changed since. Then this is no answer to it.
+    if ((theirs && before.id !== insteadOf) || isOn) return yield* refuse("taken")
     const [asked] = yield* sql`
       SELECT COUNT(*) AS count FROM dates
       WHERE asked_by = ${userId} AND asked_at > ${now - Duration.toMillis("1 day")}`.pipe(
@@ -267,7 +290,12 @@ export const makeDates = (
     if ((asked?.count ?? 0) >= DATES_A_DAY) return yield* refuse("tooMany")
     yield* sql`
       INSERT INTO dates (id, asked_by, asked_at, state, starts_at, idea, place, after_seq, changed_at)
-      VALUES (${id}, ${userId}, ${now}, 'asked', ${startsAt}, ${idea}, ${place}, ${lastSeq}, ${now})`
+      VALUES (${id}, ${userId}, ${now}, 'asked', ${last}, ${idea}, ${place}, ${lastSeq}, ${now})`
+    for (const at of times) {
+      yield* sql`INSERT INTO date_times (date, at) VALUES (${id}, ${at})`
+    }
+    const changesOwn = before?.state === "asked" && before.askedBy === userId && before.instead
+    if (theirs || changesOwn) yield* sql`INSERT INTO date_instead (date) VALUES (${id})`
     if (spot !== null) {
       yield* sql`INSERT INTO date_spots (date, latitude, longitude)
         VALUES (${id}, ${spot.latitude}, ${spot.longitude})`
@@ -294,7 +322,7 @@ export const makeDates = (
 
   const answer = Effect.fnUntraced(function* (
     userId: UserId,
-    { id, yes }: Command<"AnswerDate">,
+    { id, yes, startsAt: picked }: Command<"AnswerDate">,
     now: number,
   ) {
     const date = (yield* current)?.date
@@ -305,7 +333,8 @@ export const makeDates = (
       yield* change(userId, id, { state: "declined", ended_by: userId }, now)
       return undefined
     }
-    const { startsAt } = date
+    const startsAt = picked ?? date.startsAt
+    if (!openTimes(date, now).includes(startsAt)) return undefined
     const stillOnFrom = times.stillOnFrom({ startsAt, agreedAt: now })
     const reminder = times.remindAt({ startsAt, agreedAt: now })
     if (stillOnFrom > now) {
@@ -316,6 +345,7 @@ export const makeDates = (
       id,
       {
         state: "agreed",
+        starts_at: startsAt,
         // They have only just said yes, so there is nothing to ask.
         still_on_from: stillOnFrom > now ? stillOnFrom : null,
         how_from: times.howFrom({ startsAt, agreedAt: now }),
@@ -535,6 +565,8 @@ export const makeDates = (
       sql`DELETE FROM date_people`,
       sql`DELETE FROM date_badges`,
       sql`DELETE FROM date_spots`,
+      sql`DELETE FROM date_times`,
+      sql`DELETE FROM date_instead`,
       sql`DELETE FROM date_arrivals`,
       sql`DELETE FROM date_reminders`,
     ]),
