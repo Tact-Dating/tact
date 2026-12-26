@@ -773,6 +773,27 @@ describe("a voice message or a round video", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("gets a missing blur later, once, and only from who sent it", () =>
+    Effect.gen(function* () {
+      const { room, events } = yield* startChat
+      const sent = { ...clip("circle"), blur: null }
+      yield* room.addClip(ania.id, sent)
+      const command = { _tag: "Blur", id: sent.id, blur: TEST_BLUR } as const
+      yield* room.handle(marek.id, command)
+      assert.isNull((yield* last(room)).message?.clip?.blur)
+      yield* room.handle(ania.id, command)
+      yield* room.handle(ania.id, command)
+      const { message } = yield* last(room)
+      assert.strictEqual(message?.clip?.blur, TEST_BLUR)
+      assert.strictEqual((yield* Ref.get(events)).length, 2)
+
+      const voice = clip()
+      yield* room.addClip(ania.id, voice)
+      yield* room.handle(ania.id, { ...command, id: voice.id })
+      assert.isNull((yield* last(room)).message?.clip?.blur)
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("has no words when it is a round video", () =>
     Effect.gen(function* () {
       const { room } = yield* startChat

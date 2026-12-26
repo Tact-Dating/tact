@@ -89,6 +89,9 @@ export function CircleBubble({
   // An own one goes on from the phone until the one from the server can take its place.
   const [shown, setShown] = useState(uri)
   const [ready, setReady] = useState<string | null>(null)
+  /** Its pictures are on the screen. */
+  const [seen, setSeen] = useState(false)
+  if (seen && !visible) setSeen(false)
   const at = useRef(0)
   const [done, setDone] = useState(0)
   /** Where a finger holds it, from 0 to 1. */
@@ -176,34 +179,29 @@ export function CircleBubble({
           </Animated.View>
           <Animated.View style={[{ position: "absolute" }, scaled]}>
             <Disc size={drawn}>
-              <BlurView blur={blur} gone={false} />
               {visible && shown !== uri && (
-                <Film
-                  key={uri}
-                  uri={uri}
-                  blur={blur}
-                  at={at}
-                  behind
-                  thickness={thickness}
-                  onReady={() => setReady(uri)}
-                />
+                <Film key={uri} uri={uri} at={at} behind onReady={() => setReady(uri)} />
               )}
               {visible && (
                 <Film
                   key={shown}
                   uri={shown}
-                  blur={blur}
                   at={at}
                   open={open}
                   runs={!open || playing}
                   held={held}
-                  thickness={thickness}
+                  onSeen={() => setSeen(true)}
                   onDone={setDone}
                   onEnd={() => {
                     setOpen(false)
                     onPlay(false)
                   }}
                 />
+              )}
+              {/* It stays there while the video comes and goes. A new one would first be empty. */}
+              <BlurView blur={blur} gone={seen} />
+              {visible && !seen && (
+                <EdgeLine radius={drawn / 2} thickness={thickness} color={colors.butter} />
               )}
               {sent !== null && sent < 1 && (
                 <EdgeLine
@@ -322,19 +320,17 @@ const Disc = ({
 
 function Film({
   uri,
-  blur,
   at,
   open = false,
   runs = true,
   held = null,
   behind = false,
-  thickness,
+  onSeen,
   onReady,
   onDone,
   onEnd,
 }: {
   uri: string
-  blur: string | null
   /** The second that the one in front shows. */
   at: RefObject<number>
   /** With sound, and only once. */
@@ -344,15 +340,13 @@ function Film({
   held?: number | null
   /** It gets ready behind another one, and starts where that one is. */
   behind?: boolean
-  thickness: number
+  onSeen?: () => void
   onReady?: () => void
   /** How far it is, from 0 to 1. */
   onDone?: (done: number) => void
   onEnd?: () => void
 }) {
   const [seen, setSeen] = useState(false)
-  // Behind another one nobody has to wait for it, and later it must not fade in.
-  const [waits] = useState(!behind)
   const player = useVideoPlayer(uri, (player) => {
     player.loop = true
     player.muted = true
@@ -400,24 +394,19 @@ function Film({
     if (open && held === null) onEnd?.()
   })
   return (
-    <>
-      <VideoView
-        player={player}
-        nativeControls={false}
-        contentFit="cover"
-        playsInline
-        // Two lie over each other for a moment, and Android can stack only this kind.
-        surfaceType="textureView"
-        onFirstFrameRender={() => {
-          if (behind) player.currentTime = at.current
-          setSeen(true)
-        }}
-        style={StyleSheet.absoluteFill}
-      />
-      {waits && <BlurView blur={blur} gone={seen} />}
-      {waits && !seen && (
-        <EdgeLine radius={LARGEST / 2} thickness={thickness} color={colors.butter} />
-      )}
-    </>
+    <VideoView
+      player={player}
+      nativeControls={false}
+      contentFit="cover"
+      playsInline
+      // Two lie over each other for a moment, and Android can stack only this kind.
+      surfaceType="textureView"
+      onFirstFrameRender={() => {
+        if (behind) player.currentTime = at.current
+        setSeen(true)
+        onSeen?.()
+      }}
+      style={StyleSheet.absoluteFill}
+    />
   )
 }

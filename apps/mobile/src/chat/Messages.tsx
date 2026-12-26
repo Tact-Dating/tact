@@ -36,6 +36,7 @@ import {
   type PendingMessage,
   type Thread,
 } from "./thread.ts"
+import { useBlurOfVideo, useMissingBlurs } from "./useBlurs.ts"
 import { VoiceBubble } from "./VoiceBubble.tsx"
 
 /** Later the warning is of no use anymore. In milliseconds. */
@@ -96,6 +97,7 @@ export function Messages({
   const [asked, setAsked] = useState<Message | null>(null)
   const lists = useAtomValue(wordListsAtom)
   const { me, messages } = thread
+  useMissingBlurs(thread, live)
   const wantsMoney = useMemo(
     () => messages.findLast(({ from, text }) => from !== me && asksForMoney(text, lists)),
     [me, messages, lists],
@@ -279,6 +281,7 @@ function Picture({
   const sent = !message.isPending ? 1 : trouble === null ? part : null
   const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   const file = message.isPending ? message.file : null
+  const ownBlur = useBlurOfVideo(file?.kind === "circle" ? file.uri : null)
   const photo = message.isPending ? null : message.photo
   const clip = message.isPending ? null : message.clip
   return (
@@ -294,7 +297,9 @@ function Picture({
       ) : clip !== null ? (
         <CircleBubble {...clip} {...shared} uri={`${SERVER_URL}${clip.path}`} mine={mine} />
       ) : (
-        file !== null && <CircleBubble {...file} {...shared} blur={null} sent={sent} mine={mine} />
+        file !== null && (
+          <CircleBubble {...file} {...shared} blur={ownBlur} sent={sent} mine={mine} />
+        )
       )}
       {isStuck && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
     </View>
