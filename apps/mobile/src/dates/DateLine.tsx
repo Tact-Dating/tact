@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { ChatDate, UserId } from "@tact/api"
-import { Pressable, View } from "react-native"
+import { Pressable, StyleSheet, View } from "react-native"
 import { useTexts } from "../texts/useTexts.ts"
 import { Appear } from "../ui/Appear.tsx"
 import { Forward } from "../ui/icons.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Scene } from "../ui/Scene.tsx"
+import { useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
@@ -16,6 +17,9 @@ import { waitsFor } from "./place.ts"
 
 /** How much of the messages it covers. */
 export const LINE_ROOM = 76
+
+/** Between the header and it. */
+const TOP = 8
 
 /** The date at the top of the chat, while its card is out of sight. It lies over the messages. */
 export function DateLine({
@@ -30,6 +34,7 @@ export function DateLine({
   onOpen: () => void
 }) {
   const texts = useTexts()
+  const { ground } = useSurface()
   const now = useNow()
   const { state, askedBy, startsAt } = date
   const todo = waitsFor(date, me, now)
@@ -46,12 +51,14 @@ export function DateLine({
         ? [texts.dates.youAsk(name), `${when}, ${texts.dates.unanswered}`]
         : [texts.dates.theyAsk(name), when]
   return (
-    <Appear y={-8} style={{ position: "absolute", top: 8, left: 12, right: 12, zIndex: 1 }}>
+    <Appear y={-TOP} style={styles.place}>
+      <View style={[styles.behind, { backgroundColor: ground }]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[title, line, label].filter(Boolean).join(", ")}
         onPress={onOpen}
-        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+        // Messages lie under it, so it never gets lighter like other buttons.
+        style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
       >
         <Paper
           surface={quiet ? "sage" : "butter"}
@@ -97,3 +104,25 @@ export function DateLine({
     </Appear>
   )
 }
+
+const styles = StyleSheet.create({
+  place: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    paddingTop: TOP,
+    paddingHorizontal: 12,
+    pointerEvents: "box-none",
+  },
+  // What scrolls away ends under the paper, and doesn't come out again above it.
+  behind: {
+    position: "absolute",
+    top: -TOP,
+    left: 0,
+    right: 0,
+    height: 2 * TOP + 30,
+    pointerEvents: "none",
+  },
+})
