@@ -38,14 +38,17 @@ jobs:
           pnpm exec expo prebuild --platform android --no-install
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
           cd android
-          ./gradlew assembleRelease --console=plain -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
-          cp app/build/outputs/apk/release/app-release.apk ../../../try.apk
+          mkdir ../../../apps-to-try
+          for kind in opengl:13.8.1 vulkan:13.6.1 opengl:13.5.1; do
+            ./gradlew assembleRelease --console=plain -PreactNativeArchitectures=x86_64 -Porg.maplibre.reactnative.nativeVariant=${kind%:*} -Porg.maplibre.reactnative.nativeVersion=${kind#*:} -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" || { [ $kind = opengl:13.5.1 ] || exit 1; continue; }
+            cp app/build/outputs/apk/release/app-release.apk ../../../apps-to-try/${kind%:*}-${kind#*:}.apk
+          done
         env:
           EXPO_PUBLIC_TEST_TOOLS: "yes"
           EXPO_PUBLIC_SERVER_URL: https://tact-eu-api-test-jlt4r52zh5d2i3yp.bv-shulha.workers.dev
       - if: steps.known.outputs.run == ''
         uses: actions/upload-artifact@v7
-        with: { name: try-apk, path: try.apk }
+        with: { name: try-apk, path: apps-to-try }
   drive:
     needs: build
     runs-on: ubuntu-latest
@@ -53,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gpu: [swiftshader_indirect, swangle_indirect]
+        kind: [opengl-13.8.1, vulkan-13.6.1, opengl-13.5.1]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -72,8 +75,8 @@ jobs:
           target: google_apis
           profile: pixel_6
           cores: 4
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: python3 try/drive.py
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: cp ${{ matrix.kind }}.apk try.apk && python3 try/drive.py
       - if: always()
         uses: actions/upload-artifact@v7
-        with: { name: "shots-${{ matrix.gpu }}", path: shots }
+        with: { name: "shots-${{ matrix.kind }}", path: shots }

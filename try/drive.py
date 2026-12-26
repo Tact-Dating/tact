@@ -28,7 +28,7 @@ adb("logcat", "-c")
 shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
 tap("Variant liberty", 90)
 time.sleep(15); shot("liberty"); tap("Leave this")
-for v in ["ours", "oursSurface", "noBelow", "plainText"]:
+for v in ["ours", "oursSurface"]:
     tap(f"Variant {v}[.]"); time.sleep(12); shot(v); tap("Leave this")
 tap("Try picking"); time.sleep(8); shell("input tap 640 700"); time.sleep(12); shot("picker"); say("picker")
 log = adb("logcat", "-d").decode(errors="replace")

@@ -52,6 +52,9 @@ const SIGHTS = [
   "zoo",
 ]
 
+/** Every platform has a name of its own, like "Muzeum Narodowe 05". */
+const isPlatform = ["in", ["get", "subclass"], ["literal", ["tram_stop", "bus_stop", "platform"]]]
+
 const isOneOf = (names: ReadonlyArray<string>) => ["in", ["get", "class"], ["literal", names]]
 const isLine = ["==", ["geometry-type"], "LineString"]
 const isTunnel = ["==", ["get", "brunnel"], "tunnel"]
@@ -127,7 +130,8 @@ const names = (id: string, classes: ReadonlyArray<string>, color: string, minzoo
     "all",
     isOneOf(classes),
     ["has", "name"],
-    ["<=", ["get", "rank"], ["step", ["zoom"], 6, 15, 25, 16, 100, 17, 1000]],
+    ["!", isPlatform],
+    ["<=", ["get", "rank"], ["step", ["zoom"], 6, 15, 100, 17, 1000]],
   ],
   layout: {
     "symbol-sort-key": ["get", "rank"],
@@ -223,7 +227,7 @@ const layers = [
     source: "map",
     "source-layer": "poi",
     minzoom: 14,
-    filter: ["has", "name"],
+    filter: ["all", isOneOf([...SIGHTS, ...FOOD]), ["has", "name"], ["!", isPlatform]],
     paint: { "circle-radius": 1, "circle-opacity": 0.004 },
   },
   {
