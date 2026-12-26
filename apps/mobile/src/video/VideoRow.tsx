@@ -1,11 +1,11 @@
 import type { Video } from "@tact/api"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { Pressable, StyleSheet, View } from "react-native"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
-import { BlurView } from "../ui/BlurView.tsx"
 import { Camera, Forward } from "../ui/icons.tsx"
+import { OverBlur } from "../ui/OverBlur.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
 
@@ -78,15 +78,16 @@ function Still({ video }: { video: Video }) {
         opacity: video.state === "shown" ? 1 : 0.4,
       }}
     >
-      <VideoView
-        player={player}
-        nativeControls={false}
-        contentFit="cover"
-        playsInline
-        onFirstFrameRender={() => setSeen(true)}
-        style={{ flex: 1 }}
-      />
-      <BlurView blur={video.blur} gone={seen} />
+      <OverBlur blur={video.blur} seen={seen}>
+        <VideoView
+          player={player}
+          nativeControls={false}
+          contentFit="cover"
+          playsInline
+          onFirstFrameRender={() => setSeen(true)}
+          style={StyleSheet.absoluteFill}
+        />
+      </OverBlur>
     </View>
   )
 }

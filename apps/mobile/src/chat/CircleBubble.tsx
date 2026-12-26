@@ -22,9 +22,9 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets"
 import { useTexts } from "../texts/useTexts.ts"
 import { Appear } from "../ui/Appear.tsx"
-import { BlurView } from "../ui/BlurView.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Eye, Play, SoundOff } from "../ui/icons.tsx"
+import { OverBlur } from "../ui/OverBlur.tsx"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -89,7 +89,7 @@ export function CircleBubble({
   // An own one goes on from the phone until the one from the server can take its place.
   const [shown, setShown] = useState(uri)
   const [ready, setReady] = useState<string | null>(null)
-  /** Its pictures are on the screen. */
+  /** It is there and moves. */
   const [seen, setSeen] = useState(false)
   if (seen && !visible) setSeen(false)
   const at = useRef(0)
@@ -179,27 +179,27 @@ export function CircleBubble({
           </Animated.View>
           <Animated.View style={[{ position: "absolute" }, scaled]}>
             <Disc size={drawn}>
-              {visible && shown !== uri && (
-                <Film key={uri} uri={uri} at={at} behind onReady={() => setReady(uri)} />
-              )}
-              {visible && (
-                <Film
-                  key={shown}
-                  uri={shown}
-                  at={at}
-                  open={open}
-                  runs={!open || playing}
-                  held={held}
-                  onSeen={() => setSeen(true)}
-                  onDone={setDone}
-                  onEnd={() => {
-                    setOpen(false)
-                    onPlay(false)
-                  }}
-                />
-              )}
-              {/* It stays there while the video comes and goes. A new one would first be empty. */}
-              <BlurView blur={blur} gone={seen} />
+              <OverBlur blur={blur} seen={seen}>
+                {visible && shown !== uri && (
+                  <Film key={uri} uri={uri} at={at} behind onReady={() => setReady(uri)} />
+                )}
+                {visible && (
+                  <Film
+                    key={shown}
+                    uri={shown}
+                    at={at}
+                    open={open}
+                    runs={!open || playing}
+                    held={held}
+                    onSeen={() => setSeen(true)}
+                    onDone={setDone}
+                    onEnd={() => {
+                      setOpen(false)
+                      onPlay(false)
+                    }}
+                  />
+                )}
+              </OverBlur>
               {visible && !seen && (
                 <EdgeLine radius={drawn / 2} thickness={thickness} color={colors.butter} />
               )}
@@ -340,6 +340,7 @@ function Film({
   held?: number | null
   /** It gets ready behind another one, and starts where that one is. */
   behind?: boolean
+  /** Its first picture is ready, and time goes on. */
   onSeen?: () => void
   onReady?: () => void
   /** How far it is, from 0 to 1. */
@@ -384,6 +385,7 @@ function Film({
     else player.pause()
   }, [player, moves, open])
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    if (seen && currentTime > 0) onSeen?.()
     if (!behind) at.current = currentTime
     // The first pictures after the jump are there.
     else if (seen && currentTime > at.current - 0.5) onReady?.()
@@ -404,7 +406,6 @@ function Film({
       onFirstFrameRender={() => {
         if (behind) player.currentTime = at.current
         setSeen(true)
-        onSeen?.()
       }}
       style={StyleSheet.absoluteFill}
     />
