@@ -3,11 +3,13 @@ import { metersBetween, type Spot } from "@tact/api"
 import {
   type Entry,
   HEAD_SIZE,
+  isEasy,
   isNumber,
   keyOf,
   type Patch,
   patchOf,
   type Range,
+  searchText,
   wordsOf,
 } from "./placeFile.ts"
 
@@ -30,7 +32,7 @@ const FIRST = new Set(["food_and_drink", "arts_and_entertainment"])
 const STREET_WEIGHT = 1.3
 /** So many entries for one or two letters, and for three. More would take the server too long. */
 const BEST = 60
-const BEST_OF_THREE = 800
+const BEST_OF_THREE = 500
 /** A piece gets more keys until it has so many entries. */
 const FULL = 150
 /** The same name this close by is the same place twice. In meters. */
@@ -46,13 +48,16 @@ const tidyName = (name: string) =>
     .replace(/\s+/g, " ")
     .trim() || name
 
-/** Some places have the English name of the city. */
-const tidyCity = (city: string) => (city === "Warsaw" ? "Warszawa" : city)
-
 const capitals = (text: string) =>
   text
     .toLowerCase()
     .replace(/(^|[\s-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())
+
+const isLoud = (text: string) => /\p{Lu}{4}/u.test(text) && text === text.toUpperCase()
+
+/** Some places have the English name of the city. */
+const tidyCity = (city: string) =>
+  city === "Warsaw" ? "Warszawa" : isLoud(city) ? capitals(city) : city
 
 /** "ul. Wilcza 8" and "ulica Wilcza 8" are "Wilcza 8". An avenue or a square keeps its word. */
 const tidyStreet = (street: string) => {
@@ -60,7 +65,7 @@ const tidyStreet = (street: string) => {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^(ulica|ul\.?)\s+/i, "")
-  return /\p{Lu}{4}/u.test(short) && short === short.toUpperCase() ? capitals(short) : short
+  return isLoud(short) ? capitals(short) : short
 }
 
 const NUMBER = String.raw`\d+\s?\p{L}?(\s?[-/]\s?\d+\s?\p{L}?)?`
@@ -115,20 +120,30 @@ const entriesOf = (rows: ReadonlyArray<PlaceRow>): ReadonlyArray<Entry> => {
       latitude,
       longitude,
       Math.round((sure + (FIRST.has(kind) ? 1 : 0)) * 100) / 100,
+      0,
     ],
   )
   const streets = group(places, ([, , , address, city]) => {
     const street = streetIn(address)
-    return street && `${street}\n${city}`
+    return street && searchText(street, city)
   })
-  for (const [key, all] of streets) {
+  for (const all of streets.values()) {
     if (all.length < STREET_PLACES) continue
-    const [street, city] = key.split("\n") as [string, string]
+    const [, , , address, city] = all[0] as PlaceRow
+    const street = streetIn(address) as string
     // The one in the middle is on the street itself.
     const [, , , , , , latitude, longitude] = all[all.length >> 1] as PlaceRow
     entries.push([street, city, latitude, longitude, STREET_WEIGHT, 1])
   }
   return entries
+}
+
+/** Works out now what the server would need too long for. */
+const prepared = (entry: Entry): Entry => {
+  const [name, address, latitude, longitude, weight, isStreet] = entry
+  return isEasy(name + address)
+    ? entry
+    : [name, address, latitude, longitude, weight, isStreet, searchText(name, address)]
 }
 
 /** Puts one file together. */
@@ -143,7 +158,8 @@ const writer = () => {
     return [size - bytes.length, bytes.length]
   }
 
-  const addPatch = (name: string, entries: ReadonlyArray<Entry>) => {
+  const addPatch = (name: string, all: ReadonlyArray<Entry>) => {
+    const entries = all.map(prepared)
     const byKey = new Map<string, Set<Entry>>()
     for (const entry of entries) {
       for (const word of wordsOf(entry[0])) {
@@ -217,7 +233,7 @@ export const pack = (rows: ReadonlyArray<PlaceRow>) => {
     .map(([key, inside]): Entry => {
       const [city, country] = key.split("\n") as [string, string]
       // The bigger one comes first.
-      return [city, country, ...middleOf(inside), inside.length]
+      return [city, country, ...middleOf(inside), inside.length, 0]
     })
   return { bytes: finish(), towns }
 }

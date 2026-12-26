@@ -31,7 +31,9 @@ export type Entry = readonly [
   latitude: number,
   longitude: number,
   weight: number,
-  isStreet?: 1,
+  isStreet: 0 | 1,
+  /** What `searchText` says, if it takes long to work out. */
+  searched?: string,
 ]
 
 /** The file and the patch that a point is in. */
@@ -57,7 +59,7 @@ const patchesAround = ({ latitude, longitude }: Spot) => {
 const plain = (text: string) => {
   const small = text.toLowerCase().replace(/[’'`]/g, "")
   // Most names need no more, and this is what takes the longest.
-  if (/^[ -~]*$/.test(small)) return small
+  if (isEasy(small)) return small
   return small.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l")
 }
 
@@ -93,24 +95,41 @@ const MOST_TOWNS = 2
 /** Reads a part of a file. Null if there is no such file, because nobody lives there. */
 export type Read = <A>(file: string, range: Range, keep: boolean) => Promise<A | null>
 
-/** Every word has to be in it. The last ones can be unfinished. */
-const has = (entry: Entry, wanted: ReadonlyArray<string>) => {
-  const words = wordsOf(`${entry[0]} ${entry[1]}`)
-  return wanted.every((word) => words.some((each) => each.startsWith(word)))
+/** The words of the name and of the address, each with a space before it, and a "|" between both. */
+export const searchText = (name: string, address: string) =>
+  [name, address]
+    .map((text) =>
+      wordsOf(text)
+        .map((word) => ` ${word}`)
+        .join(""),
+    )
+    .join("|")
+/** Only these are quick. */
+export const isEasy = (text: string) => /^[ -~]*$/.test(text)
+
+/** A line of a piece, ready to be compared. */
+interface Candidate {
+  readonly entry: Entry
+  readonly words: string
 }
+const candidate = (entry: Entry): Candidate => ({
+  entry,
+  words: entry[6] ?? searchText(entry[0], entry[1]),
+})
+
+/** Every word has to be in it. The last ones can be unfinished. */
+const has = (words: string, wanted: ReadonlyArray<string>) =>
+  wanted.every((word) => words.includes(` ${word}`))
 
 const metersTo = ([, , latitude, longitude]: Entry, near: Spot) =>
   metersBetween({ latitude, longitude }, near)
 
-const scoreOf = (entry: Entry, text: string, near: Spot) => {
-  const own = wordsOf(entry[0]).join(" ")
-  return (
-    entry[4] +
-    (own === text ? 2 : 0) +
-    (own.startsWith(text) ? 2 : 0) -
-    Math.min(metersTo(entry, near) / 5_000, 2)
-  )
-}
+/** `wanted` begins with a space, like the words do. */
+const scoreOf = ({ entry, words }: Candidate, wanted: string, near: Spot) =>
+  entry[4] +
+  (words.startsWith(`${wanted}|`) ? 2 : 0) +
+  (words.startsWith(wanted) ? 2 : 0) -
+  Math.min(metersTo(entry, near) / 5_000, 2)
 
 /** The last piece that begins at the key or before it. */
 const pieceFor = (patch: Patch, key: string) => patch.findLast(([first]) => first <= key)
@@ -120,36 +139,51 @@ const findInPatch = async (
   read: Read,
   letters: ReadonlyArray<string>,
   all: ReadonlyArray<string>,
-): Promise<ReadonlyArray<Entry>> => {
+): Promise<ReadonlyArray<Candidate>> => {
   const head = await read<Head>(file, [0, HEAD_SIZE], true)
   const range = head?.[patch]
   const pieces = range && (await read<Patch>(file, range, true))
   if (!pieces) return []
   const byLength = [...(letters.length > 0 ? letters : all)].sort((a, b) => b.length - a.length)
   const choices = [...new Set(byLength.map(keyOf))]
-    .map((key) => pieceFor(pieces, key))
-    .filter((piece) => piece !== undefined)
+    .flatMap((key) => {
+      const piece = pieceFor(pieces, key)
+      // For one or two letters it has only the best.
+      return piece ? [{ piece, order: key.length < 3 ? 2 : (piece[3] ?? 0) }] : []
+    })
     // "Restaurant" leads to too many, so rather look for the other word.
-    .sort((a, b) => (a[3] ?? 0) - (b[3] ?? 0))
+    .sort((a, b) => a.order - b.order)
   // The first word can be the street of a café, and streets don't lead to their cafés.
-  for (const [, at, size] of new Set(choices.slice(0, 2))) {
+  for (const [, at, size] of new Set(choices.slice(0, 2).map(({ piece }) => piece))) {
     const entries = (await read<ReadonlyArray<Entry>>(file, [at, size], false)) ?? []
-    const found = entries.filter((entry) => has(entry, entry[5] ? letters : all))
+    const found = entries
+      .map(candidate)
+      .filter(({ entry, words }) => has(words, entry[5] ? letters : all))
     if (found.length > 0) return found
   }
   return []
 }
 
-const best = (entries: ReadonlyArray<Entry>, most: number, score: (entry: Entry) => number) =>
-  entries
-    .map((entry) => ({ entry, score: score(entry) }))
+/** Without the same name at the same address again. */
+const best = (
+  candidates: ReadonlyArray<Candidate>,
+  most: number,
+  score: (one: Candidate) => number,
+) => {
+  const byWords = new Map<string, Entry>()
+  const sorted = candidates
+    .map((one) => ({ ...one, score: score(one) }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, most)
-    .map(({ entry: [name, address, latitude, longitude] }) => ({
-      name,
-      address,
-      spot: { latitude, longitude },
-    }))
+  for (const { entry, words } of sorted) {
+    if (byWords.size === most) break
+    if (!byWords.has(words)) byWords.set(words, entry)
+  }
+  return [...byWords.values()].map(([name, address, latitude, longitude]) => ({
+    name,
+    address,
+    spot: { latitude, longitude },
+  }))
+}
 
 export const findIn = async (
   read: Read,
@@ -164,16 +198,16 @@ export const findIn = async (
   const [towns, ...around] = await Promise.all(
     [TOWNS, ...patchesAround(near)].map((patch) => findInPatch(patch, read, letters, all)),
   )
-  const wanted = letters.join(" ")
+  const wanted = letters.map((word) => ` ${word}`).join("")
   const close = best(
-    around.flat().filter((entry) => metersTo(entry, near) < TOO_FAR),
+    around.flat().filter(({ entry }) => metersTo(entry, near) < TOO_FAR),
     MOST,
-    (entry) => scoreOf(entry, wanted, near),
+    (one) => scoreOf(one, wanted, near),
   )
   const far = best(
-    (towns ?? []).filter(([name]) => wordsOf(name).join(" ").startsWith(wanted)),
+    (towns ?? []).filter(({ words }) => words.startsWith(wanted)),
     MOST_TOWNS,
-    ([, , , , weight]) => weight,
+    ({ entry }) => entry[4],
   )
   return [...close.slice(0, MOST - far.length), ...far]
 }
