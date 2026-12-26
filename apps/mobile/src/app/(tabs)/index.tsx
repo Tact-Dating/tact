@@ -39,7 +39,7 @@ import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
-import { type Liked, mergeFeed, stillLiked } from "../../feed/mergeFeed.ts"
+import { type Liked, mergeFeed, opensWith, stillLiked } from "../../feed/mergeFeed.ts"
 import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
@@ -122,10 +122,8 @@ function People({ checked }: { checked: boolean }) {
   )
   const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
-  /** Whom the feed opens with. Null for its end, when they went past everyone already. */
+  /** Whom the feed opens with. Null when nobody is there. */
   const [opening, setOpening] = useState<UserId | null>(null)
-  /** They have just chosen other filters. */
-  const filtered = useRef(false)
   /** Since they came close to the end, until the answer is there. */
   const [asksForMore, setAsksForMore] = useState(false)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
@@ -135,13 +133,7 @@ function People({ checked }: { checked: boolean }) {
     setLiked(still)
     setPeople(mergeFeed(everyone ?? [], answer, still))
     setAsksForMore(false)
-    if (everyone === null) {
-      const next = answer.people.find(({ id }) => !answer.gonePast.includes(id))
-      // After enough people for a day, other filters choose among those they went past.
-      const again = filtered.current ? answer.people[0] : undefined
-      setOpening((next ?? again)?.id ?? null)
-      filtered.current = false
-    }
+    if (everyone === null) setOpening(opensWith(answer))
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
   const blocked = useAtomValue(blockedAtom)
@@ -320,7 +312,6 @@ function People({ checked }: { checked: boolean }) {
       payload: { filters },
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
-    filtered.current = exit._tag === "Success"
     if (exit._tag === "Success") return setLiked(new Map())
     setPeople(everyone)
     tell(texts.problems.notSaved)

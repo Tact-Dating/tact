@@ -99,7 +99,7 @@ export type Filters = typeof Filters.Type
 
 export const Feed = Schema.Struct({
   people: Schema.Array(FeedPerson),
-  /** Those among them whom someone went past already. The app opens with the first of the others. */
+  /** Those among them whom someone went past already. The app opens with the first of the others, if any. */
   gonePast: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /** When others come, for someone who saw enough for a day. Null while nobody is held back. */
   moreAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),

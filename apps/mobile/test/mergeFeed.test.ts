@@ -1,6 +1,6 @@
 import type { FeedPerson, UserId } from "@tact/api"
 import { assert, it } from "vitest"
-import { mergeFeed, stillLiked } from "../src/feed/mergeFeed.ts"
+import { mergeFeed, opensWith, stillLiked } from "../src/feed/mergeFeed.ts"
 
 const person = (id: string, age = 30) => ({ id, age }) as unknown as FeedPerson
 const ids = (people: ReadonlyArray<FeedPerson>) => people.map(({ id }) => id).join(" ")
@@ -20,6 +20,15 @@ it("puts those from earlier in front when they come back", () => {
   const gonePast = ["a", "b", "c"] as unknown as ReadonlyArray<UserId>
   const merged = mergeFeed([person("c"), person("d")], { people, gonePast }, new Map())
   assert.strictEqual(ids(merged), "a b c d e")
+})
+
+it("opens with someone, also when they went past everyone", () => {
+  const people = ["a", "b", "c"].map((id) => person(id))
+  const past = (ids: string) => [...ids] as unknown as ReadonlyArray<UserId>
+  assert.strictEqual(opensWith({ people, gonePast: [] }), "a")
+  assert.strictEqual(opensWith({ people, gonePast: past("ab") }), "c")
+  assert.strictEqual(opensWith({ people, gonePast: past("abc") }), "a")
+  assert.isNull(opensWith({ people: [], gonePast: [] }))
 })
 
 it("forgets a like once the server shows that person again", () => {
