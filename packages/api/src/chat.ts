@@ -184,6 +184,8 @@ export const ChatCommand = Schema.Union([
     id: MessageId,
     words: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(MAX_CLIP_WORDS)),
   }),
+  /** Of an own photo or round video that was sent without one. */
+  Schema.TaggedStruct("Blur", { id: MessageId, blur: Blur }),
   Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
   /** Everything up to this message was on the screen. 0 for a chat without messages. */
   Schema.TaggedStruct("Read", { seq: Schema.Int }),

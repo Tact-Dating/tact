@@ -57,6 +57,8 @@ export interface LiveChat {
   /** Tells the server what is on the screen, for a chat that was connected before it was. */
   readonly seen: Effect.Effect<void>
   readonly setKeep: (keep: boolean) => Effect.Effect<void>
+  /** For an own photo or round video that has none. */
+  readonly addBlur: (id: MessageId, blur: string) => Effect.Effect<void>
   /** Like messages, it waits for a connection. What came of it is in the thread. */
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
@@ -344,6 +346,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       if (now.phase === "goodbye" && now.left === null) yield* closeGoodbye
       yield* whenOpen({ _tag: "Read", seq: lastSeq(now) })
     }),
+    addBlur: (id, blur) => whenOpen({ _tag: "Blur", id, blur }),
     setKeep: (keep) => speak({ _tag: "Keep", keep }),
     aboutDate: speak,
     leave: Effect.fnUntraced(function* (line) {

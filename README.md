@@ -306,8 +306,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   whatever a new row in the settings shows.
 - **Blurs:** the phone makes a ThumbHash of every photo and video before it is sent (`apps/mobile/src/ui/blurOf.ts`),
   about 30 bytes that hold its colors. The server keeps it next to the photo and sends it only where it sends
-  the photo itself, never to someone from whom the photos are hidden. Photos from before get theirs from the
-  phone of their owner. Browsers can't make blurs, so photos added there have a plain color.
+  the photo itself, never to someone from whom the photos are hidden. What was sent without one, on a profile
+  or in a chat, gets it later from the phone of whoever sent it. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
@@ -535,7 +535,7 @@ what people add, so they stay real pictures and never get a paper look of their 
   `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
   on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
-  until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
+  until it is there, and `BlurView` does that for a video. Keep one `BlurView` over a video that comes and goes, because a new one is empty for a moment. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was

@@ -888,6 +888,20 @@ export class ChatRoom extends Context.Service<
           if (changed.length > 0) yield* announceMessage(chat.id, id)
         })
 
+        const setBlur = Effect.fn("ChatRoom.setBlur")(function* (
+          userId: UserId,
+          { id, blur }: Extract<ChatCommand, { _tag: "Blur" }>,
+        ) {
+          const chat = yield* chatFor(userId)
+          const added = yield* sql`
+            INSERT INTO blurs (id, blur) SELECT id, ${blur} FROM messages
+            WHERE id = ${id} AND sender = ${userId} AND id IN (
+              SELECT id FROM photos WHERE state <> 'refused'
+              UNION ALL SELECT id FROM clips WHERE state <> 'refused' AND kind = 'circle')
+            ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
+          if (added.length > 0) yield* announceMessage(chat.id, id)
+        })
+
         /** Files are only there for as long as the chat is. */
         const whileOpen = <A>(find: (chat: ChatId) => Effect.Effect<A | null>) =>
           Effect.gen(function* () {
@@ -1448,6 +1462,8 @@ export class ChatRoom extends Context.Service<
                   return send(userId, command)
                 case "Words":
                   return setWords(userId, command)
+                case "Blur":
+                  return setBlur(userId, command)
                 case "Keep":
                   return setKeep(userId, command.keep)
                 case "Read":
