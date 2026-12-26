@@ -37,8 +37,8 @@ tap("Try viewing"); time.sleep(10); shot("view"); say("view")
 log = adb("logcat", "-d").decode(errors="replace")
 for l in log.splitlines():
     if re.search(r"ReactNativeJS|AndroidRuntime|Fatal signal|[Mm]ap[Ll]ibre|Mbgl|MLRN", l): print(l[:300])
-subprocess.run(["pip", "install", "-q", "pillow"])
-import base64, glob, io
+subprocess.run(["pip", "install", "-q", "--break-system-packages", "pillow"])
+import base64, glob, io, site, importlib; importlib.reload(site)
 from PIL import Image
 pics = [Image.open(p).convert("RGB") for p in sorted(glob.glob("shots/*.png"))]
 pics = [p.resize((420, p.height * 420 // p.width)) for p in pics]
