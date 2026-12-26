@@ -9,7 +9,7 @@ import {
   type MessageId,
 } from "@tact/api"
 import { Schema } from "effect"
-import { blurOf, blurOfVideo } from "../ui/blurOf.ts"
+import { blurOf, blurOfVideo, ifSoon } from "../ui/blurOf.ts"
 import { type OnSent, sendFile } from "../video/sendVideo.ts"
 import type { LocalFile } from "./thread.ts"
 
@@ -26,14 +26,14 @@ const send = async (
   if (file.kind === "photo") {
     const allowed = { type: "image/jpeg", most: MAX_PHOTO_BYTES, onSent }
     return sendFile(
-      chatPhotoUploadPath(chat, id, { blur: await blurOf(file.uri), asksPerson }),
+      chatPhotoUploadPath(chat, id, { blur: await ifSoon(blurOf(file.uri)), asksPerson }),
       file.uri,
       token,
       allowed,
     )
   }
   const { kind, bars } = file
-  const blur = kind === "circle" ? await blurOfVideo(file.uri) : null
+  const blur = kind === "circle" ? await ifSoon(blurOfVideo(file.uri)) : null
   return sendFile(chatClipUploadPath(chat, id, { kind, bars, blur, asksPerson }), file.uri, token, {
     type: kind === "voice" ? "audio/mp4" : "video/mp4",
     most: MAX_CLIP_BYTES[kind],

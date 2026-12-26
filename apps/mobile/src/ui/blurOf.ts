@@ -11,13 +11,15 @@ const isBlur = Schema.is(Blur)
 /** Photos and videos never are. A phone that can't read the colors of a picture says so. */
 const isSeeThrough = (blur: string) => atob(blur).charCodeAt(2) >= 0x80
 
-/** Sending waits for the blur of what is on the phone, so not for long. The picture is fine without it. */
-const patienceFor = (uri: string) => (uri.startsWith("http") ? 30_000 : 4000)
+/** iPhones do a part of the work only when they have nothing else to do. */
+const PATIENCE = 30_000
 
-const orNull = async (uri: string, work: () => Promise<string>) => {
+const orNull = async (work: () => Promise<string>) => {
   // Browsers can't make them.
   if (Platform.OS === "web") return null
-  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), patienceFor(uri)))
+  const late = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("It took too long")), PATIENCE),
+  )
   const blur = await Promise.race([work(), late]).catch((error: unknown) => {
     console.warn("A picture has no blur", error)
     return null
@@ -25,8 +27,15 @@ const orNull = async (uri: string, work: () => Promise<string>) => {
   return isBlur(blur) && !isSeeThrough(blur) ? blur : null
 }
 
+/** Sending doesn't wait longer than this. The blur can still be added later. */
+const SOON = 4000
+
+/** Null when it isn't there soon. */
+export const ifSoon = (blur: Promise<string | null>) =>
+  Promise.race([blur, new Promise<null>((resolve) => setTimeout(() => resolve(null), SOON))])
+
 /** The colors of a picture, very blurred, or null. It can be on the phone or on our server. */
-export const blurOf = (uri: string) => orNull(uri, () => Image.generateThumbhashAsync(uri))
+export const blurOf = (uri: string) => orNull(() => Image.generateThumbhashAsync(uri))
 
 /** Until then, a video has no pictures to give. */
 const isReady = (player: VideoPlayer) =>
@@ -53,7 +62,7 @@ const pictureOf = async (player: VideoPlayer) => {
 }
 
 const makeOfVideo = (uri: string) =>
-  orNull(uri, async () => {
+  orNull(async () => {
     const player = createVideoPlayer(uri)
     try {
       await isReady(player)
@@ -69,7 +78,11 @@ const making = new Map<string, Promise<string | null>>()
 
 /** The same for the start of a video. The screen and the upload can both ask for it. */
 export const blurOfVideo = (uri: string) => {
-  const blur = making.get(uri) ?? makeOfVideo(uri)
+  const running = making.get(uri)
+  if (running !== undefined) return running
+  const blur = makeOfVideo(uri)
   making.set(uri, blur)
+  // One that failed can be tried again.
+  void blur.then((made) => made === null && making.delete(uri))
   return blur
 }
