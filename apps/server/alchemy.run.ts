@@ -4,6 +4,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext"
 import { Effect, Layer } from "effect"
 import { Database } from "./src/Database.ts"
 import { moderationPage } from "./src/ModerationPage.ts"
+import { PlaceBucket } from "./src/places/PlaceBucket.ts"
 import { STACK_NAME, STATE_WORKER_NAME } from "./src/region.ts"
 import { sitePage } from "./src/SitePage.ts"
 
@@ -26,6 +27,7 @@ export default Alchemy.Stack(
       dev ? import("./src/dev/worker.ts") : import("./src/worker.ts"),
     )
     const database = yield* Database
+    const places = yield* PlaceBucket
     const api = yield* worker.default
     // In development, `pnpm moderation` shows the page.
     const page = dev ? undefined : yield* moderationPage(api)
@@ -36,6 +38,7 @@ export default Alchemy.Stack(
       siteUrl: site?.url,
       workerName: api.workerName,
       databaseName: database.databaseName,
+      placesBucketName: places.bucketName,
     }
   }),
 )

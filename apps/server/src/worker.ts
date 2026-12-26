@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { APP_RETURN_URL, TactRpcs } from "@tact/api"
-import { Effect, Layer, Option, Redacted } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SignInSettings } from "./accounts/Auth.ts"
@@ -22,7 +22,6 @@ import { Notifications } from "./notifications/Notifications.ts"
 import { Pushes } from "./notifications/Pushes.ts"
 import { PushService } from "./notifications/PushService.ts"
 import { tellLate } from "./notifications/tellLate.ts"
-import { PlaceService } from "./places/Places.ts"
 import { cloudflareAi } from "./profiles/cloudflareAi.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
@@ -58,7 +57,6 @@ export default Cloudflare.Worker(
       photoCheckAi,
       purchaseStandIn,
       moderatorKeys,
-      geoapifyKey,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
@@ -66,7 +64,7 @@ export default Cloudflare.Worker(
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
     const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
     const scores = Scores.layer(yield* feedScoreConfig)
-    const { copies, chatsOf, database, fetch, photoFiles, places } = yield* makeFetch({
+    const { copies, chatsOf, database, fetch, photoFiles, placeFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
       copyKeys,
@@ -85,10 +83,6 @@ export default Cloudflare.Worker(
           Layer.provide(FetchHttpClient.layer),
         ),
     })
-    const placeService =
-      Redacted.value(geoapifyKey) === ""
-        ? PlaceService.none
-        : PlaceService.geoapify(geoapifyKey).pipe(Layer.provide(FetchHttpClient.layer))
     // Only then, because its bindings don't exist on a developer's computer.
     const ai = photoCheckAi ? yield* cloudflareAi : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
@@ -117,7 +111,7 @@ export default Cloudflare.Worker(
           missedDates,
           scores,
           Notifications.layer,
-          places.pipe(Layer.provide(placeService)),
+          places.pipe(Layer.provide(placeFiles)),
         ),
       ),
       Layer.provideMerge(accountsLayer),

@@ -4,6 +4,8 @@ import type { Ref } from "react"
 export interface PlaceMapHandle {
   /** Moves the map until this is in the middle. */
   readonly show: (spot: Spot) => void
+  /** What stands there: a name or a street. Null if the map doesn't show one. */
+  readonly nameAt: (spot: Spot) => Promise<string | null>
 }
 
 export interface PlaceMapProps {

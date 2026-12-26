@@ -48,7 +48,8 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
-import { Places } from "./places/Places.ts"
+import { PlaceBucket } from "./places/PlaceBucket.ts"
+import { PlaceService, Places } from "./places/Places.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
@@ -320,8 +321,6 @@ export const TactHandlers = TactRpcs.toLayer(
       DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
 
       FindPlaces: (search) => Effect.flatMap(CurrentUser, (me) => places.find(me.id, search)),
-      NameSpot: ({ spot, language }) =>
-        Effect.flatMap(CurrentUser, (me) => places.nameAt(me.id, spot, language)),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>
@@ -400,6 +399,7 @@ export const makeFetch = (options: {
     const people = yield* TactPerson
     const inboxes = yield* TactInbox
     const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
+    const placeBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* PlaceBucket)
     const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
@@ -485,7 +485,8 @@ export const makeFetch = (options: {
       ProfileCopies.layer(options.copyKeys).pipe(Layer.provide(photoFiles)),
     ).pipe(Layer.provide(CopyFiles.layer(copyBucket)))
     const places = Places.layer((id) => people.jurisdiction(REGION).getByName(id).countSearch())
-    return { copies, chats: here, chatsOf, database, fetch, photoFiles, places }
+    const placeFiles = PlaceService.inFiles(placeBucket)
+    return { copies, chats: here, chatsOf, database, fetch, photoFiles, placeFiles, places }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */

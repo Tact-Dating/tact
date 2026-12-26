@@ -1,4 +1,4 @@
-import { metersBetween, type Spot, spotIn, squareOf } from "@tact/api"
+import { type FoundPlace, metersBetween, type Spot, spotIn, squareOf } from "@tact/api"
 import * as Location from "expo-location"
 import { useEffect, useRef, useState } from "react"
 import { Keyboard, Linking, Pressable, ScrollView, TextInput, View } from "react-native"
@@ -13,11 +13,10 @@ import { BACK_TOP, bottomSpace } from "../ui/space.ts"
 import { On, useSurface } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors, fonts } from "../ui/theme.ts"
-import type { Suggestion } from "./findPlaces.ts"
 import { MAP_GROUND, PlaceMap } from "./Map.tsx"
 import { asPlace, type PickedPlace } from "./pickedPlace.ts"
 import type { PlaceMapHandle } from "./placeMapProps.ts"
-import { useNameAt, useSearch } from "./useSearch.ts"
+import { useSearch } from "./useSearch.ts"
 
 /** The middle of Warsaw, where Tact starts. */
 const FIRST: Spot = { latitude: 52.2319, longitude: 21.0067 }
@@ -28,7 +27,7 @@ const STILL = 450
 const SAME = 12
 
 /**
- * Only if they share it already. Nobody is asked for that here. The maker of the map learns
+ * Only if they share it already. Nobody is asked for that here. Whoever sends the map learns
  * what it shows, so it begins in the middle of a square a kilometer wide, not where they are.
  */
 const aroundHere = async (): Promise<Spot | null> => {
@@ -75,7 +74,6 @@ function Picker({
   const [place, setPlace] = useState(before?.spot ? before : null)
   const [text, setText] = useState(before?.spot ? "" : (before?.name ?? ""))
   const [searching, setSearching] = useState(false)
-  const nameAt = useNameAt()
   const found = useSearch(searching ? text : "", middle)
 
   useEffect(() => {
@@ -103,7 +101,7 @@ function Picker({
       shown.current ??= spot
       if (metersBetween(shown.current, spot) < SAME) return
       shown.current = spot
-      const name = await nameAt(spot)
+      const name = await map.current?.nameAt(spot)
       // They went on meanwhile.
       if (shown.current !== spot) return
       setPlace({ name: asPlace(name ?? "") || texts.dates.pinned, spot })
@@ -120,7 +118,7 @@ function Picker({
     setSearching(false)
     Keyboard.dismiss()
   }
-  const pick = (suggestion: Suggestion) => {
+  const pick = (suggestion: FoundPlace) => {
     stopSearching()
     setText("")
     show(suggestion)
@@ -230,7 +228,7 @@ function Picker({
               keyboardShouldPersistTaps="handled"
               style={{ maxHeight: 290, borderRadius: 20 }}
             >
-              {found.places.map((each) => (
+              {found.map((each) => (
                 <Found
                   key={`${each.name} ${each.spot.latitude} ${each.spot.longitude}`}
                   name={each.name}
@@ -244,7 +242,7 @@ function Picker({
                 onPress={() => onPick({ name: typed, spot: null })}
               />
             </ScrollView>
-            {found.fromServer && <Credit />}
+            {found.length > 0 && <Credit />}
           </View>
         )}
       </View>
@@ -257,24 +255,15 @@ function Picker({
 
 const SHADOW = "0 3px 8px rgba(10,30,27,0.3)"
 
-/** Both ask to be named next to what was found, with these links. */
-function Credit() {
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, paddingHorizontal: 18 }}>
-      <CreditLink text="Powered by Geoapify" to="https://www.geoapify.com/" />
-      <CreditLink text="© OpenStreetMap" to="https://www.openstreetmap.org/copyright" />
-    </View>
-  )
-}
-
-const CreditLink = ({ text, to }: { text: string; to: string }) => (
+/** Where the names are from. The page names everyone who gave them, as their licenses want. */
+const Credit = () => (
   <Pressable
     accessibilityRole="link"
-    onPress={() => void Linking.openURL(to)}
-    style={{ minHeight: 44, justifyContent: "center" }}
+    onPress={() => void Linking.openURL("https://docs.overturemaps.org/attribution")}
+    style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 18 }}
   >
     <Text look="small" color="soft" style={{ fontSize: 13 }}>
-      {text}
+      © Overture Maps
     </Text>
   </Pressable>
 )
