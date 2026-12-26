@@ -2,9 +2,10 @@ import type { ReadWriteBucketClient } from "@alchemy.run/cloudflare/R2"
 import { assert, it } from "@effect/vitest"
 import { type FoundPlace, type PlaceSearch, type Spot, squareOf, UserId } from "@tact/api"
 import { Effect, Layer } from "effect"
+import { vi } from "vitest"
 import { PlaceService, Places } from "../src/places/Places.ts"
 import { type PlaceRow, pack, packTowns } from "../src/places/pack.ts"
-import { type Entry, patchOf, TOWNS } from "../src/places/placeFile.ts"
+import { CURRENT, type Current, type Entry, patchOf, TOWNS } from "../src/places/placeFile.ts"
 
 const ania = UserId.make("eu_user_a0000000-0000-4000-8000-000000000001")
 
@@ -50,7 +51,7 @@ const PLACES: ReadonlyArray<PlaceRow> = [
   ),
 ]
 
-const packed = () => {
+const packed = (folder: string) => {
   const files = new Map<string, Uint8Array<ArrayBuffer>>()
   const towns: Array<Entry> = []
   const byFile = Map.groupBy(
@@ -59,23 +60,25 @@ const packed = () => {
   )
   for (const [file, rows] of byFile) {
     const done = pack(rows)
-    files.set(file, new Uint8Array(done.bytes))
+    files.set(`${folder}/${file}`, new Uint8Array(done.bytes))
     towns.push(...done.towns)
   }
-  return files.set(TOWNS.file, new Uint8Array(packTowns(towns, TOWNS.patch)))
+  files.set(`${folder}/${TOWNS.file}`, new Uint8Array(packTowns(towns, TOWNS.patch)))
+  const current: Current = { folder, files: [...byFile.keys(), TOWNS.file] }
+  return files.set(CURRENT, new TextEncoder().encode(JSON.stringify(current)))
 }
-const FILES = packed()
+const FILES = packed("first")
 
 /** Our files, as far as the search needs them. */
 const start = ({ wait = 0, files = FILES } = {}) => {
   const asked: Array<string> = []
   const bucket = {
-    get: (key: string, { range }: { range: { offset: number; length: number } }) =>
+    get: (key: string, { range }: { range?: { offset: number; length: number } }) =>
       Effect.sync(() => {
         asked.push(key)
         const file = files.get(key)
         if (!file) return null
-        const part = file.slice(range.offset, range.offset + range.length)
+        const part = range ? file.slice(range.offset, range.offset + range.length) : file
         return { arrayBuffer: () => Effect.succeed(part.buffer) }
       }),
   } as unknown as ReadWriteBucketClient
@@ -146,21 +149,45 @@ it.effect("finds a rare name behind a word that many have", () =>
   }),
 )
 
-it.effect("remembers where the pieces are, until the files are replaced", () =>
+it.effect("shows the closest one first, and other towns if they are named", () =>
+  Effect.gen(function* () {
+    const { find, namesFor } = start()
+    const first = (yield* find("restaurant", north(TOKYO, 16_000)))?.[0]?.spot.latitude ?? 0
+    // All have the same word, and only some of them can be read.
+    assert.approximately(first, north(TOKYO, 16_000).latitude, 0.01)
+    assert.deepStrictEqual(yield* namesFor("mostek krakow"), ["Mostek"])
+  }),
+)
+
+it.effect("forgives a wrong letter, if nothing is called like that", () =>
+  Effect.gen(function* () {
+    const { namesFor } = start()
+    for (const text of ["mostek", "mostk", "mosetk", "mostwk", "mosstek"]) {
+      assert.deepStrictEqual(yield* namesFor(text, KRAKOW), ["Mostek"], text)
+    }
+    assert.deepStrictEqual(yield* namesFor("mostarda", KRAKOW), [])
+  }),
+)
+
+it.effect("remembers where the pieces are, until there are new files", () =>
   Effect.gen(function* () {
     const files = new Map(FILES)
     const { asked, namesFor } = start({ files })
     yield* namesFor("zolw")
     const first = asked.length
+    assert.include(asked, CURRENT)
     yield* namesFor("zolw")
-    assert.isBelow(asked.length - first, first)
+    const again = asked.slice(first)
+    assert.isBelow(again.length, first)
+    assert.notInclude(again, CURRENT)
 
-    const { bytes } = pack([
-      place("Aaa", "", MOST),
-      ...PLACES.filter(([, , , , city]) => city === "Warszawa"),
-    ])
-    files.set(patchOf(MOST).file, new Uint8Array(bytes))
+    for (const [key, file] of packed("second")) files.set(key, file)
+    vi.setSystemTime(Date.now() + 11 * 60_000)
+    asked.length = 0
     assert.deepStrictEqual(yield* namesFor("zolw"), ["Żółw"])
+    assert.strictEqual(asked.shift(), CURRENT)
+    assert.isTrue(asked.every((key) => key.startsWith("second/")))
+    vi.useRealTimers()
   }),
 )
 
@@ -169,6 +196,6 @@ it.effect("finds nothing for whoever asks too often, and before there are files"
     const { asked, namesFor } = start({ wait: 5000 })
     assert.isUndefined(yield* namesFor("cafe"))
     assert.lengthOf(asked, 0)
-    assert.deepStrictEqual(yield* start({ files: new Map() }).namesFor("cafe"), [])
+    assert.isUndefined(yield* start({ files: new Map() }).namesFor("cafe"))
   }),
 )

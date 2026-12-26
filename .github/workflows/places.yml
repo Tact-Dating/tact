@@ -1,17 +1,9 @@
 name: Places
 
 # Makes the files that the search for places reads, and puts them into the test server's bucket.
-# Overture has a new release every month.
+# Start it by hand after the first deploy, and whenever the places should be newer.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "20 3 2 * *"
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/places.yml
-      - apps/server/src/places/**
-      - scripts/places/**
 
 permissions:
   contents: read

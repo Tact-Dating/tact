@@ -738,13 +738,16 @@ source with the OpenMapTiles schema into `TILES` in `apps/mobile/src/places/mapS
 of the files that it offers. Phones ask it for the part of the map that they show, so it sees their internet address.
 The names on the map have to stay. The colors are in the same file, in `paper`.
 
-**The search** reads our own files with the places of the whole world, in the bucket `places`. The workflow "Places"
-makes them each month out of [Overture Maps](https://overturemaps.org), and after a change to
-their format. Until it has run for the first time, the search finds nothing. The files hold where people could meet
-(`KINDS` in `scripts/places/fetch.py`), and streets and towns with some of those places. They have no
-house numbers. A search looks around the middle of the map, and finds towns from everywhere.
-The names are from Meta, Microsoft, Foursquare and others, whose licenses want the
-[page that names them](https://docs.overturemaps.org/attribution) linked under what is found.
+**The search** reads our own files with the places of the whole world, in the bucket `places`. How they are built is in
+`apps/server/src/places/placeFile.ts`. They hold where people could meet (`KINDS` in `scripts/places/fetch.py`), and
+the streets and towns of those places, but no house numbers. What is close to the middle of the map comes first. Farther
+away it finds towns, and places if the town is named too. The names are from Meta, Microsoft, Foursquare and others,
+whose licenses want the [page that names them](https://docs.overturemaps.org/attribution) linked under what is found.
+
+The workflow "Places" makes the files out of [Overture Maps](https://overturemaps.org), which has a new release
+every month. Start it by hand on GitHub: after the first deploy, because until then the search finds nothing, when
+the places should be newer, and after a change to how the files are built. It puts the new files next to the old
+ones, changes the search over, and deletes the old ones. Dates keep the name and the point that they have.
 
 Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
 the names it finds together with a map, and nobody may keep them.

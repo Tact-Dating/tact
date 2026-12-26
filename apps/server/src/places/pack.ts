@@ -3,10 +3,11 @@ import { metersBetween, type Spot } from "@tact/api"
 import {
   type Entry,
   HEAD_SIZE,
-  isEasy,
   isNumber,
+  isQuick,
   keyOf,
   type Patch,
+  partKey,
   patchOf,
   type Range,
   searchText,
@@ -30,9 +31,15 @@ export type PlaceRow = readonly [
 const FIRST = new Set(["food_and_drink", "arts_and_entertainment"])
 /** Between a café and a shop with the same word. */
 const STREET_WEIGHT = 1.3
-/** So many entries for one or two letters, and for three. More would take the server too long. */
+/**
+ * So many entries for one or two letters, and for three. More would take the server too long. If a
+ * patch has very many for three letters, each small part of it gets its own.
+ */
 const BEST = 60
-const BEST_OF_THREE = 500
+const BEST_OF_THREE = 100
+const BEST_OF_PART = 250
+/** From here on. */
+const VERY_MANY = 500
 /** A piece gets more keys until it has so many entries. */
 const FULL = 150
 /** The same name this close by is the same place twice. In meters. */
@@ -141,7 +148,7 @@ const entriesOf = (rows: ReadonlyArray<PlaceRow>): ReadonlyArray<Entry> => {
 /** Works out now what the server would need too long for. */
 const prepared = (entry: Entry): Entry => {
   const [name, address, latitude, longitude, weight, isStreet] = entry
-  return isEasy(name + address)
+  return isQuick(entry)
     ? entry
     : [name, address, latitude, longitude, weight, isStreet, searchText(name, address)]
 }
@@ -163,7 +170,7 @@ const writer = () => {
     const byKey = new Map<string, Set<Entry>>()
     for (const entry of entries) {
       for (const word of wordsOf(entry[0])) {
-        for (const key of [word.slice(0, 1), word.slice(0, 2), keyOf(word)]) {
+        for (const key of [word.slice(0, 2), keyOf(word)]) {
           const others = byKey.get(key)
           if (others) others.add(entry)
           else byKey.set(key, new Set([entry]))
@@ -180,23 +187,30 @@ const writer = () => {
     }
     for (const key of [...byKey.keys()].sort()) {
       const all = [...(byKey.get(key) as Set<Entry>)]
-      const most = key.length > 2 ? BEST_OF_THREE : BEST
+      const isShort = key.length < 3
       // Whoever has typed only two letters wants to see something, but a name can be that short.
       const isWhole = (entry: Entry) => (wordsOf(entry[0]).includes(key) ? 1 : 0)
-      const kept =
-        all.length > most
-          ? all
-              .map((entry) => ({ entry, order: isWhole(entry) * 10 + entry[4] }))
+      const bestOf = (some: ReadonlyArray<Entry>, most: number) =>
+        some.length <= most
+          ? some
+          : some
+              .map((entry) => ({ entry, order: (isShort ? isWhole(entry) * 10 : 0) + entry[4] }))
               .sort((a, b) => b.order - a.order)
               .slice(0, most)
               .map(({ entry }) => entry)
-          : all
-      if (piece.size + kept.length > FULL) finish()
-      if (key.length > 2 && all.length > most) {
+      if (!isShort && all.length > VERY_MANY) {
         finish()
-        patch.push([key, ...add(kept), 1])
+        patch.push([key, ...add(bestOf(all, BEST_OF_THREE)), 1])
+        const parts = group(all, ([, , latitude, longitude]) =>
+          partKey(key, { latitude, longitude }),
+        )
+        for (const part of [...parts.keys()].sort()) {
+          patch.push([part, ...add(bestOf(parts.get(part) ?? [], BEST_OF_PART))])
+        }
         continue
       }
+      const kept = isShort ? bestOf(all, BEST) : all
+      if (piece.size + kept.length > FULL) finish()
       first ??= key
       for (const entry of kept) piece.add(entry)
     }

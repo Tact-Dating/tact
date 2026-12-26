@@ -1,27 +1,43 @@
 #!/usr/bin/env bash
 # upload.sh <folder from packPlaces.ts> <how the bucket's name begins>
-# Each file replaces its older one. A server that remembers the older one notices, and reads again.
+# The new files go next to the old ones. Then the search changes over, and the old ones go.
 set -euo pipefail
 folder=$1
 prefix=$2
+new=$(date -u +%Y-%m-%d-%H%M)
 
-# The first deploy makes the bucket, and can run at the same time as this.
-for try in $(seq 20); do
-  bucket=$(pnpm dlx wrangler@4.177.0 r2 bucket list --jurisdiction eu | grep -oE "$prefix[a-z0-9-]*" | head -1 || true)
-  [ -n "$bucket" ] && break
-  echo "There is no bucket yet"
-  sleep 30
-done
-[ -n "$bucket" ] || { echo "Found no bucket that begins with $prefix"; exit 1; }
+wrangler() { pnpm dlx wrangler@4.177.0 "$@"; }
+export -f wrangler
 
-put() {
+bucket=$(wrangler r2 bucket list --jurisdiction eu | grep -oE "$prefix[a-z0-9-]*" | head -1 || true)
+[ -n "$bucket" ] || { echo "Found no bucket that begins with $prefix. Deploy the server first"; exit 1; }
+
+# object put|delete <key> [--file ...]
+object() {
+  local what=$1 key=$2
+  shift 2
   for try in 1 2 3; do
-    pnpm dlx wrangler@4.177.0 r2 object put "$1/$(basename "$2")" --remote --jurisdiction eu --file "$2" > /dev/null && return
+    wrangler r2 object "$what" "$key" --remote --jurisdiction eu "$@" > /dev/null && return
     sleep $((try * 10))
   done
-  echo "Could not put $2"
+  echo "Could not $what $key"
   return 1
 }
-export -f put
-find "$folder" -type f -print0 | xargs -0 -P 6 -I{} bash -c 'put "$0" "$1"' "$bucket" {}
-echo "Put $(find "$folder" -type f | wc -l) files into $bucket"
+export -f object
+
+old=$(mktemp)
+if ! wrangler r2 object get "$bucket/current.json" --remote --jurisdiction eu --file "$old"; then
+  echo "There are no places yet"
+  echo '{"folder":"","files":[]}' > "$old"
+fi
+
+ls "$folder" | xargs -P 6 -I{} bash -c 'object put "$0/{}" --file "$1/{}"' "$bucket/$new" "$folder"
+ls "$folder" | jq -R . | jq -sc --arg folder "$new" '{folder: $folder, files: .}' > "$folder.json"
+object put "$bucket/current.json" --file "$folder.json"
+echo "The search uses $new now, with $(ls "$folder" | wc -l) files"
+
+# Servers remember the old one for 10 minutes.
+[ "$(jq '.files | length' "$old")" = 0 ] && exit
+sleep 900
+jq -r '.folder as $folder | .files[] | "\($folder)/\(.)"' "$old" |
+  xargs -P 6 -I{} bash -c 'object delete "$0/{}"' "$bucket"
