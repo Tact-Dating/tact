@@ -14,6 +14,7 @@ import {
   chatPhotoPath,
   type DateId,
   GoodbyeLine,
+  haveMet,
   MESSAGE_LIMITS,
   MESSAGES_AT_ONCE,
   Message,
@@ -25,6 +26,8 @@ import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
 import type { Part } from "../Files.ts"
+import { ScoreKind, Scores } from "../feed/Scores.ts"
+import { IGNORED_AFTER } from "../feed/score.ts"
 import type { DateNews } from "../notifications/dateNews.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
@@ -214,6 +217,14 @@ const decodeToCopy = Schema.decodeUnknownEffect(
 const decodeLast = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
 )
+const decodeWrote = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
+)
+const decodeNotes = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({ id: Schema.String, person: UserId, kind: ScoreKind, at: Schema.Int }),
+  ),
+)
 const decodeUnread = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ unread: Schema.Int, opened: Schema.BooleanFromBit })),
 )
@@ -228,6 +239,9 @@ const decodeTold = Schema.decodeUnknownEffect(
 const CHAT_LIST = "list"
 /** The same, for the answer to a note. */
 const CHAT_LIST_ANSWER = "answer"
+
+/** Stands for the chat itself among the notes for the score. The others are about a date. */
+const THE_CHAT = "chat"
 
 /** The same for a date that one of the two missed. */
 const MISSED = "missed"
@@ -353,6 +367,7 @@ export class ChatRoom extends Context.Service<
         const badges = yield* Badges
         const copies = yield* ChatCopies
         const missedDates = yield* MissedDates
+        const scores = yield* Scores
         const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES, missedDates.isOn)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
@@ -408,6 +423,11 @@ export class ChatRoom extends Context.Service<
             seq INTEGER PRIMARY KEY, id TEXT NOT NULL, sender TEXT NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, what TEXT NOT NULL, has_file INTEGER NOT NULL,
             seconds INTEGER, words TEXT)`
+          // What this chat says about each of the two, until the database has it. The first time
+          // counts. "nothing" means that it says nothing.
+          yield* sql`CREATE TABLE IF NOT EXISTS score_notes (
+            about TEXT NOT NULL, person TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL,
+            at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (about, person))`
           yield* dates.createTables
         })
 
@@ -547,6 +567,67 @@ export class ChatRoom extends Context.Service<
           )
         })
 
+        const noteFor = Effect.fnUntraced(function* (
+          people: ReadonlyArray<UserId>,
+          about: string,
+          kind: ScoreKind | "nothing",
+          at: number,
+        ) {
+          if (!scores.isOn) return
+          for (const person of people) {
+            yield* sql`INSERT INTO score_notes (about, person, id, kind, at)
+              VALUES (${about}, ${person}, ${crypto.randomUUID()}, ${kind}, ${at})
+              ON CONFLICT DO NOTHING`
+          }
+        })
+
+        /** The time of this chat ran out. Whoever left the other one waiting ignored it. */
+        const noteWhoAnswered = Effect.fnUntraced(function* (chat: ChatRow, endedAt: number) {
+          // Not after a goodbye, or when the two couldn't write all the time. A note with a
+          // diamond that got no answer was no chat that both wanted.
+          const isFair = chat.left_by === null && chat.would_end_at === null && !chat.paused
+          if (!scores.isOn || !isFair || waitsFor(chat) !== null) return
+          const wrote = yield* sql`
+            SELECT sender, MAX(sent_at) AS sent_at FROM messages
+            GROUP BY sender ORDER BY MAX(seq) DESC`.pipe(Effect.flatMap(decodeWrote))
+          const [last] = wrote
+          if (last === undefined) return
+          const waited = endedAt - last.sent_at >= Duration.toMillis(IGNORED_AFTER)
+          for (const { id } of chat.people) {
+            const hasWritten = wrote.some(({ sender }) => sender === id)
+            const kind =
+              last.sender !== id && waited ? "ignored" : hasWritten ? "answered" : "nothing"
+            yield* noteFor([id], THE_CHAT, kind, endedAt)
+          }
+        })
+
+        /** What is good about a chat that goes on: both keep it, or both came to their date. */
+        const noteGood = Effect.fnUntraced(function* (chat: ChatRow, stored: StoredDate | null) {
+          if (!scores.isOn || chat.left_by !== null) return
+          const now = yield* Clock.currentTimeMillis
+          const both = chat.people.map(({ id }) => id)
+          const met =
+            stored?.date.state === "agreed" &&
+            (stored.date.hereBy.length === both.length ||
+              both.every((id) => {
+                const outcome = stored.outcomeOf(id)
+                return outcome !== null && haveMet(outcome)
+              }))
+          if (met) yield* noteFor(both, stored.date.id, "came", now)
+          if (met || chat.ends_at === null) yield* noteFor(both, THE_CHAT, "answered", now)
+        })
+
+        const sendNotes = Effect.gen(function* () {
+          if (!scores.isOn) return
+          const notes = yield* sql`
+            SELECT id, person, kind, at FROM score_notes
+            WHERE sent = 0 AND kind <> 'nothing'`.pipe(Effect.flatMap(decodeNotes))
+          for (const note of notes) {
+            yield* scores.note(note)
+            yield* sql`UPDATE score_notes SET sent = 1 WHERE id = ${note.id}`
+          }
+        })
+
         const endNow = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
           const chat = Option.getOrUndefined(yield* stored)
@@ -555,6 +636,8 @@ export class ChatRoom extends Context.Service<
           if (chat !== undefined && (chat.ends_at === null || chat.ends_at > now)) {
             const both = chat.people.map(({ id }) => id)
             yield* dates.callOff(both, now).pipe(Effect.orDie)
+            // It didn't run out, so nobody let the other one wait.
+            yield* noteFor(both, THE_CHAT, "nothing", now).pipe(Effect.orDie)
           }
           // From here on it is a chat whose time is up. The alarm is for the case
           // that this object stops halfway.
@@ -1293,6 +1376,8 @@ export class ChatRoom extends Context.Service<
             )
           }
           yield* tellPhones(chat)
+          yield* noteGood(chat, date)
+          yield* sendNotes
         }).pipe(tellingInTurn.withPermit)
 
         /** The change itself is already made, so a failure only sets the alarm for another try. */
@@ -1326,6 +1411,7 @@ export class ChatRoom extends Context.Service<
             return yield* tellAll
           }
           yield* tellingInTurn.withPermit(tellPhones(chat))
+          yield* noteWhoAnswered(chat, chat.ends_at)
           yield* sql.withTransaction(setAside(chat.ends_at))
           if (!(yield* copySome(chat))) return yield* host.setAlarm(now)
           // Nothing about it may still be on its way to an inbox when it is taken out there.
@@ -1333,6 +1419,7 @@ export class ChatRoom extends Context.Service<
             Effect.gen(function* () {
               yield* host.disconnect()
               yield* files.removeAll(chat.id)
+              yield* sendNotes
               yield* directory.remove(chat.id)
               for (const { id } of chat.people) yield* inboxes.remove(id, chat.id)
               yield* host.wipe

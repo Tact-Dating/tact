@@ -67,6 +67,12 @@ export const copyKeysConfig = Config.Redacted("TACT_CHAT_COPY_KEYS").pipe(
  */
 export const missedDatesConfig = Config.Boolean("TACT_MISSED_DATES").pipe(Config.withDefault(false))
 
+/**
+ * What both read. When it is on, chats note who answers, and a hidden score changes the order of
+ * the feed. See "The hidden score" in the README for what has to be done before.
+ */
+export const feedScoreConfig = Config.Boolean("TACT_FEED_SCORE").pipe(Config.withDefault(false))
+
 /** What the chats read to tell phones about messages. Without these, they tell nobody. */
 export const pushConfig = Config.all({
   apple: Config.option(
