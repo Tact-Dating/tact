@@ -204,7 +204,7 @@ export default Cloudflare.Worker(
           copies,
           Purse.layer,
           missedDatesWith(yield* questionsAfter),
-          Scores.layer({ isOn: true }),
+          Scores.layer({ isOn: true, sinceConsent: 1 }),
           Notifications.layer,
           places.pipe(Layer.provide(testPlaces)),
         ),
@@ -239,7 +239,7 @@ export default Cloudflare.Worker(
             testPushes,
             copyKeys,
             missedDatesWith(after),
-            Scores.layer({ isOn: true }),
+            Scores.layer({ isOn: true, sinceConsent: 1 }),
             Option.getOrUndefined(Option.map(after, soon)),
           )
         }),

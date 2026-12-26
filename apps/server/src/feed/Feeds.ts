@@ -61,6 +61,7 @@ const Viewer = Schema.Struct({
   seen_by: SeenBy,
   demo: Schema.Int,
   here_for: Schema.NullOr(Schema.String),
+  agreed_to_score: Schema.BooleanFromBit,
   /** JSON lists, which only the database looks into. */
   tastes: Schema.String,
   languages: Schema.String,
@@ -155,7 +156,8 @@ export class Feeds extends Context.Service<
       const viewerOf = (id: UserId) =>
         sql`
           SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
-            max_distance, square_north, square_east, here_for, tastes, languages
+            max_distance, square_north, square_east, here_for, tastes, languages,
+            ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>
@@ -204,7 +206,7 @@ export class Feeds extends Context.Service<
 
       /** On a row of `profiles`: how well they fit this person, up to 100. */
       const fitWith = (viewer: typeof Viewer.Type) => {
-        const { hereFor, taste, distance, distanceUnknown, language } = FIT
+        const { hereFor, taste, distance, distanceUnknown, notAgreed, language } = FIT
         const here = squareIn(viewer)
         const steps = (here: Square) =>
           distance.map(
@@ -216,9 +218,12 @@ export class Feeds extends Context.Service<
             : sql`CASE WHEN square_north IS NULL OR square_east IS NULL THEN ${fixed(distanceUnknown)}
                 ${sql.join(" ", false)(steps(here))} ELSE 0 END`
         return sql`(
-          IIF(here_for = ${viewer.here_for}, ${fixed(hereFor)}, 0)
-          + MIN(${fixed(taste.most)}, ${fixed(taste.each)} * (SELECT COUNT(*) FROM json_each(profiles.tastes)
-            WHERE value IN (SELECT value FROM json_each(${viewer.tastes}))))
+          IIF(${scores.agreed(sql`profiles.user_id`)},
+            IIF(here_for = ${viewer.here_for}, ${fixed(hereFor)}, 0)
+              + MIN(${fixed(taste.most)}, ${fixed(taste.each)} * (
+                SELECT COUNT(*) FROM json_each(profiles.tastes)
+                WHERE value IN (SELECT value FROM json_each(${viewer.tastes})))),
+            ${fixed(notAgreed)})
           + ${near}
           + IIF(EXISTS (SELECT 1 FROM json_each(profiles.languages)
             WHERE value IN (SELECT value FROM json_each(${viewer.languages}))), ${fixed(language)}, 0))`
@@ -373,7 +378,7 @@ export class Feeds extends Context.Service<
         // Nobody asked at the same time, or the two together would add too many.
         const isAlone = sql`${count.sent} = (
           SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})`
-        if (more > 0 && scores.isOn) {
+        if (more > 0 && scores.isOn && viewer.agreed_to_score) {
           // Shuffled, so that nobody's place tells why they are here. Only new joiners come first.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
@@ -455,11 +460,13 @@ export class Feeds extends Context.Service<
           if (!scores.isOn) return []
           const known = yield* sql`SELECT 1 FROM profiles WHERE user_id = ${id}`.pipe(Effect.orDie)
           if (known.length === 0) return []
+          const viewer = yield* viewerOf(id)
+          if (!viewer.agreed_to_score) return []
           const now = yield* Clock.currentTimeMillis
           return yield* sql`
             SELECT person AS id, COALESCE(name, '') AS name, why, was_skipped AS wasSkipped, fit,
               score, waiting, rank
-            FROM (${ranked(id, yield* viewerOf(id), now)})
+            FROM (${ranked(id, viewer, now)})
             ORDER BY pick LIMIT ${MOST_A_DAY}`.pipe(Effect.flatMap(decodeRanked), Effect.orDie)
         }),
         wasHere,

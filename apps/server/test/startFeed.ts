@@ -1,12 +1,13 @@
 import { type Filters, MATCHING_CONSENT, PhotoId, type Sex, type UserId } from "@tact/api"
 import { Effect } from "effect"
+import { SCORE_SINCE_CONSENT } from "../src/feed/score.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
 import { testJpeg } from "./testJpeg.ts"
 
 /** Marek, and a way to add others who are ready to be seen. */
 const startWith = Effect.fnUntraced(function* (withScores: boolean) {
   const all = yield* startAccounts(undefined, withScores)
-  const { accounts, phoneProof, photos, profiles, feeds, signInWith } = all
+  const { accounts, phoneProof, photos, profiles, feeds, signInWith, sql } = all
   let last = 0
   /** Someone who is ready to be seen, unless a step is left out. */
   const join = Effect.fnUntraced(function* (
@@ -21,6 +22,11 @@ const startWith = Effect.fnUntraced(function* (withScores: boolean) {
     yield* accounts.setName(me, name)
     const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
     const signedUp = yield* accounts.setMatching(me, { sex, wantsToMeet, consent })
+    // The words that people agree to today don't name the order yet.
+    if (withScores) {
+      yield* sql`UPDATE consents SET version = ${SCORE_SINCE_CONSENT}
+        WHERE user_id = ${id} AND about = 'matching'`
+    }
     if (over.face !== false) yield* accounts.passFaceCheck(signedUp, { _tag: "OnPhone" })
     const photo = PhotoId.make(crypto.randomUUID())
     yield* photos.add(id, photo, testJpeg())

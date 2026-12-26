@@ -1,7 +1,7 @@
 import { ACTIVE_FOR, MISSED_COUNTS_FOR, PICKS_FOR_BADGE, UserId } from "@tact/api"
 import { ScoredPerson } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
-import { SqlClient } from "effect/sql"
+import { SqlClient, type Statement } from "effect/sql"
 import { type More, moreIf, runAll } from "../runAll.ts"
 import { SCORE_LOOKS_BACK, scoreOf } from "./score.ts"
 
@@ -15,6 +15,12 @@ export interface ScoreNote {
   readonly person: UserId
   readonly kind: ScoreKind
   readonly at: number
+}
+
+export interface FeedScore {
+  readonly isOn: boolean
+  /** The first version of the consent that is enough. */
+  readonly sinceConsent: number
 }
 
 /** A score is worked out again when it is older than this. */
@@ -65,7 +71,9 @@ export class Scores extends Context.Service<
   {
     /** Without it nothing is noted or worked out, and the feed doesn't look at scores. */
     readonly isOn: boolean
-    /** Twice, it is noted once. Never for made-up people, or for whoever objected. */
+    /** Whether someone agreed to an order like this. The id is a column or a value in a query. */
+    readonly agreed: (id: Statement.Fragment) => Statement.Fragment
+    /** Twice, it is noted once. Only for those who agreed and didn't object, never made-up people. */
     readonly note: (note: ScoreNote) => Effect.Effect<void>
     /** For the moderators' page of a test server, the highest first. */
     readonly all: Effect.Effect<ReadonlyArray<ScoredPerson>>
@@ -73,11 +81,17 @@ export class Scores extends Context.Service<
     readonly cleanUp: Effect.Effect<More>
   }
 >()("@tact/server/Scores") {
-  static readonly layer = (options: { readonly isOn: boolean }) =>
+  static readonly layer = (options: FeedScore) =>
     Layer.effect(
       Scores,
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
+
+        // Written out, because a statement takes only 100 values at Cloudflare.
+        const since = sql.literal(String(options.sinceConsent))
+        const agreed = (id: Statement.Fragment) => sql`EXISTS (SELECT 1 FROM consents
+          WHERE consents.user_id = ${id} AND about = 'matching' AND version >= ${since}
+            AND withdrawn_at IS NULL)`
 
         const workOut = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
@@ -129,6 +143,7 @@ export class Scores extends Context.Service<
             FROM profiles
             WHERE set_up_at IS NOT NULL AND closed_by IS NULL AND demo = 0
               AND last_active_at > ${now - Duration.toMillis(ACTIVE_FOR)}
+              AND ${agreed(me)}
               AND NOT EXISTS (SELECT 1 FROM score_objections
                 WHERE score_objections.user_id = ${me})
               AND NOT EXISTS (SELECT 1 FROM scores WHERE scores.user_id = ${me}
@@ -153,12 +168,13 @@ export class Scores extends Context.Service<
 
         return Scores.of({
           isOn: options.isOn,
+          agreed,
           note: Effect.fn("Scores.note")(function* ({ id, person, kind, at }) {
             if (!options.isOn) return
             yield* sql`
               INSERT INTO score_notes (id, user_id, kind, noted_at)
               SELECT ${id}, user_id, ${kind}, ${at} FROM profiles
-              WHERE user_id = ${person} AND demo = 0
+              WHERE user_id = ${person} AND demo = 0 AND ${agreed(sql`profiles.user_id`)}
                 AND user_id NOT IN (SELECT user_id FROM score_objections)
               ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
           }),
@@ -172,10 +188,11 @@ export class Scores extends Context.Service<
           ),
           cleanUp: Effect.gen(function* () {
             const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(SCORE_LOOKS_BACK)
-            const objected = sql`user_id IN (SELECT user_id FROM score_objections)`
+            const mayNot = (table: string) => sql`(NOT ${agreed(sql`${sql(table)}.user_id`)}
+              OR user_id IN (SELECT user_id FROM score_objections))`
             return yield* runAll([
-              sql`DELETE FROM score_notes WHERE noted_at <= ${old} OR ${objected}`,
-              sql`DELETE FROM scores WHERE worked_out_at <= ${old} OR ${objected}`,
+              sql`DELETE FROM score_notes WHERE noted_at <= ${old} OR ${mayNot("score_notes")}`,
+              sql`DELETE FROM scores WHERE worked_out_at <= ${old} OR ${mayNot("scores")}`,
               ...(options.isOn ? [workOut] : []),
             ])
           }).pipe(Effect.withSpan("Scores.cleanUp")),

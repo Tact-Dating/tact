@@ -424,7 +424,8 @@ export class ChatRoom extends Context.Service<
             sent_at INTEGER NOT NULL, what TEXT NOT NULL, has_file INTEGER NOT NULL,
             seconds INTEGER, words TEXT)`
           // What this chat says about each of the two, until the database has it. The first time
-          // counts. "nothing" means that it says nothing.
+          // counts. "nothing" means that it says nothing. Once it is sent, only the mark that there
+          // was something stays, so that nothing here leads to the note in the database.
           yield* sql`CREATE TABLE IF NOT EXISTS score_notes (
             about TEXT NOT NULL, person TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL,
             at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (about, person))`
@@ -624,7 +625,8 @@ export class ChatRoom extends Context.Service<
             WHERE sent = 0 AND kind <> 'nothing'`.pipe(Effect.flatMap(decodeNotes))
           for (const note of notes) {
             yield* scores.note(note)
-            yield* sql`UPDATE score_notes SET sent = 1 WHERE id = ${note.id}`
+            yield* sql`UPDATE score_notes SET sent = 1, id = '', kind = '', at = 0
+              WHERE id = ${note.id}`
           }
         })
 

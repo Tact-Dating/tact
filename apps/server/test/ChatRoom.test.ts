@@ -234,6 +234,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
           Layer.succeed(ChatCopies, copies),
           Layer.succeed(Scores, {
             isOn: true,
+            agreed: (id) => id,
             note: (note) => Effect.sync(() => void scoreNotes.push(note)),
             all: Effect.succeed([]),
             cleanUp: Effect.undefined,
@@ -1170,7 +1171,7 @@ describe("an inbox", () => {
             Layer.succeed(ChatDirectory, directory),
             Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
-            Scores.layer({ isOn: false }).pipe(
+            Scores.layer({ isOn: false, sinceConsent: 1 }).pipe(
               Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
             ),
             MissedDates.layer({ isOn: false }).pipe(
@@ -1826,6 +1827,18 @@ describe("what a chat says for the score", () => {
       // Nothing in them tells that the two belong together.
       assert.strictEqual(new Set(scoreNotes.map(({ id }) => id)).size, 2)
       assert.isTrue(scoreNotes.every(({ id }) => !id.includes(chat.id)))
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("leaves nothing in a kept chat that leads to the notes", () =>
+    Effect.gen(function* () {
+      const { room, scoreNotes, sql } = yield* startChat
+      yield* room.handle(ania.id, keep(true))
+      yield* room.handle(marek.id, keep(true))
+      yield* TestClock.adjust("1 minute")
+      assert.lengthOf(scoreNotes, 2)
+      const left = yield* sql`SELECT DISTINCT id, kind, at, sent FROM score_notes`
+      assert.deepStrictEqual([...left], [{ id: "", kind: "", at: 0, sent: 1 }])
     }).pipe(Effect.scoped),
   )
 

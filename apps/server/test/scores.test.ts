@@ -3,7 +3,14 @@ import { DAY_TASTES, FEED_STEP, type UserId } from "@tact/api"
 import { Clock, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import type { ScoreKind } from "../src/feed/Scores.ts"
-import { PICKS, type ScoreFacts, scoreOf } from "../src/feed/score.ts"
+import {
+  FIT,
+  MIDDLE_POINTS,
+  PICKS,
+  SCORE_SINCE_CONSENT,
+  type ScoreFacts,
+  scoreOf,
+} from "../src/feed/score.ts"
 import { startFeed, startFeedWithScores } from "./startFeed.ts"
 
 const newPerson: ScoreFacts = {
@@ -125,6 +132,44 @@ describe("a score", () => {
       assert.strictEqual(yield* count("score_notes"), 0)
       // 40 like everyone without a score, and 10 for today.
       assert.deepInclude((yield* feeds.explain(marek.id))[0], { id: ania.id, score: 50 })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is not there for whoever withdrew the consent", () =>
+    Effect.gen(function* () {
+      const { accounts, count, join, note, partsOf } = yield* start
+      const ania = yield* join("woman", ["man"])
+      yield* note(ania.id, "ignored", 9)
+      assert.isDefined(yield* partsOf(ania.id))
+      yield* accounts.withdrawConsent(ania.me)
+      assert.isUndefined(yield* partsOf(ania.id))
+      assert.strictEqual(yield* count("score_notes"), 0)
+      yield* note(ania.id, "ignored")
+      assert.strictEqual(yield* count("score_notes"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("needs a consent that names the order, from both", () =>
+    Effect.gen(function* () {
+      const { count, feeds, join, marek, note, partsOf, seenIn, sql } = yield* start
+      const ania = yield* join("woman", ["man"])
+      const agreedBefore = (id: UserId) =>
+        sql`UPDATE consents SET version = ${SCORE_SINCE_CONSENT - 1}
+          WHERE user_id = ${id} AND about = 'matching'`
+      const fit = Effect.map(feeds.explain(marek.id), ([first]) => first?.fit)
+      const shared = FIT.hereFor + FIT.distanceUnknown
+      assert.strictEqual(yield* fit, shared)
+      yield* agreedBefore(ania.id)
+      assert.strictEqual(yield* fit, FIT.notAgreed + FIT.distanceUnknown)
+      yield* note(ania.id, "answered")
+      assert.isUndefined(yield* partsOf(ania.id))
+      assert.strictEqual(yield* count("score_notes"), 0)
+      assert.deepInclude((yield* feeds.explain(marek.id))[0], { score: MIDDLE_POINTS + 10 })
+
+      // Then the feed has the order from before, and is as full.
+      yield* agreedBefore(marek.id)
+      assert.lengthOf(yield* feeds.explain(marek.id), 0)
+      assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
     }).pipe(Effect.scoped),
   )
 
