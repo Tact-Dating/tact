@@ -1241,6 +1241,10 @@ export const de: Texts = {
     },
     ready: "Los geht’s",
     closer: { title: "Komm näher", hint: "Füll das gepunktete Oval mit deinem Gesicht." },
+    further: {
+      title: "Etwas weiter weg",
+      hint: "Dein Gesicht soll das gepunktete Oval gerade ausfüllen.",
+    },
     ahead: { title: "Schau geradeaus", hint: "Halt kurz still." },
     moves: {
       left: { title: "Dreh den Kopf nach links", hint: "Langsam, dann halten." },
@@ -1255,6 +1259,10 @@ export const de: Texts = {
       notSeen: {
         title: "Wir sehen dich nicht gut",
         hint: "Vielleicht ist es zu dunkel. Schalte „Licht“ ein oder dreh dich zum Fenster und halt das ganze Gesicht im Kreis.",
+      },
+      tooClose: {
+        title: "Du warst etwas zu nah",
+        hint: "Halt das Handy weiter weg, damit dein ganzes Gesicht in den Kreis passt.",
       },
       notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
       noMove: {

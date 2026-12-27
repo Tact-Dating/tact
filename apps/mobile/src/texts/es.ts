@@ -1231,6 +1231,7 @@ export const es: Texts = {
     },
     ready: "Vamos",
     closer: { title: "Acércate más", hint: "Llena el óvalo de puntos con la cara." },
+    further: { title: "Aléjate un poco", hint: "Tu cara debe llenar justo el óvalo de puntos." },
     ahead: { title: "Mira al frente", hint: "No te muevas un momento." },
     moves: {
       left: { title: "Gira la cabeza a la izquierda", hint: "Despacio, y aguanta." },
@@ -1245,6 +1246,10 @@ export const es: Texts = {
       notSeen: {
         title: "No te vemos bien",
         hint: "Quizá está muy oscuro. Enciende «Luz» o ponte de cara a una ventana, con toda la cara en el círculo.",
+      },
+      tooClose: {
+        title: "Estabas demasiado cerca",
+        hint: "Aleja un poco el teléfono para que toda la cara quepa en el círculo.",
       },
       notAlone: { title: "Hay alguien contigo", hint: "En el círculo solo puede estar tu cara." },
       noMove: {

@@ -1240,6 +1240,7 @@ export const pl: Texts = {
     },
     ready: "Zaczynamy",
     closer: { title: "Trochę bliżej", hint: "Wypełnij twarzą kropkowany owal." },
+    further: { title: "Trochę dalej", hint: "Twarz ma tylko wypełnić kropkowany owal." },
     ahead: { title: "Patrz prosto", hint: "Nie ruszaj się przez chwilę." },
     moves: {
       left: { title: "Obróć głowę w lewo", hint: "Powoli, potem zatrzymaj." },
@@ -1254,6 +1255,10 @@ export const pl: Texts = {
       notSeen: {
         title: "Słabo cię widać",
         hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
+      },
+      tooClose: {
+        title: "Za blisko telefonu",
+        hint: "Trzymaj telefon trochę dalej, żeby cała twarz zmieściła się w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {
