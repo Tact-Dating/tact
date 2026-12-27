@@ -1,9 +1,10 @@
 import { Schema } from "effect"
+import type { UserId } from "./ids.ts"
 
-/** How many diamonds each pack holds. The stores will know the packs by the same names. */
-export const PACKS = { diamonds5: 5, diamonds15: 15, diamonds40: 40 } as const
+/** How many diamonds each pack holds. The stores know the packs by the same names. */
+export const PACKS = { diamonds3: 3, diamonds7: 7, diamonds15: 15 } as const
 
-export const Pack = Schema.Literals(["diamonds5", "diamonds15", "diamonds40"])
+export const Pack = Schema.Literals(["diamonds3", "diamonds7", "diamonds15"])
 export type Pack = typeof Pack.Type
 
 /** What the phone sends after someone paid. The server decides what it is worth. */
@@ -14,17 +15,32 @@ export const Purchase = Schema.Union([
     id: Schema.String.check(Schema.isUUID()),
     pack: Pack,
   }),
+  Schema.TaggedStruct("AppStore", {
+    /** The record of the purchase, as Apple signed it on the phone. */
+    signed: Schema.String.check(Schema.isMaxLength(20_000)),
+  }),
 ])
 export type Purchase = typeof Purchase.Type
 
 export class PurchaseRefused extends Schema.TaggedError<PurchaseRefused>()("PurchaseRefused", {
-  reason: Schema.Literals(["unavailable"]),
+  reason: Schema.Literals([
+    /** It may count later, so the phone keeps the purchase and sends it again. */
+    "unavailable",
+    /** The money went back, or the account that paid is gone. It will never count. */
+    "void",
+  ]),
 }) {}
+
+/**
+ * What the App Store keeps with a purchase to say whose it is: the end of the person's id. So the
+ * right account gets the diamonds, whoever is signed in when the purchase reaches the server.
+ */
+export const accountToken = (id: UserId) => id.slice(id.lastIndexOf("_") + 1)
 
 export const Diamonds = Schema.Struct({
   balance: Schema.Int,
   /** "standIn" gives diamonds away, for testing. "closed" sells none. */
-  shop: Schema.Literals(["closed", "standIn"]),
+  shop: Schema.Literals(["closed", "standIn", "appStore"]),
 })
 export type Diamonds = typeof Diamonds.Type
 

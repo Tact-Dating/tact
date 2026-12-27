@@ -339,6 +339,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
   are left while someone writes a note, only on their own profile.
+- **A purchase** in the App Store carries the id of the account that paid (`accountToken`), and that account gets the
+  diamonds, whoever is signed in. Apple keeps the purchase as unfinished until the server has it (`settle` in
+  `apps/mobile/src/shop`), and the app sends unfinished ones again when it opens, comes back or gets through again.
+  Apple also tells the server by itself. All of these may come twice, and count once. After a refund the server takes
+  back what is left of the pack, and never more than someone has.
 - **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
   Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
   the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
@@ -482,8 +487,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
-  passed. No picture, and nothing measured on a face, may be sent or stored. The server believes the
-  phone, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
+  passed. No picture, and nothing measured on a face, may be sent or stored. The server picks the moves and
+  gives each try a code that works once, for an hour (`FaceChecks.ts`). It still believes the phone about the
+  rest, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
   others notice, like a like or a chat, use `CheckedAuthentication`, which needs a passed check.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
@@ -633,7 +639,8 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 An appeal against `700002` waits on the moderators' page, like a real one. `700001` opens the account again, but not
 one that a moderator closed.
 
-Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
+Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people. With it the server
+also takes a face check without a code, from apps built before 28 December 2026 and from `pnpm test-people`.
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
@@ -691,27 +698,28 @@ fine, the next sign-in makes a new one.
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
 a way to sign in is off, and only the secret is required.
 
-| Setting                     | What it is                                                               |
-| --------------------------- | ------------------------------------------------------------------------ |
-| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out   |
-| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                             |
-| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
-| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
-| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
-| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
-| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
-| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
-| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"  |
-| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
-| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
-| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
-| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
-| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
-| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                            |
-| `TACT_APNS_KEY_ID`          | The id of that key                                                       |
-| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
-| `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
-| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
+| Setting                     | What it is                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out    |
+| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                              |
+| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them        |
+| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                    |
+| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
+| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
+| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
+| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                      |
+| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"   |
+| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept     |
+| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
+| `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
+| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
+| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
+| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
+| `TACT_APNS_KEY_ID`          | The id of that key                                                        |
+| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                  |
+| `TACT_APNS_TOPIC`           | The app's bundle id                                                       |
+| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                   |
 
 **Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
 release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
@@ -732,6 +740,24 @@ Notifications are off until the app is built with `EXPO_PUBLIC_NOTIFICATIONS=yes
 mentions them. An iPhone build with it needs the paid developer membership and fails without it. For Android,
 `TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
 four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
+
+### Selling diamonds
+
+Diamonds are sold only by a server with `TACT_APPSTORE_BUNDLE_ID`, and only on iPhones. Everywhere else the app
+offers none: no shop, no button that leads to it, and the diamond next to the heart only for people who have some.
+The server needs no key from Apple. Everything about a purchase comes signed, and `appleSignature.ts` checks that.
+
+In App Store Connect, for the same bundle id:
+
+1. Accept the Paid Apps Agreement and fill in the bank and tax forms. Until it is active, the store shows no prices.
+2. Make three consumable purchases with the product ids `diamonds3`, `diamonds7` and `diamonds15`, each with a name in
+   every language, a price and a picture of the shop for the reviewers. The app shows the price that is set there.
+3. Under App Information, enter `https://<server>/stores/apple` for App Store Server Notifications, for production and
+   the sandbox, version 2. Refunds are only heard of there.
+4. Send the three to review together with a version of the app.
+
+TestFlight and Apple's reviewers pay nothing: Apple marks their purchases as "Sandbox", and they count like real ones.
+Whoever tests through TestFlight on the server for real people gets diamonds for free there.
 
 ### The map
 
@@ -789,10 +815,13 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
   decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
   everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
-- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
-  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
-  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
-  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- Let the phones prove that the face check ran in our own app, unchanged: App Attest on iPhones, which needs the paid
+  developer membership, and Play Integrity on Android. Both sign a value from the server, and the code from
+  `StartFaceCheck` is made for that. The signature comes as another field next to the code in `FaceCheckResult`.
+- Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
+  of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
+  next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt
+  can't be used again after the account is deleted.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until

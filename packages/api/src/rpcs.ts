@@ -19,7 +19,7 @@ import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
 import { DateId } from "./dates.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
-import { FaceCheckResult } from "./faceCheck.ts"
+import { FaceCheckExpired, FaceCheckResult, FaceCheckStart } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Invite, InviteCode, OpenedInvite } from "./invites.ts"
@@ -80,8 +80,14 @@ class AccountRpcs extends RpcGroup.make(
   }),
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
+  /** Begins a try of the face check, and ends the one before. */
+  Rpc.make("StartFaceCheck", { success: FaceCheckStart }),
   /** Works at any time after signing in, and again when a moderator asks for it. */
-  Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
+  Rpc.make("PassFaceCheck", {
+    payload: { result: FaceCheckResult },
+    success: Me,
+    error: FaceCheckExpired,
+  }),
   /**
    * Remembers whose link they joined with. Only the first code counts, and only until the
    * profile is finished. It doesn't say whether there is such a code.

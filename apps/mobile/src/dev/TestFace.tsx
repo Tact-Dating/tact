@@ -1,6 +1,7 @@
+import type { Move } from "@tact/api"
 import { useEffect, useRef } from "react"
 import { View } from "react-native"
-import type { Check, Look, Move } from "../face/moves.ts"
+import type { Check, Look } from "../face/moves.ts"
 import { TestButton } from "../ui/Button.tsx"
 
 const FAR: Look = { faces: 1, size: 0.4, offCenter: 0, turn: 0, tilt: 0, smile: 0, eyes: 1 }

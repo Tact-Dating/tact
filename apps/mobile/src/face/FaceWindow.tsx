@@ -1,3 +1,4 @@
+import { MOVES_IN_A_CHECK, type Move } from "@tact/api"
 import { type ReactNode, useEffect } from "react"
 import { StyleSheet, useWindowDimensions, View } from "react-native"
 import Animated, {
@@ -10,7 +11,6 @@ import Animated, {
 import Svg, { Ellipse, Path } from "react-native-svg"
 import { Glow, useLit } from "../ui/light.tsx"
 import { colors, litColors } from "../ui/theme.ts"
-import { MOVES_IN_A_CHECK, type Move } from "./moves.ts"
 
 /** Getting near and looking ahead are one part, and every move is one. */
 export const RING = MOVES_IN_A_CHECK + 1

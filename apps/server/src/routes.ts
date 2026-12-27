@@ -27,6 +27,7 @@ import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http
 import { RpcServer } from "effect/rpc"
 import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
@@ -43,6 +44,7 @@ import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { APPLE_NEWS_PATH, appleNews } from "./diamonds/storeNews.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
@@ -77,6 +79,7 @@ const caller = Effect.map(CurrentAccount, ({ me, sessionId }) => ({ userId: me.i
 export const TactHandlers = TactRpcs.toLayer(
   Effect.gen(function* () {
     const accounts = yield* Accounts
+    const faceChecks = yield* FaceChecks
     const logins = yield* Logins
     const codes = yield* PhoneCodes
     const directory = yield* ChatDirectory
@@ -173,9 +176,10 @@ export const TactHandlers = TactRpcs.toLayer(
             hasWithdrawn(me) ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),
+      StartFaceCheck: () => Effect.flatMap(CurrentAccount, ({ me }) => faceChecks.start(me)),
       PassFaceCheck: ({ result }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.tap(accounts.passFaceCheck(me, result), () =>
+          Effect.tap(faceChecks.finish(me, result), () =>
             me.faceCheck.state === "neededAgain" ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),
@@ -436,6 +440,7 @@ export const makeFetch = (options: {
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }
+        if (pathname === APPLE_NEWS_PATH && request.method === "POST") return yield* appleNews
         if (pathname === TRY_AI_PATH && request.method === "PUT") {
           return yield* tryAi(url.searchParams.get("kind") === "video")
         }

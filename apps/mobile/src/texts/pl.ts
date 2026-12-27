@@ -528,7 +528,9 @@ export const pl: Texts = {
     pack: (n) => `${n} ${polishForm(n, "diament", "diamenty", "diamentów")}`,
     buy: "Kup",
     testPrices: "Ceny testowe. Nic nie zapłacisz.",
-    closed: "Diamentów nie można jeszcze kupić.",
+    pending: "Płatność jeszcze trwa. Diamenty pojawią się same, gdy przejdzie.",
+    onTheWay: "Diamenty są w drodze. Pojawią się, gdy tylko Tact odzyska połączenie.",
+    notBought: "Zakup w App Store się nie udał. Spróbuj ponownie.",
   },
   match: {
     title: (name) => `Ty i ${name} podobacie się\u00a0sobie`,
@@ -657,8 +659,8 @@ export const pl: Texts = {
     about: "Wiadomości od aplikacji",
     first: "Jak czaty się zaczynają, trwają i kończą",
     welcome: "Witaj w Tact.",
-    howChats:
-      "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie. Gdy się skończy, nikt z was już go nie zobaczy. Przez 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, na wypadek zgłoszenia lub gdy wymaga tego prawo.",
+    howChats: (diamonds) =>
+      `Czat otwiera się, gdy polubicie się nawzajem${diamonds ? " albo gdy wyślesz diament" : ""}. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie. Gdy się skończy, nikt z was już go nie zobaczy. Przez 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, na wypadek zgłoszenia lub gdy wymaga tego prawo.`,
     howGoodbye:
       "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał. Po jakimś czasie możecie znów się zobaczyć, a nowy czat otworzy się tylko, gdy oboje wyślecie serce. Nie chcesz już kogoś widzieć? Zablokuj tę osobę.",
     howReport:
@@ -1278,6 +1280,7 @@ export const pl: Texts = {
       title: "Test zaliczony",
       hint: "Tylko nie udało się tego zapisać. Nie musisz go powtarzać.",
     },
+    expired: { title: "To trwało za długo", hint: "Zrób test jeszcze raz." },
     done: { title: "Gotowe", hint: "Test twarzy zaliczony." },
     setting: "Test twarzy",
     startShort: "Zacznij test",

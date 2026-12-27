@@ -1,5 +1,12 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { Decision, FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
+import {
+  type Decision,
+  FaceCheckExpired,
+  type FaceCheckResult,
+  type Me,
+  type FaceCheck as Standing,
+} from "@tact/api"
+import { Cause, Exit } from "effect"
 import { type ReactNode, useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
@@ -21,7 +28,7 @@ import { ScanLayout } from "./ScanLayout.tsx"
 const ORDER = ["intro", "appeal", "check"] as const
 
 type Step =
-  | { readonly at: "intro" | "appeal" | "scan" }
+  | { readonly at: "intro" | "appeal" | "scan" | "expired" }
   | { readonly at: "saving" | "notSaved"; readonly result: FaceCheckResult }
   | { readonly at: "done"; readonly me: Me }
 
@@ -48,7 +55,13 @@ export function FaceCheck({
     async (result: FaceCheckResult) => {
       setStep({ at: "saving", result })
       const exit = await pass({ payload: { result } })
-      setStep(exit._tag === "Success" ? { at: "done", me: exit.value } : { at: "notSaved", result })
+      if (Exit.isSuccess(exit)) return setStep({ at: "done", me: exit.value })
+      // Trying again with the same code would never work.
+      setStep(
+        Cause.squash(exit.cause) instanceof FaceCheckExpired
+          ? { at: "expired" }
+          : { at: "notSaved", result },
+      )
     },
     [pass],
   )
@@ -83,13 +96,16 @@ export function FaceCheck({
             {...{
               saving: { title: texts.face.saving, hint: " " },
               notSaved: texts.face.notSaved,
+              expired: texts.face.expired,
               done: texts.face.done,
             }[step.at]}
-            done={RING}
+            done={step.at === "expired" ? 0 : RING}
             passed={step.at === "done"}
             footer={
               step.at === "done" ? (
                 <MainButton label={texts.common.continue} onPress={() => onDone(step.me)} />
+              ) : step.at === "expired" ? (
+                <MainButton label={texts.common.tryAgain} onPress={() => setStep({ at: "scan" })} />
               ) : step.at === "notSaved" ? (
                 <View style={{ gap: 14 }}>
                   {internet.note}
@@ -102,7 +118,7 @@ export function FaceCheck({
               ) : undefined
             }
           >
-            <FaceDrawing move="smile" />
+            {step.at === "expired" ? <FaceDrawing sad /> : <FaceDrawing move="smile" />}
           </ScanLayout>
         )}
       </Slides>

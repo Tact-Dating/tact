@@ -527,7 +527,9 @@ export const es: Texts = {
     pack: (n) => `${n} ${oneOrMore(n, "diamante", "diamantes")}`,
     buy: "Comprar",
     testPrices: "Precios de prueba. No se cobra nada.",
-    closed: "Todavía no se pueden comprar diamantes.",
+    pending: "El pago aún no ha terminado. Los diamantes llegarán solos después.",
+    onTheWay: "Tus diamantes están en camino. Llegarán en cuanto Tact recupere la conexión.",
+    notBought: "La compra en el App Store no ha funcionado. Inténtalo otra vez.",
   },
   match: {
     title: (name) => `${name} y tú os\u00a0gustáis`,
@@ -656,8 +658,8 @@ export const es: Texts = {
     about: "Mensajes de la app",
     first: "Cómo empiezan, siguen y terminan los chats",
     welcome: "Te damos la bienvenida a Tact.",
-    howChats:
-      "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.",
+    howChats: (diamonds) =>
+      `Un chat se abre cuando os gustáis${diamonds ? " o cuando envías un diamante" : ""}. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.`,
     howGoodbye:
       "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando. Al cabo de un tiempo podéis volver a veros, y solo se abre un chat nuevo si os enviáis un corazón mutuamente. ¿No quieres volver a ver a alguien? Bloquea a esa persona.",
     howReport:
@@ -1269,6 +1271,7 @@ export const es: Texts = {
       title: "Conseguido",
       hint: "Pero no hemos podido guardarlo. No hace falta repetir la prueba.",
     },
+    expired: { title: "Ha tardado demasiado", hint: "Haz la prueba otra vez, por favor." },
     done: { title: "Listo", hint: "Has superado la prueba facial." },
     setting: "Prueba facial",
     startShort: "Empezar",

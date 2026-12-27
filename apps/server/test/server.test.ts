@@ -213,10 +213,10 @@ test(
     const note = { id: MessageId.make(randomUUID()), to: ola.id, text: "which class is it?" }
     const refused = yield* Effect.flip(marek.client.SendNote(note))
     expect(refused).toMatchObject({ _tag: "NoteRefused", reason: "noDiamonds" })
-    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds5" } as const
-    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(5)
+    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds7" } as const
+    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(7)
     const { chatId, chat } = yield* marek.client.SendNote(note)
-    expect((yield* marek.client.GetDiamonds()).balance).toBe(4)
+    expect((yield* marek.client.GetDiamonds()).balance).toBe(6)
 
     const listed = Effect.map(marek.client.ListChats(), (chats) =>
       chats.find(({ id }) => id === chatId),

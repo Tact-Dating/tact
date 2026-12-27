@@ -1,7 +1,7 @@
-import { type Diamonds, PACKS, type Purchase, type PurchaseRefused, type UserId } from "@tact/api"
+import { type Diamonds, PACKS, type Purchase, PurchaseRefused, type UserId } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { Store } from "./Store.ts"
+import { type Paid, Store, type StoreNews } from "./Store.ts"
 
 /** For so long a note that did not go out can be sent again without paying twice. */
 export const RETRY_NOTE_FOR = Duration.hours(1)
@@ -16,6 +16,8 @@ export class Purse extends Context.Service<
   {
     readonly look: (id: UserId) => Effect.Effect<Diamonds>
     readonly buy: (id: UserId, purchase: Purchase) => Effect.Effect<Diamonds, PurchaseRefused>
+    /** Does what a store tells by itself. Hearing the same again changes nothing. */
+    readonly hear: (news: StoreNews) => Effect.Effect<void>
     /** Takes one diamond for a note, once for each `noteId`. False when there is none. */
     readonly pay: (id: UserId, noteId: string) => Effect.Effect<boolean>
     readonly giveBack: (noteId: string) => Effect.Effect<void>
@@ -40,16 +42,49 @@ export class Purse extends Context.Service<
         return { balance: row?.balance ?? 0, shop: store.shop }
       })
 
+      /** False when it can't count: the account is gone, or the money went back before. */
+      const give = Effect.fnUntraced(function* (buyer: UserId, { id, pack }: Paid) {
+        const now = yield* Clock.currentTimeMillis
+        yield* sql`
+          INSERT INTO diamonds (why, id, user_id, amount, changed_at)
+          SELECT 'bought', ${id}, ${buyer}, ${PACKS[pack]}, ${now}
+          WHERE EXISTS (SELECT 1 FROM "user" WHERE id = ${buyer})
+            AND NOT EXISTS (SELECT 1 FROM diamonds WHERE why = 'refunded' AND id = ${id})
+          ON CONFLICT (why, id) DO NOTHING`
+        const given = yield* sql`SELECT 1 FROM diamonds WHERE why = 'bought' AND id = ${id}`
+        return given.length > 0
+      }, Effect.orDie)
+
+      /** Takes back what is left of the pack. Nobody goes below zero for a note that is sent. */
+      const takeBack = Effect.fnUntraced(function* (buyer: UserId, id: string) {
+        const now = yield* Clock.currentTimeMillis
+        // Also when we never heard of the purchase, so that it can't count after this.
+        yield* sql`
+          INSERT INTO diamonds (why, id, user_id, amount, changed_at)
+          SELECT 'refunded', ${id}, ${buyer}, -MAX(0, MIN(
+            COALESCE((SELECT amount FROM diamonds WHERE why = 'bought' AND id = ${id}), 0),
+            COALESCE((SELECT SUM(amount) FROM diamonds WHERE user_id = ${buyer}), 0)
+          )), ${now}
+          WHERE EXISTS (SELECT 1 FROM "user" WHERE id = ${buyer})
+          ON CONFLICT (why, id) DO NOTHING`
+      }, Effect.orDie)
+
       return Purse.of({
         look,
         buy: Effect.fn("Purse.buy")(function* (id, purchase) {
           const paid = yield* store.check(purchase)
-          const now = yield* Clock.currentTimeMillis
-          yield* sql`
-            INSERT INTO diamonds (why, id, user_id, amount, changed_at)
-            VALUES ('bought', ${paid.id}, ${id}, ${PACKS[paid.pack]}, ${now})
-            ON CONFLICT (why, id) DO NOTHING`.pipe(Effect.orDie)
+          const counts = yield* give(paid.buyer ?? id, paid)
+          if (!counts) return yield* new PurchaseRefused({ reason: "void" })
           return yield* look(id)
+        }),
+        hear: Effect.fn("Purse.hear")(function* ({ kind, paid }) {
+          if (kind === "refunded") return yield* takeBack(paid.buyer, paid.id)
+          if (kind === "refundTakenBack") {
+            yield* sql`DELETE FROM diamonds WHERE why = 'refunded' AND id = ${paid.id}`.pipe(
+              Effect.orDie,
+            )
+          }
+          yield* give(paid.buyer, paid)
         }),
         pay: Effect.fn("Purse.pay")(function* (id, noteId) {
           const now = yield* Clock.currentTimeMillis

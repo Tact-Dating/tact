@@ -5,10 +5,11 @@ import type {
   GoodbyeLine,
   LoginKind,
   MissedAnswer,
+  Move,
   Provider,
   ReportReason,
 } from "@tact/api"
-import type { Failure, Move } from "../face/moves.ts"
+import type { Failure } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
@@ -610,7 +611,9 @@ export const en = {
     pack: (n: number) => `${n} ${oneOrMore(n, "diamond", "diamonds")}`,
     buy: "Buy",
     testPrices: "Test prices. Nothing is charged.",
-    closed: "You can't buy diamonds yet.",
+    pending: "Your payment isn't through yet. The diamonds come by themselves after that.",
+    onTheWay: "Your diamonds are on the way. They come as soon as Tact gets through.",
+    notBought: "The App Store didn't take the purchase. Try again.",
   },
   match: {
     title: (name: string) => `You and ${name} like each\u00a0other`,
@@ -752,8 +755,8 @@ export const en = {
     about: "Messages from the app",
     first: "How chats open, stay and end",
     welcome: "Welcome to Tact.",
-    howChats:
-      "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.",
+    howChats: (diamonds: boolean) =>
+      `A chat opens when you both like each other${diamonds ? ", or when you send a diamond" : ""}. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.`,
     howGoodbye:
       "Changed your mind about someone? Send a short goodbye, so nobody is left waiting. You may see each other again after a while, and a new chat opens only if you both send a heart. Never want to see someone again? Block them.",
     howReport:
@@ -1421,6 +1424,7 @@ export const en = {
       title: "You did it",
       hint: "But we couldn't save it. You don't have to repeat the check.",
     },
+    expired: { title: "That took too long", hint: "Please do the check once more." },
     done: { title: "All done", hint: "You passed the face check." },
     /** The line in the settings, about the check. */
     setting: "Face check",

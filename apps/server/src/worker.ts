@@ -4,6 +4,7 @@ import { Effect, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SignInSettings } from "./accounts/Auth.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { accountsLayer } from "./accounts/layer.ts"
 import { TextMessages } from "./accounts/TextMessages.ts"
 import { CleanUp } from "./CleanUp.ts"
@@ -56,6 +57,7 @@ export default Cloudflare.Worker(
       photoCheckStandIn,
       photoCheckAi,
       purchaseStandIn,
+      appStoreApp,
       moderatorKeys,
       smsapiToken,
       smsapiSender,
@@ -87,6 +89,8 @@ export default Cloudflare.Worker(
     const ai = photoCheckAi ? yield* cloudflareAi : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
     const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
+    const storeWithoutApple = purchaseStandIn ? Store.standIn : Store.none
+    const store = appStoreApp === "" ? storeWithoutApple : Store.appStore(appStoreApp)
     const services = Layer.mergeAll(
       TactHandlers,
       CleanUp.layer,
@@ -108,6 +112,8 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          // Apps from before the codes are only on the phones of testers.
+          FaceChecks.layer({ withoutCode: testNumbers }),
           missedDates,
           scores,
           Notifications.layer,
@@ -115,13 +121,8 @@ export default Cloudflare.Worker(
         ),
       ),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([
-        ChatDirectory.layer,
-        photoFiles,
-        purchaseStandIn ? Store.standIn : Store.none,
-        settings,
-        texts,
-      ]),
+      Layer.provideMerge(store),
+      Layer.provide([ChatDirectory.layer, photoFiles, settings, texts]),
       Layer.provideMerge(photoCheck),
       Layer.provide(database),
     )

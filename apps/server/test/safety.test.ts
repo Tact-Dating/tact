@@ -97,7 +97,7 @@ describe("blocking", () => {
       const { ania, blocks, likes, marek, opened, purse, seenIn } = yield* start
       for (const { id } of [ania, marek]) {
         yield* seenIn(id)
-        yield* purse.buy(id, { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds5" })
+        yield* purse.buy(id, { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds7" })
       }
       yield* blocks.add(marek.id, ania.id)
       const note = { id: MessageId.make(crypto.randomUUID()), text: "hello?" }
@@ -107,7 +107,7 @@ describe("blocking", () => {
       ] as const) {
         const refused = yield* Effect.flip(likes.sendNote(from, to.id, note))
         assert.strictEqual(refused.reason, "notPossible")
-        assert.strictEqual((yield* purse.look(from.id)).balance, 5)
+        assert.strictEqual((yield* purse.look(from.id)).balance, 7)
       }
       assert.strictEqual(opened.size, 0)
     }),
