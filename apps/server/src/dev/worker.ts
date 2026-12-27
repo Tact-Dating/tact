@@ -7,6 +7,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SqlClient } from "effect/sql"
 import { Accounts } from "../accounts/Accounts.ts"
 import { SignInSettings } from "../accounts/Auth.ts"
+import { FaceChecks } from "../accounts/FaceChecks.ts"
 import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
 import { CleanUp } from "../CleanUp.ts"
@@ -202,6 +203,7 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          FaceChecks.layer({ withoutCode: true }),
           missedDatesWith(yield* questionsAfter),
           Scores.layer({ isOn: true, sinceConsent: 1 }),
           Notifications.layer,

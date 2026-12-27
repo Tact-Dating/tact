@@ -17,6 +17,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { Accounts } from "../src/accounts/Accounts.ts"
 import { AuthDatabase, SignInSettings } from "../src/accounts/Auth.ts"
+import { FaceChecks } from "../src/accounts/FaceChecks.ts"
 import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
@@ -127,6 +128,7 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
+            FaceChecks.layer({ withoutCode: false }),
             MissedDates.layer({ isOn: true }),
             Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
             ChatCopies.layer(copyKeys),
@@ -235,6 +237,7 @@ export const startAccounts = (
       kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
+      faceChecks: Context.get(services, FaceChecks),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),

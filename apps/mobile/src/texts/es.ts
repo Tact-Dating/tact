@@ -1269,6 +1269,7 @@ export const es: Texts = {
       title: "Conseguido",
       hint: "Pero no hemos podido guardarlo. No hace falta repetir la prueba.",
     },
+    expired: { title: "Ha tardado demasiado", hint: "Haz la prueba otra vez, por favor." },
     done: { title: "Listo", hint: "Has superado la prueba facial." },
     setting: "Prueba facial",
     startShort: "Empezar",

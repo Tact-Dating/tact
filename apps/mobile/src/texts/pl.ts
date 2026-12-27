@@ -1278,6 +1278,7 @@ export const pl: Texts = {
       title: "Test zaliczony",
       hint: "Tylko nie udało się tego zapisać. Nie musisz go powtarzać.",
     },
+    expired: { title: "To trwało za długo", hint: "Zrób test jeszcze raz." },
     done: { title: "Gotowe", hint: "Test twarzy zaliczony." },
     setting: "Test twarzy",
     startShort: "Zacznij test",

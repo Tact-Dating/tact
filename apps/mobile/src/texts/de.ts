@@ -1282,6 +1282,7 @@ export const de: Texts = {
       title: "Geschafft",
       hint: "Nur das Speichern hat nicht geklappt. Den Check musst du nicht wiederholen.",
     },
+    expired: { title: "Das hat zu lange gedauert", hint: "Mach den Check bitte noch einmal." },
     done: { title: "Fertig", hint: "Du hast den Gesichtscheck bestanden." },
     setting: "Gesichtscheck",
     startShort: "Starten",

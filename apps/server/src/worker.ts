@@ -4,6 +4,7 @@ import { Effect, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SignInSettings } from "./accounts/Auth.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { accountsLayer } from "./accounts/layer.ts"
 import { TextMessages } from "./accounts/TextMessages.ts"
 import { CleanUp } from "./CleanUp.ts"
@@ -108,6 +109,8 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          // Apps from before the codes are only on the phones of testers.
+          FaceChecks.layer({ withoutCode: testNumbers }),
           missedDates,
           scores,
           Notifications.layer,

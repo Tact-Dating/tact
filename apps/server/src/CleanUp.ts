@@ -1,6 +1,7 @@
 import { Cause, Clock, Context, Duration, Effect, Exit, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { Accounts } from "./accounts/Accounts.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { ChatCopies } from "./chat/ChatCopies.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { Purse } from "./diamonds/Purse.ts"
@@ -49,6 +50,7 @@ export class CleanUp extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const accounts = yield* Accounts
+      const faceChecks = yield* FaceChecks
       const moderation = yield* Moderation
       const chatsOf = yield* ChatsOf
       const chatCopies = yield* ChatCopies
@@ -63,6 +65,7 @@ export class CleanUp extends Context.Service<
         run: Effect.gen(function* () {
           const jobs = {
             accounts: accounts.cleanUp,
+            faceChecks: faceChecks.cleanUp,
             moderation: moderation.cleanUp,
             chats: chatsOf.endLeftBehind,
             chatCopies: chatCopies.cleanUp,

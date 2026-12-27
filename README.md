@@ -482,8 +482,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
-  passed. No picture, and nothing measured on a face, may be sent or stored. The server believes the
-  phone, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
+  passed. No picture, and nothing measured on a face, may be sent or stored. The server picks the moves and
+  gives each try a code that works once, for an hour (`FaceChecks.ts`). It still believes the phone about the
+  rest, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
   others notice, like a like or a chat, use `CheckedAuthentication`, which needs a passed check.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
@@ -633,7 +634,8 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 An appeal against `700002` waits on the moderators' page, like a real one. `700001` opens the account again, but not
 one that a moderator closed.
 
-Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
+Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people. With it the server
+also takes a face check without a code, from apps built before 28 December 2026 and from `pnpm test-people`.
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
@@ -793,6 +795,9 @@ Decide for each before a release whether it is on. All but the last one can be t
   Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
   Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
   store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- Let the phones prove that the face check ran in our own app, unchanged: App Attest on iPhones, which needs the paid
+  developer membership, and Play Integrity on Android. Both sign a value from the server, and the code from
+  `StartFaceCheck` is made for that. The signature comes as another field next to the code in `FaceCheckResult`.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until

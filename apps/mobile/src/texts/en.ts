@@ -5,10 +5,11 @@ import type {
   GoodbyeLine,
   LoginKind,
   MissedAnswer,
+  Move,
   Provider,
   ReportReason,
 } from "@tact/api"
-import type { Failure, Move } from "../face/moves.ts"
+import type { Failure } from "../face/moves.ts"
 import { oneOrMore } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
@@ -1421,6 +1422,7 @@ export const en = {
       title: "You did it",
       hint: "But we couldn't save it. You don't have to repeat the check.",
     },
+    expired: { title: "That took too long", hint: "Please do the check once more." },
     done: { title: "All done", hint: "You passed the face check." },
     /** The line in the settings, about the check. */
     setting: "Face check",

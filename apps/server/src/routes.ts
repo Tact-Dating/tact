@@ -27,6 +27,7 @@ import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http
 import { RpcServer } from "effect/rpc"
 import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
@@ -77,6 +78,7 @@ const caller = Effect.map(CurrentAccount, ({ me, sessionId }) => ({ userId: me.i
 export const TactHandlers = TactRpcs.toLayer(
   Effect.gen(function* () {
     const accounts = yield* Accounts
+    const faceChecks = yield* FaceChecks
     const logins = yield* Logins
     const codes = yield* PhoneCodes
     const directory = yield* ChatDirectory
@@ -173,9 +175,10 @@ export const TactHandlers = TactRpcs.toLayer(
             hasWithdrawn(me) ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),
+      StartFaceCheck: () => Effect.flatMap(CurrentAccount, ({ me }) => faceChecks.start(me)),
       PassFaceCheck: ({ result }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.tap(accounts.passFaceCheck(me, result), () =>
+          Effect.tap(faceChecks.finish(me, result), () =>
             me.faceCheck.state === "neededAgain" ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),

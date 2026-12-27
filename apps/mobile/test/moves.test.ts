@@ -1,16 +1,7 @@
+import { MOVES, type Move } from "@tact/api"
 import { assert, describe, it } from "vitest"
 import { toLook } from "../src/face/look.ts"
-import {
-  begin,
-  type Check,
-  isInPlace,
-  type Look,
-  MOVES,
-  type Move,
-  pickMoves,
-  see,
-  wait,
-} from "../src/face/moves.ts"
+import { begin, type Check, isInPlace, type Look, see, wait } from "../src/face/moves.ts"
 
 const REST: Look = {
   faces: 1,
@@ -66,16 +57,6 @@ const started = (moves: ReadonlyArray<Move>) => {
 }
 
 describe("the face check", () => {
-  it("asks for different moves in a different order", () => {
-    const seen = new Set<string>()
-    for (let n = 0; n < 200; n++) {
-      const moves = pickMoves()
-      assert.strictEqual(new Set(moves).size, 4)
-      seen.add(moves.join())
-    }
-    assert.isAbove(seen.size, 50)
-  })
-
   it("passes someone who follows along, whatever is asked", () => {
     for (const first of MOVES) {
       for (const second of MOVES) {

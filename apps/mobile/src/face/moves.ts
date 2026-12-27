@@ -1,16 +1,12 @@
+import type { Move } from "@tact/api"
+
 /**
  * Decides from what the camera sees whether a live person follows along. It gets
  * numbers only, never a picture, and forgets them with the next ones.
  *
- * It stops a photo and a video made beforehand, because the moves and their order
- * change every time. It does not stop someone who prepares well.
+ * It stops a photo and a video made beforehand, because the server picks
+ * other moves each time. It does not stop someone who prepares well.
  */
-
-export const MOVES = ["left", "right", "up", "down", "smile", "blink"] as const
-export type Move = (typeof MOVES)[number]
-
-/** How many of the moves one check asks for. */
-export const MOVES_IN_A_CHECK = 4
 
 /** One moment in front of the camera. Directions are the person's own. */
 export interface Look {
@@ -111,15 +107,6 @@ export const isInPlace = (look: Look, was = false) => {
 const isTooClose = (check: Check, look: Look) => {
   const { biggest } = check.step === "closer" ? near : nearStill
   return look.size > (check.tooClose ? biggest - BACK : biggest)
-}
-
-/** Different moves in a different order on each try. */
-export const pickMoves = (random: () => number = Math.random): ReadonlyArray<Move> => {
-  const left: Array<Move> = [...MOVES]
-  return Array.from(
-    { length: MOVES_IN_A_CHECK },
-    () => left.splice(Math.floor(random() * left.length), 1)[0] as Move,
-  )
 }
 
 export const begin = (moves: ReadonlyArray<Move>, now: number): Check => ({
