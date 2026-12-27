@@ -565,7 +565,6 @@ describe("the face check", () => {
           passed_with: "OnPhone",
           asked_again_at: null,
           app_proof: null,
-          app_proof: null,
         },
       ])
     }).pipe(Effect.scoped),
