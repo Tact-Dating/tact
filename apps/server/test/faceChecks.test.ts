@@ -53,6 +53,17 @@ describe("a face check", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("lends its code to a comparison of photos, which passes nothing", () =>
+    Effect.gen(function* () {
+      const { accounts, faceChecks, ania } = yield* start
+      const { code } = yield* faceChecks.start(ania.me)
+      yield* TestClock.adjust("10 seconds")
+      assert.strictEqual(yield* faceChecks.useCode(ania.me, { code }, `${code} photo`), "not sent")
+      yield* Effect.flip(faceChecks.useCode(ania.me, { code }, `${code} photo`))
+      assert.strictEqual((yield* accounts.look(ania.userId)).faceCheck.state, "notDone")
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("can't be over at once, or after an hour", () =>
     Effect.gen(function* () {
       const { faceChecks, ania, cleanUp, count } = yield* start

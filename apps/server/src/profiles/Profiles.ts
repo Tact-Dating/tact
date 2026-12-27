@@ -12,6 +12,7 @@ import { Clock, Context, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
 import { Badges } from "./Badges.ts"
+import { PhotoMatches } from "./PhotoMatches.ts"
 import { Photos } from "./Photos.ts"
 
 const fields = ProfileDetails.fields
@@ -78,6 +79,7 @@ export class Profiles extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
       const badges = yield* Badges
+      const matches = yield* PhotoMatches
 
       const mine = Effect.fn("Profiles.mine")(function* (id: UserId) {
         const [row] = yield* sql`
@@ -92,6 +94,7 @@ export class Profiles extends Context.Service<
           age: ageOn(dayInCountry(yield* Clock.currentTimeMillis), row.birth_date),
           sign: signOf(row.birth_date),
           badges: (yield* badges.earnedBy([id])).get(id) ?? [],
+          matches: yield* matches.mine(id),
         } satisfies MyProfile
       })
 

@@ -118,8 +118,9 @@ export const profileChange = (action: Action): ((profile: MyProfile) => MyProfil
     case "SaveProfile":
       return (profile) => ({ ...profile, details: { ...profile.details, ...action.change } })
     case "RemovePhoto":
-      return ({ photos, video, ...rest }) => ({
+      return ({ photos, video, matches, ...rest }) => ({
         ...rest,
+        matches: matches && { ...matches, photos: matches.photos.filter((id) => id !== action.id) },
         photos: photos.filter(({ id }) => id !== action.id),
         video: video?.id === action.id ? null : video,
       })

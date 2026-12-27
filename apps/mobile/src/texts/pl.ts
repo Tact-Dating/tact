@@ -1,6 +1,6 @@
 import type { Texts } from "./en.ts"
 import { inside, ofEach } from "./ofEach.ts"
-import { polishForm } from "./plural.ts"
+import { oneToThree, polishForm } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const tastes = {
@@ -1294,6 +1294,81 @@ export const pl: Texts = {
     },
     scanStayed: "Skan nie opuścił twojego telefonu",
     onlyResult: "Skan zostaje w twoim telefonie. Dowiadujemy się tylko, czy test się udał.",
+  },
+  compare: {
+    offer: {
+      title: "Pokaż, że to ty",
+      text: "Twój telefon może porównać twoje zdjęcia z twoją twarzą. Jeśli pasują, inni widzą mały znak w twoim profilu. Decyzja należy do ciebie.",
+      later: "Nie teraz",
+      more: "Dowiedz się więcej",
+    },
+    title: "Porównać twoje zdjęcia z twoją twarzą?",
+    agree: "Zgadzam się",
+    decline: "Nie, dziękuję",
+    next: "Potem krótkie spojrzenie w aparat, jak w teście twarzy.",
+    working: "Chwileczkę",
+    which: {
+      title: "Która twarz jest twoja?",
+      text: (photo) =>
+        `Na zdjęciu ${photo} jest kilka twarzy. Patrzymy tylko na tę, której dotkniesz.`,
+      face: (face) => `To ja: twarz ${face}`,
+      skip: "Pomiń to zdjęcie",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Twoje zdjęcia się nie wczytały",
+        hint: "Sprawdź internet i spróbuj ponownie.",
+      },
+      notSeen: {
+        title: "Nie było cię dobrze widać",
+        hint: "Znajdź trochę światła i spójrz w aparat jeszcze raz.",
+      },
+      notSaved: { title: "Prawie gotowe", hint: "Nie udało się zapisać, które zdjęcia pasują." },
+      expired: { title: "To trwało za długo", hint: "Spójrz w aparat jeszcze raz." },
+    },
+    result: {
+      title: (count) =>
+        count === 0
+          ? "Tym razem nic nie pasuje"
+          : oneToThree(
+              count,
+              "Jesteś na jednym zdjęciu",
+              "Jesteś na dwóch zdjęciach",
+              "Jesteś na trzech zdjęciach",
+            ),
+      noFace: (photo) => `Telefon nie widzi twarzy na zdjęciu ${photo}`,
+      noMatch: (photo) => `Telefon nie dopasował zdjęcia ${photo}`,
+      tip: "Zdjęcie, na którym widać twoją twarz, pomaga innym zaufać twojemu profilowi. Telefon może się mylić, a zdjęcie może zostać takie, jakie jest.",
+      keep: "Zostaw",
+      another: "Wybierz inne",
+      onlyYou: "Tę stronę widzisz tylko ty.",
+      others: (count) =>
+        `Tę stronę widzisz tylko ty. Inni widzą znak za ${oneToThree(count, "zdjęcie, które pasuje", "dwa zdjęcia, które pasują", "trzy zdjęcia, które pasują")}.`,
+    },
+    matches: "Ta sama twarz",
+    unmatched: "Nie pasuje",
+    mark: {
+      title: (count) =>
+        oneToThree(count, "Jedno zdjęcie pasuje", "Dwa zdjęcia pasują", "Trzy zdjęcia pasują"),
+      text: (count) =>
+        `Na ${oneToThree(count, "jednym zdjęciu", "dwóch zdjęciach", "trzech zdjęciach")} w tym profilu jest ta sama twarz co podczas testu twarzy. Porównał je telefon tej osoby.`,
+      care: "Telefon może się mylić, więc i tak zachowaj ostrożność, gdy się spotkacie. Brak znaku nic nie znaczy: każdy sam decyduje, czy porównać zdjęcia.",
+    },
+    setting: {
+      title: "Twoje zdjęcia i twoja twarz",
+      none: "Nieporównane",
+      off: "Jeśli chcesz, telefon porówna twoje zdjęcia z twoją twarzą. Jeśli pasują, inni widzą mały znak.",
+      nothing: "Teraz żadne zdjęcie nie pasuje, więc inni nie widzą znaku.",
+      comparedOn: (day, count) =>
+        `Porównane na twoim telefonie: ${day}. ${oneToThree(count, "Jedno zdjęcie pasuje", "Dwa zdjęcia pasują", "Trzy zdjęcia pasują")}, więc inni widzą mały znak.`,
+      photo: (photo) => `Zdjęcie ${photo}`,
+      lost: "Gdy zmienisz zdjęcie, jego wynik znika. Porównaj ponownie, żeby go odzyskać.",
+      again: "Porównaj ponownie",
+      start: "Porównaj moje zdjęcia",
+      stop: "Wyłącz i usuń znak",
+      stopped:
+        "Wyłączone. Znak i wyniki porównania są usunięte. Twoje zdjęcia zostają i nic innego się nie zmienia.",
+    },
   },
   consent: {
     title: "Twoja zgoda",

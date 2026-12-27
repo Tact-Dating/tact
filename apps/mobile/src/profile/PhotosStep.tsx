@@ -5,6 +5,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { profileAtom } from "../api.ts"
+import { Offer } from "../compare/Offer.tsx"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
 import { useAway } from "../offline/useReach.ts"
@@ -53,12 +54,13 @@ const NOTHING = {}
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
 export function PhotosStep({
-  profile: { details, photos, video },
+  profile,
   progress,
   onBack,
   onDone,
   below,
 }: StepProps & { below?: ReactNode }) {
+  const { details, photos, video } = profile
   const texts = useTexts()
   const token = useAtomValue(tokenAtom)
   const refresh = useAtomRefresh(profileAtom)
@@ -226,6 +228,7 @@ export function PhotosStep({
           </View>
         </Paper>
       )}
+      {progress === undefined && refused === undefined && <Offer profile={profile} />}
       {video && askingVideo && (
         <VideoSheet
           id={video.id}

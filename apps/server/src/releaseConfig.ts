@@ -57,6 +57,11 @@ export const releaseConfig = Config.all({
   ourApps: clientIds("TACT_APP_ATTEST_APPS"),
   /** Refuses face checks without Apple's proof, so Android phones too. */
   proofNeeded: Config.Boolean("TACT_APP_PROOF_NEEDED").pipe(Config.withDefault(false)),
+  /**
+   * Lets people compare their photos with their face on their phone. It needs the texts in the
+   * policy first, see "Comparing photos with the face" in the README.
+   */
+  comparesPhotos: Config.Boolean("TACT_COMPARE_PHOTOS").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

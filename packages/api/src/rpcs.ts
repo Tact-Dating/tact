@@ -28,6 +28,7 @@ import { MissedAnswer } from "./missed.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
+import { ComparingConsent, NewPhotoMatches } from "./photoMatches.ts"
 import { FoundPlace, PlaceSearch } from "./places.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import {
@@ -166,9 +167,22 @@ class ProfileRpcs extends RpcGroup.make(
   Rpc.make("BlurPhoto", { payload: { id: PhotoId, blur: Blur }, success: MyProfile }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** Only after this may their phone compare their photos with their face. */
+  Rpc.make("AgreeToComparing", { payload: { consent: ComparingConsent }, success: MyProfile }),
+  /** Takes that back and forgets the matches. */
+  Rpc.make("StopComparing", { success: MyProfile }),
   /** After the last step. From then on others can see them. */
   Rpc.make("FinishProfile", { success: Me, error: ProfileUnfinished }),
 ).middleware(Authentication) {}
+
+class ComparingRpcs extends RpcGroup.make(
+  /** Begun with StartFaceCheck. Others then see how many photos match. */
+  Rpc.make("SavePhotoMatches", {
+    payload: { matches: NewPhotoMatches },
+    success: MyProfile,
+    error: FaceCheckExpired,
+  }),
+).middleware(CheckedAuthentication) {}
 
 class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
@@ -284,6 +298,7 @@ class SafetyRpcs extends RpcGroup.make(
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
+  .merge(ComparingRpcs)
   .merge(ChatRpcs)
   .merge(PersonRpcs)
   .merge(FeedRpcs)

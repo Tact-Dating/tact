@@ -6,6 +6,7 @@ import { listLogins } from "../account/changes.ts"
 import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
+import { ComparingRow } from "../compare/ComparingRow.tsx"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { SeenByRow } from "../feed/SeenByRow.tsx"
 import { NotifyRow } from "../notifications/NotifyRow.tsx"
@@ -39,6 +40,7 @@ export default function Settings() {
         onPress={() => router.push("/logins")}
       />
       <FaceCheckRow />
+      {!withdrawn && <ComparingRow />}
       {!withdrawn && <BlockedRow />}
       <Row
         title={texts.consent.title}

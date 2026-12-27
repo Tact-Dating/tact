@@ -29,9 +29,12 @@ const TestFace: ComponentType<{ check: Check | null; onLook: (look: Look) => voi
  */
 export function Scan({
   onPassed,
+  onPicture,
   onBack,
 }: {
   onPassed: (result: FaceCheckResult) => void
+  /** Gets the path of a picture before each move, while they look straight ahead. */
+  onPicture?: (path: string) => void
   onBack: () => void
 }) {
   const texts = useTexts()
@@ -87,6 +90,7 @@ export function Scan({
     code.current = exit.value.code
     setCheck(begin(exit.value.moves, Date.now()))
   }
+  const shot = check?.step === "moving" && check.ready ? check.done : null
   const move = check?.step === "moving" ? check.moves[check.done] : undefined
 
   if (trouble !== null) {
@@ -174,7 +178,7 @@ export function Scan({
       }
     >
       {FaceCamera ? (
-        <FaceCamera onLook={onLook} onTrouble={setTrouble} />
+        <FaceCamera onLook={onLook} onTrouble={setTrouble} shot={shot} onPicture={onPicture} />
       ) : (
         <FaceDrawing move={move} />
       )}

@@ -1,7 +1,7 @@
 import type { LoginKind } from "@tact/api"
 import type { Texts } from "./en.ts"
 import { ofEach } from "./ofEach.ts"
-import { oneOrMore } from "./plural.ts"
+import { oneOrMore, oneToThree } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const Login = (kind: LoginKind) => (kind === "phone" ? "Deine Nummer" : providerNames[kind])
@@ -1298,6 +1298,84 @@ export const de: Texts = {
     },
     scanStayed: "Der Scan hat dein Handy nie verlassen",
     onlyResult: "Der Scan bleibt auf deinem Handy. Wir erfahren nur, ob du bestanden hast.",
+  },
+  compare: {
+    offer: {
+      title: "Zeig, dass du es bist",
+      text: "Dein Handy kann deine Fotos mit deinem Gesicht vergleichen. Wenn sie übereinstimmen, sehen andere ein kleines Zeichen in deinem Profil. Du entscheidest.",
+      later: "Nicht jetzt",
+      more: "Mehr dazu",
+    },
+    title: "Deine Fotos mit deinem Gesicht vergleichen?",
+    agree: "Ich willige ein",
+    decline: "Nein, danke",
+    next: "Danach kommt ein kurzer Blick in die Kamera, wie beim Gesichtscheck.",
+    working: "Moment",
+    which: {
+      title: "Wer davon bist du?",
+      text: (photo) =>
+        `Auf Foto ${photo} sind mehrere Gesichter. Wir sehen uns nur das an, auf das du tippst.`,
+      face: (face) => `Das bin ich: Gesicht ${face}`,
+      skip: "Foto überspringen",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Deine Fotos wurden nicht geladen",
+        hint: "Prüf dein Internet und versuch es noch mal.",
+      },
+      notSeen: {
+        title: "Wir konnten dich nicht gut sehen",
+        hint: "Such dir etwas Licht und schau noch mal in die Kamera.",
+      },
+      notSaved: {
+        title: "Fast fertig",
+        hint: "Wir konnten nicht speichern, welche Fotos übereinstimmen.",
+      },
+      expired: { title: "Das hat zu lange gedauert", hint: "Schau bitte noch mal in die Kamera." },
+    },
+    result: {
+      title: (count) =>
+        count === 0
+          ? "Diesmal kein Treffer"
+          : `${oneToThree(count, "Ein Foto zeigt", "Zwei Fotos zeigen", "Drei Fotos zeigen")} dich`,
+      noFace: (photo) => `Dein Handy sieht kein Gesicht auf Foto ${photo}`,
+      noMatch: (photo) => `Dein Handy konnte Foto ${photo} nicht zuordnen`,
+      tip: "Ein Foto, das dein Gesicht zeigt, hilft anderen, deinem Profil zu vertrauen. Dein Handy kann sich irren, und du kannst das Foto behalten, wie es ist.",
+      keep: "Behalten",
+      another: "Anderes wählen",
+      onlyYou: "Nur du siehst diese Seite.",
+      others: (count) =>
+        `Nur du siehst diese Seite. Andere sehen das Zeichen für ${oneToThree(count, "das Foto, das übereinstimmt", "die zwei Fotos, die übereinstimmen", "die drei Fotos, die übereinstimmen")}.`,
+    },
+    matches: "Dasselbe Gesicht",
+    unmatched: "Kein Treffer",
+    mark: {
+      title: (count) =>
+        oneToThree(
+          count,
+          "Ein Foto stimmt überein",
+          "Zwei Fotos stimmen überein",
+          "Drei Fotos stimmen überein",
+        ),
+      text: (count) =>
+        `${oneToThree(count, "Ein Foto in diesem Profil zeigt", "Zwei Fotos in diesem Profil zeigen", "Drei Fotos in diesem Profil zeigen")} dasselbe Gesicht wie beim Gesichtscheck. Das hat das Handy dieser Person verglichen.`,
+      care: "Ein Handy kann sich irren, also pass trotzdem auf, wenn ihr euch trefft. Und wenn jemand kein Zeichen hat, heißt das nichts: Alle entscheiden selbst, ob sie ihre Fotos vergleichen.",
+    },
+    setting: {
+      title: "Deine Fotos und dein Gesicht",
+      none: "Nicht verglichen",
+      off: "Wenn du magst, vergleicht dein Handy deine Fotos mit deinem Gesicht. Wenn sie übereinstimmen, sehen andere ein kleines Zeichen.",
+      nothing: "Gerade stimmt kein Foto überein, also sehen andere kein Zeichen.",
+      comparedOn: (day, count) =>
+        `Auf deinem Handy verglichen: ${day}. ${oneToThree(count, "Ein Foto stimmt überein", "Zwei Fotos stimmen überein", "Drei Fotos stimmen überein")}, also sehen andere ein kleines Zeichen.`,
+      photo: (photo) => `Foto ${photo}`,
+      lost: "Wenn du ein Foto änderst, verschwindet sein Treffer. Vergleich noch mal, um ihn zurückzubekommen.",
+      again: "Noch mal vergleichen",
+      start: "Meine Fotos vergleichen",
+      stop: "Beenden und Zeichen entfernen",
+      stopped:
+        "Beendet. Das Zeichen und die Treffer sind gelöscht. Deine Fotos bleiben, und sonst ändert sich nichts.",
+    },
   },
   consent: {
     title: "Deine Einwilligung",

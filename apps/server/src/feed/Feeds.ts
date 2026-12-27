@@ -28,6 +28,7 @@ import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
 import { Badges } from "../profiles/Badges.ts"
+import { PhotoMatches } from "../profiles/PhotoMatches.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { type More, runAll } from "../runAll.ts"
@@ -141,6 +142,7 @@ export class Feeds extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
       const badges = yield* Badges
+      const matches = yield* PhotoMatches
       const scores = yield* Scores
 
       const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
@@ -327,6 +329,7 @@ export class Feeds extends Context.Service<
         const theirIds = visible.map((each) => each.user_id)
         const theirPhotos = yield* photos.listForAll(theirIds)
         const theirVideos = yield* photos.videosForAll(theirIds)
+        const theirMatches = yield* matches.countsOf(theirIds)
         const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
         const here = squareIn(viewer)
         return rows.map((each): FeedPerson => {
@@ -345,6 +348,7 @@ export class Feeds extends Context.Service<
               .slice(0, MAX_BADGES),
             photos: theirPhotos.get(each.user_id) ?? [],
             video: theirVideos.get(each.user_id) ?? null,
+            matchingPhotos: theirMatches.get(each.user_id) ?? 0,
             hidesPhotos: !showsPhotos(each),
             takesNotes: !each.only_by_likes,
           }

@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef } from "react"
 import { Platform, StyleSheet } from "react-native"
-import { Camera, useCameraDevice, useCameraPermission } from "react-native-vision-camera"
+import {
+  Camera,
+  CommonResolutions,
+  useCameraDevice,
+  useCameraPermission,
+  VisionCamera,
+} from "react-native-vision-camera"
 import { createFaceDetectorOutput } from "react-native-vision-camera-face-detector"
 import { toLook } from "./look.ts"
 import type { Look } from "./moves.ts"
@@ -11,6 +17,10 @@ export interface FaceSourceProps {
   readonly onLook: (look: Look) => void
   /** null once the trouble is over. */
   readonly onTrouble: (trouble: CameraTrouble | null) => void
+  /** Stores a picture each time this is another number, and only with `onPicture`. */
+  readonly shot?: number | null | undefined
+  /** Whoever gets the path of a picture has to delete the file. */
+  readonly onPicture?: ((path: string) => void) | undefined
 }
 
 /** How long a camera may take to show up before we say that it doesn't work. */
@@ -18,14 +28,15 @@ const CAMERA_WITHIN = 5_000
 
 /**
  * The front camera, with Google's ML Kit looking at it on the phone. Pictures are
- * neither saved nor handed to our code, which only gets angles and probabilities.
+ * neither saved nor handed to our code, which only gets angles and probabilities. The one exception
+ * is comparing photos, for people who agreed to it.
  */
-export function FaceCamera({ onLook, onTrouble }: FaceSourceProps) {
+export function FaceCamera({ onLook, onTrouble, shot = null, onPicture }: FaceSourceProps) {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice("front")
-  const latest = useRef({ onLook, onTrouble })
+  const latest = useRef({ onLook, onTrouble, onPicture })
   useEffect(() => {
-    latest.current = { onLook, onTrouble }
+    latest.current = { onLook, onTrouble, onPicture }
   })
 
   // Made once: a new one would restart the camera.
@@ -40,7 +51,27 @@ export function FaceCamera({ onLook, onTrouble }: FaceSourceProps) {
       }),
     [],
   )
-  const outputs = useMemo(() => [faces], [faces])
+  const takesPictures = onPicture !== undefined
+  const pictures = useMemo(
+    () =>
+      takesPictures
+        ? VisionCamera.createPhotoOutput({
+            targetResolution: CommonResolutions.HD_4_3,
+            containerFormat: "jpeg",
+            quality: 0.9,
+            qualityPrioritization: "balanced",
+          })
+        : null,
+    [takesPictures],
+  )
+  const outputs = useMemo(() => (pictures ? [faces, pictures] : [faces]), [faces, pictures])
+  useEffect(() => {
+    if (pictures === null || shot === null) return
+    pictures.capturePhotoToFile({ flashMode: "off", enableShutterSound: false }, {}).then(
+      ({ filePath }) => latest.current.onPicture?.(filePath),
+      (error: unknown) => console.warn("The camera took no picture", error),
+    )
+  }, [pictures, shot])
 
   useEffect(() => {
     if (hasPermission) latest.current.onTrouble(null)
