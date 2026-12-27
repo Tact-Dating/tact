@@ -12,7 +12,7 @@ export const COMPARING_CONSENT = {
   version: 1,
   text: {
     pl: [
-      "Jeśli się zgodzisz, Twój telefon sprawdzi, czy na zdjęciach w Twoim profilu jest ta sama twarz co podczas sprawdzenia twarzy. W tym celu zamieni Twoją twarz na liczby. To dane wrażliwe (biometryczne). Nigdy nie opuszczają telefonu i są usuwane zaraz po porównaniu, tak samo jak obraz z aparatu.",
+      "Jeśli się zgodzisz, Twój telefon sprawdzi, czy na zdjęciach w Twoim profilu jest ta sama twarz co podczas testu twarzy. W tym celu zamieni Twoją twarz na liczby. To dane wrażliwe (biometryczne). Nigdy nie opuszczają telefonu i są usuwane zaraz po porównaniu, tak samo jak obraz z aparatu.",
       "My dowiadujemy się tylko, które zdjęcia pasują i kiedy to sprawdzono. Inni widzą wtedy mały znak w Twoim profilu. Jeśli jakieś zdjęcie nie pasuje, widzisz to tylko Ty.",
       "Nie musisz się zgadzać. Jeśli odmówisz, nic innego w Tact się nie zmieni. W każdej chwili możesz to wyłączyć w Ustawieniach. Wtedy zniknie też znak.",
     ],

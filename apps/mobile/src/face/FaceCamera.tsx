@@ -3,6 +3,7 @@ import { Platform, StyleSheet } from "react-native"
 import {
   Camera,
   CommonResolutions,
+  type Photo,
   useCameraDevice,
   useCameraPermission,
   VisionCamera,
@@ -17,10 +18,10 @@ export interface FaceSourceProps {
   readonly onLook: (look: Look) => void
   /** null once the trouble is over. */
   readonly onTrouble: (trouble: CameraTrouble | null) => void
-  /** Stores a picture each time this is another number, and only with `onPicture`. */
+  /** Takes a picture each time this is another number, and only with `onPicture`. */
   readonly shot?: number | null | undefined
-  /** Whoever gets the path of a picture has to delete the file. */
-  readonly onPicture?: ((path: string) => void) | undefined
+  /** The picture is only in memory. Whoever gets it has to dispose of it. */
+  readonly onPicture?: ((picture: Photo) => void) | undefined
 }
 
 /** How long a camera may take to show up before we say that it doesn't work. */
@@ -67,8 +68,8 @@ export function FaceCamera({ onLook, onTrouble, shot = null, onPicture }: FaceSo
   const outputs = useMemo(() => (pictures ? [faces, pictures] : [faces]), [faces, pictures])
   useEffect(() => {
     if (pictures === null || shot === null) return
-    pictures.capturePhotoToFile({ flashMode: "off", enableShutterSound: false }, {}).then(
-      ({ filePath }) => latest.current.onPicture?.(filePath),
+    pictures.capturePhoto({ flashMode: "off", enableShutterSound: false }, {}).then(
+      (picture) => latest.current.onPicture?.(picture),
       (error: unknown) => console.warn("The camera took no picture", error),
     )
   }, [pictures, shot])

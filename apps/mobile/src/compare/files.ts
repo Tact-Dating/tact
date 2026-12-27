@@ -1,6 +1,8 @@
-import type { Photo } from "@tact/api"
+import type { Photo as ProfilePhoto } from "@tact/api"
+import * as Crypto from "expo-crypto"
 import { Directory, File, Paths } from "expo-file-system"
 import { Platform } from "react-native"
+import type { Photo } from "react-native-vision-camera"
 import { SERVER_URL } from "../server.ts"
 
 /**
@@ -28,21 +30,22 @@ export const makeFolder = () => {
   return made.uri
 }
 
-export const loadPhoto = async ({ id, path }: Photo) => {
+export const loadPhoto = async ({ id, path }: ProfilePhoto) => {
   const from = `${SERVER_URL}${path}`
   if (Platform.OS === "web") return from
   return (await File.downloadFileAsync(from, new File(folder(), `${id}.jpg`))).uri
 }
 
-/** Takes over a picture that the camera stored somewhere else. */
-export const takeOver = (path: string) => {
-  const picture = new File(path.startsWith("file:") ? path : `file://${path}`)
+/**
+ * Stores a picture of the camera, which was only in memory until now. That way none can be left
+ * behind anywhere else. Without the folder, because someone left in the meantime, this fails.
+ */
+export const storePicture = async (picture: Photo) => {
   try {
-    picture.moveSync(folder())
-    return picture.uri
-  } catch (error) {
-    // Someone who left in the meantime has no folder any more.
-    picture.delete()
-    throw error
+    const file = new File(folder(), `${Crypto.randomUUID()}.jpg`)
+    await picture.saveToFileAsync(decodeURIComponent(file.uri.replace(/^file:\/\//, "")))
+    return file.uri
+  } finally {
+    picture.dispose()
   }
 }

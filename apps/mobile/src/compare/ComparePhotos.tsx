@@ -9,6 +9,7 @@ import {
 import { Cause, Exit } from "effect"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { View } from "react-native"
+import type { Photo } from "react-native-vision-camera"
 import { problemOf } from "../account/problems.ts"
 import { useTakeAnswer } from "../ahead.ts"
 import { profileAhead, TactApi } from "../api.ts"
@@ -26,7 +27,7 @@ import { Slides } from "../ui/Slides.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { useAsk } from "../useAsk.ts"
 import { type Box, type Comparer, comparer, type Seen } from "./comparer.ts"
-import { forgetPictures, loadPhoto, makeFolder, takeOver } from "./files.ts"
+import { forgetPictures, loadPhoto, makeFolder, storePicture } from "./files.ts"
 import { Result, type Unmatched } from "./Result.tsx"
 import { toCompare } from "./toCompare.ts"
 import { WhichFace } from "./WhichFace.tsx"
@@ -68,7 +69,7 @@ export function ComparePhotos({
   const agreed = profile.matches?.agreed === true
   const [step, setStep] = useState<Step>({ at: agreed ? "loading" : "consent" })
   const [candidates, setCandidates] = useState<ReadonlyArray<Candidate>>([])
-  const looks = useRef<ReadonlyArray<string>>([])
+  const looks = useRef<ReadonlyArray<Promise<string | null>>>([])
   const folder = useRef("")
   const save = useAtomSet(TactApi.mutation("SavePhotoMatches"), CHANGES)
   const take = useTakeAnswer(profileAhead)
@@ -145,8 +146,9 @@ export function ComparePhotos({
       if (comparer === null) return
       setStep({ at: "comparing" })
       const withFace = candidates.filter(hasFace)
-      const pictures = looks.current
+      const pictures = (await Promise.all(looks.current)).filter((uri) => uri !== null)
       looks.current = []
+      if (!isHere.current) return
       const matches = await comparer
         .compare(pictures, withFace, folder.current)
         .catch((error: unknown) => {
@@ -165,12 +167,12 @@ export function ComparePhotos({
     [candidates, send],
   )
 
-  const onPicture = useCallback((path: string) => {
-    try {
-      looks.current = [...looks.current, takeOver(path)]
-    } catch (error) {
+  const onPicture = useCallback((picture: Photo) => {
+    const stored = storePicture(picture).catch((error: unknown) => {
       console.warn("A picture of the face was not kept", error)
-    }
+      return null
+    })
+    looks.current = [...looks.current, stored]
   }, [])
   const onPassed = useCallback(
     ({ code }: { readonly code?: string }) => {

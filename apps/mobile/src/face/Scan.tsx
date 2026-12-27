@@ -4,6 +4,7 @@ import { isRunningInExpoGo } from "expo"
 import type { ComponentType } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Linking, Platform, View } from "react-native"
+import type { Photo } from "react-native-vision-camera"
 import { TactApi } from "../api.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -33,8 +34,8 @@ export function Scan({
   onBack,
 }: {
   onPassed: (result: FaceCheckResult) => void
-  /** Gets the path of a picture before each move, while they look straight ahead. */
-  onPicture?: (path: string) => void
+  /** Gets a picture before each move, while they look straight ahead. */
+  onPicture?: (picture: Photo) => void
   onBack: () => void
 }) {
   const texts = useTexts()
