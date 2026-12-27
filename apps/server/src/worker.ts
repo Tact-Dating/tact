@@ -59,6 +59,8 @@ export default Cloudflare.Worker(
       purchaseStandIn,
       appStoreApp,
       moderatorKeys,
+      ourApps,
+      proofNeeded,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
@@ -113,7 +115,12 @@ export default Cloudflare.Worker(
           copies,
           Purse.layer,
           // Apps from before the codes are only on the phones of testers.
-          FaceChecks.layer({ withoutCode: testNumbers }),
+          FaceChecks.layer({
+            withoutCode: testNumbers,
+            // Test numbers mark a test server, where apps come straight from Xcode.
+            ourApps: { ids: ourApps, development: testNumbers },
+            proofNeeded,
+          }),
           missedDates,
           scores,
           Notifications.layer,

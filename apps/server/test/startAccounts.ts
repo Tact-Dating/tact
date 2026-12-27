@@ -70,6 +70,7 @@ export const startAccounts = (
   },
   withScores = false,
   store = Store.standIn,
+  proofNeeded = false,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -129,7 +130,11 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
-            FaceChecks.layer({ withoutCode: false }),
+            FaceChecks.layer({
+              withoutCode: false,
+              ourApps: { ids: ["ours"], development: false },
+              proofNeeded,
+            }),
             MissedDates.layer({ isOn: true }),
             Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
             ChatCopies.layer(copyKeys),

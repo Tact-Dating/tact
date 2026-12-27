@@ -559,7 +559,13 @@ describe("the face check", () => {
       assert.deepStrictEqual(again.faceCheck, { state: "passed", passedAt: yield* now })
       assert.strictEqual((yield* tryToAct).name, "Ania")
       assert.deepStrictEqual(yield* sql`SELECT * FROM face_checks`, [
-        { user_id: me.id, passed_at: yield* now, passed_with: "OnPhone", asked_again_at: null },
+        {
+          user_id: me.id,
+          passed_at: yield* now,
+          passed_with: "OnPhone",
+          asked_again_at: null,
+          app_proof: null,
+        },
       ])
     }).pipe(Effect.scoped),
   )
