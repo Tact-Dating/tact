@@ -211,7 +211,8 @@ export default Cloudflare.Worker(
         ),
       ),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
+      Layer.provideMerge(Store.standIn),
+      Layer.provide([ChatDirectory.layer, photoFiles, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn(null)),
       Layer.provide(database),
     )

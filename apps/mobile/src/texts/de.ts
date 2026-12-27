@@ -530,7 +530,9 @@ export const de: Texts = {
     pack: (n) => `${n} ${oneOrMore(n, "Diamant", "Diamanten")}`,
     buy: "Kaufen",
     testPrices: "Testpreise. Es wird nichts abgebucht.",
-    closed: "Diamanten gibt es noch nicht zu kaufen.",
+    pending: "Die Zahlung läuft noch. Die Diamanten kommen danach von selbst.",
+    onTheWay: "Deine Diamanten sind unterwegs. Sie kommen, sobald Tact wieder Verbindung hat.",
+    notBought: "Der Kauf im App Store hat nicht geklappt. Versuch es noch mal.",
   },
   match: {
     title: (name) => `Du und ${name} mögt\u00a0euch`,
@@ -659,8 +661,8 @@ export const de: Texts = {
     about: "Nachrichten von der App",
     first: "Wie Chats beginnen, bleiben und enden",
     welcome: "Willkommen bei Tact.",
-    howChats:
-      "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet. Wenn er endet, seht ihr ihn beide nicht mehr. Wir bewahren 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, falls jemand etwas meldet oder das Gesetz es verlangt.",
+    howChats: (diamonds) =>
+      `Ein Chat öffnet sich, wenn ihr euch beide mögt${diamonds ? " oder wenn du einen Diamanten schickst" : ""}. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet. Wenn er endet, seht ihr ihn beide nicht mehr. Wir bewahren 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, falls jemand etwas meldet oder das Gesetz es verlangt.`,
     howGoodbye:
       "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss. Nach einer Weile könnt ihr euch wieder sehen, und ein neuer Chat öffnet sich nur, wenn ihr beide ein Herz schickt. Du willst jemanden nie wieder sehen? Blockiere die Person.",
     howReport:

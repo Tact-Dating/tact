@@ -19,6 +19,8 @@ import { NOTIFIES } from "./notifications/phone.ts"
 import { useKept } from "./offline/useReach.ts"
 import { SERVER_URL } from "./server.ts"
 import { sessionAtom } from "./session.ts"
+import { appStore } from "./shop/appStore.ts"
+import { KeepPurchases } from "./shop/KeepPurchases.tsx"
 import { blurOf, blurOfVideo } from "./ui/blurOf.ts"
 import { useLoaded } from "./useLoaded.ts"
 
@@ -54,7 +56,8 @@ function WithConsent() {
   useKept(endedChatsAtom)
   useKept(invitedAtom)
   useMissingBlurs()
-  return null
+  const diamonds = useLoaded(diamondsAtom).value
+  return appStore !== null && diamonds?.shop === "appStore" ? <KeepPurchases /> : null
 }
 
 /** Pictures from before we had blurs get theirs from the phone of whoever added them. */

@@ -44,6 +44,7 @@ import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { APPLE_NEWS_PATH, appleNews } from "./diamonds/storeNews.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
@@ -439,6 +440,7 @@ export const makeFetch = (options: {
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }
+        if (pathname === APPLE_NEWS_PATH && request.method === "POST") return yield* appleNews
         if (pathname === TRY_AI_PATH && request.method === "PUT") {
           return yield* tryAi(url.searchParams.get("kind") === "video")
         }
