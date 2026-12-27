@@ -1,8 +1,10 @@
 import type {
   AppealReason,
   DateOutcome,
+  DecisionRule,
   GoodbyeLine,
   LoginKind,
+  MissedAnswer,
   Provider,
   ReportReason,
 } from "@tact/api"
@@ -161,12 +163,18 @@ export const en = {
   invite: {
     row: "Invite someone",
     rowText: "With a link you send yourself",
-    text: "They join with your link. If you both want to, you get a chat.",
+    text: "Someone opens your link. If you both want to, you get a chat.",
     /** Sent through other apps, with the link after it. */
     message: "I'm on Tact, a dating app where people really meet. Join me with this link.",
     yourCode: "Your code",
+    /** When someone opens an invitation who has an account. */
+    own: "This is your own link. Send it to someone else.",
+    saidHello: "You've said hello to this person. If they like you back, you get a chat.",
+    /** Also when the two can't meet, which nobody is told. */
+    nobody: "This invitation doesn't work right now. Ask for a new link.",
+    faceFirst: "After the face check you'll see who invited you.",
     privacy:
-      "Your link shows no name and no photo. Only people who joined with it and passed the face check see your profile.",
+      "Your link shows no name and no photo. Only people who open it in Tact and passed the face check see your profile.",
     send: "Send my link",
     off: "Switch this link off",
     isOff: "Your link is off. People who still have it can join Tact, but they don't see you.",
@@ -181,14 +189,14 @@ export const en = {
     /** After signing up. */
     inviter: "This is who invited you",
     inviterText:
-      "Say hello, and they see your profile. Otherwise they never learn that you joined, and you two don't meet in Tact.",
+      "Say hello, and they see your profile. Otherwise they never learn that you opened their link.",
     hello: "Say hello",
     keep: "Keep it to myself",
     /** For whoever sent the link. */
-    joined: "Joined with your\u00a0link",
+    joined: "Here with your\u00a0link",
     joinedText: "They'd like to say hello. Like them back, and you have a day to talk.",
     notNow: "Not now",
-    joinedWith: (name: string) => `${name} joined with your link.`,
+    joinedWith: (name: string) => `${name} is here with your link.`,
     sayHello: (n: number) => `${n} ${oneOrMore(n, "person says", "people say")} hello`,
   },
   born: {
@@ -557,7 +565,21 @@ export const en = {
     end: "That's everyone for\u00a0now",
     endText: "New people show up here as they join.",
     goBack: "Swipe down to go back.",
-    toFirst: "Back to the first person",
+    toFirst: "Look through them again",
+    /** Instead of `end`, when they saw enough for a day. */
+    full: "That's all for\u00a0today",
+    /** `wait` is like "5 h". Some languages end that with a dot of its own. */
+    fullText: (wait: string) => `More people come in ${wait}.`,
+    /** Follows `fullText`, there and with the filters. */
+    onlyToday: "Until then, filters only work among the people from today.",
+    /** After many people without a like. */
+    rest: {
+      title: "Time for a break?",
+      text: (people: number) =>
+        `Nobody was right for you among the last ${people}\u00a0people. That's fine. A short rest helps, and people stay here until you're back.`,
+      chats: "To my chats",
+      goOn: "Keep looking",
+    },
     changeFilters: "Change filters",
     /** Instead of `hereFor`, when both picked the same. */
     bothHereFor: {
@@ -685,7 +707,10 @@ export const en = {
     willAsk: "Your phone will ask to allow notifications.",
     off: "Notifications from Tact are off in your phone's settings.",
     /** How Android calls these notifications in its settings. */
-    channel: "Messages",
+    channel: "Messages and dates",
+    /** Under the choices. */
+    dates:
+      "Before a date you get a reminder, and you hear if it's cancelled. Neither shows a name.",
   },
   seenBy: {
     title: "Who sees you",
@@ -709,6 +734,8 @@ export const en = {
     title: "Chats",
     titleNew: "Chats, something is new",
     new: (n: number) => `${n} new`,
+    /** Until they open the chat of a match for the first time. */
+    match: "You like each other",
     yourTurn: "Your turn",
     /** The app puts a dot after it when `yourTurn` follows. */
     newMessages: (n: number) => `${n} new ${oneOrMore(n, "message", "messages")}`,
@@ -727,7 +754,8 @@ export const en = {
     welcome: "Welcome to Tact.",
     howChats:
       "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.",
-    howGoodbye: "Changed your mind about someone? Send a short goodbye, so nobody is left waiting.",
+    howGoodbye:
+      "Changed your mind about someone? Send a short goodbye, so nobody is left waiting. You may see each other again after a while, and a new chat opens only if you both send a heart. Never want to see someone again? Block them.",
     howReport:
       'Something wasn\'t right? You can report someone for 90 days after your chat ended, in the settings under "Blocked people".',
     faceCheck:
@@ -828,7 +856,8 @@ export const en = {
       money: "Asking for money or selling something",
       under18: "Being under 18",
       other: "Breaking our rules in another way",
-    } satisfies Record<ReportReason, string>,
+      missedDate: "A missed date",
+    } satisfies Record<DecisionRule, string>,
     about: "What it was about",
     note: "From the moderator",
     byPerson: "A person decided this, not a computer.",
@@ -867,6 +896,54 @@ export const en = {
     note: "Anything to add?",
     send: "Send",
     notNow: "Not now",
+  },
+  /** Dates for which somebody waited in vain. */
+  missed: {
+    /** For the one who came, after some time alone. */
+    alone: (name: string) =>
+      `You've been here for 20 minutes. Maybe ${name} is just late. Send a message and ask.`,
+    keepWaiting: "Keep waiting",
+    before: {
+      title: "Before you send this",
+      text: (name: string) =>
+        `We'll ask ${name} what happened. ${name} can guess that it came from you.`,
+      send: "Send",
+    },
+    /** For the other one, the day after. `on` is one of `onWeekdays`, and `place` can be empty. */
+    question: {
+      title: "Did you miss your\u00a0date?",
+      text: (on: string, time: string, place: string) =>
+        `It was on ${on} at ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "I missed it",
+        wasThere: "I was there",
+        calledOff: "We called it off",
+        notSafe: "I didn't feel safe",
+      } satisfies Record<MissedAnswer, string>,
+    },
+    /** After "I didn't feel safe". */
+    notSafe: {
+      title: "This never counts against you",
+      text: "If you want, block or report the other person, from the chat or under “Blocked people” in the settings.",
+    },
+    warning: {
+      title: "Please don't leave people waiting",
+      text: (on: string) => `You missed your date on ${on}. This is a warning.`,
+      cancel: "If you can't come, cancel before the date starts. That never counts.",
+      next: "If you miss another date within a month, you can't write to anyone for 24 hours.",
+      automatic: "This warning was sent automatically. If you ask, a person looks at it.",
+      byPerson: "A person on our team checked it.",
+    },
+    /** `until` is like in "Open until tomorrow, 19:40". */
+    pause: {
+      title: (until: string) => `You can't write until ${until}`,
+      twice: "You missed two dates in a month. A person on our team checked it.",
+      often: "You missed more than two dates in a month. A person on our team checked it.",
+      chats: "Your chats lose no time, and you can still confirm or cancel a date.",
+      ifYouAsk: "If you ask, you can write until we've answered.",
+    },
+    /** Instead of the field in a chat, and when they want to write to someone new. */
+    writeAgain: (until: string) => `You can write again ${until}.`,
   },
   safetyNews: {
     gotIt: "Got it",
@@ -1026,6 +1103,37 @@ export const en = {
     /** Starts with one of `onWeekdays`. */
     askTitle: (on: string, time: string) => `${on} at ${time}?`,
     askTitleFor: (on: string, time: string, idea: string) => `${on} at ${time}, ${idea}?`,
+    /** Like "Fri 2 at 19:00", next to others. `day` is a short weekday with its number. */
+    shortAt: (day: string, time: string) => `${day} at ${time}`,
+    /** The title of the sheet until a time is picked. */
+    whenFree: "When are you free?",
+    /** `times` is one time or two with a comma, like "Fri 19:00". */
+    or: (times: string, last: string) => `${times} or ${last}`,
+    askTimes: (times: string) => `${times}?`,
+    askTimesFor: (times: string, idea: string) => `${times}, ${idea}?`,
+    /** Under the title, once several times are picked. */
+    theyPick: (name: string) =>
+      `${name} picks one, and it's a date. So offer only times when you're free.`,
+    allPicked: "That's all three.",
+    /** On the own card. */
+    theyPickOne: (name: string) => `${name} picks one of these.`,
+    /** On the card of whoever was asked. */
+    pickTime: "Tap a time, and it's a date.",
+    /** After "pickTime", when they had offered something themselves. */
+    replaces: "This replaces what you offered.",
+    /** A button, next to "yes" and "no". */
+    anotherTime: "Suggest another time",
+    anotherTitle: "Another time?",
+    /** `times` is a list like "Fri 19:00, Sat 18:00". */
+    theyOffered: (name: string, times: string) => `${name} offered ${times}.`,
+    /** Instead of "ask", as an answer. */
+    suggest: (name: string) => `Suggest it to ${name}`,
+    theySuggest: (name: string) => `${name} suggests another time`,
+    youSuggest: "You suggested another time",
+    /** Two or three. "unanswered" follows. */
+    severalTimes: (n: number) => `${n} times`,
+    /** Two or three. */
+    timesToPick: (n: number) => `${n} times to choose from`,
     whichDay: "Day",
     whichPart: "Part of the day",
     whichTime: "Time",
@@ -1067,6 +1175,8 @@ export const en = {
     asksYouOut: "Asks you out",
     stillOn: "Still on?",
     howWasIt: "How did it go?",
+    /** The evening before a date in the morning. */
+    stillOnTomorrow: "Still on for tomorrow?",
     stillOnFor: {
       morning: "Still on for this morning?",
       noon: "Still on for this afternoon?",
@@ -1079,6 +1189,8 @@ export const en = {
     bothComing: (name: string) => `${name} will be there too`,
     youAreComing: "See you there",
     notAnswered: (name: string) => `${name} hasn't answered yet.`,
+    /** After a day and a time. */
+    unanswered: "no answer yet",
     howTitle: (name: string) => `Would you like to see ${name} again?`,
     howText: (name: string) =>
       `${name} gets the same question. A yes shows only if you both say it.`,
@@ -1096,7 +1208,8 @@ export const en = {
     } satisfies Record<Exclude<DateOutcome, "liked" | "notForMe">, string>,
     bothLiked: "You both want to meet again",
     bothLikedText: "This chat has no end time now. Take it at your own pace.",
-    nextTime: "Next time",
+    bothLikedScreen:
+      "This chat has no end time now. Take it at your own pace, and plan the next date whenever you like.",
     planNext: "Plan the next one",
     /** After some messages. */
     /** The app noticed it in the chat. `on` is one of `onWeekdays`. */
@@ -1110,12 +1223,6 @@ export const en = {
       time: "That time is over. Pick another one.",
       tooMany: "You asked a lot today. Try again tomorrow.",
     },
-    suggest: {
-      coffee: "Suggest coffee",
-      records: "Suggest records",
-      walk: "Suggest a walk",
-      dessert: "Suggest dessert",
-    },
     /** After a weekday, like in "Saturday morning". */
     inParts: { morning: "morning", noon: "afternoon", evening: "evening", night: "night" },
     dayPart: (weekday: string, part: string) => `${weekday} ${part}`,
@@ -1126,6 +1233,68 @@ export const en = {
     what: (idea: string | null, name: string, time: string) =>
       `${idea ?? "Your date"} with ${name} at ${time}`,
     enjoy: "Put the phone away and enjoy it.",
+    /** In the sheet, and then on the map. */
+    pickPlace: "Pick a place on the map",
+    changePlace: "Change",
+    removePlace: "Remove the place",
+    whereToMeet: "Where do you want to meet?",
+    searchPlace: "Search or type a place",
+    findPlace: "Search, or move the map until the pin is at the right place.",
+    bothShow: "With a place on the map, you can both show that you came.",
+    meetHere: "Meet here",
+    withoutPlace: "Go without a place",
+    /** What they typed, when they don't want any of the places that were found. */
+    onlyName: (place: string) => `Use “${place}” without the map`,
+    /** When nobody knows what the place is called. */
+    pinned: "The place on the map",
+    openMaps: "Open in maps",
+    seeOnMap: "See it on the map",
+    /** Under the card, before the day. */
+    tapHere: "Tap “I'm here” when you arrive.",
+    /** Instead of that, until they answer. Then the phone taps it, once they opened Tact on the way. */
+    offerTap: "Shall we tap “I'm here” for you?",
+    offerTapText: (name: string) =>
+      `Open Tact on your way, up to two hours before. Your phone then looks where it is until you arrive, also when it's locked, and tells ${name}. We only learn a yes, never where you are.`,
+    /** The same from two hours before it on, below the button "I'm here". */
+    offerNowText: (name: string) =>
+      `You can lock your phone then. It looks where it is until you arrive, and tells ${name}. We only learn a yes, never where you are.`,
+    /** On the strip at the top of the chat, where only one short line fits. */
+    weTapAt: (time: string) => `${time}. We'll tap “I'm here” for you`,
+    tapForMe: "Yes, do it for me",
+    tapMyself: "I'll tap it myself",
+    weTapHere: "Open Tact on your way. We'll tap “I'm here” for you.",
+    /** Around the time of the date. */
+    lockNow:
+      "You can lock your phone now. We'll tap it for you when you arrive. We only learn a yes, never where you are.",
+    /** What Android shows for as long as the phone looks. */
+    watching: {
+      title: "On your way",
+      text: "Tact notices when you arrive, and then stops looking.",
+    },
+    /** In the details, after "I'll tap it myself". */
+    offerAgain: "Tap “I'm here” for me",
+    cancelInTime: "If you can't come, cancel before it starts.",
+    /** On the card, around the time of the date. */
+    imHere: "I'm here",
+    looking: "Looking where you are",
+    /** Instead of being counted as there. */
+    notThere: { title: "You're not there yet", text: "Tap again when you're at the place." },
+    writeIfLate: (name: string) => `Late? Write to ${name}, so nobody has to wonder.`,
+    notAllowed: {
+      title: "Tact can't check where you are",
+      text: "Allow your exact location, then tap again.",
+    },
+    notSure: {
+      title: "Your phone isn't sure where it is",
+      text: "Wait a moment or go outside, then tap again.",
+    },
+    youAreHere: "You're here",
+    theyAreHere: (name: string) => `${name} is here`,
+    notHereYet: (name: string) => `${name} isn't here yet`,
+    seesYou: (name: string) =>
+      `${name} can see that you're here. We'll show you when ${name} arrives.`,
+    bothHere: "You're both here",
+    willDo: "Will do",
   },
   /** Behind the "+" in a chat. */
   badges: {
@@ -1209,6 +1378,10 @@ export const en = {
     fit: { title: "Fit your face in the circle", hint: "Find some light and take off sunglasses." },
     ready: "I'm ready",
     closer: { title: "A little closer", hint: "Fill the dotted oval with your face." },
+    further: {
+      title: "A little further back",
+      hint: "Your face should just fill the dotted oval.",
+    },
     ahead: { title: "Look straight ahead", hint: "Hold still for a moment." },
     moves: {
       left: { title: "Turn your head left", hint: "Slowly, then hold." },
@@ -1223,6 +1396,10 @@ export const en = {
       notSeen: {
         title: "We couldn't see you well",
         hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
+      },
+      tooClose: {
+        title: "You were a little too close",
+        hint: "Hold the phone further away, so your whole face fits in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {

@@ -11,6 +11,8 @@ it("finds the way back from its own addresses", () => {
     { at: "log" },
     { at: "kept" },
     { at: "kept", id: UserId.make(`eu_user_${id}`) },
+    { at: "scores" },
+    { at: "scores", id: UserId.make(`eu_user_${id}`) },
     { at: "case", id: UserId.make(`eu_user_${id}`) },
     { at: "photo", id: PhotoId.make(id) },
   ] as const)

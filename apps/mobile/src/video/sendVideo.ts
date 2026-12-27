@@ -10,7 +10,7 @@ import { Schema } from "effect"
 import { File, UploadType } from "expo-file-system"
 import { Platform } from "react-native"
 import { SERVER_URL } from "../server.ts"
-import { blurOfVideo } from "../ui/blurOf.ts"
+import { blurOfVideo, ifSoon } from "../ui/blurOf.ts"
 
 const decodeRefused = Schema.decodeUnknownSync(Schema.fromJsonString(PhotoRefused))
 
@@ -60,7 +60,7 @@ export const sendVideo = async (
   token: string,
   onSent: OnSent,
 ): Promise<PhotoRefusal | null> => {
-  const blur = await blurOfVideo(uri)
+  const blur = await ifSoon(blurOfVideo(uri))
   const { status, body } = await sendFile(videoUploadPath(id, topic, blur), uri, token, {
     type: "video/mp4",
     most: MAX_VIDEO_BYTES,

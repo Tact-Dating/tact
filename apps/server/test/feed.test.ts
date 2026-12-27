@@ -1,15 +1,20 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
-  FEED_SIZE,
+  FEED_BEHIND,
+  FEED_LOW,
+  FEED_STEP,
   type Filters,
   kilometersBetween,
   LIKES_STAY,
+  MOST_A_DAY,
+  NEW_FOR,
+  NEW_ON_TOP,
   PhotoId,
   type SeenBy,
   squareOf,
   type UserId,
 } from "@tact/api"
-import { Effect } from "effect"
+import { Clock, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { bornBetween } from "../src/feed/bornBetween.ts"
 import { COUNTS_AFTER } from "../src/profiles/Badges.ts"
@@ -53,28 +58,130 @@ describe("the feed", () => {
     }),
   )
 
-  it.effect("stays the same for a day, and then brings people not seen yet", () =>
+  it.effect("goes on until everyone was there, each once a day", () =>
     Effect.gen(function* () {
       const { feeds, seenIn, women, marek } = yield* startFeed
-      const all = yield* women(FEED_SIZE + 3)
+      const all = yield* women(FEED_STEP * 2 + 3)
+      const seen: Array<UserId> = []
       const first = yield* seenIn(marek.id)
-      assert.lengthOf(new Set(first), FEED_SIZE)
+      assert.lengthOf(new Set(first), FEED_STEP)
       assert.deepStrictEqual(yield* seenIn(marek.id), first)
 
-      yield* TestClock.adjust("1 minute")
-      yield* feeds.setSeenBy(first[0] as UserId, "nobody")
-      const filled = yield* seenIn(marek.id)
-      assert.deepStrictEqual(filled.slice(0, -1), first.slice(1))
-      assert.notInclude(first, filled.at(-1))
+      // Enough are left, so nobody new comes yet.
+      const goPast = (ids: ReadonlyArray<UserId>) => {
+        seen.push(...ids)
+        return Effect.andThen(TestClock.adjust("1 minute"), feeds.skip(marek.id, ids))
+      }
+      yield* goPast(first.slice(0, FEED_STEP - FEED_LOW - 1))
+      const same = yield* feeds.open(marek.id)
+      assert.deepStrictEqual(
+        same.people.map(({ id }) => id),
+        first,
+      )
+      assert.deepStrictEqual(same.gonePast, seen)
+
+      for (let step = 0; step < 4; step++) {
+        const { people, gonePast } = yield* feeds.open(marek.id)
+        assert.isAtMost(gonePast.length, FEED_BEHIND)
+        // Those who are still there to go back to are the last ones, in the same order.
+        assert.deepStrictEqual(gonePast, seen.slice(-gonePast.length))
+        yield* goPast(people.map(({ id }) => id).filter((id) => !gonePast.includes(id)))
+      }
+      assert.lengthOf(seen, all.length)
+      assert.sameMembers(
+        seen,
+        all.map(({ id }) => id),
+      )
+      const end = yield* feeds.open(marek.id)
+      assert.deepStrictEqual(end.gonePast, seen.slice(-FEED_BEHIND))
+      assert.lengthOf(end.people, FEED_BEHIND)
 
       yield* TestClock.adjust("1 day")
       for (const { id } of all) yield* feeds.wasHere(id)
-      const next = yield* seenIn(marek.id)
-      const unseen = all.map(({ id }) => id).filter((id) => ![...first, ...filled].includes(id))
-      assert.lengthOf(unseen, 2)
-      assert.sameMembers(next.slice(0, 2), unseen)
-      assert.lengthOf(new Set(next), FEED_SIZE)
+      const again = yield* feeds.open(marek.id)
+      assert.lengthOf(again.people, FEED_STEP)
+      assert.deepStrictEqual(again.gonePast, [])
     }),
+  )
+
+  it.effect("stops for the day after enough people, and says when others come", () =>
+    Effect.gen(function* () {
+      const { feeds, marek, seenIn, women } = yield* startFeed
+      const all = yield* women(MOST_A_DAY + 2)
+      const start = yield* Clock.currentTimeMillis
+      const seen = new Set<UserId>()
+      const goPast = Effect.gen(function* () {
+        const { people, moreAt } = yield* feeds.open(marek.id)
+        const next = people.map(({ id }) => id).filter((id) => !seen.has(id))
+        for (const id of next) seen.add(id)
+        yield* TestClock.adjust("1 minute")
+        yield* feeds.skip(marek.id, next)
+        return moreAt
+      })
+      for (let step = 1; step < MOST_A_DAY / FEED_STEP; step++) assert.isNull(yield* goPast)
+      const day = Duration.toMillis(Duration.days(1))
+      assert.strictEqual(yield* goPast, start + day)
+      assert.strictEqual(seen.size, MOST_A_DAY)
+      assert.strictEqual(yield* goPast, start + day)
+      assert.strictEqual(seen.size, MOST_A_DAY)
+
+      // The first ten are a day old now, so there is room again.
+      yield* TestClock.setTime(start + day)
+      for (const { id } of all) yield* feeds.wasHere(id)
+      const next = yield* seenIn(marek.id)
+      assert.lengthOf(
+        next.filter((id) => !seen.has(id)),
+        2,
+      )
+    }),
+  )
+
+  it.effect(
+    "never has more people for other filters, and then they choose among the same ones",
+    () =>
+      Effect.gen(function* () {
+        const { feeds, join, marek, women } = yield* startFeed
+        yield* women(MOST_A_DAY)
+        const men = yield* Effect.forEach(Array.from({ length: FEED_STEP }), () =>
+          join("man", ["man"]),
+        )
+        const seen = new Set<UserId>()
+        const open = Effect.gen(function* () {
+          const { people, gonePast, moreAt } = yield* feeds.open(marek.id)
+          for (const { id } of people) seen.add(id)
+          return { ids: people.map(({ id }) => id), gonePast, moreAt }
+        })
+        const filters: Filters = { minAge: 18, maxAge: 60, maxDistance: 50, wantsToMeet: ["woman"] }
+        const lookFor = (over: Partial<Filters>) =>
+          feeds.setFilters(marek.id, { ...filters, ...over })
+
+        // He goes past nobody, only changes the filters again and again.
+        yield* lookFor({ wantsToMeet: ["man"] })
+        const { ids: first } = yield* open
+        assert.sameMembers(
+          first,
+          men.map(({ id }) => id),
+        )
+        for (let step = 1; step < MOST_A_DAY / FEED_STEP; step++) {
+          yield* lookFor({ wantsToMeet: ["woman"] })
+          const { ids } = yield* open
+          yield* TestClock.adjust("1 minute")
+          yield* feeds.skip(marek.id, ids)
+        }
+        yield* open
+        assert.strictEqual(seen.size, MOST_A_DAY)
+
+        // All of today's women are there again, and only they.
+        const again = yield* open
+        assert.lengthOf(again.ids, MOST_A_DAY - FEED_STEP)
+        assert.sameMembers([...again.gonePast], again.ids)
+        assert.isNotNull(again.moreAt)
+        yield* lookFor({ wantsToMeet: ["man"] })
+        assert.sameMembers((yield* open).ids, first)
+        yield* lookFor({ wantsToMeet: ["woman", "man"], maxAge: 59 })
+        yield* open
+        assert.strictEqual(seen.size, MOST_A_DAY)
+      }),
   )
 
   it.effect("brings those who were skipped back last, but never leaves the feed empty", () =>
@@ -108,18 +215,32 @@ describe("the feed", () => {
     }),
   )
 
-  it.effect("doesn't show the same people to everyone, and new ones more often", () =>
+  it.effect("doesn't show the same people to everyone, and opens with new joiners", () =>
     Effect.gen(function* () {
-      const { feeds, join, seenIn, women } = yield* startFeed
-      const all = yield* women(FEED_SIZE * 2)
-      yield* TestClock.adjust("4 days")
-      const fresh = yield* join("woman", ["man"])
+      const { feeds, join, likes, seenIn, women } = yield* startFeed
+      const all = yield* women(FEED_STEP * 2)
+      yield* TestClock.adjust(NEW_FOR)
+      const fresh = (yield* women(NEW_ON_TOP + 1)).map(({ id }) => id)
       for (const { id } of all) yield* feeds.wasHere(id)
       const men = yield* Effect.forEach(Array.from({ length: 16 }), () => join("man", ["woman"]))
       const shown = yield* Effect.forEach(men, ({ id }) => seenIn(id))
-      // Chance decides, so these are far below what is likely: all 21, and nearly all 16.
-      assert.isAtLeast(new Set(shown.flat()).size, 16)
-      assert.isAtLeast(shown.filter((people) => people.includes(fresh.id)).length, 12)
+      // Chance decides, so this is far below what is likely: all 24.
+      assert.isAtLeast(new Set(shown.flat()).size, 18)
+      for (const people of shown) {
+        assert.lengthOf(
+          people.slice(0, NEW_ON_TOP).filter((id) => fresh.includes(id)),
+          NEW_ON_TOP,
+        )
+      }
+      // Somebody who liked them comes next.
+      const [ania] = all
+      if (ania === undefined) return assert.fail("Nobody")
+      yield* seenIn(ania.id)
+      const newMan = yield* join("man", ["woman"])
+      yield* TestClock.adjust("1 day")
+      yield* seenIn(ania.id)
+      yield* likes.like(ania, newMan.id)
+      assert.strictEqual((yield* seenIn(newMan.id))[NEW_ON_TOP], ania.id)
     }),
   )
 
@@ -217,7 +338,7 @@ describe("likes", () => {
   it.effect("a like stays secret, and two of them open one chat", () =>
     Effect.gen(function* () {
       const { likes, opened, seenIn, women, marek, count } = yield* startFeed
-      const all = yield* women(FEED_SIZE + 2)
+      const all = yield* women(FEED_STEP + 2)
       // The last one in the usual order, so that only the like can bring them forward.
       const usual = yield* seenIn(marek.id)
       const ania = all.find(({ id }) => !usual.includes(id)) ?? assert.fail("Everyone fits")
@@ -244,14 +365,15 @@ describe("likes", () => {
     }),
   )
 
-  it.effect("liking everyone brings no more people on the same day", () =>
+  it.effect("whoever likes someone gets others in their place", () =>
     Effect.gen(function* () {
       const { likes, seenIn, women, marek } = yield* startFeed
-      yield* women(FEED_SIZE + 2)
+      yield* women(FEED_STEP + 2)
       for (const id of yield* seenIn(marek.id)) yield* likes.like(marek, id)
+      const others = yield* seenIn(marek.id)
+      assert.lengthOf(others, 2)
+      for (const id of others) yield* likes.like(marek, id)
       assert.deepStrictEqual(yield* seenIn(marek.id), [])
-      yield* TestClock.adjust("1 day")
-      assert.lengthOf(yield* seenIn(marek.id), 2)
     }),
   )
 

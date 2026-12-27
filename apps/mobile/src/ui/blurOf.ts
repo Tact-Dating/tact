@@ -1,5 +1,6 @@
 import { Blur } from "@tact/api"
 import { Schema } from "effect"
+import { File } from "expo-file-system"
 import { Image } from "expo-image"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
 import { createVideoPlayer, type VideoPlayer } from "expo-video"
@@ -7,19 +8,31 @@ import { Platform } from "react-native"
 
 const isBlur = Schema.is(Blur)
 
-/** Nobody should wait for this. The picture is fine without it. */
-const PATIENCE = 4000
+/** Photos and videos never are. A phone that can't read the colors of a picture says so. */
+const isSeeThrough = (blur: string) => atob(blur).charCodeAt(2) >= 0x80
+
+/** iPhones do a part of the work only when they have nothing else to do. */
+const PATIENCE = 30_000
 
 const orNull = async (work: () => Promise<string>) => {
   // Browsers can't make them.
   if (Platform.OS === "web") return null
-  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), PATIENCE))
+  const late = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("It took too long")), PATIENCE),
+  )
   const blur = await Promise.race([work(), late]).catch((error: unknown) => {
     console.warn("A picture has no blur", error)
     return null
   })
-  return isBlur(blur) ? blur : null
+  return isBlur(blur) && !isSeeThrough(blur) ? blur : null
 }
+
+/** Sending doesn't wait longer than this. The blur can still be added later. */
+const SOON = 4000
+
+/** Null when it isn't there soon. */
+export const ifSoon = (blur: Promise<string | null>) =>
+  Promise.race([blur, new Promise<null>((resolve) => setTimeout(() => resolve(null), SOON))])
 
 /** The colors of a picture, very blurred, or null. It can be on the phone or on our server. */
 export const blurOf = (uri: string) => orNull(() => Image.generateThumbhashAsync(uri))
@@ -35,18 +48,41 @@ const isReady = (player: VideoPlayer) =>
     check()
   })
 
-/** The same for the first picture of a video. */
-export const blurOfVideo = (uri: string) =>
+/** In seconds. Some videos have no picture at their very start, or a black one. */
+const MOMENTS = [0.1, 0.5, 0]
+
+const pictureOf = async (player: VideoPlayer) => {
+  for (const moment of MOMENTS) {
+    const [picture] = await player
+      .generateThumbnailsAsync([moment], { maxWidth: 100, maxHeight: 100 })
+      .catch(() => [])
+    if (picture !== undefined) return picture
+  }
+  throw new Error("The video has no pictures")
+}
+
+const makeOfVideo = (uri: string) =>
   orNull(async () => {
     const player = createVideoPlayer(uri)
     try {
       await isReady(player)
-      const [first] = await player.generateThumbnailsAsync([0], { maxWidth: 100, maxHeight: 100 })
-      if (first === undefined) throw new Error("The video has no pictures")
-      const picture = await ImageManipulator.manipulate(first).renderAsync()
+      const picture = await ImageManipulator.manipulate(await pictureOf(player)).renderAsync()
       const { uri: file } = await picture.saveAsync({ format: SaveFormat.JPEG })
-      return await Image.generateThumbhashAsync(file)
+      return await Image.generateThumbhashAsync(file).finally(() => new File(file).delete())
     } finally {
       player.release()
     }
   })
+
+const making = new Map<string, Promise<string | null>>()
+
+/** The same for the start of a video. The screen and the upload can both ask for it. */
+export const blurOfVideo = (uri: string) => {
+  const running = making.get(uri)
+  if (running !== undefined) return running
+  const blur = makeOfVideo(uri)
+  making.set(uri, blur)
+  // One that failed can be tried again.
+  void blur.then((made) => made === null && making.delete(uri))
+  return blur
+}

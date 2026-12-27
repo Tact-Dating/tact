@@ -1,8 +1,19 @@
 import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
+import { withSaid } from "../src/chat/said.ts"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
-import { DAY_PARTS, longWhen, nextDays, partOf, startOf, TIMES } from "../src/dates/days.ts"
-import { isLoadedAt, isShown, placeOf } from "../src/dates/place.ts"
+import {
+  askTitle,
+  DAY_PARTS,
+  longWhen,
+  nextDays,
+  partOf,
+  startOf,
+  stillOnTitle,
+  TIMES,
+  whenOf,
+} from "../src/dates/days.ts"
+import { isLoadedAt, isOpen, isShown, placeOf, waitsFor } from "../src/dates/place.ts"
 import { wantsNudge } from "../src/dates/wantsNudge.ts"
 import { en } from "../src/texts/en.ts"
 
@@ -20,8 +31,13 @@ const date = (more: Partial<ChatDate> = {}): ChatDate => ({
   endedBy: null,
   after: 2,
   stillOnFrom: null,
+  spot: null,
   coming: [],
+  hereBy: [],
+  waiting: null,
   howFrom: null,
+  times: [],
+  instead: false,
   bothLiked: false,
   ...more,
 })
@@ -40,7 +56,7 @@ const chat = (its: ChatDate | null, messages: Thread["messages"] = []): Thread =
   ...emptyThread,
   phase: "open",
   me,
-  status: { endsAt: 5000, keptBy: [], paused: false, waitsFor: null, date: its },
+  status: { endsAt: 5000, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: its },
   messages,
 })
 
@@ -73,11 +89,64 @@ describe("picking a time", () => {
   })
 })
 
+describe("several times", () => {
+  const now = new Date(2026, 11, 24, 12).getTime()
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime()
+  const plain = (text: string) => text.replaceAll("\u00a0", " ")
+
+  it("are in the title, and one alone reads as before", () => {
+    const title = (...times: ReadonlyArray<number>) => plain(askTitle(times, now, "coffee", en))
+    expect(title()).toBe("When are you free?")
+    expect(title(at(26, 18))).toBe("Saturday at 18:00, coffee?")
+    expect(title(at(25, 19), at(26, 18))).toBe("Fri 19:00 or Sat 18:00, coffee?")
+    // A weekday alone could be the one of this week.
+    expect(title(at(25, 19), at(26, 18), at(33, 9))).toBe(
+      "Fri 19:00, Sat 18:00 or Sat 2 at 9:00, coffee?",
+    )
+  })
+
+  it("leave the card one by one as they pass, and stand alone once one is agreed on", () => {
+    const times = [at(25, 19), at(26, 18)]
+    const asked = date({ startsAt: at(26, 18), times })
+    expect(plain(whenOf(asked, now, en))).toBe("Fri 19:00, Sat 18:00")
+    expect(whenOf(asked, at(25, 20), en)).toBe("Saturday, 18:00")
+    const picked = { _tag: "AnswerDate", id: asked.id, yes: true, startsAt: at(25, 19) } as const
+    const said = [{ command: picked, late: true, sent: false }]
+    const agreed = withSaid({ ...chat(asked), said }).status?.date
+    expect(agreed).toMatchObject({ state: "agreed", startsAt: at(25, 19) })
+    expect(agreed && whenOf(agreed, now, en)).toBe("Friday, 19:00")
+  })
+})
+
 describe("a date in the chat", () => {
-  it("stays at the end while it waits, then where it was answered", () => {
+  it("stays between the messages where it came", () => {
     const messages = [message(1), message(2), message(3)]
-    expect(placeOf(date(), messages)).toBe(3)
-    expect(placeOf(date({ state: "agreed" }), messages)).toBe(2)
+    expect(placeOf(date(), messages)).toBe(2)
+    expect(placeOf(date({ state: "agreed", after: 3 }), messages)).toBe(3)
+  })
+
+  it("can be found until it begins, and longer if there is a place to arrive at", () => {
+    const minute = 60_000
+    const startsAt = 600 * minute
+    const agreed = date({ state: "agreed", startsAt })
+    const there = { ...agreed, spot: { latitude: 52.2, longitude: 21 } }
+    const at = (its: ChatDate) =>
+      [-31, 0, 89, 90].map((minutes) => isOpen(its, startsAt + minutes * minute))
+    expect(at(there)).toEqual([true, true, true, false])
+    expect(at(agreed)).toEqual([true, false, false, false])
+    expect(at(date({ startsAt }))).toEqual([true, false, false, false])
+    expect(at({ ...there, state: "cancelled" })).toEqual([false, false, false, false])
+  })
+
+  it("says what it waits for", () => {
+    const minute = 60_000
+    const startsAt = 600 * minute
+    const there = date({ state: "agreed", startsAt, spot: { latitude: 52.2, longitude: 21 } })
+    expect(waitsFor(date(), me, 0)).toBe("answer")
+    expect(waitsFor(date({ askedBy: me }), me, 0)).toBe(false)
+    expect(waitsFor(there, me, startsAt - 121 * minute)).toBe(false)
+    expect(waitsFor(there, me, startsAt)).toBe("here")
+    expect(waitsFor({ ...there, hereBy: [me] }, me, startsAt)).toBe(false)
   })
 
   it("waits for the messages around it", () => {
@@ -85,7 +154,6 @@ describe("a date in the chat", () => {
     const messages = [{ seq: agreed.after + 5 }] as unknown as Thread["messages"]
     expect(isLoadedAt(agreed, { messages, older: "more" })).toBe(false)
     expect(isLoadedAt(agreed, { messages, older: "none" })).toBe(true)
-    expect(isLoadedAt(date(), { messages, older: "more" })).toBe(true)
   })
 
   it("goes away when nobody answered in time", () => {
@@ -102,6 +170,7 @@ describe("a date in the chat", () => {
       endsAt: null,
       keptBy: [],
       paused: false,
+      datesGoOn: false,
       waitsFor: null,
       date: date({ bothLiked: true }),
     }
@@ -111,6 +180,14 @@ describe("a date in the chat", () => {
     expect(
       receive(agreed, { _tag: "OutcomeSaved", id: idOf(2), outcome: "liked" }, 0).outcome,
     ).toBeNull()
+  })
+
+  it("asks about tomorrow on the evening before", () => {
+    const [today, tomorrow] = nextDays(Date.now())
+    if (!today || !tomorrow) throw new Error("No days")
+    const morning = startOf(tomorrow, "11:00")
+    expect(stillOnTitle(morning, startOf(today, "20:00"), en)).toBe("Still on for tomorrow?")
+    expect(stillOnTitle(morning, startOf(tomorrow, "7:00"), en)).toBe(en.dates.stillOnFor.morning)
   })
 
   it("is suggested once both have written enough", () => {

@@ -35,6 +35,8 @@ import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
+import { Scores } from "../src/feed/Scores.ts"
+import { SCORE_SINCE_CONSENT } from "../src/feed/score.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
@@ -46,6 +48,7 @@ import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
+import { MissedDates } from "../src/safety/MissedDates.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
 import { Reports } from "../src/safety/Reports.ts"
 import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
@@ -64,6 +67,7 @@ export const startAccounts = (
     clientIds: { google: ["test"], apple: ["test"] },
     isTestToken,
   },
+  withScores = false,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -123,6 +127,8 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
+            MissedDates.layer({ isOn: true }),
+            Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),
@@ -237,6 +243,7 @@ export const startAccounts = (
       opened,
       phoneProof,
       decisions: Context.get(services, Decisions),
+      missedDates: Context.get(services, MissedDates),
       moderation: Context.get(services, Moderation),
       played,
       photos: Context.get(services, Photos),
@@ -244,6 +251,7 @@ export const startAccounts = (
       profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
       reports: Context.get(services, Reports),
+      scores: Context.get(services, Scores),
       said,
       decidedInChat,
       disconnected,

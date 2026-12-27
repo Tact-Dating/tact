@@ -1,5 +1,7 @@
-import { Duration, Schema } from "effect"
+import { Duration, Effect, Schema } from "effect"
 import { DecisionId, ReportId, UserId } from "./ids.ts"
+import { knownOr } from "./known.ts"
+import { MissedDate } from "./missed.ts"
 import { Photo, PhotoId } from "./photo.ts"
 import { VIDEO_SECONDS } from "./video.ts"
 
@@ -68,8 +70,16 @@ export const Measure = Schema.Literals([
   "chatPhoto",
   /** They can only ask for another look, sign out, or delete the account. */
   "closed",
+  /** For a date that they missed. A warning too, but sent without a moderator the first time. */
+  "missedDate",
+  /** For another one within a month. They can't write to anyone for a while. */
+  "noMessages",
 ])
 export type Measure = typeof Measure.Type
+
+/** What a decision can be about. Nobody can report a missed date, so it is no `ReportReason`. */
+export const DecisionRule = Schema.Literals([...ReportReason.literals, "missedDate"])
+export type DecisionRule = typeof DecisionRule.Type
 
 export const MAX_DECISION_NOTE = 500
 
@@ -91,14 +101,30 @@ export const APPEAL_ANSWERED_WITHIN = Duration.days(14)
 /** A decision, as the person it is about sees it. It never says who reported them. */
 export const Decision = Schema.Struct({
   id: DecisionId,
-  measure: Measure,
-  /** What it was about. The same list as for reports. */
-  rule: ReportReason,
+  measure: knownOr(Measure, "warning"),
+  rule: knownOr(DecisionRule, "other"),
   /** Can be empty. */
   note: Schema.String,
   decidedAt: Schema.Int,
   /** Each decision can be appealed once. A refused photo has its own way, see AskAboutPhoto. */
   appeal: Schema.Literals(["possible", "waiting", "rejected", "reversed", "tooLate"]),
+  /** No person looked at it yet. */
+  automatic: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /** When the date began that they missed. */
+  missedAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /**
+   * With "noMessages", in milliseconds. It begins when they read the decision, and stands still
+   * while they wait for an answer to an appeal.
+   */
+  pause: Schema.NullOr(
+    Schema.Struct({
+      lasts: Schema.Int,
+      /** What is left of it before it begins, or begins again. */
+      left: Schema.Int,
+      /** Null while it doesn't run. */
+      until: Schema.NullOr(Schema.Int),
+    }),
+  ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Decision = typeof Decision.Type
 
@@ -116,5 +142,7 @@ export type ReportAnswer = typeof ReportAnswer.Type
 export const SafetyNews = Schema.Struct({
   decisions: Schema.Array(Decision),
   answers: Schema.Array(ReportAnswer),
+  /** Dates for which somebody waited in vain. They are asked about each one, once. */
+  missed: Schema.Array(MissedDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 })
 export type SafetyNews = typeof SafetyNews.Type

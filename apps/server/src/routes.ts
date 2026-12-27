@@ -12,6 +12,7 @@ import {
   isClosed,
   type LoginProof,
   OLDEST_LEVEL,
+  type Person,
   type PhotoId,
   PROVIDER_RETURN_PATH,
   type SignedIn,
@@ -47,6 +48,8 @@ import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
 import { Notifications } from "./notifications/Notifications.ts"
+import { PlaceBucket } from "./places/PlaceBucket.ts"
+import { PlaceService, Places } from "./places/Places.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
@@ -58,6 +61,7 @@ import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
 import { keptFileRoute } from "./safety/keptFileRoute.ts"
+import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
@@ -88,7 +92,17 @@ export const TactHandlers = TactRpcs.toLayer(
     const blocks = yield* Blocks
     const reports = yield* Reports
     const decisions = yield* Decisions
+    const missedDates = yield* MissedDates
     const notifications = yield* Notifications
+    const places = yield* Places
+
+    const likeWithLook = Effect.fnUntraced(function* (me: Person, id: UserId) {
+      const match = yield* likes.like(me, id)
+      if (match === null) return null
+      const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
+      const about = (yield* profiles.aboutAll([id])).get(id) ?? null
+      return { ...match, photo, about }
+    })
 
     /** Someone with a closed account must not free the logins that are banned with it. */
     const openCaller = Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -116,6 +130,12 @@ export const TactHandlers = TactRpcs.toLayer(
         about: about.get(chat.peer.id) ?? null,
       }))
     })
+
+    /** The chats of someone who can't write now, or can again. */
+    const tellChats =
+      (id: UserId) =>
+      ({ pauseChanged }: { readonly pauseChanged: boolean }) =>
+        pauseChanged ? chatsOf.lookAgain(id) : Effect.void
 
     /** The reviewers find their account as it should be, whichever way they get to it. */
     const enter = (
@@ -208,12 +228,16 @@ export const TactHandlers = TactRpcs.toLayer(
 
       Appeal: ({ id, reason, note }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.andThen(decisions.appeal(me.id, id, reason, note), accounts.look(me.id)),
+          decisions
+            .appeal(me.id, id, reason, note)
+            .pipe(Effect.flatMap(tellChats(me.id)), Effect.andThen(accounts.look(me.id))),
         ),
+      AnswerMissedDate: ({ id, answer }) =>
+        Effect.flatMap(CurrentAccount, ({ me }) => missedDates.answer(me.id, id, answer)),
       GetSafetyNews: () => Effect.flatMap(CurrentAccount, ({ me }) => decisions.newsFor(me.id)),
       ReadSafetyNews: (read) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          decisions.markRead(me.id, read.decisions, read.answers),
+          Effect.flatMap(decisions.markRead(me.id, read.decisions, read.answers), tellChats(me.id)),
         ),
 
       GetMyProfile: () => Effect.flatMap(CurrentUser, (me) => profiles.mine(me.id)),
@@ -264,13 +288,9 @@ export const TactHandlers = TactRpcs.toLayer(
       SetSeenBy: ({ seenBy }) =>
         Effect.flatMap(CurrentUser, (me) => Effect.as(feeds.setSeenBy(me.id, seenBy), seenBy)),
       Like: ({ id }) =>
-        Effect.gen(function* () {
-          const match = yield* likes.like(yield* CurrentUser, id)
-          if (match === null) return { match }
-          const photo = (yield* photos.listForAll([id])).get(id)?.[0] ?? null
-          const about = (yield* profiles.aboutAll([id])).get(id) ?? null
-          return { match: { ...match, photo, about } }
-        }),
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.map(likeWithLook(me, id), (match) => ({ match })),
+        ),
       SendNote: ({ id, to, text }) =>
         Effect.gen(function* () {
           const me = yield* CurrentUser
@@ -283,10 +303,24 @@ export const TactHandlers = TactRpcs.toLayer(
       GetInvite: () => Effect.flatMap(CurrentUser, (me) => invites.mine(me.id)),
       SetInvite: ({ on }) => Effect.flatMap(CurrentUser, (me) => invites.set(me.id, on)),
       GetInviter: () => Effect.flatMap(CurrentUser, (me) => invites.inviter(me.id)),
-      AnswerInviter: ({ hello }) =>
-        Effect.flatMap(CurrentUser, (me) => invites.answer(me.id, hello)),
+      OpenInvite: ({ code }) => Effect.flatMap(CurrentUser, (me) => invites.open(me.id, code)),
+      AnswerInviter: ({ id, hello }) =>
+        Effect.gen(function* () {
+          const me = yield* CurrentUser
+          const inviter = id ?? (yield* invites.inviter(me.id))?.id
+          if (inviter === undefined) return null
+          const isHello = yield* invites.answer(me.id, inviter, hello)
+          if (!isHello) return null
+          // They may have liked each other's profile in the feed before. Without a photo yet,
+          // the hello waits, and the heart of the other one makes the match.
+          return yield* likeWithLook(me, inviter).pipe(
+            Effect.catchTag("LikeRefused", () => Effect.succeed(null)),
+          )
+        }),
       ListInvited: () => Effect.flatMap(CurrentUser, (me) => invites.waiting(me.id)),
       DismissInvited: ({ id }) => Effect.flatMap(CurrentUser, (me) => invites.dismiss(me.id, id)),
+
+      FindPlaces: (search) => Effect.flatMap(CurrentUser, (me) => places.find(me.id, search)),
 
       GetDiamonds: () => Effect.flatMap(CurrentAccount, ({ me }) => purse.look(me.id)),
       BuyDiamonds: ({ purchase }) =>
@@ -365,6 +399,7 @@ export const makeFetch = (options: {
     const people = yield* TactPerson
     const inboxes = yield* TactInbox
     const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
+    const placeBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* PlaceBucket)
     const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
@@ -449,7 +484,9 @@ export const makeFetch = (options: {
       ChatCopies.layer(options.copyKeys),
       ProfileCopies.layer(options.copyKeys).pipe(Layer.provide(photoFiles)),
     ).pipe(Layer.provide(CopyFiles.layer(copyBucket)))
-    return { copies, chats: here, chatsOf, database, fetch, photoFiles }
+    const places = Places.layer((id) => people.jurisdiction(REGION).getByName(id).countSearch())
+    const placeFiles = PlaceService.inFiles(placeBucket)
+    return { copies, chats: here, chatsOf, database, fetch, photoFiles, placeFiles, places }
   })
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */

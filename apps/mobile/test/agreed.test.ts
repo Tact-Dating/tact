@@ -14,7 +14,14 @@ const talk = (...texts: ReadonlyArray<string>): Thread => ({
   ...emptyThread,
   phase: "open",
   me,
-  status: { endsAt: NOW + 3_600_000, keptBy: [], paused: false, waitsFor: null, date: null },
+  status: {
+    endsAt: NOW + 3_600_000,
+    keptBy: [],
+    paused: false,
+    datesGoOn: false,
+    waitsFor: null,
+    date: null,
+  },
   messages: texts.map((text, at) => ({
     id: MessageId.make(`00000000-0000-4000-8000-0000000000${String(at).padStart(2, "0")}`),
     seq: at + 1,
@@ -97,7 +104,12 @@ describe("a day that two people agree on", () => {
       after: 2,
       stillOnFrom: null,
       coming: [],
+      spot: null,
+      hereBy: [],
+      waiting: null,
       howFrom: null,
+      times: [],
+      instead: false,
       bothLiked: false,
     } as const
     assert.isNotNull(agreedDay(thread, NOW))

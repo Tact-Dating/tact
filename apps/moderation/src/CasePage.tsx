@@ -8,6 +8,7 @@ import { WriteDownAppeal } from "./EmailAppeal.tsx"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { LOCKED_STEPS, LockMaterial } from "./LockMaterial.tsx"
+import { MissedDates } from "./MissedDates.tsx"
 import { newDecisionId } from "./newDecisionId.ts"
 import { DecideFile } from "./PhotoPage.tsx"
 import { RuleAndNote } from "./RuleAndNote.tsx"
@@ -26,6 +27,7 @@ import {
   ideas,
   measures,
   reasons,
+  rules,
   shortId,
   tasteWords,
   timeOf,
@@ -50,6 +52,7 @@ function CaseView({ its }: { its: Case }) {
     <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
       <div className="flex flex-col gap-6">
         {its.locked ? <Locked /> : <Now its={its} />}
+        <MissedDates about={its.about} missed={its.missed} />
         {its.reports.map((report, at) => (
           <Report key={report.id} report={report} about={its.about} isOpen={at < open.length} />
         ))}
@@ -333,10 +336,20 @@ export function Dates({
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Dates they asked for</h3>
       <ul className="flex flex-col divide-y divide-border text-sm">
-        {dates.map(({ askedBy, askedAt, startsAt, idea, place, state, endedBy }) => (
+        {dates.map(({ askedBy, askedAt, startsAt, times, idea, place, state, endedBy }) => (
           <li key={askedAt} className="flex flex-col gap-1 py-2">
             <span className="break-words">
-              {[timeOf(startsAt), idea && ideas[idea], place].filter(Boolean).join(", ")}
+              {[
+                // Until they agreed, each of them was only offered.
+                ...(state === "agreed" || state === "cancelled" || times.length === 0
+                  ? [startsAt]
+                  : times
+                ).map(timeOf),
+                idea && ideas[idea],
+                place,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </span>
             <span className="text-muted-foreground">
               Asked by: {nameOf(askedBy)}, {timeOf(askedAt)}. {dateStates[state]}
@@ -349,7 +362,7 @@ export function Dates({
   )
 }
 
-type Choice = Exclude<Measure, "photo" | "chatPhoto"> | "nothing"
+type Choice = Extract<Measure, "warning" | "faceCheck" | "closed"> | "nothing"
 
 const choices: ReadonlyArray<readonly [Choice, string, string]> = [
   ["nothing", "Nothing was wrong", "They hear nothing about it."],
@@ -495,7 +508,7 @@ function Past({ decisions }: { decisions: ReadonlyArray<PastDecision> }) {
         {decisions.map((each) => (
           <li key={each.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
             <span className="font-medium">
-              {measures[each.measure]}: {reasons[each.rule]}
+              {measures[each.measure]}: {rules[each.rule]}
             </span>
             <span className="text-muted-foreground">
               {each.decidedBy}, {timeOf(each.decidedAt)}

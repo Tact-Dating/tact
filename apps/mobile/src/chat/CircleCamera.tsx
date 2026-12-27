@@ -14,7 +14,14 @@ import type { ClipSourceProps } from "./ClipSource.tsx"
 import { longest } from "./recording.ts"
 
 /** Films a round video. The film itself is upright, and only its middle is shown. */
-export function CircleCamera({ stop, facing, onStarted, onDone, onTrouble }: ClipSourceProps) {
+export function CircleCamera({
+  stop,
+  facing,
+  lamp = false,
+  onStarted,
+  onDone,
+  onTrouble,
+}: ClipSourceProps) {
   const camera = useCameraPermission()
   const microphone = useMicrophonePermission()
   const device = useCameraDevice(facing)
@@ -94,6 +101,7 @@ export function CircleCamera({ stop, facing, onStarted, onDone, onTrouble }: Cli
       isActive
       outputs={outputs}
       implementationMode="compatible"
+      {...(device.hasTorch && { torchMode: lamp ? "on" : "off" })}
       onStarted={() => setReady(true)}
       onError={(error) => {
         console.warn("The camera failed", error)

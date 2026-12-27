@@ -8,7 +8,7 @@ export const passed = (
   people: ReadonlyArray<FeedPerson>,
   from: UserId | null,
   to: UserId | null,
-  liked: ReadonlySet<UserId>,
+  liked: Pick<ReadonlySet<UserId>, "has">,
 ): ReadonlyArray<UserId> => {
   const ids = people.map(({ id }) => id)
   const start = from === null ? -1 : ids.indexOf(from)

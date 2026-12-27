@@ -1,3 +1,4 @@
+import { APP_INVITATION } from "@tact/api"
 import {
   back,
   chats,
@@ -150,13 +151,18 @@ export const invitationPage = (language: string, texts: Texts, made: Made) => {
     <p>${texts.invitedText}</p>
     <div class="code torn" hidden>
       <span>${texts.yourCode}</span><strong></strong>
-      <p>${texts.copies}</p>
+      <p>${made.stores ? texts.copies : texts.opens}</p>
+      ${
+        made.stores
+          ? html`<a class="opens quiet" href="${APP_INVITATION}">${texts.open}</a>`
+          : html`<button type="button" class="copies quiet" data-done="${texts.copied}">${texts.copy}</button>`
+      }
     </div>
-    ${
+    <div class="stores">${
       made.stores
-        ? html`<div class="stores"><a class="copies" href="${made.stores.iphone}">${texts.iphone}</a><a class="copies" href="${made.stores.android}">${texts.android}</a></div>`
-        : html`<div class="stores"><button type="button" class="copies" data-done="${texts.copied}" hidden>${texts.copy}</button></div>`
-    }
+        ? html`<a class="copies" href="${made.stores.iphone}">${texts.iphone}</a><a class="copies" href="${made.stores.android}">${texts.android}</a>`
+        : html`<a class="opens" href="${APP_INVITATION}" hidden>${texts.open}</a>`
+    }</div>
     ${made.stores ? html`` : html`<div class="soon torn"><p>${texts.soon}</p><p>${texts.askAgain}</p></div>`}
   </section>
 </div>

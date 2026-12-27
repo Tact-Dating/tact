@@ -32,19 +32,23 @@ import {
   startedChatsAtom,
   TactApi,
 } from "../../api.ts"
+import { hoursOrMinutes, untilText } from "../../chat/timeLeft.ts"
 import { FilterSheet } from "../../feed/FilterSheet.tsx"
+import { isNearEnd } from "../../feed/isNearEnd.ts"
 import { LIKE_TAKES } from "../../feed/LikeButton.tsx"
 import { LoadingFeed } from "../../feed/LoadingFeed.tsx"
 import { LocationInvitation } from "../../feed/LocationInvitation.tsx"
 import { Match } from "../../feed/Match.tsx"
-import { mergeFeed } from "../../feed/mergeFeed.ts"
+import { type Liked, mergeFeed, opensWith, stillLiked } from "../../feed/mergeFeed.ts"
 import { NoteSheet } from "../../feed/NoteSheet.tsx"
 import { type PeopleHandle, PeopleRow } from "../../feed/PeopleRow.tsx"
 import { PersonPages } from "../../feed/PersonPages.tsx"
 import { passed } from "../../feed/passed.ts"
+import { RestSheet } from "../../feed/RestSheet.tsx"
+import { addSkips, noSkips, REST_AFTER } from "../../feed/skipsInRow.ts"
 import { useLocation } from "../../feed/useLocation.ts"
 import { useSkips } from "../../feed/useSkips.ts"
-import { hiddenPeople } from "../../offline/actions.ts"
+import { type Entry, hiddenPeople, isWaiting } from "../../offline/actions.ts"
 import { notSavedAtom, outboxAtom, useSendBehind } from "../../offline/outbox.ts"
 import { nothing } from "../../profile/shared.ts"
 import { SafetySheet } from "../../safety/SafetySheet.tsx"
@@ -100,6 +104,7 @@ function People({ checked }: { checked: boolean }) {
   useKeepFresh(feedAtom)
   useNoticeClosed(result)
   const askWhoIAm = useAtomSet(askWhoIAmAtom)
+  const quietUntil = useAtomValue(sessionAtom)?.me.quietUntil ?? null
 
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [filtering, setFiltering] = useState(false)
@@ -110,15 +115,25 @@ function People({ checked }: { checked: boolean }) {
   const outbox = useAtomValue(outboxAtom)
   // Some can still wait for the internet from the last time.
   const [liked, setLiked] = useState(
-    (): ReadonlySet<UserId> =>
-      new Set(outbox.flatMap(({ action }) => (action._tag === "Like" ? [action.id] : []))),
+    (): Liked =>
+      new Map(
+        outbox.flatMap(({ action }) => (action._tag === "Like" ? [[action.id, Date.now()]] : [])),
+      ),
   )
   const [everyone, setPeople] = useState<ReadonlyArray<FeedPerson> | null>(null)
   const [newest, setNewest] = useState<Feed | null>(null)
+  /** Whom the feed opens with. Null when nobody is there. */
+  const [opening, setOpening] = useState<UserId | null>(null)
+  /** Since they came close to the end, until the answer is there. */
+  const [asksForMore, setAsksForMore] = useState(false)
   const answer = AsyncResult.isSuccess(result) ? result.value : null
   if (answer !== null && answer !== newest) {
     setNewest(answer)
-    setPeople(mergeFeed(everyone ?? [], answer.people, liked))
+    const still = stillLiked(liked, answer.people, waitingLikes(outbox), Date.now())
+    setLiked(still)
+    setPeople(mergeFeed(everyone ?? [], answer, still))
+    setAsksForMore(false)
+    if (everyone === null) setOpening(opensWith(answer))
   }
   // Someone they liked stays on the screen, but not after blocking them, here or in a chat.
   const blocked = useAtomValue(blockedAtom)
@@ -138,18 +153,40 @@ function People({ checked }: { checked: boolean }) {
   const { width, height } = size
 
   const inFront = useRef<UserId | null>(null)
-  const [front, setFront] = useState<UserId | null>(null)
-  const skip = useSkips()
+  /** Undefined until the row says it. Null at the end. */
+  const [front, setFront] = useState<UserId | null | undefined>(undefined)
+  const { skip, tellNow } = useSkips()
+  const inRow = useRef(noSkips)
+  const [resting, setResting] = useState(false)
+  const askForMore = useCallback(async () => {
+    setAsksForMore(true)
+    await tellNow()
+    refresh()
+  }, [tellNow, refresh])
+  /** The last person when they asked for more, so that they don't ask again if nobody came. */
+  const askedAfter = useRef<UserId | null>(null)
   const latest = useRef({ people, liked })
   latest.current = { people, liked }
   const onFront = useCallback(
     (id: UserId | null) => {
       const { people, liked } = latest.current
-      skip(passed(people ?? [], inFront.current, id, liked))
+      const skipped = passed(people ?? [], inFront.current, id, liked)
+      skip(skipped)
+      inRow.current = addSkips(inRow.current, skipped, Date.now())
+      // The end says it is over anyway.
+      if (inRow.current.ids.size >= REST_AFTER && id !== null) {
+        inRow.current = noSkips
+        setResting(true)
+      }
+      const last = people?.at(-1)?.id ?? null
+      if (isNearEnd(people ?? [], inFront.current, id) && askedAfter.current !== last) {
+        askedAfter.current = last
+        void askForMore()
+      }
       inFront.current = id
       setFront(id)
     },
-    [skip],
+    [skip, askForMore],
   )
   // The people next to this one are drawn already, with all their photos.
   useEffect(() => {
@@ -163,13 +200,14 @@ function People({ checked }: { checked: boolean }) {
   const isLoading = useLinger(people === null || waits, APPEAR)
 
   const focused = useIsFocused()
-  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null
+  const isAsking = filtering || match !== null || writingTo !== null || leaving !== null || resting
   const covered = !focused || isAsking
 
   const onLike = async (person: FeedPerson) => {
     if (!checked) return router.push("/face-check")
     setProblem(null)
-    setLiked((now) => new Set(now).add(person.id))
+    setLiked((now) => new Map(now).set(person.id, Date.now()))
+    inRow.current = noSkips
     const seen = new Promise((resolve) => setTimeout(resolve, LIKE_TAKES))
     const outcome = await send({ _tag: "Like", id: person.id })
     if (outcome._tag !== "Refused") {
@@ -184,7 +222,7 @@ function People({ checked }: { checked: boolean }) {
       if (inFront.current === person.id) row.current?.goOn()
       return
     }
-    setLiked((now) => new Set([...now].filter((id) => id !== person.id)))
+    setLiked((now) => new Map([...now].filter(([id]) => id !== person.id)))
     const { exit } = outcome
     const error = exit._tag === "Failure" ? Cause.squash(exit.cause) : null
     // A moderator may have asked for a new one.
@@ -216,9 +254,12 @@ function People({ checked }: { checked: boolean }) {
       reactivityKeys: [CHATS_KEY, DIAMONDS_KEY],
     })
     if (exit._tag === "Success") {
+      inRow.current = noSkips
       const { chat } = exit.value
       if (chat) setStarted((all) => [...all, { ...chat, silence: "waiting" }])
       setWritingTo(null)
+      // Should they meet again, a new note needs a diamond of its own.
+      setNotes((now) => new Map([...now].filter(([id]) => id !== person.id)))
       setPeople((now) => now?.filter(({ id }) => id !== person.id) ?? null)
       router.push({ pathname: "/chat/[id]", params: { id: exit.value.chatId } })
       return null
@@ -231,6 +272,14 @@ function People({ checked }: { checked: boolean }) {
     }
     if (!(error instanceof NoteRefused)) return texts.diamonds.notSent
     if (error.reason === "notPossible") return texts.diamonds.notPossible
+    if (error.reason === "quiet") {
+      // The pause can have begun on another phone.
+      askWhoIAm((times) => times + 1)
+      const now = Date.now()
+      return quietUntil !== null && quietUntil > now
+        ? texts.missed.writeAgain(untilText(quietUntil, now, texts))
+        : texts.diamonds.notPossible
+    }
     // The button turns into the one that buys diamonds.
     if (error.reason === "noDiamonds") refreshDiamonds()
     else showMissing(error.reason)
@@ -257,11 +306,13 @@ function People({ checked }: { checked: boolean }) {
     tell(null)
     // Whoever was there may not fit any more.
     setPeople(null)
+    setFront(undefined)
+    askedAfter.current = null
     const exit = await saveFilters({
       payload: { filters },
       reactivityKeys: [FEED_KEY, PROFILE_KEY],
     })
-    if (exit._tag === "Success") return setLiked(new Set())
+    if (exit._tag === "Success") return setLiked(new Map())
     setPeople(everyone)
     tell(texts.problems.notSaved)
   }
@@ -287,7 +338,8 @@ function People({ checked }: { checked: boolean }) {
   )
 
   const isEmpty = people?.length === 0
-  const endHeight = isEmpty ? height : Math.round(height * (1 - LAST_PART))
+  // The next person takes this place, so it is as high as they are.
+  const endHeight = isEmpty || asksForMore ? height : Math.round(height * (1 - LAST_PART))
   return (
     <View
       style={{ flex: 1 }}
@@ -316,7 +368,7 @@ function People({ checked }: { checked: boolean }) {
             people={people}
             height={height}
             endHeight={endHeight}
-            start={front}
+            start={front === undefined ? opening : front}
             onFront={onFront}
             renderPerson={(person, moves) => (
               <PersonPages
@@ -333,7 +385,7 @@ function People({ checked }: { checked: boolean }) {
                 onFilters={openFilters}
                 onSafety={openSafety}
                 note={
-                  person === people[0] &&
+                  person.id === opening &&
                   location.invites && (
                     <LocationInvitation
                       top={insets.top + 60}
@@ -344,12 +396,24 @@ function People({ checked }: { checked: boolean }) {
               />
             )}
             end={
-              <End
-                height={endHeight}
-                empty={isEmpty}
-                onFirst={() => row.current?.toFirst()}
-                onFilters={openFilters}
-              />
+              asksForMore ? (
+                <LoadingFeed
+                  width={width}
+                  height={endHeight}
+                  failed={AsyncResult.isFailure(result) && !result.waiting}
+                  onAgain={() => void askForMore()}
+                  onFilters={openFilters}
+                />
+              ) : (
+                <End
+                  height={endHeight}
+                  empty={isEmpty}
+                  moreAt={newest?.moreAt ?? null}
+                  onChats={() => router.push("/chats")}
+                  onFirst={() => row.current?.toFirst()}
+                  onFilters={openFilters}
+                />
+              )
             }
           />
         </Animated.View>
@@ -374,6 +438,7 @@ function People({ checked }: { checked: boolean }) {
         <FilterSheet
           filters={newest.filters}
           hasLocation={newest.hasLocation}
+          moreAt={newest.moreAt}
           onLocation={location.ask}
           onClose={() => setFiltering(false)}
           onShow={(filters) => void show(filters)}
@@ -400,6 +465,15 @@ function People({ checked }: { checked: boolean }) {
           onClose={() => setLeaving(null)}
         />
       )}
+      {resting && (
+        <RestSheet
+          onChats={() => {
+            setResting(false)
+            router.push("/chats")
+          }}
+          onClose={() => setResting(false)}
+        />
+      )}
       {match !== null && (
         <Match
           chat={match}
@@ -420,6 +494,14 @@ interface Leaving {
   readonly open: ReportedPage
 }
 
+/** Likes that are not known to have reached the server. */
+const waitingLikes = (entries: ReadonlyArray<Entry>): ReadonlySet<UserId> =>
+  new Set(
+    entries.flatMap((entry) =>
+      entry.action._tag === "Like" && isWaiting(entry) ? [entry.action.id] : [],
+    ),
+  )
+
 /** What someone writes to go with a diamond. */
 interface Note {
   readonly id: MessageId
@@ -430,17 +512,30 @@ interface Note {
 function End({
   height,
   empty,
+  moreAt,
   onFirst,
   onFilters,
+  onChats,
 }: {
   height: number
   /** There was nobody before it either. */
   empty: boolean
+  /** When others come, if they saw enough for a day. */
+  moreAt: number | null
   onFirst: () => void
   onFilters: () => void
+  onChats: () => void
 }) {
   const texts = useTexts()
   const { ground } = surfaces.night
+  const isFull = moreAt !== null
+  const text = isFull
+    ? `${texts.feed.fullText(hoursOrMinutes(moreAt - Date.now(), texts))} ${texts.feed.onlyToday}`
+    : texts.feed.endText
+  const toFilters = [texts.feed.changeFilters, onFilters] as const
+  // Without anybody here, other filters can still bring those from today back.
+  const [other, onOther] =
+    isFull && !empty ? ([texts.feed.rest.chats, onChats] as const) : toFilters
   return (
     <On surface="night">
       <View style={{ height, backgroundColor: ground }}>
@@ -453,20 +548,20 @@ function End({
         <View style={{ flex: 1, paddingTop: 24, paddingHorizontal: 24, paddingBottom: 28 }}>
           <TornEdge style={{ top: -11 }} />
           <Text look="title" accessibilityRole="header">
-            {texts.feed.end}
+            {isFull ? texts.feed.full : texts.feed.end}
           </Text>
           <Text look="lead" color="soft" style={{ marginTop: 14 }}>
-            {empty ? texts.feed.endText : `${texts.feed.endText} ${texts.feed.goBack}`}
+            {empty ? text : `${text} ${texts.feed.goBack}`}
           </Text>
           <View style={{ flex: 1, minHeight: 20 }} />
           {empty ? (
-            <MainButton label={texts.feed.changeFilters} onPress={onFilters} />
+            <MainButton label={other} onPress={onOther} />
           ) : (
             <>
               <MainButton label={texts.feed.toFirst} onPress={onFirst} />
               <LinkButton
-                label={texts.feed.changeFilters}
-                onPress={onFilters}
+                label={other}
+                onPress={onOther}
                 style={{ alignSelf: "center", marginTop: 4 }}
               />
             </>

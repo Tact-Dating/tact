@@ -15,6 +15,7 @@ import {
   useRemember,
   useShown,
 } from "../../chat/atoms.ts"
+import { Beginning } from "../../chat/Beginning.tsx"
 import { ChatHeader } from "../../chat/ChatHeader.tsx"
 import { ChatNotice } from "../../chat/ChatNotice.tsx"
 import { ChatShapes } from "../../chat/ChatShapes.tsx"
@@ -25,7 +26,6 @@ import { Deeper } from "../../chat/Deeper.tsx"
 import { SaidGoodbye, SayGoodbye } from "../../chat/Goodbye.tsx"
 import { LastCall } from "../../chat/LastCall.tsx"
 import { Messages } from "../../chat/Messages.tsx"
-import { NewChat } from "../../chat/NewChat.tsx"
 import { withoutMissed } from "../../chat/remembered.ts"
 import { waitsAbout } from "../../chat/said.ts"
 import { TakePhoto } from "../../chat/TakePhoto.tsx"
@@ -37,14 +37,13 @@ import {
   silenceSoFar,
   type Thread,
 } from "../../chat/thread.ts"
-import { isOnHold, limitNote, openUntil } from "../../chat/timeLeft.ts"
+import { isOnHold, limitNote, openUntil, untilText } from "../../chat/timeLeft.ts"
 import { keepFile } from "../../chat/unsentFiles.ts"
 import { useChats } from "../../chat/useChats.ts"
 import { useDeeper } from "../../chat/useDeeper.ts"
 import { useNewRows } from "../../chat/useNewRows.ts"
 import { useRecorder } from "../../chat/useRecorder.ts"
 import { timeText } from "../../dates/days.ts"
-import { isShown } from "../../dates/place.ts"
 import { useChatDates } from "../../dates/useChatDates.tsx"
 import { inboxAtom } from "../../inbox/atoms.ts"
 import { AskNote } from "../../notifications/AskNote.tsx"
@@ -121,6 +120,8 @@ function Chat({ id }: { id: ChatId }) {
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const [answering, setAnswering] = useState(false)
   const [typing, setTyping] = useState(false)
+  /** How high everything under the messages is. */
+  const [footer, setFooter] = useState(0)
   const question = useDeeper(thread, texts)
   const [leaving, setLeaving] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -134,6 +135,7 @@ function Chat({ id }: { id: ChatId }) {
   const news = inbox.news.get(id)
   const begun = started.find((chat) => chat.id === id)?.silence
   const quiet = silenceSoFar(thread, news, begun, now)
+  const quietUntil = useAtomValue(sessionAtom)?.me.quietUntil ?? null
   const blocked = live === null || quiet !== null || thread.limitedUntil !== null
   const recorder = useRecorder({
     canSend: !blocked,
@@ -152,11 +154,6 @@ function Chat({ id }: { id: ChatId }) {
   const isEmpty = news?.isNew === true && news.unread === 0 && news.date === null
   /** Nothing of the chat itself has arrived yet. */
   const opening = thread.me === null && !isEmpty && thread.pending.length === 0
-  const isNew =
-    !opening &&
-    thread.messages.length + thread.pending.length === 0 &&
-    !isShown(thread.status?.date ?? null, now)
-
   const sayGoodbye = useCallback(() => setLeaving(true), [])
   const dates = useChatDates({
     id,
@@ -188,8 +185,13 @@ function Chat({ id }: { id: ChatId }) {
       <SaidGoodbye
         name={name ?? ""}
         line={thread.goodbye}
+        date={thread.said.length === 0 ? thread.left : null}
+        onMissed={(id) => live && Effect.runFork(live.aboutDate({ _tag: "TheyDidNotCome", id }))}
         onReport={reportIt}
-        onClose={() => router.dismissTo("/")}
+        onClose={() => {
+          if (live !== null) Effect.runFork(live.closeGoodbye)
+          router.dismissTo("/")
+        }}
       />
     )
   }
@@ -286,29 +288,30 @@ function Chat({ id }: { id: ChatId }) {
               paddingVertical: 12,
             }}
           >
-            {(thread) =>
-              isNew && listed ? (
-                <NewChat chat={listed} own={profile?.details ?? nothing} />
-              ) : (
-                <Messages
-                  thread={thread}
-                  isNew={isNewRow}
-                  live={live}
-                  dates={dates.actions}
-                  onWrong={() => setChoosing(true)}
-                  playing={playing}
-                  onPlaying={setPlaying}
-                />
-              )
-            }
+            {(thread) => (
+              <Messages
+                thread={thread}
+                isNew={isNewRow}
+                live={live}
+                dates={dates.actions}
+                onWrong={() => setChoosing(true)}
+                playing={playing}
+                onPlaying={setPlaying}
+                beginning={listed && <Beginning chat={listed} own={profile?.details ?? nothing} />}
+              />
+            )}
           </Loads>
           {filming !== null && (
-            <Appear style={StyleSheet.absoluteFill}>
-              <CircleWindow recording={filming} source={recorder.source} />
+            // Down to the end of the screen, behind the recording bar.
+            <Appear style={[StyleSheet.absoluteFill, { bottom: -footer }]}>
+              <CircleWindow below={footer} recording={filming} source={recorder.source} />
             </Appear>
           )}
         </View>
-        <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}>
+        <View
+          onLayout={({ nativeEvent }) => setFooter(nativeEvent.layout.height)}
+          style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 12 }}
+        >
           {filming === null && dates.notice}
           {mayMiss && away !== null && !typing && filming === null && (
             <ChatNotice
@@ -343,12 +346,19 @@ function Chat({ id }: { id: ChatId }) {
               accessibilityLiveRegion="polite"
               style={{ textAlign: "center", paddingVertical: 10 }}
             >
-              {quiet === "paused" ? texts.chat.paused : texts.chat.waits(name ?? "")}
+              {quiet !== "paused"
+                ? texts.chat.waits(name ?? "")
+                : quietUntil !== null && quietUntil > now
+                  ? texts.missed.writeAgain(untilText(quietUntil, now, texts))
+                  : texts.chat.paused}
             </Text>
           ) : thread.limitedUntil !== null ? (
             <LimitNote until={thread.limitedUntil} />
           ) : dates.ahead ? (
             <View style={{ minHeight: 12 }} />
+          ) : recorder.recording !== null ? (
+            // Nothing else to press while they record, and nothing moves.
+            <View style={{ minHeight: 44 }} />
           ) : (
             <Keep
               thread={thread}

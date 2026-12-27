@@ -19,6 +19,7 @@ import {
   hasNews,
   lineOf,
   listChats,
+  nextDate,
   notListed,
   receive,
 } from "../src/inbox/news.ts"
@@ -45,6 +46,19 @@ const summary = (n: number, endsAt: number | null = 24 * HOUR) => ({
   endsAt,
 })
 const inboxWith = (...chats: Array<ChatNews>) => receive(emptyInbox, { _tag: "Inbox", chats })
+
+it("finds the chat of the next date that both agreed on", () => {
+  const inbox = inboxWith(
+    news(1, { date: { startsAt: 9, asks: null } }),
+    news(2, { date: { startsAt: 5, asks: "stillOn" } }),
+    news(3, { date: { startsAt: 4, asks: "answer" } }),
+    news(4, { date: { startsAt: 1, asks: "howItWent" } }),
+    news(5),
+  )
+  assert.strictEqual(nextDate(inbox, 2), idOf(2))
+  assert.strictEqual(nextDate(inbox, 5), idOf(1))
+  assert.strictEqual(nextDate(inbox, 9), null)
+})
 
 it("puts the chat with the latest change first, and leaves out what is over", () => {
   const inbox = receive(
@@ -91,6 +105,10 @@ it("says what a chat waits for", () => {
   assert.strictEqual(line({ endsAt: null }), "You both keep this chat")
   assert.strictEqual(line({ saidGoodbye: true }), "Said goodbye")
   assert.strictEqual(line({}), until)
+  assert.strictEqual(line({ isNew: true }), "You like each other")
+  assert.strictEqual(below({ isNew: true }), until)
+  assert.strictEqual(line({ isNew: true, silence: "waiting" }), until)
+  assert.strictEqual(line({ isNew: true, yourTurn: true, unread: 1 }), "1 new message. Your turn.")
   const startsAt = new Date(2026, 11, 26, 11).getTime()
   // The time stands still, or they meet in ten days. Both move the end weeks away.
   const endsAt = 20 * 24 * HOUR

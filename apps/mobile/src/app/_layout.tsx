@@ -16,7 +16,7 @@ import { TactApi, updateNeededAtom } from "../api.ts"
 import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepChats } from "../chat/KeepChats.tsx"
 import { copyAtom, useCopy } from "../chat/saved.ts"
-import { ShowInviter } from "../invites/ShowInviter.tsx"
+import { Invitations } from "../invites/Invitations.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { KeepOutbox } from "../offline/KeepOutbox.tsx"
 import { outboxAtom } from "../offline/outbox.ts"
@@ -81,7 +81,7 @@ function Screens() {
             }}
           />
           <ShowSafetyNews />
-          <ShowInviter />
+          <Invitations />
         </>
       ) : (
         <SignUp />

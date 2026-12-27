@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "dating.tact.development",
       "infoPlist": {
+        "LSApplicationQueriesSchemes": ["comgooglemaps"],
         "NSCameraUsageDescription": "Tact looks at your face for a moment to see that you are a real person. Those pictures never leave your phone. The camera is also there for photos and videos in chats, and for a video on your profile, if you want one.",
         "NSMicrophoneUsageDescription": "Tact records sound only while you record a voice message or film a video.",
         "NSSpeechRecognitionUsageDescription": "Tact writes down what you say, so that people can read it. This happens on your phone."
@@ -75,7 +76,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Tact uses your location only to say roughly how far away people are. It keeps about a square kilometer, never the exact place.",
+          "locationWhenInUsePermission": "Tact uses your location to say roughly how far away people are, and to check that you are at the place of a date. It keeps about a square kilometer, never the exact place.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
           "motionUsagePermission": false,
           "locationFullAccuracyPermission": false,
           "locationAlwaysPermission": false,
@@ -90,8 +93,11 @@
         }
       ],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
+      "@maplibre/maplibre-react-native",
       "./plugins/appleSignIn.js",
+      "./plugins/arrivals.js",
       "./plugins/faceDetector.js",
+      "./plugins/invitationLinks.js",
       "./plugins/notifications.js"
     ],
     "experiments": {

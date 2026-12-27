@@ -153,12 +153,16 @@ export const pl: Texts = {
   invite: {
     row: "Zaproś kogoś",
     rowText: "Linkiem, który wyślesz osobiście",
-    text: "Ktoś dołącza z twoim linkiem. Jeśli obie strony tego chcą, macie czat.",
+    text: "Ktoś otwiera twój link. Jeśli obie strony tego chcą, macie czat.",
     message:
       "Jestem w Tact, aplikacji randkowej, w której ludzie naprawdę się spotykają. Dołącz z tym linkiem.",
     yourCode: "Twój kod",
+    own: "To twój własny link. Wyślij go komuś innemu.",
+    saidHello: "Ta osoba ma już twoje powitanie. Jeśli też cię polubi, będziecie mieć czat.",
+    nobody: "To zaproszenie teraz nie działa. Poproś o nowy link.",
+    faceFirst: "Po teście twarzy zobaczysz, kto cię zaprasza.",
     privacy:
-      "Link nie pokazuje imienia ani zdjęcia. Twój profil widzą tylko osoby, które z nim dołączyły i przeszły test twarzy.",
+      "Link nie pokazuje imienia ani zdjęcia. Twój profil widzą tylko osoby, które otworzyły ten link w Tact i przeszły test twarzy.",
     send: "Wyślij mój link",
     off: "Wyłącz ten link",
     isOff:
@@ -172,7 +176,7 @@ export const pl: Texts = {
     without: "Dołącz bez kodu",
     inviter: "Zaprasza cię ta osoba",
     inviterText:
-      "Przywitaj się, a ta osoba zobaczy twój profil. W przeciwnym razie nigdy się nie dowie, że tu jesteś, i nie spotkacie się w Tact.",
+      "Przywitaj się, a ta osoba zobaczy twój profil. W przeciwnym razie nigdy się nie dowie, że link był otwarty.",
     hello: "Przywitaj się",
     keep: "Zachowaj to dla siebie",
     joined: "Z twojego linku",
@@ -484,7 +488,17 @@ export const pl: Texts = {
     end: "To na razie wszyscy",
     endText: "Nowe osoby pojawią się tu, gdy dołączą.",
     goBack: "Przesuń w dół, żeby wrócić.",
-    toFirst: "Wróć do pierwszej osoby",
+    toFirst: "Przejrzyj jeszcze raz",
+    full: "Na dziś to\u00a0wszystko",
+    fullText: (wait) => `Za ${wait} pojawią się kolejne osoby.`,
+    onlyToday: "Do tego czasu filtry działają tylko wśród dzisiejszych osób.",
+    rest: {
+      title: "Może chwila przerwy?",
+      text: (people) =>
+        `Wśród ostatnich ${people}\u00a0osób nikt do ciebie nie trafił. Nic nie szkodzi. Krótka przerwa pomaga, a ludzie będą tu, gdy wrócisz.`,
+      chats: "Do czatów",
+      goOn: "Oglądam dalej",
+    },
     changeFilters: "Zmień filtry",
     bothHereFor: {
       date: "Szukacie tego samego: randki",
@@ -604,7 +618,9 @@ export const pl: Texts = {
     know: (name) => `${name}: dowiedz się o odpowiedzi`,
     willAsk: "Telefon zapyta o zgodę na powiadomienia.",
     off: "Powiadomienia z Tact są wyłączone w ustawieniach telefonu.",
-    channel: "Wiadomości",
+    channel: "Wiadomości i randki",
+    dates:
+      "Przed randką przyjdzie przypomnienie, a gdy ktoś ją odwoła, powiadomienie. Zawsze bez imienia.",
   },
   seenBy: {
     title: "Kto cię widzi",
@@ -627,6 +643,7 @@ export const pl: Texts = {
     title: "Czaty",
     titleNew: "Czaty, jest coś nowego",
     new: (n) => `Nowe: ${n}`,
+    match: "Podobacie się sobie",
     yourTurn: "Twoja kolej",
     newMessages: (n) => `Nowe wiadomości: ${n}`,
     kept: "Ten czat zostaje",
@@ -642,7 +659,8 @@ export const pl: Texts = {
     welcome: "Witaj w Tact.",
     howChats:
       "Czat otwiera się, gdy polubicie się nawzajem albo gdy wyślesz diament. Macie dobę, żeby się przywitać. Czat zostanie, gdy umówicie się na randkę albo wspólnie go zachowacie. Gdy się skończy, nikt z was już go nie zobaczy. Przez 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, na wypadek zgłoszenia lub gdy wymaga tego prawo.",
-    howGoodbye: "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał.",
+    howGoodbye:
+      "Zmieniasz zdanie co do kogoś? Wyślij krótkie pożegnanie, żeby nikt nie czekał. Po jakimś czasie możecie znów się zobaczyć, a nowy czat otworzy się tylko, gdy oboje wyślecie serce. Nie chcesz już kogoś widzieć? Zablokuj tę osobę.",
     howReport:
       "Coś było nie w porządku? Możesz zgłosić kogoś do 90 dni po zakończeniu czatu, w ustawieniach w „Zablokowane osoby”.",
     faceCheck:
@@ -737,6 +755,7 @@ export const pl: Texts = {
       money: "Proszenie o pieniądze lub sprzedaż",
       under18: "Wiek poniżej 18 lat",
       other: "Inne naruszenie zasad",
+      missedDate: "Opuszczona randka",
     },
     about: "Czego to dotyczy",
     note: "Od moderacji",
@@ -774,6 +793,48 @@ export const pl: Texts = {
     note: "Chcesz coś dodać?",
     send: "Wyślij",
     notNow: "Nie teraz",
+  },
+  missed: {
+    alone: () => "Czekasz już 20 minut. Może to tylko spóźnienie. Napisz i zapytaj.",
+    keepWaiting: "Poczekam jeszcze",
+    before: {
+      title: "Zanim to wyślesz",
+      text: (name) => `Zapytamy, co się stało. ${name} może się domyślić, że to od ciebie.`,
+      send: "Wyślij",
+    },
+    question: {
+      title: "Nie było cię na\u00a0randce?",
+      text: (on, time, place) => `${on} o ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "Tak, nie było mnie",
+        wasThere: "Nie, udało mi się przyjść",
+        calledOff: "Randka została odwołana",
+        notSafe: "To nie było bezpieczne",
+      },
+    },
+    notSafe: {
+      title: "To nigdy nie liczy się na twoją niekorzyść",
+      text: "Jeśli chcesz, zablokuj lub zgłoś tę osobę: w czacie albo w ustawieniach, w „Zablokowane osoby”.",
+    },
+    warning: {
+      title: "Nie każ innym czekać",
+      text: (on) => `${on} nie było cię na randce. To jest ostrzeżenie.`,
+      cancel:
+        "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie. To nigdy się nie liczy.",
+      next: "Kolejna opuszczona randka w ciągu miesiąca oznacza, że przez 24 godziny nie możesz do nikogo pisać.",
+      automatic:
+        "To ostrzeżenie zostało wysłane automatycznie. Jeśli poprosisz, sprawdzi je człowiek.",
+      byPerson: "Sprawdził to człowiek z naszego zespołu.",
+    },
+    pause: {
+      title: (until) => `Nie możesz pisać do ${until}`,
+      twice: "Dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+      often:
+        "Więcej niż dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+      chats: "Twoje czaty nie tracą czasu, a randki nadal możesz potwierdzać i odwoływać.",
+      ifYouAsk: "Jeśli poprosisz, możesz pisać, dopóki nie odpowiemy.",
+    },
+    writeAgain: (until) => `Nie możesz pisać do ${until}.`,
   },
   safetyNews: {
     gotIt: "Rozumiem",
@@ -924,6 +985,25 @@ export const pl: Texts = {
     forIdeas: { coffee: "kawa", records: "płyty", walk: "spacer", dessert: "deser" },
     askTitle: (on, time) => `${on} o ${time}?`,
     askTitleFor: (on, time, idea) => `${on} o ${time}, ${idea}?`,
+    shortAt: (day, time) => `${day} o ${time}`,
+    whenFree: "Kiedy masz czas?",
+    or: (times, last) => `${times} lub ${last}`,
+    askTimes: (times) => `${times}?`,
+    askTimesFor: (times, idea) => `${times}, ${idea}?`,
+    theyPick: (name) =>
+      `${name} wybierze jeden termin i jesteście umówieni. Podaj więc tylko te, które Ci pasują.`,
+    allPicked: "To już trzy terminy.",
+    theyPickOne: (name) => `${name} wybierze jeden z tych terminów.`,
+    pickTime: "Kliknij termin i jesteście umówieni.",
+    replaces: "To zamiast Twojej propozycji.",
+    anotherTime: "Zaproponuj inny termin",
+    anotherTitle: "Inny termin?",
+    theyOffered: (name, times) => `${name} proponuje: ${times}.`,
+    suggest: () => `Zaproponuj`,
+    theySuggest: (name) => `${name} proponuje inny termin`,
+    youSuggest: "Inny termin od Ciebie",
+    severalTimes: (n) => `${n} terminy`,
+    timesToPick: (n) => `${n} terminy do wyboru`,
     whichDay: "Dzień",
     whichPart: "Pora dnia",
     whichTime: "Godzina",
@@ -962,6 +1042,7 @@ export const pl: Texts = {
     asksYouOut: "Zaprasza Cię na randkę",
     stillOn: "Nadal aktualne?",
     howWasIt: "Jak poszło?",
+    stillOnTomorrow: "Jutrzejsza randka nadal aktualna?",
     stillOnFor: {
       morning: "Dzisiejszy ranek nadal aktualny?",
       noon: "Dzisiejsze popołudnie nadal aktualne?",
@@ -974,6 +1055,7 @@ export const pl: Texts = {
     bothComing: (name) => `${name} też będzie`,
     youAreComing: "Do zobaczenia na miejscu",
     notAnswered: (name) => `${name} jeszcze nie odpowiada.`,
+    unanswered: "jeszcze bez odpowiedzi",
     howTitle: () => "Chcesz spotkać się jeszcze\u00a0raz?",
     howText: (name) =>
       `${name} dostaje to samo pytanie. „Tak” zobaczycie tylko wtedy, gdy padnie z obu stron.`,
@@ -994,7 +1076,8 @@ export const pl: Texts = {
     },
     bothLiked: "Chcecie się znów spotkać",
     bothLikedText: "Ten czat nie ma już limitu czasu. Bez pośpiechu.",
-    nextTime: "Następnym razem",
+    bothLikedScreen:
+      "Ten czat nie ma już limitu czasu. Bez pośpiechu, następną randkę zaplanujecie, kiedy zechcecie.",
     planNext: "Zaplanuj następną",
     agreedOn: (on) => `Spotykacie się ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
     setItUp: "Zaplanujcie to, a czat zostanie otwarty.",
@@ -1006,18 +1089,64 @@ export const pl: Texts = {
       time: "Ta godzina już minęła. Wybierz inną.",
       tooMany: "Dużo zaproszeń jak na jeden dzień. Spróbuj jutro.",
     },
-    suggest: {
-      coffee: "Zaproponuj kawę",
-      records: "Zaproponuj płyty",
-      walk: "Zaproponuj spacer",
-      dessert: "Zaproponuj deser",
-    },
     inParts: { morning: "rano", noon: "po południu", evening: "wieczorem", night: "w nocy" },
     dayPart: (weekday, part) => `${weekday} ${part}`,
     weAsk: (on, part) => `${on} ${part} zapytamy, czy spotkanie jest aktualne.`,
     tellFriend: "Powiedz komuś bliskiemu, gdzie będziesz.",
     what: (idea, name, time) => `${idea ?? "Randka"}, ${name}, ${time}`,
     enjoy: "Odłóż telefon i baw się dobrze.",
+    pickPlace: "Wybierz miejsce na mapie",
+    changePlace: "Zmień",
+    removePlace: "Usuń miejsce",
+    whereToMeet: "Gdzie chcesz się spotkać?",
+    searchPlace: "Szukaj lub wpisz miejsce",
+    findPlace: "Wyszukaj miejsce albo przesuń mapę, aż pinezka będzie tam, gdzie trzeba.",
+    bothShow: "Z miejscem na mapie oboje możecie pokazać, że jesteście na randce.",
+    meetHere: "Spotkajmy się tutaj",
+    withoutPlace: "Bez miejsca",
+    onlyName: (place) => `Użyj „${place}” bez mapy`,
+    pinned: "Miejsce na mapie",
+    openMaps: "Otwórz w mapach",
+    seeOnMap: "Zobacz na mapie",
+    tapHere: "Kliknij „Jestem na miejscu”, gdy dotrzesz.",
+    offerTap: "Kliknąć „Jestem na miejscu” za ciebie?",
+    offerTapText: (name) =>
+      `Otwórz Tact po drodze, najwcześniej dwie godziny przed randką. Telefon sprawdza wtedy, gdzie jest, aż dotrzesz na miejsce, nawet zablokowany, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    offerNowText: (name) =>
+      `Możesz wtedy zablokować telefon. Sprawdza, gdzie jest, aż dotrzesz na miejsce, i ${name} się dowie. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.`,
+    weTapAt: (time) => `${time}. Klikniemy „Jestem na miejscu”`,
+    tapForMe: "Tak, zróbcie to za mnie",
+    tapMyself: "Wolę klikać bez pomocy",
+    weTapHere: "Otwórz Tact po drodze. Klikniemy „Jestem na miejscu” za ciebie.",
+    lockNow:
+      "Możesz teraz zablokować telefon. Klikniemy za ciebie, gdy dotrzesz. My dowiadujemy się tylko, że tak, nigdy gdzie jesteś.",
+    watching: {
+      title: "W drodze na randkę",
+      text: "Tact zauważy, że jesteś na miejscu, i przestanie sprawdzać.",
+    },
+    offerAgain: "Klikajcie „Jestem na miejscu” za mnie",
+    cancelInTime: "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.",
+    imHere: "Jestem na miejscu",
+    looking: "Sprawdzamy, gdzie jesteś",
+    notThere: {
+      title: "Jeszcze cię tam nie ma",
+      text: "Kliknij jeszcze raz, gdy będziesz na miejscu.",
+    },
+    writeIfLate: () => "Spóźniasz się? Napisz do tej osoby, żeby nie musiała się zastanawiać.",
+    notAllowed: {
+      title: "Tact nie może sprawdzić, gdzie jesteś",
+      text: "Zezwól na dokładną lokalizację i kliknij jeszcze raz.",
+    },
+    notSure: {
+      title: "Telefon nie wie dokładnie, gdzie jest",
+      text: "Poczekaj chwilę albo wyjdź na zewnątrz i kliknij jeszcze raz.",
+    },
+    youAreHere: "Jesteś na miejscu",
+    theyAreHere: (name) => `${name} jest na miejscu`,
+    notHereYet: (name) => `${name} jeszcze nie jest na miejscu`,
+    seesYou: (name) => `${name} widzi, że jesteś na miejscu. Damy ci znać, gdy będziecie tu oboje.`,
+    bothHere: "Jesteście tu oboje",
+    willDo: "Tak zrobię",
   },
   badges: {
     title: (name) => `Jak było z: ${name}?`,
@@ -1109,6 +1238,7 @@ export const pl: Texts = {
     },
     ready: "Zaczynamy",
     closer: { title: "Trochę bliżej", hint: "Wypełnij twarzą kropkowany owal." },
+    further: { title: "Trochę dalej", hint: "Twarz ma tylko wypełnić kropkowany owal." },
     ahead: { title: "Patrz prosto", hint: "Nie ruszaj się przez chwilę." },
     moves: {
       left: { title: "Obróć głowę w lewo", hint: "Powoli, potem zatrzymaj." },
@@ -1123,6 +1253,10 @@ export const pl: Texts = {
       notSeen: {
         title: "Słabo cię widać",
         hint: "Może jest za ciemno. Włącz „Światło” albo stań przodem do okna i trzymaj całą twarz w kółku.",
+      },
+      tooClose: {
+        title: "Za blisko telefonu",
+        hint: "Trzymaj telefon trochę dalej, żeby cała twarz zmieściła się w kółku.",
       },
       notAlone: { title: "Ktoś jest obok ciebie", hint: "W kółku może być tylko twoja twarz." },
       noMove: {

@@ -3,15 +3,17 @@ import { Context, Schema } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
 import { Unauthorized } from "./auth.ts"
 import { Message, MessageId, Person } from "./chat.ts"
-import { ChatDate, DatePlan } from "./dates.ts"
+import { ChatDate, DateId, DatePlan } from "./dates.ts"
 import { FaceCheck } from "./faceCheck.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
+import { MissedAnswer } from "./missed.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import {
   AppealNote,
   AppealReason,
   DecisionNote,
+  DecisionRule,
   Measure,
   ReportedPage,
   ReportReason,
@@ -64,8 +66,17 @@ export const WaitingPhoto = Schema.Struct({
 })
 export type WaitingPhoto = typeof WaitingPhoto.Type
 
+/** Somebody missed a date again, or says that they were there although two people waited. */
+export const WaitingMissed = Schema.Struct({
+  about: UserId,
+  dates: Schema.Int,
+  since: Schema.Int,
+})
+export type WaitingMissed = typeof WaitingMissed.Type
+
 /** What waits for a moderator, the most urgent first. */
 export const Queue = Schema.Struct({
+  missed: Schema.Array(WaitingMissed),
   cases: Schema.Array(WaitingCase),
   appeals: Schema.Array(WaitingAppeal),
   photos: Schema.Array(WaitingPhoto),
@@ -145,7 +156,7 @@ export type CaseReport = typeof CaseReport.Type
 export const PastDecision = Schema.Struct({
   id: DecisionId,
   measure: Measure,
-  rule: ReportReason,
+  rule: DecisionRule,
   note: Schema.String,
   decidedAt: Schema.Int,
   decidedBy: Schema.String,
@@ -164,6 +175,32 @@ export const PastDecision = Schema.Struct({
 })
 export type PastDecision = typeof PastDecision.Type
 
+/** What follows when a missed date counts: a warning, or no messages for a day or a week. */
+export const MissedStep = Schema.Literals(["warning", "day", "week"])
+export type MissedStep = typeof MissedStep.Type
+
+/** A date that somebody missed, as the other one says. Nothing of what they wrote. */
+export const MissedFacts = Schema.Struct({
+  date: DateId,
+  startsAt: Schema.Int,
+  place: Schema.String,
+  /** Who waited. An id, so that several dates with one person can be noticed. Null without account. */
+  saidBy: Schema.NullOr(UserId),
+  /** When their phone was at the place, the first and the second time. */
+  hereAt: Schema.Int,
+  saidAt: Schema.Int,
+  /** When the other one left the chat instead of coming. */
+  leftAt: Schema.NullOr(Schema.Int),
+  /** What the other one says. Null when they haven't answered. */
+  answer: Schema.NullOr(MissedAnswer),
+  answeredAt: Schema.NullOr(Schema.Int),
+  /** Null while nobody has decided. */
+  counts: Schema.NullOr(Schema.Boolean),
+  /** Set when it waits for a moderator: what follows if it counts. */
+  next: Schema.NullOr(MissedStep),
+})
+export type MissedFacts = typeof MissedFacts.Type
+
 export const Case = Schema.Struct({
   about: UserId,
   /** Null when the account is deleted. */
@@ -180,6 +217,8 @@ export const Case = Schema.Struct({
   locked: Schema.Boolean,
   reports: Schema.Array(CaseReport),
   decisions: Schema.Array(PastDecision),
+  /** The newest first. */
+  missed: Schema.Array(MissedFacts),
 })
 export type Case = typeof Case.Type
 
@@ -193,6 +232,7 @@ export const LogEntry = Schema.Struct({
     "decidedCase",
     "decidedPhoto",
     "decidedAppeal",
+    "decidedMissed",
     "searchedDecisions",
     "wroteDownAppeal",
     "lockedMaterial",
@@ -289,6 +329,49 @@ export type OpenedKeptChat = typeof OpenedKeptChat.Type
 export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
 export type WhoLooks = typeof WhoLooks.Type
 
+/** The points that someone's hidden score is made of. Those below 0 are taken away. */
+export const ScoreParts = Schema.Struct({
+  answers: Schema.Int,
+  dates: Schema.Int,
+  badges: Schema.Int,
+  photos: Schema.Int,
+  video: Schema.Int,
+  line: Schema.Int,
+  picks: Schema.Int,
+  reports: Schema.Int,
+  blocks: Schema.Int,
+  likes: Schema.Int,
+})
+export type ScoreParts = typeof ScoreParts.Type
+
+export const ScoredPerson = Schema.Struct({
+  id: UserId,
+  name: Schema.String,
+  /** Without those for the last visit, which are added when the feed is made. */
+  points: Schema.Int,
+  parts: ScoreParts,
+  /** What they lose in the order because many people wait for their answer already. */
+  waiting: Schema.Int,
+})
+export type ScoredPerson = typeof ScoredPerson.Type
+
+/** Someone who would come next in a feed, and why. */
+export const RankedPerson = Schema.Struct({
+  id: UserId,
+  name: Schema.String,
+  why: Schema.Literals(["new", "likedThem", "random", "best"]),
+  /** They were skipped before, so they come after everyone else. */
+  wasSkipped: Schema.Boolean,
+  /** How well the two fit, up to 100. */
+  fit: Schema.Int,
+  /** With the points for the last visit, up to 100. */
+  score: Schema.Int,
+  waiting: Schema.Int,
+  /** What the three make together. The higher, the earlier among the best. */
+  rank: Schema.Number,
+})
+export type RankedPerson = typeof RankedPerson.Type
+
 export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("GetQueue", {
     success: Schema.Struct({
@@ -296,10 +379,19 @@ export class ModerationRpcs extends RpcGroup.make(
       queue: Queue,
       /** Null on a server for real people, where nobody can switch the check off. */
       whoLooks: Schema.NullOr(Schema.Struct({ now: WhoLooks, hasAi: Schema.Boolean })),
+      /** Whether the two calls about scores answer. Never on a server for real people. */
+      hasScores: Schema.Boolean,
     }),
   }),
   /** Does nothing on a server for real people. */
   Rpc.make("SetWhoLooks", { payload: { who: WhoLooks } }),
+  /** Everyone's hidden score. Empty on a server for real people. */
+  Rpc.make("ListScores", { success: Schema.Array(ScoredPerson) }),
+  /** Who would come next in someone's feed, if it was picked now. Chance decides anew each time. */
+  Rpc.make("ExplainFeed", {
+    payload: { whose: UserId },
+    success: Schema.Array(RankedPerson),
+  }),
   /** Only for someone with a report or a decision. Opening it is written into the log. */
   Rpc.make("OpenCase", {
     payload: { about: UserId },
@@ -317,6 +409,11 @@ export class ModerationRpcs extends RpcGroup.make(
       rule: ReportReason,
       note: DecisionNote,
     },
+    error: NothingToDecide,
+  }),
+  /** Whether a missed date counts. What follows depends on the ones before it. */
+  Rpc.make("DecideMissed", {
+    payload: { id: DecisionId, date: DateId, counts: Schema.Boolean },
     error: NothingToDecide,
   }),
   Rpc.make("DecideAppeal", {

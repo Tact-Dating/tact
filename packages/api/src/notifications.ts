@@ -16,6 +16,9 @@ export type PushAddress = typeof PushAddress.Type
 /** The kind of notification, as Android lists it in the phone's settings. */
 export const MESSAGES_CHANNEL = "messages"
 
+/** What a reminder of a date tells the app under `about`, for when someone taps it. */
+export const REMINDER = "reminder"
+
 /** The line on the phone. The app shows the same one where people choose. */
 export const messageLines: Record<
   Language,

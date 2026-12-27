@@ -4,6 +4,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext"
 import { Effect, Layer } from "effect"
 import { Database } from "./src/Database.ts"
 import { moderationPage } from "./src/ModerationPage.ts"
+import { PlaceBucket } from "./src/places/PlaceBucket.ts"
 import { protectInProduction, refuseWrongSettings } from "./src/production.ts"
 import { STACK_NAME, STATE_WORKER_NAME } from "./src/region.ts"
 import { sitePage } from "./src/SitePage.ts"
@@ -28,6 +29,7 @@ export default Alchemy.Stack(
     )
     yield* refuseWrongSettings(process.env)
     const database = yield* Database
+    const places = yield* PlaceBucket
     // It holds the chats.
     const api = yield* worker.default.pipe(protectInProduction)
     // In development, `pnpm moderation` shows the page.
@@ -39,6 +41,7 @@ export default Alchemy.Stack(
       siteUrl: site?.url,
       workerName: api.workerName,
       databaseName: database.databaseName,
+      placesBucketName: places.bucketName,
     }
   }),
 )

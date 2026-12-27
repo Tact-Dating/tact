@@ -2,6 +2,7 @@ import {
   CHAT_PHOTOS_A_DAY,
   ChatClip,
   type ChatCommand,
+  type ChatDate,
   type ChatEvent,
   ChatId,
   type ChatNews,
@@ -11,7 +12,9 @@ import {
   ClipKind,
   chatClipPath,
   chatPhotoPath,
+  type DateId,
   GoodbyeLine,
+  haveMet,
   MESSAGE_LIMITS,
   MESSAGES_AT_ONCE,
   Message,
@@ -23,11 +26,15 @@ import { CopiedDate } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { SqlClient, type SqlError } from "effect/sql"
 import type { Part } from "../Files.ts"
+import { ScoreKind, Scores } from "../feed/Scores.ts"
+import { IGNORED_AFTER } from "../feed/score.ts"
+import type { DateNews } from "../notifications/dateNews.ts"
 import { Badges } from "../profiles/Badges.ts"
+import { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies, COPIES_STAY, KeptMessage } from "./ChatCopies.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
-import { DATE_TIMES, type DateTimes, makeDates, type StoredDate } from "./Dates.ts"
+import { DATE_TIMES, type DateTimes, leftWaiting, makeDates, type StoredDate } from "./Dates.ts"
 
 export const CHAT_LIFETIME = Duration.hours(24)
 
@@ -77,11 +84,28 @@ export class AllChats extends Context.Service<
 export class Inboxes extends Context.Service<
   Inboxes,
   {
-    /** An inbox ignores news with a lower number than it already has. */
-    readonly tell: (userId: UserId, news: ChatNews, number: number) => Effect.Effect<void>
+    /**
+     * An inbox ignores news with a lower number than it already has. Their phones hear that
+     * something is new, unless `quietly`.
+     */
+    readonly tell: (
+      userId: UserId,
+      news: ChatNews,
+      number: number,
+      quietly: boolean,
+    ) => Effect.Effect<void>
     readonly remove: (userId: UserId, id: ChatId) => Effect.Effect<void>
   }
 >()("@tact/server/Inboxes") {}
+
+/** The phones of each person, for what they should know about a date while the app is closed. */
+export class Phones extends Context.Service<
+  Phones,
+  {
+    /** Doesn't wait for Apple and Google, and never fails. */
+    readonly tellOfDate: (userId: UserId, chat: ChatId, news: DateNews) => Effect.Effect<void>
+  }
+>()("@tact/server/Phones") {}
 
 /**
  * There is no such chat for this person: it ended, never existed, or is someone
@@ -133,6 +157,8 @@ const ChatRow = Schema.Struct({
   id: ChatId,
   ends_at: Schema.NullOr(Schema.Int),
   paused: Schema.BooleanFromBit,
+  /** Set while it is paused after missed dates: when to look again. Dates go on meanwhile. */
+  quiet_until: Schema.NullOr(Schema.Int),
   /** Set once one of the two has said goodbye. */
   left_by: Schema.NullOr(UserId),
   line: Schema.NullOr(GoodbyeLine),
@@ -191,6 +217,14 @@ const decodeToCopy = Schema.decodeUnknownEffect(
 const decodeLast = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
 )
+const decodeWrote = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ sender: UserId, sent_at: Schema.Int })),
+)
+const decodeNotes = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({ id: Schema.String, person: UserId, kind: ScoreKind, at: Schema.Int }),
+  ),
+)
 const decodeUnread = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ unread: Schema.Int, opened: Schema.BooleanFromBit })),
 )
@@ -205,6 +239,12 @@ const decodeTold = Schema.decodeUnknownEffect(
 const CHAT_LIST = "list"
 /** The same, for the answer to a note. */
 const CHAT_LIST_ANSWER = "answer"
+
+/** Stands for the chat itself among the notes for the score. The others are about a date. */
+const THE_CHAT = "chat"
+
+/** The same for a date that one of the two missed. */
+const MISSED = "missed"
 
 /** Whose answer a note is waiting for. */
 const waitsFor = ({ people, note_from: from, answered }: ChatRow) =>
@@ -323,9 +363,12 @@ export class ChatRoom extends Context.Service<
         const files = yield* ChatFiles
         const allChats = yield* AllChats
         const inboxes = yield* Inboxes
+        const phones = yield* Phones
         const badges = yield* Badges
         const copies = yield* ChatCopies
-        const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES)
+        const missedDates = yield* MissedDates
+        const scores = yield* Scores
+        const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES, missedDates.isOn)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
         // a "keep" could overtake the message before it.
@@ -365,6 +408,8 @@ export class ChatRoom extends Context.Service<
             left_by TEXT PRIMARY KEY, line TEXT NOT NULL, left_at INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS stop (
             stopped_at INTEGER, would_end_at INTEGER NOT NULL)`
+          yield* sql`CREATE TABLE IF NOT EXISTS quiet (
+            one INTEGER PRIMARY KEY CHECK (one = 1), quiet_until INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS note (
             note_from TEXT PRIMARY KEY, answered INTEGER NOT NULL DEFAULT 0)`
           // What each inbox and the chat list heard last, to tell them only what changed.
@@ -378,6 +423,12 @@ export class ChatRoom extends Context.Service<
             seq INTEGER PRIMARY KEY, id TEXT NOT NULL, sender TEXT NOT NULL, text TEXT NOT NULL,
             sent_at INTEGER NOT NULL, what TEXT NOT NULL, has_file INTEGER NOT NULL,
             seconds INTEGER, words TEXT)`
+          // What this chat says about each of the two, until the database has it. The first time
+          // counts. "nothing" means that it says nothing. Once it is sent, only the mark that there
+          // was something stays, so that nothing here leads to the note in the database.
+          yield* sql`CREATE TABLE IF NOT EXISTS score_notes (
+            about TEXT NOT NULL, person TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL,
+            at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (about, person))`
           yield* dates.createTables
         })
 
@@ -392,8 +443,8 @@ export class ChatRoom extends Context.Service<
           hasAllTables = true
           const [chat] = yield* sql`
             SELECT id, people, ends_at, paused, left_by, line, left_at, stopped_at, would_end_at,
-              note_from, answered
-            FROM chat LEFT JOIN goodbye LEFT JOIN stop LEFT JOIN note`.pipe(
+              note_from, answered, quiet_until
+            FROM chat LEFT JOIN goodbye LEFT JOIN stop LEFT JOIN note LEFT JOIN quiet`.pipe(
             Effect.flatMap(decodeChats),
           )
           return Option.fromUndefinedOr(chat)
@@ -438,16 +489,28 @@ export class ChatRoom extends Context.Service<
             )
             .pipe(Effect.orDie)
           yield* directory.add(chat, now, endsAt)
-          yield* tellAll
-          return { endsAt }
+          // One of them may be unable to write right now. Entering the chat looks again too.
+          yield* lookAgain.pipe(
+            Effect.catchCause((cause) => Effect.logError("Could not look up both people", cause)),
+          )
+          return { endsAt: Option.getOrUndefined(yield* stored)?.ends_at ?? endsAt }
         })
 
         /** The other person's goodbye, when that is all that is left of the chat. */
-        const goodbyeIn = (chat: Pick<ChatRow, "people" | "left_by" | "line">) => {
+        const goodbyeIn = (
+          chat: Pick<ChatRow, "people" | "left_by" | "line">,
+          date: ChatDate | null = null,
+        ) => {
           const peer = chat.people.find((person) => person.id === chat.left_by)
           if (peer === undefined || chat.line === null) return undefined
-          return { _tag: "SaidGoodbye", peer, line: chat.line } as const
+          return { _tag: "SaidGoodbye", peer, line: chat.line, date } as const
         }
+        /** The same with the date, when they left while the other one was waiting there. */
+        const goodbyeTo = Effect.fnUntraced(function* (chat: ChatRow, userId: UserId) {
+          if (chat.left_at === null) return goodbyeIn(chat)
+          const date = (yield* Effect.orDie(dates.current))?.date ?? null
+          return goodbyeIn(chat, leftWaiting(date, userId, chat.left_at))
+        })
 
         const statusOf = (chat: ChatRow) =>
           Effect.gen(function* () {
@@ -455,6 +518,7 @@ export class ChatRoom extends Context.Service<
               endsAt: chat.ends_at,
               keptBy: yield* keptBy,
               paused: chat.paused,
+              datesGoOn: chat.quiet_until !== null,
               waitsFor: waitsFor(chat),
               date: (yield* dates.current)?.date ?? null,
             } satisfies ChatStatus
@@ -494,9 +558,9 @@ export class ChatRoom extends Context.Service<
         /** The chat gets the time back that it had left. */
         const startTime = Effect.fnUntraced(function* (chat: ChatRow) {
           const { stopped_at: stoppedAt, would_end_at: wouldEndAt } = chat
-          if (stoppedAt === null || wouldEndAt === null || chat.left_by !== null) {
-            return chat.ends_at
-          }
+          const isStopped = stoppedAt !== null && wouldEndAt !== null
+          // While it stood, both can have decided to keep the chat.
+          if (!isStopped || chat.left_by !== null || chat.ends_at === null) return chat.ends_at
           const endsAt = (yield* Clock.currentTimeMillis) + wouldEndAt - stoppedAt
           return yield* moveEnd(
             endsAt,
@@ -504,8 +568,79 @@ export class ChatRoom extends Context.Service<
           )
         })
 
+        const noteFor = Effect.fnUntraced(function* (
+          people: ReadonlyArray<UserId>,
+          about: string,
+          kind: ScoreKind | "nothing",
+          at: number,
+        ) {
+          if (!scores.isOn) return
+          for (const person of people) {
+            yield* sql`INSERT INTO score_notes (about, person, id, kind, at)
+              VALUES (${about}, ${person}, ${crypto.randomUUID()}, ${kind}, ${at})
+              ON CONFLICT DO NOTHING`
+          }
+        })
+
+        /** The time of this chat ran out. Whoever left the other one waiting ignored it. */
+        const noteWhoAnswered = Effect.fnUntraced(function* (chat: ChatRow, endedAt: number) {
+          // Not after a goodbye, or when the two couldn't write all the time. A note with a
+          // diamond that got no answer was no chat that both wanted.
+          const isFair = chat.left_by === null && chat.would_end_at === null && !chat.paused
+          if (!scores.isOn || !isFair || waitsFor(chat) !== null) return
+          const wrote = yield* sql`
+            SELECT sender, MAX(sent_at) AS sent_at FROM messages
+            GROUP BY sender ORDER BY MAX(seq) DESC`.pipe(Effect.flatMap(decodeWrote))
+          const [last] = wrote
+          if (last === undefined) return
+          const waited = endedAt - last.sent_at >= Duration.toMillis(IGNORED_AFTER)
+          for (const { id } of chat.people) {
+            const hasWritten = wrote.some(({ sender }) => sender === id)
+            const kind =
+              last.sender !== id && waited ? "ignored" : hasWritten ? "answered" : "nothing"
+            yield* noteFor([id], THE_CHAT, kind, endedAt)
+          }
+        })
+
+        /** What is good about a chat that goes on: both keep it, or both came to their date. */
+        const noteGood = Effect.fnUntraced(function* (chat: ChatRow, stored: StoredDate | null) {
+          if (!scores.isOn || chat.left_by !== null) return
+          const now = yield* Clock.currentTimeMillis
+          const both = chat.people.map(({ id }) => id)
+          const met =
+            stored?.date.state === "agreed" &&
+            (stored.date.hereBy.length === both.length ||
+              both.every((id) => {
+                const outcome = stored.outcomeOf(id)
+                return outcome !== null && haveMet(outcome)
+              }))
+          if (met) yield* noteFor(both, stored.date.id, "came", now)
+          if (met || chat.ends_at === null) yield* noteFor(both, THE_CHAT, "answered", now)
+        })
+
+        const sendNotes = Effect.gen(function* () {
+          if (!scores.isOn) return
+          const notes = yield* sql`
+            SELECT id, person, kind, at FROM score_notes
+            WHERE sent = 0 AND kind <> 'nothing'`.pipe(Effect.flatMap(decodeNotes))
+          for (const note of notes) {
+            yield* scores.note(note)
+            yield* sql`UPDATE score_notes SET sent = 1, id = '', kind = '', at = 0
+              WHERE id = ${note.id}`
+          }
+        })
+
         const endNow = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
+          const chat = Option.getOrUndefined(yield* stored)
+          // Otherwise someone would wait there for a person who has blocked them. Whoever ended
+          // it themselves isn't told, see Pushes.ts. Only once, also when this is tried again.
+          if (chat !== undefined && (chat.ends_at === null || chat.ends_at > now)) {
+            const both = chat.people.map(({ id }) => id)
+            yield* dates.callOff(both, now).pipe(Effect.orDie)
+            // It didn't run out, so nobody let the other one wait.
+            yield* noteFor(both, THE_CHAT, "nothing", now).pipe(Effect.orDie)
+          }
           // From here on it is a chat whose time is up. The alarm is for the case
           // that this object stops halfway.
           yield* host.setAlarm(now + Duration.toMillis(RETRY_AFTER))
@@ -513,7 +648,7 @@ export class ChatRoom extends Context.Service<
           yield* onAlarm
         })
 
-        const lookAgain = Effect.gen(function* () {
+        const lookAgain: Effect.Effect<void> = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
           const standing = yield* directory.standingOf(chat.people)
@@ -521,13 +656,25 @@ export class ChatRoom extends Context.Service<
             yield* endNow
             return
           }
-          const endsAt = yield* standing === "stopped" ? stopTime(chat) : startTime(chat)
+          const quietUntil = typeof standing === "object" ? standing.quietUntil : null
+          const stops = standing === "stopped" || quietUntil !== null
+          const endsAt = yield* stops ? stopTime(chat) : startTime(chat)
           const paused = standing !== "open"
-          if (paused === chat.paused && endsAt === chat.ends_at) return
-          yield* sql`UPDATE chat SET paused = ${paused ? 1 : 0}`.pipe(Effect.orDie)
+          const isSame = paused === chat.paused && quietUntil === chat.quiet_until
+          if (isSame && endsAt === chat.ends_at) return
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                yield* sql`UPDATE chat SET paused = ${paused ? 1 : 0}`
+                yield* sql`DELETE FROM quiet`
+                if (quietUntil === null) return
+                yield* sql`INSERT INTO quiet (one, quiet_until) VALUES (1, ${quietUntil})`
+              }),
+            )
+            .pipe(Effect.orDie)
           // Moving the end has set the alarm for that, but a date may have something to say before.
           yield* setNextAlarm
-          yield* announce({ ...chat, paused, ends_at: endsAt })
+          yield* announce({ ...chat, paused, quiet_until: quietUntil, ends_at: endsAt })
         }).pipe(
           oneAtATime.withPermit,
           Effect.andThen(Effect.suspend(() => tellAll)),
@@ -587,7 +734,7 @@ export class ChatRoom extends Context.Service<
             Effect.catchCause((cause) => Effect.logError("Could not look up both people", cause)),
           )
           const chat = yield* chatFor(userId)
-          const goodbye = goodbyeIn(chat)
+          const goodbye = yield* goodbyeTo(chat, userId)
           if (goodbye !== undefined) return goodbye
           const [a, b] = chat.people
           const date = yield* dates.current.pipe(Effect.orDie)
@@ -741,6 +888,20 @@ export class ChatRoom extends Context.Service<
           if (changed.length > 0) yield* announceMessage(chat.id, id)
         })
 
+        const setBlur = Effect.fn("ChatRoom.setBlur")(function* (
+          userId: UserId,
+          { id, blur }: Extract<ChatCommand, { _tag: "Blur" }>,
+        ) {
+          const chat = yield* chatFor(userId)
+          const added = yield* sql`
+            INSERT INTO blurs (id, blur) SELECT id, ${blur} FROM messages
+            WHERE id = ${id} AND sender = ${userId} AND id IN (
+              SELECT id FROM photos WHERE state <> 'refused'
+              UNION ALL SELECT id FROM clips WHERE state <> 'refused' AND kind = 'circle')
+            ON CONFLICT DO NOTHING RETURNING id`.pipe(Effect.orDie)
+          if (added.length > 0) yield* announceMessage(chat.id, id)
+        })
+
         /** Files are only there for as long as the chat is. */
         const whileOpen = <A>(find: (chat: ChatId) => Effect.Effect<A | null>) =>
           Effect.gen(function* () {
@@ -843,7 +1004,9 @@ export class ChatRoom extends Context.Service<
           const toCopy = yield* sql`SELECT 1 FROM to_copy LIMIT 1`
           const moments = [
             chat.ends_at,
+            chat.quiet_until,
             date === null ? null : dates.nextMoment(date, now),
+            yield* dates.nextReminder,
             toCopy.length > 0 ? now : null,
           ]
           const next = moments.filter((at) => at !== null)
@@ -852,7 +1015,16 @@ export class ChatRoom extends Context.Service<
 
         type DateCommand = Extract<
           ChatCommand,
-          { _tag: "AskForDate" | "AnswerDate" | "CancelDate" | "ConfirmDate" | "SayHowItWent" }
+          {
+            _tag:
+              | "AskForDate"
+              | "AnswerDate"
+              | "CancelDate"
+              | "ConfirmDate"
+              | "ImHere"
+              | "TheyDidNotCome"
+              | "SayHowItWent"
+          }
         >
 
         const aboutDate = Effect.fn("ChatRoom.aboutDate")(function* (
@@ -860,14 +1032,34 @@ export class ChatRoom extends Context.Service<
           command: DateCommand,
         ) {
           const chat = yield* chatFor(userId)
-          const goodbye = goodbyeIn(chat)
-          if (goodbye !== undefined) return yield* host.broadcast(goodbye, userId)
-          // Whoever sent a note has to wait with this too.
-          if (!canAdd(chat, userId)) return yield* announce(chat)
           const { now } = chat
-          /** A chat that both keep has no end, whatever happens to a date. */
+          const other = chat.people.find(({ id }) => id !== userId)
+          const sayMissed = (id: DateId) =>
+            other === undefined
+              ? Effect.void
+              : dates.sayMissed(userId, other.id, id, { now, leftAt: chat.left_at })
+          if (goodbyeIn(chat) !== undefined) {
+            if (command._tag === "TheyDidNotCome") {
+              yield* sql.withTransaction(sayMissed(command.id)).pipe(Effect.orDie)
+            }
+            const goodbye = yield* goodbyeTo(chat, userId)
+            if (goodbye !== undefined) yield* host.broadcast(goodbye, userId)
+            return
+          }
+          // Nobody should have to miss a date because one of them can't write. A new one waits.
+          const goesOn = chat.quiet_until !== null && command._tag !== "AskForDate"
+          // Whoever sent a note has to wait with this too.
+          if (!canAdd({ ...chat, paused: chat.paused && !goesOn }, userId)) {
+            return yield* announce(chat)
+          }
+          /**
+           * A chat that both keep has no end, whatever happens to a date. While the time stands
+           * still, it is what they get back later.
+           */
           const endAt = (at: number) =>
-            sql`UPDATE chat SET ends_at = ${at} WHERE ends_at IS NOT NULL`
+            chat.stopped_at === null
+              ? sql`UPDATE chat SET ends_at = ${at} WHERE ends_at IS NOT NULL`
+              : sql`UPDATE stop SET would_end_at = ${chat.stopped_at + at - now}`
 
           const work = Effect.gen(function* () {
             switch (command._tag) {
@@ -879,11 +1071,20 @@ export class ChatRoom extends Context.Service<
                 break
               }
               case "CancelDate":
+                if (other !== undefined && command.id === (yield* dates.current)?.date.id) {
+                  yield* dates.callOff([other.id], now)
+                }
                 // Enough time for another day, also when the first 24 hours are long over.
                 if (yield* dates.cancel(userId, command.id, now)) yield* endAt(now + LIFETIME_MS)
                 break
               case "ConfirmDate":
                 yield* dates.confirm(userId, command.id, now)
+                break
+              case "ImHere":
+                yield* dates.arrive(userId, command.id, now)
+                break
+              case "TheyDidNotCome":
+                yield* sayMissed(command.id)
                 break
               case "SayHowItWent":
                 if (yield* dates.sayHowItWent(userId, command, now)) {
@@ -896,14 +1097,18 @@ export class ChatRoom extends Context.Service<
             }
             return null
           })
-          const refusal = yield* sql.withTransaction(work).pipe(Effect.orDie)
+          const refusal = yield* sql
+            .withTransaction(Effect.tap(work, () => dates.tidy(now)))
+            .pipe(Effect.orDie)
           if (refusal !== null) {
             yield* host.broadcast({ _tag: "DateRefused", id: command.id, reason: refusal }, userId)
           } else if (command._tag === "AskForDate") yield* noteAnswered(chat)
           yield* setNextAlarm
           // Also when nothing changed, because then the phone knows something old.
           const after = yield* chatFor(userId)
-          if (command._tag !== "SayHowItWent") return yield* announce(after)
+          if (command._tag !== "SayHowItWent" && command._tag !== "TheyDidNotCome") {
+            return yield* announce(after)
+          }
           const stored = yield* dates.current.pipe(Effect.orDie)
           const outcome = stored?.outcomeOf(userId) ?? null
           if (outcome !== null) {
@@ -1032,13 +1237,22 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM reviews`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
-                yield* dates.forget
+                yield* dates.callOff(
+                  chat.people.map(({ id }) => id).filter((id) => id !== userId),
+                  chat.now,
+                )
+                // Whoever waits for them right now can still say that they didn't come.
+                const date = (yield* dates.current)?.date ?? null
+                const isLeft = chat.people.some(
+                  ({ id }) => leftWaiting(date, id, chat.now) !== null,
+                )
+                if (!isLeft || date?.waiting?.by === userId) yield* dates.forget
                 yield* sql`UPDATE chat SET ends_at = ${endsAt}`
               }),
             )
             .pipe(Effect.orDie)
           for (const { id } of chat.people) {
-            const left = goodbyeIn({ ...chat, left_by: userId, line })
+            const left = yield* goodbyeTo({ ...chat, left_by: userId, line, left_at: chat.now }, id)
             if (id !== userId && left !== undefined) yield* host.broadcast(left, id)
           }
           yield* host.disconnect(userId)
@@ -1081,7 +1295,10 @@ export class ChatRoom extends Context.Service<
             yourTurn: !chat.paused && last !== undefined && last.sender !== userId,
             silence: chat.paused ? "paused" : canAdd(chat, userId) ? null : "waiting",
             saidGoodbye,
-            date: date === null || chat.paused ? null : dates.newsFor(date, userId, now),
+            date:
+              date === null || (chat.paused && chat.quiet_until === null)
+                ? null
+                : dates.newsFor(date, userId, now),
             changedAt:
               chat.left_at ?? (Math.max(last?.sent_at ?? 0, date?.changedAt ?? 0) || openedAt),
             endsAt: chat.ends_at,
@@ -1127,6 +1344,16 @@ export class ChatRoom extends Context.Service<
           }
         })
 
+        const tellPhones = Effect.fnUntraced(function* (chat: ChatRow) {
+          for (const { person, kind, startsAt } of yield* dates.forPhones) {
+            const other = chat.people.find(({ id }) => id !== person)
+            if (other !== undefined) {
+              yield* phones.tellOfDate(person, chat.id, { kind, startsAt, other: other.id })
+            }
+            yield* dates.phoneKnows(person)
+          }
+        })
+
         const tellEveryone = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
@@ -1142,13 +1369,31 @@ export class ChatRoom extends Context.Service<
           if (chat.answered) {
             yield* tellIfNew(CHAT_LIST_ANSWER, true, () => directory.answer(chat.id))
           }
-          const date = yield* dates.current
+          const missed = yield* dates.missed
+          if (missed !== undefined) {
+            const { cameAfterAll, ...said } = missed
+            yield* tellIfNew(MISSED, missed, () =>
+              cameAfterAll ? missedDates.takeBack(said.date) : missedDates.note(said),
+            )
+            // Who, when and where stands in both.
+            if (yield* dates.forgetMissed(yield* Clock.currentTimeMillis)) {
+              yield* sql`DELETE FROM told WHERE who = ${MISSED}`
+            }
+          }
+          // After a goodbye it is only there for whoever waited, on the screen with the line.
+          const date = leftBy === null ? yield* dates.current : null
+          const forPhones = yield* dates.forPhones
           for (const { id } of chat.people) {
             const news = yield* newsFor(chat, date, id)
+            // Their phone says more about that than that something is new.
+            const quietly = forPhones.some((its) => its.person === id && its.kind === "cancelled")
             yield* tellIfNew(id, news, (number) =>
-              news === null ? inboxes.remove(id, chat.id) : inboxes.tell(id, news, number),
+              news === null ? inboxes.remove(id, chat.id) : inboxes.tell(id, news, number, quietly),
             )
           }
+          yield* tellPhones(chat)
+          yield* noteGood(chat, date)
+          yield* sendNotes
         }).pipe(tellingInTurn.withPermit)
 
         /** The change itself is already made, so a failure only sets the alarm for another try. */
@@ -1164,17 +1409,25 @@ export class ChatRoom extends Context.Service<
           ),
         )
 
-        const onAlarm = Effect.gen(function* () {
+        const onAlarm: Effect.Effect<void> = Effect.gen(function* () {
           const chat = Option.getOrUndefined(yield* stored)
           if (chat === undefined) return
           const now = yield* Clock.currentTimeMillis
           if (chat.ends_at === null || chat.ends_at > now) {
+            // The one who couldn't write can again.
+            if (chat.quiet_until !== null && chat.quiet_until <= now) yield* lookAgain
             // After a goodbye.
             yield* copySome(chat)
+            const canAnswer = !chat.paused || chat.quiet_until !== null
+            const people = chat.people.map(({ id }) => id)
+            yield* sql.withTransaction(dates.remind(people, canAnswer, now))
+            yield* dates.tidy(now)
             // Back to what comes next first. Telling them sets an earlier alarm if it fails.
             yield* setNextAlarm
             return yield* tellAll
           }
+          yield* tellingInTurn.withPermit(tellPhones(chat))
+          yield* noteWhoAnswered(chat, chat.ends_at)
           yield* sql.withTransaction(setAside(chat.ends_at))
           if (!(yield* copySome(chat))) return yield* host.setAlarm(now)
           // Nothing about it may still be on its way to an inbox when it is taken out there.
@@ -1182,6 +1435,7 @@ export class ChatRoom extends Context.Service<
             Effect.gen(function* () {
               yield* host.disconnect()
               yield* files.removeAll(chat.id)
+              yield* sendNotes
               yield* directory.remove(chat.id)
               for (const { id } of chat.people) yield* inboxes.remove(id, chat.id)
               yield* host.wipe
@@ -1208,6 +1462,8 @@ export class ChatRoom extends Context.Service<
                   return send(userId, command)
                 case "Words":
                   return setWords(userId, command)
+                case "Blur":
+                  return setBlur(userId, command)
                 case "Keep":
                   return setKeep(userId, command.keep)
                 case "Read":

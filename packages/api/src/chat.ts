@@ -1,7 +1,7 @@
 import { Duration, Effect, Schema, Struct } from "effect"
 import { Badge, MAX_BADGES } from "./badges.ts"
 import { Blur, blurQuery } from "./blur.ts"
-import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal } from "./dates.ts"
+import { ChatDate, DateId, DateOutcome, DatePlan, DateRefusal, DateSpot } from "./dates.ts"
 import { ChatId, UserId } from "./ids.ts"
 import { knownOr } from "./known.ts"
 import { Photo, PhotoRefusal } from "./photo.ts"
@@ -148,6 +148,8 @@ export const ChatStatus = Schema.Struct({
   keptBy: Schema.Array(UserId),
   /** One of the two can't chat right now. Nobody can write, and time goes on. */
   paused: Schema.Boolean,
+  /** While it is paused, they can still say yes to a date, confirm it, cancel it and arrive. */
+  datesGoOn: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /** After a note with a diamond only this person can write, until they have answered. */
   waitsFor: Schema.NullOr(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
@@ -182,6 +184,8 @@ export const ChatCommand = Schema.Union([
     id: MessageId,
     words: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(MAX_CLIP_WORDS)),
   }),
+  /** Of an own photo or round video that was sent without one. */
+  Schema.TaggedStruct("Blur", { id: MessageId, blur: Blur }),
   Schema.TaggedStruct("Keep", { keep: Schema.Boolean }),
   /** Everything up to this message was on the screen. 0 for a chat without messages. */
   Schema.TaggedStruct("Read", { seq: Schema.Int }),
@@ -192,12 +196,30 @@ export const ChatCommand = Schema.Union([
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
   /** Asks the other person out, or changes what this person asked before. */
-  Schema.TaggedStruct("AskForDate", { id: DateId, ...DatePlan.fields }),
-  Schema.TaggedStruct("AnswerDate", { id: DateId, yes: Schema.Boolean }),
+  Schema.TaggedStruct("AskForDate", {
+    id: DateId,
+    ...DatePlan.fields,
+    spot: DateSpot,
+    /** The question of the other person that this answers with something else. */
+    insteadOf: Schema.NullOr(DateId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
+  Schema.TaggedStruct("AnswerDate", {
+    id: DateId,
+    yes: Schema.Boolean,
+    /** Which of the times they picked. Null from apps that know only one. */
+    startsAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
   /** Takes back a question, or cancels what both agreed on. */
   Schema.TaggedStruct("CancelDate", { id: DateId }),
   /** "I'll be there", on the day. */
   Schema.TaggedStruct("ConfirmDate", { id: DateId }),
+  /**
+   * The phone has seen that it is at the place of the date. Only that is sent, never where it
+   * is, and nothing at all when it is somewhere else.
+   */
+  Schema.TaggedStruct("ImHere", { id: DateId }),
+  /** After waiting. The phone has looked again, like for "ImHere". */
+  Schema.TaggedStruct("TheyDidNotCome", { id: DateId }),
   Schema.TaggedStruct("SayHowItWent", { id: DateId, outcome: DateOutcome }),
   /** Once, after a date that they liked. The other person is never told. */
   Schema.TaggedStruct("PickBadges", {
@@ -242,7 +264,12 @@ export const ChatEvent = Schema.Union([
   /** Only whoever said it hears this. */
   Schema.TaggedStruct("OutcomeSaved", { id: DateId, outcome: DateOutcome }),
   /** Instead of "Opened", or while the chat is open. There are no messages any more. */
-  Schema.TaggedStruct("SaidGoodbye", { peer: Person, line: GoodbyeLine }),
+  Schema.TaggedStruct("SaidGoodbye", {
+    peer: Person,
+    line: GoodbyeLine,
+    /** The date that the other one left like this, while this person was there. */
+    date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  }),
   Schema.TaggedStruct("Ended", {}),
 ])
 export type ChatEvent = typeof ChatEvent.Type

@@ -7,15 +7,19 @@ const dateAfter = (thread: Thread, { command }: Said): ChatDate | null => {
   const { me } = thread
   if (command._tag === "AskForDate") {
     if (me === null) return date
-    const { _tag, ...plan } = command
+    const { _tag, insteadOf, ...plan } = command
     return {
       ...plan,
       askedBy: me,
+      instead:
+        insteadOf !== null || (date?.state === "asked" && date.askedBy === me && date.instead),
       state: "asked",
       endedBy: null,
       after: 0,
       stillOnFrom: null,
       coming: [],
+      hereBy: [],
+      waiting: null,
       howFrom: null,
       bothLiked: false,
     }
@@ -25,13 +29,17 @@ const dateAfter = (thread: Thread, { command }: Said): ChatDate | null => {
   switch (command._tag) {
     case "AnswerDate":
       return command.yes
-        ? { ...date, state: "agreed", after }
+        ? { ...date, state: "agreed", startsAt: command.startsAt ?? date.startsAt, after }
         : { ...date, state: "declined", endedBy: me, after }
     case "CancelDate":
       // One that nobody has answered is taken back, and then there is none.
       return date.state === "asked" ? null : { ...date, state: "cancelled", endedBy: me, after }
     case "ConfirmDate":
       return me === null ? date : { ...date, coming: [...date.coming, me] }
+    case "ImHere":
+      return me === null ? date : { ...date, hereBy: [...date.hereBy, me] }
+    case "TheyDidNotCome":
+      return { ...date, waiting: null }
     default:
       return date
   }

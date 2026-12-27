@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, it } from "@effect/vitest"
-import { REQUESTS_A_MINUTE, UserId } from "@tact/api"
+import { REQUESTS_A_MINUTE, SEARCH_LIMITS, UserId } from "@tact/api"
 import { Context, Duration, Effect, Layer, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { CounterHost, MessageCounter } from "../src/chat/MessageCounter.ts"
@@ -95,4 +95,23 @@ it.effect("notices a flood of requests that store nothing", () =>
     yield* TestClock.adjust("1 minute")
     assert.isFalse(yield* isTooFast(ania as UserId))
   }),
+)
+
+it.effect("counts searches for places apart from messages", () =>
+  Effect.gen(function* () {
+    const { count, countSearch, onAlarm, wiped } = yield* startCounter
+    for (let n = 1; n <= SEARCH_LIMITS[0].searches; n++) {
+      assert.strictEqual(yield* countSearch, 0)
+    }
+    assert.isAbove(yield* countSearch, 0)
+    assert.strictEqual(yield* count, 0)
+    yield* TestClock.adjust("1 minute")
+    assert.strictEqual(yield* countSearch, 0)
+    yield* TestClock.adjust(Duration.hours(23))
+    yield* onAlarm
+    assert.isFalse(yield* Ref.get(wiped))
+    yield* TestClock.adjust(Duration.hours(1))
+    yield* onAlarm
+    assert.isTrue(yield* Ref.get(wiped))
+  }).pipe(Effect.scoped),
 )

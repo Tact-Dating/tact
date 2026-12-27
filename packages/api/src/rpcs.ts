@@ -17,15 +17,18 @@ import { AccountAuthentication, Authentication, CheckedAuthentication } from "./
 import { BirthDate } from "./birthDate.ts"
 import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
+import { DateId } from "./dates.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
 import { FaceCheckResult } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
-import { Invite, InviteCode } from "./invites.ts"
+import { Invite, InviteCode, OpenedInvite } from "./invites.ts"
 import { Language } from "./language.ts"
+import { MissedAnswer } from "./missed.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
+import { FoundPlace, PlaceSearch } from "./places.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import {
   AppealNote,
@@ -125,6 +128,8 @@ class AccountRpcs extends RpcGroup.make(
     payload: { id: DecisionId, reason: AppealReason, note: AppealNote },
     success: Me,
   }),
+  /** What happened on a date for which somebody waited in vain. The first answer counts. */
+  Rpc.make("AnswerMissedDate", { payload: { id: DateId, answer: MissedAnswer } }),
   /** Decisions about the caller, and about whom they reported, until they are read. */
   Rpc.make("GetSafetyNews", { success: SafetyNews }),
   Rpc.make("ReadSafetyNews", {
@@ -171,15 +176,15 @@ class PersonRpcs extends RpcGroup.make(
   Rpc.make("GetPerson", { payload: { id: UserId }, success: Schema.NullOr(FeedPerson) }),
 ).middleware(CheckedAuthentication) {}
 
-/** Links to people who are not in Tact yet, and whoever joined with one. */
+/** Links to send to others, and whoever came with one. */
 class InviteRpcs extends RpcGroup.make(
   /** The own link. The first call makes it, and a later one replaces a link that has ended. */
   Rpc.make("GetInvite", { success: Invite }),
   /** Switches the link off for good, or makes a new one. */
   Rpc.make("SetInvite", { payload: { on: Schema.Boolean }, success: Invite }),
-  /** Whose link they joined with. Null once they have answered, and while nobody can be shown. */
+  /** Whose link they came with, the newest one first. Null once they have answered, and while nobody can be shown. */
   Rpc.make("GetInviter", { success: Schema.NullOr(FeedPerson) }),
-  /** Who joined with the own link and says hello. `Like` answers them. */
+  /** Who came with the own link and says hello. `Like` answers them. */
   Rpc.make("ListInvited", { success: Schema.Array(FeedPerson) }),
   /** Not this one. They are not told. */
   Rpc.make("DismissInvited", { payload: { id: UserId } }),
@@ -201,11 +206,21 @@ class FeedRpcs extends RpcGroup.make(
 
 class LikeRpcs extends RpcGroup.make(
   Rpc.make("Like", { payload: { id: UserId }, success: Liked, error: LikeRefused }),
+  /** For someone who has an account. Whoever is still signing up uses `UseInvite`. */
+  Rpc.make("OpenInvite", { payload: { code: InviteCode }, success: OpenedInvite }),
   /**
-   * To whoever sent the link they joined with. Either it counts as a like, or the other
-   * person never learns that they joined.
+   * To whoever sent the link they came with. Either it counts as a like, or the other
+   * person never learns of it. Returns the new chat when that person had liked them before.
    */
-  Rpc.make("AnswerInviter", { payload: { hello: Schema.Boolean } }),
+  Rpc.make("AnswerInviter", {
+    payload: {
+      /** Whom they saw. Older apps leave it out, and mean the newest one. */
+      id: Schema.optionalKey(UserId),
+      hello: Schema.Boolean,
+    },
+    success: Schema.NullOr(ChatSummary),
+    error: LikeRefused,
+  }),
   /**
    * Spends a diamond and opens a chat that starts with the note. Sent again with the
    * same id, it costs nothing more.
@@ -218,6 +233,17 @@ class LikeRpcs extends RpcGroup.make(
       chat: Schema.NullOr(ChatSummary).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
     }),
     error: NoteRefused,
+  }),
+).middleware(CheckedAuthentication) {}
+
+/**
+ * Places for the map. Null means that the search fails or that they asked too often. Then people
+ * move the map or type a name.
+ */
+class PlaceRpcs extends RpcGroup.make(
+  Rpc.make("FindPlaces", {
+    payload: PlaceSearch.fields,
+    success: Schema.NullOr(Schema.Array(FoundPlace)),
   }),
 ).middleware(CheckedAuthentication) {}
 
@@ -257,5 +283,6 @@ export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(FeedRpcs)
   .merge(LikeRpcs)
   .merge(InviteRpcs)
+  .merge(PlaceRpcs)
   .merge(DiamondRpcs)
   .merge(SafetyRpcs) {}

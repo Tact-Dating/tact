@@ -7,7 +7,7 @@
  */
 export const COUNTRY = "PL"
 
-const TIME_ZONE = "Europe/Warsaw"
+export const TIME_ZONE = "Europe/Warsaw"
 
 /** The day it is in that country, like "2026-12-24". */
 export const dayInCountry = (now: number) =>

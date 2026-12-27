@@ -1,6 +1,7 @@
 import type {
   AppealReason,
   DateIdea,
+  DecisionRule,
   Drinking,
   HereFor,
   Measure,
@@ -18,12 +19,16 @@ export const reasons: Record<ReportReason, string> = {
   other: "Something else",
 }
 
+export const rules: Record<DecisionRule, string> = { ...reasons, missedDate: "Missed a date" }
+
 export const measures: Record<Measure, string> = {
   warning: "Warning",
   faceCheck: "New face check",
   photo: "Refused photo or video",
   chatPhoto: "Refused photo or video in a chat",
   closed: "Account closed",
+  missedDate: "Warning for a missed date",
+  noMessages: "No messages for a while",
 }
 
 export const appealReasons: Record<AppealReason, string> = {
@@ -98,6 +103,7 @@ export const deeds: Record<LogEntry["did"], string> = {
   decidedCase: "Decided a case",
   decidedPhoto: "Decided about a photo or video",
   decidedAppeal: "Answered an appeal",
+  decidedMissed: "Decided about a missed date",
   searchedDecisions: "Looked up whom an appeal by email is from",
   wroteDownAppeal: "Wrote down an appeal by email",
   lockedMaterial: "Locked material for the police",
@@ -121,6 +127,8 @@ const outcomes: Record<string, string> = {
   warning: measures.warning,
   faceCheck: measures.faceCheck,
   closed: measures.closed,
+  day: "No messages for 24 hours",
+  week: "No messages for 7 days",
   shown: "Shown",
   blurred: "Shown blurred",
   refused: "Refused",

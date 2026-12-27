@@ -1,44 +1,57 @@
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { MissedAnswer, MissedDate } from "@tact/api"
 import { AsyncResult } from "effect/reactivity"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
+import { problemOf } from "../account/problems.ts"
+import { TactApi } from "../api.ts"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
+import { MissedPause, MissedQuestion, MissedWarning, StayedSafe } from "../safety/MissedNews.tsx"
 import { itemsOf, type NewsItem } from "../safety/news.ts"
-import { readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.ts"
+import { NEWS_KEY, readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.ts"
 import { Rules } from "../safety/Rules.tsx"
-import { sessionAtom } from "../session.ts"
+import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
+import { useAsk } from "../useAsk.ts"
 
 export default function SafetyNewsRoute() {
   // Signed out: the welcome screen is moving in, and nothing can be loaded any more.
   return useAtomValue(sessionAtom) === null ? null : <News />
 }
 
-type Step = "news" | "appeal" | "waiting" | "rules"
+type Step = "news" | "safe" | "appeal" | "waiting" | "rules"
 
 /** What moderators decided, one screen after the other. */
 function News() {
+  const texts = useTexts()
   const router = useRouter()
   const result = useAtomValue(safetyNewsAtom)
   const read = useAtomValue(readNewsAtom)
   const markRead = useMarkRead()
+  const setRead = useAtomSet(readNewsAtom)
+  const sayAnswer = useAtomSet(TactApi.mutation("AnswerMissedDate"), { mode: "promiseExit" })
+  const getNews = useAtomSet(TactApi.mutation("GetSafetyNews"), { mode: "promiseExit" })
+  const askWhoIAm = useAtomSet(askWhoIAmAtom)
+  const { waiting, problem, ask } = useAsk()
   // The list stays as it was, so nothing changes under someone who is reading.
-  const [items] = useState(() => (AsyncResult.isSuccess(result) ? itemsOf(result.value, read) : []))
+  const [items, setItems] = useState(() =>
+    AsyncResult.isSuccess(result) ? itemsOf(result.value, read) : [],
+  )
   const [at, setAt] = useState(0)
   const [step, setStep] = useState<Step>("news")
   const item = items[at]
 
-  const finish = (done: ReadonlyArray<NewsItem>) =>
-    markRead({
-      decisions: done.flatMap((each) => (each.kind === "answer" ? [] : [each.decision.id])),
-      answers: done.flatMap((each) => (each.kind === "answer" ? [each.answer.id] : [])),
-    })
+  const finish = (done: ReadonlyArray<NewsItem>) => {
+    const decisions = done.flatMap((each) => ("decision" in each ? [each.decision.id] : []))
+    const answers = done.flatMap((each) => (each.kind === "answer" ? [each.answer.id] : []))
+    if (decisions.length + answers.length > 0) void markRead({ decisions, answers })
+  }
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"))
   const next = () => {
     if (item) finish([item])
@@ -46,10 +59,29 @@ function News() {
     setStep("news")
     setAt(at + 1)
   }
+  const answer = (date: MissedDate, answer: MissedAnswer) =>
+    ask(async () => {
+      const exit = await sayAnswer({ payload: { id: date.id, answer } })
+      if (exit._tag !== "Success") return problemOf(exit, texts)
+      setRead((all) => new Set([...all, date.id]))
+      if (answer === "notSafe") {
+        setStep("safe")
+        return null
+      }
+      // The first time a warning follows at once, and they read it here.
+      const now = await getNews({ payload: undefined, reactivityKeys: [NEWS_KEY] })
+      const more = now._tag === "Success" ? itemsOf(now.value, read) : []
+      const added = more.filter(({ id }) => items.every((each) => each.id !== id))
+      setItems([...items, ...added])
+      if (at + 1 >= items.length + added.length) leave()
+      else setAt(at + 1)
+      return null
+    })
   if (item === undefined) return <Nothing onClose={leave} />
 
   const order = items.flatMap(({ id }) => [
     `${id} news`,
+    `${id} safe`,
     `${id} appeal`,
     `${id} waiting`,
     `${id} rules`,
@@ -60,11 +92,25 @@ function News() {
         <Rules onClose={() => setStep("news")} />
       ) : step === "waiting" ? (
         <Waiting onClose={next} />
+      ) : step === "safe" ? (
+        <StayedSafe onNext={next} />
+      ) : item.kind === "missed" ? (
+        <MissedQuestion
+          date={item.date}
+          waiting={waiting}
+          problem={problem}
+          onAnswer={(said) => void answer(item.date, said)}
+        />
       ) : step === "appeal" && item.kind !== "answer" ? (
         <AppealForm
           id={item.decision.id}
+          {...(item.decision.rule === "missedDate" && { reasons: ["revenge", "other"] })}
           onClose={() => setStep("news")}
-          onSent={() => setStep("waiting")}
+          onSent={() => {
+            // A pause stops until somebody has looked at it again.
+            askWhoIAm((times) => times + 1)
+            setStep("waiting")
+          }}
         />
       ) : (
         <Item
@@ -104,7 +150,7 @@ function Item({
   onRules,
   onPhotos,
 }: {
-  item: NewsItem
+  item: Exclude<NewsItem, { kind: "missed" }>
   onNext: () => void
   onAppeal: () => void
   onRules: () => void
@@ -113,6 +159,10 @@ function Item({
   const texts = useTexts()
   const { safetyNews } = texts
   const shown = useShownName()
+  if (item.kind === "missedWarning")
+    return <MissedWarning decision={item.decision} onNext={onNext} onAppeal={onAppeal} />
+  if (item.kind === "missedPause")
+    return <MissedPause decision={item.decision} onNext={onNext} onAppeal={onAppeal} />
   if (item.kind === "answer") {
     const { name, acted } = item.answer
     return (
@@ -134,7 +184,11 @@ function Item({
       <Screen scene="sunrise" topHeight={400}>
         <Words
           title={title}
-          text={item.decision.measure === "warning" ? text : `${text} ${back}`}
+          text={
+            item.decision.measure === "faceCheck" || item.decision.measure === "closed"
+              ? `${text} ${back}`
+              : text
+          }
         />
         <MainButton label={action} onPress={onNext} />
       </Screen>

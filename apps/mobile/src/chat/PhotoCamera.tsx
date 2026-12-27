@@ -17,12 +17,14 @@ export interface Shutter {
 export interface PhotoSourceProps {
   readonly ref: Ref<Shutter>
   readonly facing: "front" | "back"
+  /** Turns on the lamp next to the camera, if it has one. */
+  readonly lamp: boolean
   /** null once the trouble is over. */
   readonly onTrouble: (trouble: FilmTrouble | null) => void
 }
 
 /** What the camera sees. */
-export function PhotoCamera({ ref, facing, onTrouble }: PhotoSourceProps) {
+export function PhotoCamera({ ref, facing, lamp, onTrouble }: PhotoSourceProps) {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice(facing)
   const output = usePhotoOutput({
@@ -64,6 +66,7 @@ export function PhotoCamera({ ref, facing, onTrouble }: PhotoSourceProps) {
       isActive
       outputs={outputs}
       implementationMode="compatible"
+      {...(device.hasTorch && { torchMode: lamp ? "on" : "off" })}
       onError={(error) => {
         console.warn("The camera failed", error)
         latest.current("broken")

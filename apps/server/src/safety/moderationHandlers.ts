@@ -1,14 +1,22 @@
 import { CurrentModerator, ModerationRpcs } from "@tact/api/moderation"
 import { Effect } from "effect"
+import { Feeds } from "../feed/Feeds.ts"
+import { Scores } from "../feed/Scores.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { KeptCopies } from "./KeptCopies.ts"
+import { MissedDates } from "./MissedDates.ts"
 import { Moderation } from "./Moderation.ts"
 
 export const ModerationHandlers = ModerationRpcs.toLayer(
   Effect.gen(function* () {
     const moderation = yield* Moderation
     const kept = yield* KeptCopies
+    const missedDates = yield* MissedDates
     const { standIn } = yield* PhotoCheck
+    const feeds = yield* Feeds
+    const scores = yield* Scores
+    // Only a test server has a stand-in. Nobody should look up the score of a real person.
+    const hasScores = standIn !== null && scores.isOn
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
       Effect.flatMap(CurrentModerator, ({ name }) => work(name))
 
@@ -22,11 +30,15 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
               standIn === null
                 ? Effect.succeed(null)
                 : Effect.map(standIn.get, (now) => ({ now, hasAi: standIn.ai !== null })),
+            hasScores: Effect.succeed(hasScores),
           }),
         ),
       SetWhoLooks: ({ who }) => (standIn === null ? Effect.void : standIn.set(who)),
+      ListScores: () => (hasScores ? scores.all : Effect.succeed([])),
+      ExplainFeed: ({ whose }) => (hasScores ? feeds.explain(whose) : Effect.succeed([])),
       OpenCase: ({ about }) => as((by) => moderation.openCase(by, about)),
       DecideCase: (decision) => as((by) => moderation.decideCase(by, decision)),
+      DecideMissed: (decision) => as((by) => missedDates.decide(by, decision)),
       DecideAppeal: ({ id, reversed }) => as((by) => moderation.decideAppeal(by, id, reversed)),
       FindDecided: ({ login }) => as((by) => moderation.findDecided(by, login)),
       WriteDownAppeal: ({ id, note }) => as((by) => moderation.writeDownAppeal(by, id, note)),

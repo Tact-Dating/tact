@@ -6,6 +6,7 @@ import {
   type EndedChat,
   type MessageId,
   type Person,
+  RESTS_FOR,
   UserId,
 } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
@@ -55,6 +56,7 @@ const decodeAgreeing = Schema.decodeUnknownEffect(
       id: UserId,
       agrees: Schema.BooleanFromBit,
       is_asked: Schema.BooleanFromBit,
+      quiet_until: Schema.NullOr(Schema.Int),
     }),
   ),
 )
@@ -62,9 +64,10 @@ const decodeAgreeing = Schema.decodeUnknownEffect(
 /**
  * Whether two people can chat. "paused" means that one has withdrawn the consent. When it is
  * "stopped", a moderator waits for a new face check, and time doesn't count. "gone" means
- * that an account is deleted or closed, or one blocked the other.
+ * that an account is deleted or closed, or one blocked the other. `quietUntil` means that one
+ * can't write before that, after missed dates. Time doesn't count then either.
  */
-export type Standing = "open" | "paused" | "stopped" | "gone"
+export type Standing = "open" | "paused" | "stopped" | "gone" | { readonly quietUntil: number }
 
 const decodeEnded = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ other_id: UserId, name: Schema.String, ended_at: Schema.Int })),
@@ -125,15 +128,38 @@ export class ChatDirectory extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const side = (me: string, other: string) => sql`
           SELECT ${sql(`person_${me}`)}, ${sql(`person_${other}`)}, ${sql(`name_${other}`)},
-            note_from IS ${sql(`person_${me}`)}, ${now}
+            note_from IS ${sql(`person_${me}`)}, left_by IS ${sql(`person_${other}`)}, ${now}
           FROM chats WHERE id = ${id}
             AND EXISTS (SELECT 1 FROM "user" WHERE "id" = ${sql(`person_${me}`)})
             AND ${canBeReported(sql`${sql(`person_${other}`)}`)}`
         yield* sql`
-          INSERT INTO ended_chats (user_id, other_id, name, unanswered, ended_at)
+          INSERT INTO ended_chats (user_id, other_id, name, unanswered, was_left, ended_at)
           ${side("a", "b")} UNION ALL ${side("b", "a")}
           ON CONFLICT (user_id, other_id) DO UPDATE SET name = excluded.name,
-            unanswered = excluded.unanswered, ended_at = excluded.ended_at`
+            unanswered = excluded.unanswered, was_left = excluded.was_left,
+            ended_at = excluded.ended_at`
+      })
+
+      /**
+       * Lets the two match again after a rest, but not by what they chose before. Again, it
+       * changes nothing: the rest counts from the goodbye, not from when that was read.
+       */
+      const startRest = Effect.fnUntraced(function* (id: ChatId) {
+        const now = yield* Clock.currentTimeMillis
+        yield* sql`
+          UPDATE matches SET rests_until = (
+            SELECT ${now} + IIF(left_by IS NULL AND ends_at <= ${now},
+              ${Duration.toMillis(RESTS_FOR.ranOut)}, ${Duration.toMillis(RESTS_FOR.left)})
+            FROM chats WHERE id = ${id})
+          WHERE chat_id = ${id} AND rests_until IS NULL
+            AND (person_a, person_b) = (
+              SELECT MIN(person_a, person_b), MAX(person_a, person_b) FROM chats WHERE id = ${id})`
+        const pair = sql`(SELECT person_a, person_b FROM chats WHERE id = ${id}
+          UNION ALL SELECT person_b, person_a FROM chats WHERE id = ${id})`
+        yield* sql`DELETE FROM likes WHERE (from_id, to_id) IN ${pair}`
+        // Or the hello would keep them out of each other's feed until it is forgotten.
+        yield* sql`
+          DELETE FROM invited WHERE answer = 'hello' AND (user_id, inviter_id) IN ${pair}`
       })
 
       /** The files themselves are deleted by the chat. */
@@ -156,10 +182,9 @@ export class ChatDirectory extends Context.Service<
           ),
 
         leave: (id, by, endsAt) =>
-          noteEnded(id).pipe(
-            Effect.andThen(
-              sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`,
-            ),
+          sql`UPDATE chats SET left_by = ${by}, ends_at = ${endsAt} WHERE id = ${id}`.pipe(
+            Effect.andThen(noteEnded(id)),
+            Effect.andThen(startRest(id)),
             Effect.andThen(forgetFiles(id)),
             Effect.asVoid,
             Effect.orDie,
@@ -170,6 +195,7 @@ export class ChatDirectory extends Context.Service<
 
         remove: (id) =>
           noteEnded(id).pipe(
+            Effect.andThen(startRest(id)),
             Effect.andThen(forgetFiles(id)),
             Effect.andThen(sql`DELETE FROM chats WHERE id = ${id}`),
             Effect.asVoid,
@@ -251,12 +277,15 @@ export class ChatDirectory extends Context.Service<
           ),
 
         standingOf: Effect.fn("ChatDirectory.standingOf")(function* ([a, b]) {
+          const now = yield* Clock.currentTimeMillis
           const people = yield* sql`
             SELECT user_id AS id, EXISTS (SELECT 1 FROM consents
               WHERE consents.user_id = profiles.user_id AND about = 'matching'
                 AND withdrawn_at IS NULL) AS agrees,
               EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
-                AND asked_again_at IS NOT NULL) AS is_asked
+                AND asked_again_at IS NOT NULL) AS is_asked,
+              (SELECT MAX(paused_until) FROM decisions
+                WHERE about_id = profiles.user_id AND paused_until > ${now}) AS quiet_until
             FROM profiles WHERE user_id IN (${a.id}, ${b.id}) AND closed_by IS NULL AND NOT EXISTS (
               SELECT 1 FROM blocks WHERE (blocks.user_id = ${a.id} AND blocked_id = ${b.id})
                 OR (blocks.user_id = ${b.id} AND blocked_id = ${a.id}))`.pipe(
@@ -265,7 +294,9 @@ export class ChatDirectory extends Context.Service<
           )
           if (people.length < 2) return "gone"
           if (people.some((person) => person.is_asked)) return "stopped"
-          return people.every((person) => person.agrees) ? "open" : "paused"
+          if (!people.every((person) => person.agrees)) return "paused"
+          const quietUntil = Math.max(...people.map((person) => person.quiet_until ?? 0))
+          return quietUntil > 0 ? { quietUntil } : "open"
         }),
 
         leftBehind: sql`

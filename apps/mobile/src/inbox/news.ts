@@ -58,6 +58,16 @@ export const needsYou = (news: ChatNews | undefined) =>
 export const hasNews = ({ news }: Inbox, now: number) =>
   [...news.values()].some((chat) => isOpen(chat.endsAt, now) && countOf(chat) > 0)
 
+/** The chat with the next date that both agreed on, for whoever comes from its reminder. */
+export const nextDate = ({ news }: Inbox, now: number): ChatId | null => {
+  let next: { readonly id: ChatId; readonly startsAt: number } | null = null
+  for (const { id, date } of news.values()) {
+    if (!date || date.asks === "answer" || date.startsAt <= now) continue
+    if (next === null || date.startsAt < next.startsAt) next = { id, startsAt: date.startsAt }
+  }
+  return next?.id ?? null
+}
+
 /** One line of the list. */
 export interface ListedChat {
   readonly chat: ChatSummary
@@ -85,6 +95,10 @@ export const notListed = (chats: ReadonlyArray<ChatSummary>, { news }: Inbox) =>
 
 const QUESTIONS = { answer: "asksYouOut", stillOn: "stillOn", howItWent: "howWasIt" } as const
 
+/** Two hearts opened it, and nobody has written. Whoever sent a note waits for an answer instead. */
+const isNewMatch = (news: ChatNews | undefined) =>
+  news?.isNew === true && news.unread === 0 && !news.yourTurn && news.silence !== "waiting"
+
 /** The line under the name. */
 export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) => {
   if (news?.saidGoodbye) return texts.chats.saidGoodbye
@@ -95,6 +109,8 @@ export const lineOf = ({ news, endsAt }: ListedChat, now: number, texts: Texts) 
   }
   // A chat with a date can be open for weeks too, but then the news would say so.
   if (news !== undefined && isOnHold(endsAt, now)) return texts.chats.paused
+  // They may have left the screen that told them, without reading it.
+  if (isNewMatch(news)) return texts.chats.match
   if (!news?.yourTurn) return endsAt === null ? texts.chats.kept : openUntil(endsAt, now, texts)
   const { newMessages, yourTurn } = texts.chats
   return news.unread > 0 ? `${newMessages(news.unread)}. ${yourTurn}.` : yourTurn

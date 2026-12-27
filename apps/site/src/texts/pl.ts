@@ -78,6 +78,8 @@ export const pl: Texts = {
   copies: "Przycisk kopiuje kod. Aplikacja zapyta o niego raz.",
   copy: "Kopiuj kod",
   copied: "Skopiowano",
+  open: "Otwórz w Tact",
+  opens: "Jeśli masz już aplikację, otworzy się z tym kodem.",
   askAgain:
     "Nie ma go jeszcze w sklepach z aplikacjami. Gdy się pojawi, poproś o nowy link osobę, która wysłała ci ten.",
 }

@@ -113,24 +113,28 @@ export function Scan({
     )
   }
 
+  const tooClose = check?.tooClose === true
   const words =
-    check === null
+    // Without a face, "closer" would be the wrong way for someone who is too close.
+    check === null || (check.step === "closer" && check.lost && !tooClose)
       ? texts.face.fit
-      : check.step === "closer"
-        ? texts.face.closer
-        : move === undefined
-          ? texts.face.ahead
-          : texts.face.moves[move]
+      : tooClose
+        ? texts.face.further
+        : check.step === "closer"
+          ? texts.face.closer
+          : move === undefined
+            ? texts.face.ahead
+            : texts.face.moves[move]
   return (
     <ScanLayout
       title={words.title}
-      hint={check?.wrongWay ? texts.face.wrongWay : words.hint}
+      hint={check?.wrongWay && !tooClose ? texts.face.wrongWay : words.hint}
       onBack={onBack}
       light={light}
       onLight={setLight}
       // A turned head is not in place either, and has an arrow to follow.
-      oval={move === undefined && check?.step !== "passed" && !inPlace}
-      arrow={move}
+      oval={tooClose || (move === undefined && check?.step !== "passed" && !inPlace)}
+      arrow={tooClose ? undefined : move}
       done={
         check === null || check.step === "closer" ? 0 : check.done + (move === undefined ? 0 : 1)
       }

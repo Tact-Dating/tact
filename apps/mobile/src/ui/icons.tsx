@@ -146,25 +146,28 @@ const ON_PICTURE = {
 
 /**
  * Round, so that it can be seen on any picture. `light` is for what people need there,
- * and the others stay in the background.
+ * `strong` for the same on a map, which is as light as paper itself. The others stay in the
+ * background.
  */
 export const PictureButton = ({
   icon,
   label,
   light = false,
+  strong = false,
   onPress,
-}: OnPictureProps & { light?: boolean }) => (
+}: OnPictureProps & { light?: boolean; strong?: boolean }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
     onPress={onPress}
     style={({ pressed }) => ({
-      width: light ? LIGHT_SIZE : BACK_SIZE,
-      height: light ? LIGHT_SIZE : BACK_SIZE,
+      width: light || strong ? LIGHT_SIZE : BACK_SIZE,
+      height: light || strong ? LIGHT_SIZE : BACK_SIZE,
       borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: light ? colors.paper : colors.label,
+      backgroundColor: strong ? colors.pine : light ? colors.paper : colors.label,
+      ...(strong && { boxShadow: "0 3px 8px rgba(10,30,27,0.3)" }),
       opacity: pressed ? 0.6 : 1,
     })}
   >
@@ -177,7 +180,7 @@ export const PictureButton = ({
   </Pressable>
 )
 
-/** For a `light` button over a picture. On the left, its middle is where the arrow back has its own. */
+/** For a `light` or `strong` button over a picture. On the left, its middle is where the arrow back has its own. */
 export function CornerPlace({ right = false, children }: { right?: boolean; children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const wider = (LIGHT_SIZE - BACK_SIZE) / 2
@@ -298,12 +301,31 @@ export const Play = () => (
     <Path d="M8 5 L19 12 L8 19 Z" fill={colors.ink} />
   </Svg>
 )
-export const Pin = () => (
+export const Pin = ({ size = 30 }: { size?: number }) => (
   <Line
     d="M12 21 C7 15 5.5 12.5 5.5 9.5 a6.5 6.5 0 0 1 13 0 C18.5 12.5 17 15 12 21 Z M12 7 a2.5 2.5 0 1 0 0.01 0 Z"
-    size={30}
+    size={size}
     width={1.6}
   />
+)
+/** Stands over the middle of a map, and points to it with its tip. */
+export const HeartPin = () => (
+  // As high again below it, so that the tip is in the middle and not the whole.
+  <View style={{ paddingBottom: 88, filter: "drop-shadow(0 3px 3px rgba(10,30,27,0.35))" }}>
+    <Svg width={66} height={88} viewBox="-33 -44 66 88" style={abovePaper}>
+      <Path
+        d="M0 44C-26 14 -30 4 -30 -8C-30 -26 -16 -38 0 -38C16 -38 30 -26 30 -8C30 4 26 14 0 44Z"
+        fill={colors.brick}
+        stroke={colors.paper}
+        strokeWidth={5}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M0 10C-20 -4 -15 -20 -6 -20C-2 -20 0 -16 0 -15C0 -16 2 -20 6 -20C15 -20 20 -4 0 10Z"
+        fill={colors.butter}
+      />
+    </Svg>
+  </View>
 )
 export const Eye = () => (
   <Line

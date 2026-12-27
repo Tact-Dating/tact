@@ -1,14 +1,14 @@
-import { DATE_DAYS } from "@tact/api"
+import { type ChatDate, DATE_DAYS, openTimes } from "@tact/api"
 import type { Texts } from "../texts/languages.ts"
 
 export type DayPart = keyof Texts["dates"]["parts"]
 
-/** Four times for each part of the day, so that nobody has to turn a wheel. */
+/** Every half hour for each part of the day, so that nobody has to turn a wheel. */
 export const TIMES = {
-  morning: ["8:00", "9:00", "10:00", "11:00"],
-  noon: ["12:00", "13:00", "14:00", "15:00"],
-  evening: ["17:00", "18:00", "19:00", "20:00"],
-  night: ["21:00", "21:30", "22:00", "23:00"],
+  morning: ["8:00", "8:30", "9:00", "9:30", "10:00", "10:30", "11:00", "11:30"],
+  noon: ["12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30"],
+  evening: ["17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"],
+  night: ["21:00", "21:30", "22:00", "22:30", "23:00", "23:30"],
 } as const satisfies Record<DayPart, ReadonlyArray<string>>
 
 export const DAY_PARTS = Object.keys(TIMES) as ReadonlyArray<DayPart>
@@ -58,6 +58,12 @@ export const longWhen = (at: number, now: number, texts: Texts) => {
   return dates.at(day, timeText(at))
 }
 
+/** Like "On Saturday", for something in the past. */
+export const onDay = (at: number, now: number, { dates }: Texts) => {
+  const on = weekday(dates.onWeekdays, at)
+  return now - at < WEEK ? on : dates.day(on, new Date(at).getDate())
+}
+
 /** Like "Saturday morning, 11:00", for a date that both agreed on. */
 export const agreedWhen = (at: number, now: number, texts: Texts) => {
   if (Math.abs(at - now) >= WEEK) return longWhen(at, now, texts)
@@ -66,12 +72,54 @@ export const agreedWhen = (at: number, now: number, texts: Texts) => {
   return dates.at(day, timeText(at))
 }
 
+/** The question at the top of its screen. Before a morning, it already comes the evening before. */
+export const stillOnTitle = (at: number, now: number, { dates }: Texts) =>
+  new Date(at).toDateString() === new Date(now).toDateString()
+    ? dates.stillOnFor[partOf(at)]
+    : dates.stillOnTomorrow
+
 /** Like "On Saturday morning we ask you both if it's still on." */
 export const weAskText = (at: number, { dates }: Texts) =>
   dates.weAsk(weekday(dates.onWeekdays, at), dates.inParts[partOf(at)])
 
+/** Like "Fri 19:00", for several next to each other. */
+const briefWhen = (at: number, now: number, texts: Texts) => {
+  const { dates } = texts
+  const when =
+    Math.abs(at - now) < WEEK
+      ? `${weekday(dates.shortWeekdays, at)} ${timeText(at)}`
+      : dates.shortAt(shortDay(at, texts), timeText(at))
+  return when.replaceAll(" ", "\u00a0")
+}
+
+/** Like "Fri 19:00, Sat 18:00". */
+export const briefList = (times: ReadonlyArray<number>, now: number, texts: Texts) =>
+  times.map((at) => briefWhen(at, now, texts)).join(", ")
+
+/** When a date is, or all the times that can still be picked. */
+export const whenOf = (date: ChatDate, now: number, texts: Texts) => {
+  const times = date.state === "asked" ? openTimes(date, now) : []
+  return times.length > 1
+    ? briefList(times, now, texts)
+    : longWhen(times[0] ?? date.startsAt, now, texts)
+}
+
 /** The question at the top of the sheet, like "Saturday at 11:00, coffee?". */
-export const askTitle = (at: number, idea: string | null, { dates }: Texts) => {
+export const askTitle = (
+  times: ReadonlyArray<number>,
+  now: number,
+  idea: string | null,
+  texts: Texts,
+) => {
+  const { dates } = texts
+  const [at] = times
+  if (at === undefined) return dates.whenFree
+  if (times.length > 1) {
+    const last = briefWhen(times.at(-1) ?? at, now, texts)
+    const all = dates.or(briefList(times.slice(0, -1), now, texts), last)
+    const start = all.charAt(0).toUpperCase() + all.slice(1)
+    return idea === null ? dates.askTimes(start) : dates.askTimesFor(start, idea)
+  }
   const on = weekday(dates.onWeekdays, at)
   const time = timeText(at)
   return idea === null ? dates.askTitle(on, time) : dates.askTitleFor(on, time, idea)

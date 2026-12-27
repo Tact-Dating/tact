@@ -26,6 +26,8 @@ a heart for them is a match. After three days they are gone from the feed until 
 again also makes them write first in every chat where nobody has said anything. `pnpm test-people <server> <folder>`
 gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces never go into this repository.
 
+A browser has no map: a drawn one with made-up places stands in for it.
+
 Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
 the shop cost nothing.
@@ -72,6 +74,9 @@ To be asked "Still on?" a minute after agreeing on a date, and "How did it go?" 
 ```sh
 TACT_DEV_DATE_QUESTIONS="1 minute" pnpm server
 ```
+
+A minute after "I'm here" they can then say that the other one didn't come, who is asked about it a minute after the
+start.
 
 ## Check it
 
@@ -221,22 +226,53 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **What moderation keeps:** copies in a report for 90 days after the case and any appeal, decisions and the log
   for three years. Sexual material with someone under 18 is locked: nobody sees it on the page, and nothing
   deletes it, because the police may need it.
-- **Feed:** ten people a day, who stay for that day. The rules for who is shown to whom are in
-  `mayBeShown` in `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Whoever
-  liked someone comes first in that person's feed, until they are skipped. Then come people who were not in it
-  yet, in a random order with a head start for new ones (`NEW_AHEAD`). The app tells the server whom someone went
+- **Feed:** people come ten at once, and near the end the app says whom someone went past and asks again. After
+  40 people in 24 hours (`MOST_A_DAY`) the feed stops, so that people choose with care, and a changed app can't
+  collect all profiles. Everyone who was sent counts, whatever the filters are. So other filters never bring more
+  people, and after the 40 they only choose among these. After 20 people in a row without a like, the app suggests a rest (`REST_AFTER`). Everyone comes once a day at most, and after the last one the app says that
+  this is everyone for now. The app always opens with a person,
+  the first one of all if they went past everyone, and never with that last page (`opensWith`). The rules for who is shown to whom are in `mayBeShown` in
+  `apps/server/src/feed/Feeds.ts`, and the numbers in `packages/api/src/feed.ts`. Each
+  ten opens with up to three people who joined in the last week (`NEW_ON_TOP`). After them comes whoever
+  liked that person, until they are skipped, and then people who were not in the feed
+  yet, in a random order. The app tells the server whom someone went
   past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
   who liked them, never says how many people fit the filters, and never says how long someone has been away.
-- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever joins with
-  it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
-  themselves. The sender hears only of a hello, never of how many joined. Until then, and for good without a hello,
-  the two don't meet in the feed (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
+- **The hidden score** (`apps/server/src/feed/score.ts` has the numbers) is off without `TACT_FEED_SCORE`. With it, the
+  order of each ten is another one: up to three new joiners on top, then, shuffled, up to three who liked that person,
+  two by chance, and the best ones. The best are 60% how well the two fit and 40% their score. The score never
+  hides anyone, and nobody is told about it.
+  - It comes from the last 30 days: who answers in chats, who comes to dates, badges, how complete the profile is, and
+    the last visit. Points go down when a moderator confirmed a report, when three people blocked someone, and for liking
+    nearly everyone. How many likes someone gets never helps them.
+  - When a chat ends, it notes for each of the two whether they answered (`noteWhoAnswered` in `ChatRoom.ts`). A goodbye,
+    a chat without a word, one that stood still, and a note with a diamond that got no answer never count. Neither does
+    a chat after which someone blocked or reported the other person. The notes don't say who that was.
+  - The hourly clean-up works out each score once a day (`apps/server/src/feed/Scores.ts`).
+  - Only people who agreed to a consent that says what decides the order (`SCORE_SINCE_CONSENT`) get notes and a score.
+    When someone withdraws it, both go within an hour. Without it, they see the feed in the order from before, and what
+    they hope for and what attracts them doesn't change their place for others. `TACT_FEED_SCORE` "trial" is for a test
+    server and is content with any version.
+  - People can object. Then add a row to `score_objections`. Their score and notes go within an hour, and they get the same
+    middle points as everyone without a score.
+  - On a test server, the tab "Scores" on the moderators' page shows everyone's points and who comes next in a feed.
+- **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
+  opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
+  themselves. The sender hears only of a hello, never of how many came. Someone who joined with the link and says no
+  hello never meets the sender in the feed. For someone who had an account before, the feed stays as it was (`apps/server/src/feed/Invites.ts`). A hello waits over the chats for 30 days. Both
   chose each other, so filters don't count here. Blocks, closed accounts, consent and the demo account do. There is
   no reward for inviting, because that would bring made-up accounts.
 - **The code of an invitation** ends after 30 days, after 50 people, or when it is switched off
   (`packages/api/src/invites.ts`). The stores forget which link someone came from, so the page behind it copies the
-  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. The server never says
-  whether a code is right, and takes ten of them per account. The link has the code after a `#`, so web servers don't see it.
+  code and the app asks for it. It stays on the phone until the questions of sign-up are answered. During
+  sign-up the server never says whether a code is right, and nobody can try more than ten wrong ones in a day. The link has the code after a `#`, so web servers don't see it.
+- **Invitations open the app** where it is installed (`apps/mobile/src/invites/linkedCode.ts`), with the code filled in.
+  With an account they see at once who sent it (`OpenInvite`, `apps/mobile/src/invites/Invitations.tsx`). The own link
+  only says that it is that, and one from someone they chat with opens the chat. A link that has ended says the same as
+  one from someone who blocked them, hides, or whose chat with them has just ended. Android opens the app from the link itself,
+  because the landing page names the key that the app is signed with (`ANDROID_KEY` in `apps/site/src/build.ts`). iPhones
+  do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
+  membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
 - **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
   their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
   iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
@@ -244,9 +280,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
   asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
   understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
-- **Light for the camera** (filming and the face check): `useBrightScreen` and `LightButton`
+- **Light for the camera** (filming, photos and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
-  camera has to be `litColors.ground` meanwhile.
+  camera has to be `litColors.ground` meanwhile. That is for a face. With the camera on the back, the same button
+  turns on the lamp of the phone (`lamp`) instead.
 - **Choices don't wait for the server.** `useSendBehind` (`apps/mobile/src/offline/outbox.ts`) shows a change at once,
   sends it behind that, and takes it back with a note if the server refuses it. Consent, logins and deleting still
   wait, because there the app must not say something is done before it is.
@@ -270,24 +307,34 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   whatever a new row in the settings shows.
 - **Blurs:** the phone makes a ThumbHash of every photo and video before it is sent (`apps/mobile/src/ui/blurOf.ts`),
   about 30 bytes that hold its colors. The server keeps it next to the photo and sends it only where it sends
-  the photo itself, never to someone from whom the photos are hidden. Photos from before get theirs from the
-  phone of their owner. Browsers can't make blurs, so photos added there have a plain color.
+  the photo itself, never to someone from whom the photos are hidden. What was sent without one, on a profile
+  or in a chat, gets it later from the phone of whoever sent it. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
   move the feed by dragging, not with the wheel.
-- **Location** is optional and only looked at while the feed is open. The phone works out a square of the map,
+- **Location** is optional and only looked at while the feed is open, and for "I'm here" below. The phone works out a square of the map,
   about a kilometer wide (`packages/api/src/square.ts`), and sends only that. The server keeps the last one,
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
-  phone's permission is gone and the app is opened. Never send or store the exact place.
+  phone's permission is gone and the app is opened. Never send or store the exact place where someone is.
 - **Names** are not in the feed. The first time someone sees one is a match.
+- **A match** comes by itself, maybe under a finger that is tapping something else. So its buttons, and Android's way
+  back, only come a second after the screen is in place (`Match.tsx`). Whoever leaves it unread finds the chat at the
+  top of the list, with a dot and "You like each other" until they open it.
 - **Whether someone can write** is known before a chat has connected: the inbox says it (`silence` in
   `packages/api/src/inbox.ts`), and `silenceSoFar` in the app decides. While nobody knows, the buttons are blocked.
   A recording that is finished while its sender can't write waits in the field.
 - **The profile behind a chat** (`GetPerson`) opens only while both can write in it: not after a goodbye, a block
   or the end, and not while the other person has withdrawn the consent or owes a face check. Someone hidden from
   everyone still shows it to people they chat with, but without the distance and "online".
-- **Likes** are deleted after 30 days, and so are matches, which lets two people meet again. The row in
-  `matches` keeps two hearts at the same moment from opening two chats.
+- **Likes** are deleted after 30 days. The row in `matches` keeps two hearts at the same moment from opening two
+  chats, and the two people out of each other's feed for as long as they have one.
+- **Matching again:** when a chat ends, the likes between the two go, and `rests_until` keeps them apart for a day
+  if the time ran out, or for a week after a goodbye or anything else (`RESTS_FOR` in `packages/api/src/feed.ts`).
+  Then the hourly clean-up deletes the match. They are strangers again, come after people who were not in the feed
+  yet, and two new hearts open a new, empty chat with an id of its own. Reports take the copies of all their chats.
+  Whoever was left with a goodbye, or got no answer to a note, can't send that person a note for as long as
+  `ended_chats` knows (90 days), and the feed leaves the diamond out (`takesNotes`). A block still keeps two people
+  apart for good.
 - **Diamonds:** the server alone knows how many someone has. The table `diamonds` has a row for every purchase and
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
@@ -307,6 +354,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
   on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
+- **Playing a round video** (`CircleBubble.tsx`): small, it moves without sound. A tap makes it large and plays it with
+  sound, the next one pauses it, and a finger on the ring goes back or forward. It gets small again at its end, when
+  scrolled away, or when another message plays. In a browser the chat doesn't scroll from on top of a large one.
 - **Words under voice messages** come from the sender's phone (`writeDown`), a little later than the sound and in
   the language of the app. Round videos have none on purpose.
 - **Long chats** open with their newest 50 messages. The app asks for earlier ones over the same connection, before
@@ -328,20 +378,72 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   Someone who still owes an answer is asked for one, or for a goodbye, three hours before the chat ends.
 - **Dates** are kept in their chat (`apps/server/src/chat/Dates.ts`), one at a time. A yes keeps the chat open
   until 24 hours after the date, and cancelling gives it 24 hours from then on. A goodbye still wins. The
-  server works out when both are asked "Still on?" (6 hours before) and how it went (3 hours after the
-  start). How it went for one person is never sent to the other, in no form: only when both liked it do both
-  learn that, and the chat stays. Nothing about a date outlives the chat, so a block ends the date too.
+  server works out when both are asked "Still on?" (6 hours before, or at 20:00 the evening before if that is earlier and
+  the date begins before noon) and how it went (3 hours after the start). How it went for one person is never sent to the other, in no form: only when both liked it do both
+  learn that, and the chat stays. A block ends the date too. Only a missed date outlives the chat, see below.
   Whoever waits for the answer to a note can't ask for a date, and being asked for one is an answer.
+- **An invitation to a date** offers up to three times (`times`), and one tap of the other person picks one. Until then
+  `startsAt` is the last of them, so the question ends when all are over; those that have passed leave the card.
+  Afterwards it is the picked one, and only that counts. "Suggest another time" asks back with `insteadOf`, the id of
+  the question it answers, and takes its place in one step. If that question has changed meanwhile, it is refused.
+- **The place of a date** can be a point on a map (`apps/mobile/src/places`), but doesn't have to be. Both phones
+  show the same map, and both ask our server for places (`apps/server/src/places`). It gets the words and the square,
+  about a kilometer wide, around the middle of the map, and asks nobody else. What stands at the pin, the phone reads
+  from the map itself. When the search fails, people move the map or type a name. See "The map" below.
+  The point is kept with the date in the chat and forgotten 24 hours after it, or as soon as the date is off.
+  Copies for moderators don't have it.
+- **The card of a date** stands between the messages, where the date was asked or answered. While it is out of sight,
+  a strip at the top of the chat (`apps/mobile/src/dates/DateLine.tsx`) shows the date until it is over, and a tap opens
+  everything about it. The place can be seen on a map (`PlaceView`), and from there in the phone's own maps app. iPhones
+  with Google Maps are asked which one (`OpenInMaps`). A place that was only typed is just text.
+- **"I'm here"** can be said from two hours before a date until 90 minutes after its start, if it has a point on the
+  map. The phone looks where it is, only at that tap, and compares (`apps/mobile/src/dates/amThere.ts`): 150 meters
+  away is fine, plus what the phone is unsure about. It sends only that someone has arrived, never where they are,
+  and nothing at all when they are elsewhere. The server believes the phone. Both see who has come, and that is
+  forgotten together with the point. Missed dates start from it.
+- **"I'm here" by itself** (`apps/mobile/src/dates/WatchArrivals.tsx`, `locate.ts`) is offered once a date has a point
+  on the map, and stays off without a yes. The offer comes again below "I'm here" around the time of the date.
+  When they open Tact during that time, for example when they leave home, the phone looks where it is until
+  they have arrived, also while it is locked, and says it for them, but not earlier than 30 minutes before the date,
+  because they could only be passing by. To save the battery, iPhones look only roughly until two kilometers are left,
+  and Android looks every 30 seconds. Both phones show that it looks. The answer stays on
+  the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
+  feature can do without it.
+- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) are off without
+  `TACT_MISSED_DATES`. Then nobody can say it, and nothing follows.
+  - Someone who said "I'm here" and has waited for 20 minutes can say "They didn't come", until three hours after the
+    start. Their phone has to be there still. When the other one leaves with a goodbye after the start, they can say
+    it at once. If the other one arrives after all, it is taken back.
+  - A day later the other one is asked. "We called it off" and "I didn't feel safe" never count. "I was there" is
+    believed, unless a second person waited for them within a month. Then a moderator looks at it. "I missed it" is a
+    warning, sent without a person.
+  - Another one within a month of a warning that they have read goes to a moderator, who can stop them from writing for
+    24 hours, and from the third on for 7 days. It begins when they read it. Meanwhile their chats lose no time,
+    and they can still answer, confirm and cancel dates and say that they are there. While they wait for an answer to
+    an appeal, they can write.
+  - Moderators see the times, the place and the answers, but no messages. What was not decided is deleted after 30
+    days, for a moderator 30 days after the answer. The rest goes 6 months after they read the decision, or after it
+    was made if they never do. The chat forgets its own note a day after the date.
+  - When the one who waited deletes their account, the missed date still counts, without their id.
+  - A block or a deleted account after the start has no consequence. That is a way around all this, but nobody
+    should have to think about it when they want to get away from someone.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
   can hide their badges, and others see at most three.
-- **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell only that someone wrote,
-  never what. People choose between the name, only that there is a message, and nothing. One comes per chat until
+- **Notifications** (`apps/server/src/notifications`, `apps/mobile/src/notifications`) tell that someone wrote,
+  never what, and two things about an agreed date, see below. People choose between the name, only that there is a message, and nothing. One comes per chat until
   the chat is opened, and none shows while the app is open. The address of a phone belongs to its sign-in and goes
   with it. The chat sends it at once. A phone that Apple or Google didn't take it for goes into the queue
-  `tact-eu-late-notifications-...`, which holds only ids. The Worker tries again after 1, 5, 15 and 30 minutes, as
-  long as the message is unread, and then gives up.
+  `tact-eu-late-notifications-...`, which holds only ids and, for a date, its time. The Worker tries again after 1, 5, 15 and 30 minutes, as
+  long as the message is unread or the news about the date still true, and then gives up.
+- **Notifications about a date** (`apps/server/src/notifications/dateNews.ts`) are only these two, so that they stay few.
+  A reminder comes 3 hours before, or at 20:00 the evening before a date that begins before noon, to whoever hasn't said
+  yet that they will be there. Dates agreed on so late that nobody is asked "Still on?" have none. And when one of the
+  two cancels, says goodbye, blocks the other or is gone before the date, the other one's phone says that it is
+  cancelled, instead of "New message". Both lines have the day and time as in Warsaw, but no name and no place, whatever
+  was chosen, and "Nothing" turns them off too. A tap on a reminder opens the chat with the next date: the app finds it
+  itself, because an id in the notification would show Apple and Google who meets whom.
 - **"Did you just agree on Saturday?"** (`apps/mobile/src/dates/agreed.ts`) is found by the phone alone, from the last
   messages. The server never learns it.
 - **Before a phone number or a name in another app is sent,** the app asks, in chats and in notes with a diamond
@@ -437,12 +539,14 @@ what people add, so they stay real pictures and never get a paper look of their 
   `SettingsScreen`, `ChatHeader` and `CloseCorner` take care of that. The link under the buttons is `BottomLink`, last
   on a screen or a sheet, 8 points under the button.
 - **Waiting:** no spinners, no empty screens and no empty places for photos. `PhotoView` shows the colors of a photo
-  until it is there, and `BlurView` does that for a video. `TextBar` and `Breathing` stand where text and other
+  until it is there, and `OverBlur` does that for a video. It keeps a blur under the video too, because iPhones draw it later than they say. `TextBar` and `Breathing` stand where text and other
   things will be, inside `WhileLoading`, which also says when the connection is slow. `EdgeLine` goes round what
   is being sent, as far as it is sent. A button that waits says what happens, through `waiting`.
 - **Shapes never flash:** they come only after 400 ms, and then they stay for a moment and fade over into what was
   loaded (`apps/mobile/src/ui/shapes.ts`). Use `Loads` for a whole part of a screen, and `useShapes` where only a word
   is missing. Never switch between a shape and the real thing directly.
+- **Every chat begins with the person** (`apps/mobile/src/chat/Beginning.tsx`): the photo, their line and what both picked
+  stand above the first message for as long as the chat is open, and each new message pushes them up.
 - **Chats open with what they had** (`apps/mobile/src/chat/remembered.ts`), also without a connection and after the app
   was closed. `KeepChats` keeps a copy on the phone: the list, what the inbox said, the newest 50 messages of every chat
   that was opened there, and what the server doesn't have yet: texts, decisions about the chat or a date, where an unsent
@@ -562,13 +666,15 @@ other secrets. Nothing deploys it by itself. Someone starts "Deploy the real ser
 it is approved. It takes only a commit of `main` whose checks passed.
 
 - Alchemy refuses to delete its database, its chats, its photos and the copies of ended chats
-  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers or the stand-ins, or without
-  `TACT_CHAT_COPY_KEYS`.
+  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers, the stand-ins or the
+  score's "trial", or without `TACT_CHAT_COPY_KEYS`.
 - Before the first time, make the environment `production` in the repository's settings, with a required reviewer and
   only the branch `main`. Its secrets start with `PRODUCTION_` and are all in `.github/workflows/production.yml`.
   Put them in the environment and not in the repository. They must differ from those of the test server.
 - `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` may be another account than the one of the test server. Then a mistake there can
   never reach real people.
+- The search for places finds nothing there until its own bucket is filled. The workflow "Places" fills only the one of
+  the test server, so it needs a second step for `tact-eu-places-prod` first.
 - How to get lost data back: [docs/restore.md](docs/restore.md).
 
 ## The account for store reviewers
@@ -612,6 +718,8 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
+| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
+| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"  |
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
@@ -643,10 +751,55 @@ mentions them. An iPhone build with it needs the paid developer membership and f
 `TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
 four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
+### The map
+
+Nothing here needs a key or an account.
+
+**What it shows** comes from [OpenFreeMap](https://openfreemap.org), which gives away maps made of OpenStreetMap,
+also to businesses. It promises nothing about being there tomorrow, so if it ever fails too often, put another
+source with the OpenMapTiles schema into `TILES` in `apps/mobile/src/places/mapStyle.ts`: a paid one, or our own copy
+of the files that it offers. Phones ask it for the part of the map that they show, so it sees their internet address.
+The names on the map have to stay. The colors are in the same file, in `paper`.
+
+**The search** reads our own files with the places of the whole world, in the bucket `places`. How they are built is in
+`apps/server/src/places/placeFile.ts`. They hold where people could meet (`KINDS` in `scripts/places/fetch.py`), and
+the streets and towns of those places, but no house numbers. What is close to the middle of the map comes first. Farther
+away it finds towns, and places if the town is named too. The names are from Meta, Microsoft, Foursquare and others,
+whose licenses want the [page that names them](https://docs.overturemaps.org/attribution) linked under what is found.
+
+The workflow "Places" makes the files out of [Overture Maps](https://overturemaps.org), which has a new release
+every month. Start it by hand on GitHub: after the first deploy, because until then the search finds nothing, when
+the places should be newer, and after a change to how the files are built. It puts the new files next to the old
+ones, changes the search over, and deletes the old ones. Dates keep the name and the point that they have.
+
+Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
+the names it finds together with a map, and nobody may keep them.
+
+### What costs money
+
+Decide for each before a release whether it is on. All but the last one can be turned off later without a new app.
+
+| Service                                   | Turned on by          | Without it                                                   |
+| ----------------------------------------- | --------------------- | ------------------------------------------------------------ |
+| Texts with codes, SMSAPI                  | `TACT_SMSAPI_TOKEN`   | Nobody can confirm a phone number                            |
+| AI that looks at photos, Cloudflare       | `TACT_PHOTO_CHECK_AI` | Moderators look at every photo                               |
+| Cloudflare itself, above the free amounts | The account's plan    | The server stops for the day at the free limits              |
+| Apple's developer membership              | The account           | No App Store, sign-in with Apple or notifications on iPhones |
+
+### To do
+
+- Go through "What costs money" and decide what is on.
+- For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
+  [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
+  it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
 - Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
   and a second sign-in step for each moderator. A key alone is not enough where real people are.
-- The last of the pages for someone new says what follows after missed dates. The app has to do that by then, or
-  the page has to go.
+- Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
+  dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
+  must name what is stored about missed dates and for how long, and that the first warning comes without a person.
+- Before `TACT_FEED_SCORE` goes on for real people, the privacy policy, the terms, the consent at sign-up and the risk
+  assessment have to say what goes into the score, how long the notes stay, and that people can object. The new words
+  of the consent need the version in `SCORE_SINCE_CONSENT`, and everyone has to be asked again.
 - Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both

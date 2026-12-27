@@ -107,6 +107,7 @@ describe("the queue and a case", () => {
         state: "declined",
         endedBy: marek.id,
         startsAt: 3,
+        times: [3],
         idea: null,
         place: "At my place",
       } as const
@@ -203,7 +204,11 @@ describe("a decision", () => {
     Effect.gen(function* () {
       const { ania, decide, decisions, marek, me, moderation, openCase } = yield* start
       yield* decide(null)
-      assert.deepStrictEqual(yield* decisions.newsFor(ania.id), { decisions: [], answers: [] })
+      assert.deepStrictEqual(yield* decisions.newsFor(ania.id), {
+        decisions: [],
+        answers: [],
+        missed: [],
+      })
       assert.isNull((yield* me).decision)
       const { answers } = yield* decisions.newsFor(marek.id)
       assert.deepInclude(answers[0], { acted: false, name: null })

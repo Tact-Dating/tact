@@ -1,7 +1,8 @@
 import {
   type ChatId,
+  canSayHere,
+  canSayMissed,
   type DateId,
-  type DateIdea,
   type DateQuestion,
   dateQuestion,
   isAhead,
@@ -12,20 +13,35 @@ import { type ReactNode, useEffect, useState } from "react"
 import { PickBadges } from "../badges/PickBadges.tsx"
 import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
+import { PlaceView } from "../places/PlaceView.tsx"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
+import { BottomSheet } from "../ui/Sheet.tsx"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
-import type { DateActions } from "./DateCard.tsx"
+import { BothHere } from "./BothHere.tsx"
+import { type DateActions, DateCard } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
 import { BothLiked, HowItWent } from "./HowItWent.tsx"
+import { Alone } from "./Missed.tsx"
 import { saidNotYet, sayNotYet } from "./nudge.ts"
 import { StillOn } from "./StillOn.tsx"
 import { wantsNudge } from "./wantsNudge.ts"
 
 type Open =
-  "nothing" | "ask" | "details" | "cancel" | "stillOn" | "howItWent" | "badges" | "bothLiked"
+  | "nothing"
+  | "ask"
+  | "details"
+  | "cancel"
+  | "stillOn"
+  | "alone"
+  | "howItWent"
+  | "badges"
+  | "bothLiked"
+
+/** The dates for which they have seen that both have come. Once is enough. */
+const seenBoth = new Set<DateId>()
 
 /** Everything about dates that the screen of one chat shows. */
 export const useChatDates = ({
@@ -44,7 +60,7 @@ export const useChatDates = ({
   onWrong: () => void
 }): {
   readonly actions: DateActions
-  /** From the "+" menu: asks for a date, or shows the one there is. */
+  /** From the "+" menu: asks for a date, or shows the one there is or that waits for a yes. */
   readonly openDate: () => void
   /** They agreed on one, and it has not begun. */
   readonly ahead: boolean
@@ -61,12 +77,28 @@ export const useChatDates = ({
   const name = shown(thread.peer?.name ?? "")
   const connected = phase === "open"
   const question: DateQuestion | null =
-    date === null || me === null || status?.paused ? null : dateQuestion(date, me, outcome, now)
-  const asks = question === "answer" ? null : question
+    date === null || me === null || (status?.paused && !status.datesGoOn)
+      ? null
+      : dateQuestion(date, me, outcome, now)
+  const isAlone = date !== null && me !== null && canSayMissed(date, me, now)
+  const asks = isAlone ? "alone" : question === "answer" ? null : question
+
+  const isAsked = date?.state === "asked" && date.startsAt > now
+  /** Their question, which waits for an answer. */
+  const theirs = isAsked && date.askedBy !== me ? date : null
 
   const [open, setOpen] = useState<Open>("nothing")
-  /** What they picked for the next one, right after a date. */
-  const [idea, setIdea] = useState<DateIdea | null>(null)
+  /** The card lies over the chat. */
+  const [card, setCard] = useState(false)
+  const stateNow = date && `${date.id} ${date.state}`
+  // Answered or cancelled meanwhile, also by the other person. The chat says so.
+  const [stateBefore, setStateBefore] = useState(stateNow)
+  if (stateBefore !== stateNow) {
+    setStateBefore(stateNow)
+    setCard(false)
+    if (open === "details" || open === "cancel") setOpen("nothing")
+  }
+  const [onMap, setOnMap] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   // A question fills the screen only when they come in. It never interrupts what they write.
   const [cameIn, setCameIn] = useState(false)
@@ -84,8 +116,11 @@ export const useChatDates = ({
   /** The date that they have said something about here, until the server has it. */
   const [saying, setSaying] = useState<DateId | null>(null)
 
+  const [, setSeenBoth] = useState(false)
+  const bothHere =
+    date !== null && !seenBoth.has(date.id) && date.hereBy.length === 2 && canSayHere(date, now)
+
   const close = () => {
-    setIdea(null)
     setDay(null)
     setOpen("nothing")
   }
@@ -102,20 +137,45 @@ export const useChatDates = ({
   }, [said, outcome, onGoodbye])
 
   const actions: DateActions = {
-    onAnswer: (yes) => date && tell({ _tag: "AnswerDate", id: date.id, yes }),
+    onAnswer: (startsAt) =>
+      date && tell({ _tag: "AnswerDate", id: date.id, yes: startsAt !== null, startsAt }),
+    onSuggest: status?.paused
+      ? null
+      : () => {
+          setCard(false)
+          setOpen("ask")
+        },
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
-    onAsk: () => setOpen("ask"),
-    onDetails: () => setOpen("details"),
+    onAsk: () => {
+      setCard(false)
+      setOpen("ask")
+    },
+    onDetails: () => {
+      setCard(false)
+      setOpen("details")
+    },
+    onMap: () => setOnMap(true),
+    onOpen: () => (date !== null && canSayHere(date, now) ? setCard(true) : setOpen("details")),
+    onHere: () => date && tell({ _tag: "ImHere", id: date.id }),
+    photo,
   }
 
   const over = () => {
+    if (bothHere)
+      return (
+        <BothHere
+          onClose={() => {
+            seenBoth.add(date.id)
+            setSeenBoth(true)
+          }}
+        />
+      )
     if (open === "ask") {
-      const mine = date?.state === "asked" && date.askedBy === me && date.startsAt > now
       return (
         <AskDateSheet
           thread={thread}
-          before={mine ? date : null}
-          idea={idea}
+          before={isAsked && theirs === null ? date : null}
+          theirs={theirs}
           draft={draft}
           day={day}
           onAsk={tell}
@@ -126,17 +186,43 @@ export const useChatDates = ({
         />
       )
     }
-    if (open === "bothLiked")
+    if (card && date !== null) {
       return (
-        <BothLiked
-          onPlan={(picked) => {
-            setIdea(picked)
-            setOpen("ask")
-          }}
-          onClose={close}
-        />
+        <BottomSheet close={texts.dates.back} onClose={() => setCard(false)}>
+          <DateCard {...actions} date={date} me={me} name={name} />
+        </BottomSheet>
       )
-    if (date === null || date.state !== "agreed") return null
+    }
+    if (open === "bothLiked") return <BothLiked onClose={close} />
+    if (date === null) return null
+    const details = (
+      <DateDetails
+        key={open}
+        date={date}
+        me={me}
+        name={name}
+        kept={status?.endsAt === null}
+        startsWithCancel={open === "cancel"}
+        onAnswer={(startsAt) => {
+          actions.onAnswer(startsAt)
+          close()
+        }}
+        onSuggest={actions.onSuggest}
+        onChange={actions.onAsk}
+        onTakeBack={() => {
+          actions.onTakeBack()
+          close()
+        }}
+        onCancel={(another) => {
+          tell({ _tag: "CancelDate", id: date.id })
+          setOpen(another ? "ask" : "nothing")
+        }}
+        onMap={actions.onMap}
+        onClose={close}
+      />
+    )
+    if (date.state === "asked" && open === "details") return details
+    if (date.state !== "agreed") return null
     if (open === "stillOn") {
       return (
         <StillOn
@@ -145,6 +231,20 @@ export const useChatDates = ({
           name={name}
           onComing={() => tell({ _tag: "ConfirmDate", id: date.id })}
           onCancel={() => setOpen("cancel")}
+          onClose={close}
+        />
+      )
+    }
+    if (open === "alone") {
+      if (!isAlone || date.spot === null) return null
+      return (
+        <Alone
+          spot={date.spot}
+          name={name}
+          onSend={() => {
+            tell({ _tag: "TheyDidNotCome", id: date.id })
+            close()
+          }}
           onClose={close}
         />
       )
@@ -178,29 +278,20 @@ export const useChatDates = ({
         />
       )
     }
-    if (open === "nothing") return null
-    return (
-      <DateDetails
-        key={open}
-        date={date}
-        name={name}
-        kept={status?.endsAt === null}
-        startsWithCancel={open === "cancel"}
-        onCancel={(another) => {
-          tell({ _tag: "CancelDate", id: date.id })
-          setOpen(another ? "ask" : "nothing")
-        }}
-        onClose={close}
-      />
-    )
+    return open === "nothing" ? null : details
   }
 
   const notice = () => {
     if (date !== null && asks !== null && later !== `${date.id} ${asks}`) {
+      const titles = {
+        stillOn: texts.dates.stillOn,
+        alone: texts.dates.notHereYet(name),
+        howItWent: texts.dates.howTitle(name),
+      }
       return (
         <DateNotice
-          title={asks === "stillOn" ? texts.dates.stillOn : texts.dates.howTitle(name)}
-          action={texts.dates.answer}
+          title={titles[asks]}
+          action={asks === "alone" ? texts.dates.outcomes.theyDidNotCome : texts.dates.answer}
           onAction={() => setOpen(asks)}
           onLater={() => setLater(`${date.id} ${asks}`)}
         />
@@ -243,9 +334,16 @@ export const useChatDates = ({
   const ahead = isAhead(date, now)
   return {
     actions,
-    openDate: () => setOpen(ahead ? "details" : "ask"),
+    openDate: () => setOpen(ahead || theirs !== null ? "details" : "ask"),
     ahead,
     notice: notice(),
-    over: over(),
+    over: (
+      <>
+        {over()}
+        {onMap && date?.spot && (
+          <PlaceView date={date} spot={date.spot} onBack={() => setOnMap(false)} />
+        )}
+      </>
+    ),
   }
 }

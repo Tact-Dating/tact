@@ -48,7 +48,7 @@ export function PeopleRow({
   height: number
   /** The end is not as high as a person, so part of the last one stays in sight. */
   endHeight: number
-  /** Who is in front at first. */
+  /** Who is in front at first. Null for the end. */
   start: UserId | null
   /** Nobody is in front at the end. */
   onFront: (id: UserId | null) => void
@@ -61,10 +61,13 @@ export function PeopleRow({
   const [row, setRow] = useState(() => ({
     people,
     first: 0,
-    front: Math.max(
-      0,
-      people.findIndex(({ id }) => id === start),
-    ),
+    front:
+      start === null
+        ? people.length
+        : Math.max(
+            0,
+            people.findIndex(({ id }) => id === start),
+          ),
   }))
   if (row.people !== people) {
     setRow({ ...row, people, first: firstSlot(row.people, people, row.first, row.front) })

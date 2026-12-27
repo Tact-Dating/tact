@@ -156,12 +156,17 @@ export const de: Texts = {
   invite: {
     row: "Lad jemanden ein",
     rowText: "Mit einem Link, den du selbst schickst",
-    text: "Jemand kommt mit deinem Link dazu. Wenn ihr beide wollt, habt ihr einen Chat.",
+    text: "Jemand öffnet deinen Link. Wenn ihr beide wollt, habt ihr einen Chat.",
     message:
       "Ich bin bei Tact, einer Dating-App, in der sich Menschen wirklich treffen. Komm mit diesem Link dazu.",
     yourCode: "Dein Code",
+    own: "Das ist dein eigener Link. Schick ihn jemand anderem.",
+    saidHello:
+      "Dein Hallo ist schon angekommen. Wenn die Person dich auch likt, habt ihr einen Chat.",
+    nobody: "Diese Einladung funktioniert gerade nicht. Bitte um einen neuen Link.",
+    faceFirst: "Nach dem Gesichtscheck siehst du, wer dich einlädt.",
     privacy:
-      "Dein Link zeigt keinen Namen und kein Foto. Nur wer damit dazugekommen ist und den Gesichtscheck gemacht hat, sieht dein Profil.",
+      "Dein Link zeigt keinen Namen und kein Foto. Nur wer ihn in Tact öffnet und den Gesichtscheck gemacht hat, sieht dein Profil.",
     send: "Meinen Link schicken",
     off: "Diesen Link ausschalten",
     isOff: "Dein Link ist aus. Wer ihn noch hat, kann zu Tact kommen, sieht dich aber nicht.",
@@ -174,7 +179,7 @@ export const de: Texts = {
     without: "Ohne Code weiter",
     inviter: "Von hier kommt deine Einladung",
     inviterText:
-      "Sag Hallo, dann sieht diese Person dein Profil. Sonst erfährt sie nie, dass du hier bist, und ihr trefft euch nicht in Tact.",
+      "Sag Hallo, dann sieht diese Person dein Profil. Sonst erfährt sie nie, dass du ihren Link geöffnet hast.",
     hello: "Hallo sagen",
     keep: "Für mich behalten",
     joined: "Mit deinem Link hier",
@@ -485,7 +490,17 @@ export const de: Texts = {
     end: "Das sind vorerst alle",
     endText: "Neue Leute erscheinen hier, sobald sie dazukommen.",
     goBack: "Wische nach unten, um zurückzugehen.",
-    toFirst: "Zurück zur ersten Person",
+    toFirst: "Noch einmal ansehen",
+    full: "Das war's für\u00a0heute",
+    fullText: (wait) => `In ${wait} kommen weitere Leute.`,
+    onlyToday: "Bis dahin gelten Filter nur für die Leute von heute.",
+    rest: {
+      title: "Zeit für eine Pause?",
+      text: (people) =>
+        `Unter den letzten ${people}\u00a0Leuten war niemand für dich dabei. Das macht nichts. Eine kurze Pause hilft, und hier sind auch später noch Leute.`,
+      chats: "Zu meinen Chats",
+      goOn: "Weiter ansehen",
+    },
     changeFilters: "Filter ändern",
     bothHereFor: {
       date: "Ihr sucht beide ein Date",
@@ -605,7 +620,9 @@ export const de: Texts = {
     know: (name) => `Erfahre, wann ${name} antwortet`,
     willAsk: "Dein Handy fragt, ob es Mitteilungen zeigen darf.",
     off: "Mitteilungen von Tact sind in den Einstellungen deines Handys aus.",
-    channel: "Nachrichten",
+    channel: "Nachrichten und Dates",
+    dates:
+      "Vor einem Date bekommst du eine Erinnerung, und du erfährst, wenn es abgesagt wird. Beides ohne Namen.",
   },
   seenBy: {
     title: "Wer dich sieht",
@@ -628,6 +645,7 @@ export const de: Texts = {
     title: "Chats",
     titleNew: "Chats, es gibt Neues",
     new: (n) => `${n} neu`,
+    match: "Ihr mögt euch",
     yourTurn: "Du bist dran",
     newMessages: (n) => `${n} ${oneOrMore(n, "neue Nachricht", "neue Nachrichten")}`,
     kept: "Ihr behaltet beide diesen Chat",
@@ -644,7 +662,7 @@ export const de: Texts = {
     howChats:
       "Ein Chat öffnet sich, wenn ihr euch beide mögt oder wenn du einen Diamanten schickst. Ihr habt einen Tag, um Hallo zu sagen. Der Chat bleibt, wenn ihr euch verabredet oder ihn beide behaltet. Wenn er endet, seht ihr ihn beide nicht mehr. Wir bewahren 90 Tage lang eine gesperrte Kopie mit den Fotos und Videos auf, falls jemand etwas meldet oder das Gesetz es verlangt.",
     howGoodbye:
-      "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss.",
+      "Doch kein Interesse mehr? Schick einen kurzen Abschied, damit niemand warten muss. Nach einer Weile könnt ihr euch wieder sehen, und ein neuer Chat öffnet sich nur, wenn ihr beide ein Herz schickt. Du willst jemanden nie wieder sehen? Blockiere die Person.",
     howReport:
       "War etwas nicht in Ordnung? Du kannst jemanden bis zu 90 Tage nach dem Ende des Chats melden, in den Einstellungen unter „Blockierte Personen“.",
     faceCheck:
@@ -737,6 +755,7 @@ export const de: Texts = {
       money: "Geld verlangen oder etwas verkaufen",
       under18: "Jünger als 18 sein",
       other: "Ein anderer Verstoß gegen die Regeln",
+      missedDate: "Ein verpasstes Date",
     },
     about: "Worum es ging",
     note: "Von der Moderation",
@@ -775,6 +794,51 @@ export const de: Texts = {
     note: "Möchtest du etwas hinzufügen?",
     send: "Senden",
     notNow: "Jetzt nicht",
+  },
+  missed: {
+    alone: (name) =>
+      `Du bist seit 20 Minuten hier. Vielleicht verspätet sich ${name} nur. Schreib und frag nach.`,
+    keepWaiting: "Weiter warten",
+    before: {
+      title: "Bevor du das sendest",
+      text: (name) =>
+        `Wir fragen ${name}, was passiert ist. ${name} kann sich denken, dass es von dir kommt.`,
+      send: "Senden",
+    },
+    question: {
+      title: "Hast du dein Date verpasst?",
+      text: (on, time, place) => `${on} um ${time}${place && `, ${place}`}.`,
+      answers: {
+        missed: "Ich habe es verpasst",
+        wasThere: "Ich war da",
+        calledOff: "Wir haben abgesagt",
+        notSafe: "Ich fühlte mich nicht sicher",
+      },
+    },
+    notSafe: {
+      title: "Das zählt nie gegen dich",
+      text: "Wenn du willst, blockiere oder melde die andere Person, im Chat oder in den Einstellungen unter „Blockierte Personen“.",
+    },
+    warning: {
+      title: "Lass bitte niemanden warten",
+      text: (on) => `${on} hast du dein Date verpasst. Das ist eine Verwarnung.`,
+      cancel: "Wenn du nicht kannst, sag vor dem Beginn ab. Das zählt nie.",
+      next: "Wenn du innerhalb eines Monats noch ein Date verpasst, kannst du 24 Stunden lang niemandem schreiben.",
+      automatic:
+        "Diese Verwarnung wurde automatisch verschickt. Wenn du sie prüfen lässt, sieht ein Mensch sie an.",
+      byPerson: "Ein Mensch aus unserem Team hat es geprüft.",
+    },
+    pause: {
+      title: (until) => `Du kannst bis ${until} nicht schreiben`,
+      twice:
+        "Du hast zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+      often:
+        "Du hast mehr als zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+      chats:
+        "Deine Chats verlieren keine Zeit, und du kannst Dates weiter bestätigen oder absagen.",
+      ifYouAsk: "Wenn du darum bittest, kannst du schreiben, bis wir geantwortet haben.",
+    },
+    writeAgain: (until) => `Du kannst bis ${until} nicht schreiben.`,
   },
   safetyNews: {
     gotIt: "Verstanden",
@@ -926,6 +990,25 @@ export const de: Texts = {
     forIdeas: { coffee: "Kaffee", records: "Platten", walk: "ein Spaziergang", dessert: "Dessert" },
     askTitle: (on, time) => `${on} um ${time}?`,
     askTitleFor: (on, time, idea) => `${on} um ${time}, ${idea}?`,
+    shortAt: (day, time) => `${day} um ${time}`,
+    whenFree: "Wann hast du Zeit?",
+    or: (times, last) => `${times} oder ${last}`,
+    askTimes: (times) => `${times}?`,
+    askTimesFor: (times, idea) => `${times}, ${idea}?`,
+    theyPick: (name) =>
+      `${name} wählt eine Zeit, und ihr habt ein Date. Schlag also nur Zeiten vor, die dir passen.`,
+    allPicked: "Das sind alle drei.",
+    theyPickOne: (name) => `${name} wählt eine dieser Zeiten.`,
+    pickTime: "Tippe auf eine Zeit, und ihr habt ein Date.",
+    replaces: "Das ersetzt deinen Vorschlag.",
+    anotherTime: "Andere Zeit vorschlagen",
+    anotherTitle: "Eine andere Zeit?",
+    theyOffered: (name, times) => `Vorschlag von ${name}: ${times}.`,
+    suggest: (name) => `${name} vorschlagen`,
+    theySuggest: (name) => `${name} schlägt eine andere Zeit vor`,
+    youSuggest: "Andere Zeit von dir",
+    severalTimes: (n) => `${n} Zeiten`,
+    timesToPick: (n) => `${n} Zeiten zur Auswahl`,
     whichDay: "Tag",
     whichPart: "Tageszeit",
     whichTime: "Uhrzeit",
@@ -963,6 +1046,7 @@ export const de: Texts = {
     asksYouOut: "Fragt nach einem Date",
     stillOn: "Bleibt es dabei?",
     howWasIt: "Wie war es?",
+    stillOnTomorrow: "Bleibt es bei morgen?",
     stillOnFor: {
       morning: "Bleibt es bei heute Morgen?",
       noon: "Bleibt es bei heute Mittag?",
@@ -975,6 +1059,7 @@ export const de: Texts = {
     bothComing: (name) => `${name} kommt auch`,
     youAreComing: "Bis gleich",
     notAnswered: (name) => `${name} hat noch nicht geantwortet.`,
+    unanswered: "noch keine Antwort",
     howTitle: (name) => `Möchtest du ${name} wiedersehen?`,
     howText: (name) =>
       `${name} bekommt dieselbe Frage. Ein Ja seht ihr nur, wenn ihr es beide sagt.`,
@@ -995,7 +1080,8 @@ export const de: Texts = {
     },
     bothLiked: "Ihr wollt euch beide wiedersehen",
     bothLikedText: "Dieser Chat hat jetzt kein Zeitlimit mehr. Lasst euch Zeit.",
-    nextTime: "Beim nächsten Mal",
+    bothLikedScreen:
+      "Dieser Chat hat jetzt kein Zeitlimit mehr. Lasst euch Zeit und plant das nächste Date, wann ihr wollt.",
     planNext: "Das nächste planen",
     agreedOn: (on) => `Trefft ihr euch ${on.charAt(0).toLowerCase()}${on.slice(1)}?`,
     setItUp: "Plane es fest ein, dann bleibt der Chat offen.",
@@ -1007,18 +1093,61 @@ export const de: Texts = {
       time: "Diese Zeit ist schon vorbei. Wähl eine andere.",
       tooMany: "Das waren viele Anfragen für einen Tag. Versuch es morgen wieder.",
     },
-    suggest: {
-      coffee: "Kaffee vorschlagen",
-      records: "Platten vorschlagen",
-      walk: "Spaziergang vorschlagen",
-      dessert: "Dessert vorschlagen",
-    },
     inParts: { morning: "morgen", noon: "nachmittag", evening: "abend", night: "nacht" },
     dayPart: (weekday, part) => `${weekday}${part}`,
     weAsk: (on, part) => `${on}${part} fragen wir euch beide, ob es dabei bleibt.`,
     tellFriend: "Sag jemandem, wo du sein wirst.",
     what: (idea, name, time) => `${idea ?? "Euer Date"} mit ${name} um ${time}`,
     enjoy: "Leg das Handy weg und genieß es.",
+    pickPlace: "Ort auf der Karte wählen",
+    changePlace: "Ändern",
+    removePlace: "Ort entfernen",
+    whereToMeet: "Wo wollt ihr euch treffen?",
+    searchPlace: "Ort suchen oder eingeben",
+    findPlace: "Such einen Ort, oder schieb die Karte, bis die Nadel richtig steht.",
+    bothShow: "Mit einem Ort auf der Karte könnt ihr beide zeigen, dass ihr gekommen seid.",
+    meetHere: "Hier treffen",
+    withoutPlace: "Ohne Ort weiter",
+    onlyName: (place) => `„${place}“ ohne Karte nehmen`,
+    pinned: "Der Ort auf der Karte",
+    openMaps: "In Karten öffnen",
+    seeOnMap: "Auf der Karte ansehen",
+    tapHere: "Tippe auf „Ich bin hier“, wenn du ankommst.",
+    offerTap: "Sollen wir „Ich bin hier“ für dich antippen?",
+    offerTapText: (name) =>
+      `Öffne Tact unterwegs, frühestens zwei Stunden vorher. Dann schaut dein Handy, wo es ist, bis du ankommst, auch gesperrt, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    offerNowText: (name) =>
+      `Dann kannst du dein Handy sperren. Es schaut, wo es ist, bis du ankommst, und ${name} erfährt es. Wir erfahren nur ein Ja, nie, wo du bist.`,
+    weTapAt: (time) => `${time}. Wir tippen „Ich bin hier“ für dich`,
+    tapForMe: "Ja, macht das für mich",
+    tapMyself: "Ich tippe selbst",
+    weTapHere: "Öffne Tact unterwegs. Wir tippen für dich auf „Ich bin hier“.",
+    lockNow:
+      "Du kannst dein Handy jetzt sperren. Wir tippen für dich, wenn du ankommst. Wir erfahren nur ein Ja, nie, wo du bist.",
+    watching: {
+      title: "Unterwegs zum Date",
+      text: "Tact merkt, wenn du ankommst, und schaut dann nicht mehr.",
+    },
+    offerAgain: "„Ich bin hier“ für mich antippen",
+    cancelInTime: "Wenn du nicht kannst, sag vor dem Beginn ab.",
+    imHere: "Ich bin hier",
+    looking: "Wir schauen, wo du bist",
+    notThere: { title: "Du bist noch nicht dort", text: "Tippe noch einmal, wenn du am Ort bist." },
+    writeIfLate: (name) => `Du kommst später? Schreib ${name}, damit niemand rätseln muss.`,
+    notAllowed: {
+      title: "Tact kann nicht prüfen, wo du bist",
+      text: "Erlaube deinen genauen Standort und tippe noch einmal.",
+    },
+    notSure: {
+      title: "Dein Handy weiß nicht genau, wo es ist",
+      text: "Warte kurz oder geh nach draußen und tippe noch einmal.",
+    },
+    youAreHere: "Du bist da",
+    theyAreHere: (name) => `${name} ist da`,
+    notHereYet: (name) => `${name} ist noch nicht da`,
+    seesYou: (name) => `${name} sieht, dass du da bist. Wir zeigen dir, wenn ${name} ankommt.`,
+    bothHere: "Ihr seid beide da",
+    willDo: "Machen wir",
   },
   badges: {
     title: (name) => `Wie war ${name}?`,
@@ -1110,6 +1239,10 @@ export const de: Texts = {
     },
     ready: "Los geht’s",
     closer: { title: "Komm näher", hint: "Füll das gepunktete Oval mit deinem Gesicht." },
+    further: {
+      title: "Etwas weiter weg",
+      hint: "Dein Gesicht soll das gepunktete Oval gerade ausfüllen.",
+    },
     ahead: { title: "Schau geradeaus", hint: "Halt kurz still." },
     moves: {
       left: { title: "Dreh den Kopf nach links", hint: "Langsam, dann halten." },
@@ -1124,6 +1257,10 @@ export const de: Texts = {
       notSeen: {
         title: "Wir sehen dich nicht gut",
         hint: "Vielleicht ist es zu dunkel. Schalte „Licht“ ein oder dreh dich zum Fenster und halt das ganze Gesicht im Kreis.",
+      },
+      tooClose: {
+        title: "Du warst etwas zu nah",
+        hint: "Halt das Handy weiter weg, damit dein ganzes Gesicht in den Kreis passt.",
       },
       notAlone: { title: "Da ist noch jemand", hint: "Nur dein Gesicht darf im Kreis sein." },
       noMove: {

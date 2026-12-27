@@ -12,7 +12,7 @@ import { File } from "expo-file-system"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker"
 import { Platform } from "react-native"
-import { blurOf } from "../ui/blurOf.ts"
+import { blurOf, ifSoon } from "../ui/blurOf.ts"
 import { forgetFile, type OnSent, sendFile } from "../video/sendVideo.ts"
 
 /** The phone's own window for photos. The app sees only the ones that are picked there. */
@@ -54,11 +54,16 @@ export const uploadPhoto = async (
   token: string,
   onSent: OnSent,
 ): Promise<PhotoRefusal | null> => {
-  const { status, body } = await sendFile(photoUploadPath(id, await blurOf(jpeg)), jpeg, token, {
-    type: "image/jpeg",
-    most: MAX_PHOTO_BYTES,
-    onSent,
-  })
+  const { status, body } = await sendFile(
+    photoUploadPath(id, await ifSoon(blurOf(jpeg))),
+    jpeg,
+    token,
+    {
+      type: "image/jpeg",
+      most: MAX_PHOTO_BYTES,
+      onSent,
+    },
+  )
   if (status === 422) return decodeRefused(body).reason
   if (status !== 200) throw new Error(`The server answered ${status}`)
   decodePhoto(body)

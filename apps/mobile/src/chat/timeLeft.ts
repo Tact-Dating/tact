@@ -17,17 +17,21 @@ const midnight = (at: number, more = 0) => {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + more).getTime()
 }
 
+/** Like "tomorrow, 19:40", as it stands after "until". */
+export const untilText = (at: number, now: number, texts: Texts): string => {
+  const day =
+    at < midnight(now, 1)
+      ? texts.chat.today
+      : at < midnight(now, 2)
+        ? texts.chat.tomorrow
+        : shortDay(at, texts)
+  return texts.dates.at(day, timeText(at))
+}
+
 /** Like "Open until tomorrow, 19:40". */
 export const openUntil = (endsAt: number | null, now: number, texts: Texts): string => {
   if (endsAt === null) return texts.chat.noLimit
-  if (endsAt <= now) return texts.chat.endsNow
-  const day =
-    endsAt < midnight(now, 1)
-      ? texts.chat.today
-      : endsAt < midnight(now, 2)
-        ? texts.chat.tomorrow
-        : shortDay(endsAt, texts)
-  return texts.chat.openUntil(texts.dates.at(day, timeText(endsAt)))
+  return endsAt <= now ? texts.chat.endsNow : texts.chat.openUntil(untilText(endsAt, now, texts))
 }
 
 export const limitNote = (limitedUntil: number, now: number, texts: Texts): string =>

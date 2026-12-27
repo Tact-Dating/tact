@@ -7,7 +7,6 @@ import {
   ChatCommandJson,
   type ChatEvent,
   ChatEventJson,
-  type ChatId,
   type ChatPhotoRefusal,
   type ClipKind,
   type MessageId,
@@ -19,11 +18,14 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { SqlClient } from "effect/sql"
 import { Database } from "../Database.ts"
 import { Files } from "../Files.ts"
+import type { Scores } from "../feed/Scores.ts"
 import { addLate, LateNotifications } from "../notifications/LateNotifications.ts"
+import type { LateNotification } from "../notifications/Pushes.ts"
 import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
+import type { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies } from "./ChatCopies.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
 import { ChatFiles } from "./ChatFiles.ts"
@@ -36,6 +38,7 @@ import {
   Inboxes,
   type NewChatClip,
   type NewChatPhoto,
+  Phones,
 } from "./ChatRoom.ts"
 import { CopyBucket, CopyFiles } from "./CopyFiles.ts"
 import type { CopyKey } from "./copyKeys.ts"
@@ -85,6 +88,8 @@ export const tactChat = (
   lifetime: Duration.Duration,
   pushService: Layer.Layer<PushService, never, SqlClient.SqlClient>,
   copyKeys: ReadonlyArray<CopyKey>,
+  missedDates: Layer.Layer<MissedDates, never, SqlClient.SqlClient>,
+  scores: Layer.Layer<Scores, never, SqlClient.SqlClient>,
   dateTimes?: DateTimes,
 ) =>
   TactChat.make(
@@ -96,6 +101,8 @@ export const tactChat = (
       const lateNotifications = yield* Cloudflare.Queues.WriteQueue(yield* LateNotifications)
       const inDatabase = Layer.mergeAll(
         ChatDirectory.layer,
+        missedDates,
+        scores,
         ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
         Badges.layer,
         Pushes.layer.pipe(Layer.provide(pushService)),
@@ -147,8 +154,8 @@ export const tactChat = (
         })
         const pushes = Context.get(yield* Layer.build(inDatabase), Pushes)
         const notify = Effect.fnUntraced(
-          function* (userId: UserId, id: ChatId) {
-            const late = yield* pushes.newMessage(userId, id)
+          function* (telling: Effect.Effect<ReadonlyArray<LateNotification>>) {
+            const late = yield* telling
             if (late.length === 0) return
             yield* addLate(lateNotifications, late)
           },
@@ -157,7 +164,7 @@ export const tactChat = (
           ),
         )
         const inboxes = Inboxes.of({
-          tell: (userId, news, number) =>
+          tell: (userId, news, number, quietly) =>
             inboxObjects
               .getByName(userId)
               .tell(news, number)
@@ -166,7 +173,9 @@ export const tactChat = (
                 Effect.orDie,
                 // The chat doesn't wait for Apple and Google.
                 Effect.flatMap((isNews) =>
-                  isNews ? state.waitUntil(notify(userId, news.id)) : Effect.void,
+                  isNews && !quietly
+                    ? state.waitUntil(notify(pushes.newMessage(userId, news.id)))
+                    : Effect.void,
                 ),
                 Effect.provideContext(runtime),
               ),
@@ -175,6 +184,12 @@ export const tactChat = (
               .getByName(userId)
               .remove(id)
               .pipe(Effect.timeout("5 seconds"), Effect.orDie, Effect.provideContext(runtime)),
+        })
+        const phones = Phones.of({
+          tellOfDate: (userId, id, news) =>
+            state
+              .waitUntil(notify(pushes.aboutDate(userId, id, news)))
+              .pipe(Effect.provideContext(runtime)),
         })
         // Kept in memory: a flood never lets the chat fall asleep and forget it.
         const isTooFast = makeRequestLimit()
@@ -185,6 +200,7 @@ export const tactChat = (
               Layer.succeed(ChatHost, host),
               Layer.succeed(AllChats, allChats),
               Layer.succeed(Inboxes, inboxes),
+              Layer.succeed(Phones, phones),
               ChatFiles.layer(files),
               inDatabase,
               SqliteClient.layer({ storage: state.raw.storage }),

@@ -13,16 +13,21 @@ import type { RecorderState, Recording } from "./useRecorder.ts"
 export function CircleWindow({
   recording,
   source,
+  below,
 }: {
   recording: Recording
   source: RecorderState["source"]
+  /** How much of it lies behind the recording bar, in points. */
+  below: number
 }) {
   const texts = useTexts()
   const { width, height } = useWindowDimensions()
   const [facing, setFacing] = useState<"front" | "back">("front")
   const [light, setLight] = useState(false)
   // Once it is filmed, nobody needs the light any more.
-  const glows = light && recording.after === null
+  const shines = light && recording.after === null
+  // The screen lights up a face. What is behind the phone needs the lamp there.
+  const glows = shines && facing === "front"
   useBrightScreen(glows)
   const lit = useLit(glows)
   const Source = clipSources.circle
@@ -35,6 +40,7 @@ export function CircleWindow({
           alignItems: "center",
           justifyContent: "center",
           gap: 22,
+          paddingBottom: below,
           backgroundColor: colors.shade,
         },
       ]}
@@ -51,7 +57,12 @@ export function CircleWindow({
           }}
         >
           {Source && recording.clip === null && (
-            <Source stop={recording.after !== null} facing={facing} {...source} />
+            <Source
+              stop={recording.after !== null}
+              facing={facing}
+              lamp={shines && facing === "back"}
+              {...source}
+            />
           )}
         </View>
         <Ring

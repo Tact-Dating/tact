@@ -10,6 +10,7 @@ const SCENES = {
   farewell: require("../../assets/scenes/farewell.webp"),
   lantern: require("../../assets/scenes/lantern.webp"),
   night: require("../../assets/scenes/night.webp"),
+  oneCup: require("../../assets/scenes/oneCup.webp"),
   park: require("../../assets/scenes/park.webp"),
   river: require("../../assets/scenes/river.webp"),
   shore: require("../../assets/scenes/shore.webp"),

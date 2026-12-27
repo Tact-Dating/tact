@@ -36,5 +36,7 @@ export class NoteRefused extends Schema.TaggedError<NoteRefused>()("NoteRefused"
     "noDiamonds",
     /** They left, hid or already have a chat with this person. It isn't said which. */
     "notPossible",
+    /** After missed dates they can't write to anyone for a while. */
+    "quiet",
   ]),
 }) {}

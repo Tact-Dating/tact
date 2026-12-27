@@ -14,6 +14,8 @@ export const colors = {
   /** Sheets, the bar at the bottom, cards. */
   paper: "#FBF6EA",
   mint: "#E3ECE8",
+  /** Stands out from what is written on mint. */
+  sage: "#BFDCD0",
   coral: "#FF9B82",
   sky: "#A9E4FF",
   white: "#FFFFFF",
@@ -125,6 +127,7 @@ export const surfaces = {
   white: light(colors.white, SOFT, colors.mint),
   paper: light(colors.paper, SOFT, colors.mint),
   mint: light(colors.mint, SOFT, colors.white),
+  sage: light(colors.sage, SOFT, colors.white),
   butter: light(colors.butter, "#3E4A38", colors.paper),
   sky: light(colors.sky, "#2F4F55", colors.paper),
   peach: light(colors.peach, "#3E3A35", colors.paper),

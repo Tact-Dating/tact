@@ -1,4 +1,5 @@
 import { Duration, Schema } from "effect"
+import { ChatId } from "./ids.ts"
 
 /** A link stops connecting people after this, or after so many. The app then has a new one. */
 export const INVITE_LASTS = Duration.days(30)
@@ -51,3 +52,17 @@ export const inviteCodeIn = (text: string): InviteCode | null => {
 /** The own link. The code is null while it is switched off. */
 export const Invite = Schema.Struct({ code: Schema.NullOr(InviteCode) })
 export type Invite = typeof Invite.Type
+
+/** What a link does for someone who has an account. */
+export const OpenedInvite = Schema.Union([
+  /** `GetInviter` has the person, who learns nothing yet. */
+  Schema.TaggedStruct("Inviter", {}),
+  Schema.TaggedStruct("Own", {}),
+  /** The two have a chat, so they need no hello. */
+  Schema.TaggedStruct("Chat", { id: ChatId }),
+  /** They have said hello to this person, who has not liked them back. */
+  Schema.TaggedStruct("SaidHello", {}),
+  /** The link has ended, or the two can't meet now. Nobody is told which. */
+  Schema.TaggedStruct("Nobody", {}),
+])
+export type OpenedInvite = typeof OpenedInvite.Type

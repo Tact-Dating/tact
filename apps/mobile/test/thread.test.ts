@@ -33,7 +33,14 @@ const message = (seq: number, from = them) => ({
   clip: null,
   sentAt: seq,
 })
-const status = { endsAt: 1000, keptBy: [], paused: false, waitsFor: null, date: null }
+const status = {
+  endsAt: 1000,
+  keptBy: [],
+  paused: false,
+  datesGoOn: false,
+  waitsFor: null,
+  date: null,
+}
 const opened = (...messages: Array<ReturnType<typeof message>>) =>
   ({
     _tag: "Opened",

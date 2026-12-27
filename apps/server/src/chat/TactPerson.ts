@@ -4,11 +4,12 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Layer } from "effect"
 import { CounterHost, MessageCounter } from "./MessageCounter.ts"
 
-/** The Durable Object of one person. It limits what they send in all chats together. */
+/** The Durable Object of one person. It limits what they send in all chats together, and search. */
 export class TactPerson extends Cloudflare.DurableObject<
   TactPerson,
   {
     readonly countMessage: () => Effect.Effect<number>
+    readonly countSearch: () => Effect.Effect<number>
     /** Deletes everything stored here, for when the account is deleted. */
     readonly forget: () => Effect.Effect<void>
   }
@@ -35,6 +36,7 @@ export const tactPerson = TactPerson.make(
       const counter = Context.get(services, MessageCounter)
       return {
         countMessage: () => counter.count,
+        countSearch: () => counter.countSearch,
         forget: () => host.wipe,
         alarm: () => counter.onAlarm,
       }
