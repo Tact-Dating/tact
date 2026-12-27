@@ -95,9 +95,46 @@ describe("the face check", () => {
     assert.strictEqual(someone.rest(500).step, "ahead")
   })
 
+  it("asks someone who is too close to move back, also once the camera lost them", () => {
+    const someone = person(["left"])
+    assert.deepInclude(someone.show({ ...REST, size: 0.95 }, 2000), {
+      step: "closer",
+      tooClose: true,
+    })
+    assert.deepInclude(someone.show(NOBODY, 2000), { step: "closer", tooClose: true })
+    // Not at once, or the words would flicker.
+    assert.isTrue(someone.show({ ...REST, size: 0.85 }, 200).tooClose)
+    assert.isFalse(someone.show({ ...REST, size: 0.8 }, 200).tooClose)
+    assert.strictEqual(someone.rest(500).step, "ahead")
+  })
+
+  it("does not say which way to go while there is no face", () => {
+    const someone = person(["left"])
+    assert.isFalse(someone.show(NOBODY, 500).lost)
+    assert.deepInclude(someone.show(NOBODY, 1000), { lost: true, tooClose: false })
+    assert.deepInclude(someone.show({ ...REST, size: 0.3 }, 100), { lost: false, tooClose: false })
+  })
+
+  it("counts no move while someone is too close, and says so when it ends", () => {
+    const near = { ...REST, size: 1.1 }
+    const someone = started(["left"])
+    assert.strictEqual(someone.show({ ...near, ...DOING.left }, 1000).step, "moving")
+    someone.rest()
+    assert.strictEqual(someone.doMove("left").step, "passed")
+
+    const gone = started(["left"])
+    gone.show(near, 500)
+    assert.strictEqual(gone.show(NOBODY, 3500).failure, "tooClose")
+    assert.strictEqual(started(["left"]).show(near, 21_000).failure, "tooClose")
+    assert.strictEqual(person(["left"]).show(near, 46_000).failure, "tooClose")
+  })
+
   it("shows the outline until the face is there, and not for every small move after", () => {
     assert.isFalse(isInPlace({ ...REST, size: 0.5 }))
     assert.isTrue(isInPlace(REST))
+    assert.isFalse(isInPlace({ ...REST, size: 0.95 }))
+    assert.isTrue(isInPlace({ ...REST, size: 0.95 }, true))
+    assert.isFalse(isInPlace({ ...REST, size: 1.1 }, true))
     assert.isTrue(isInPlace({ ...REST, size: 0.5, offCenter: 0.22 }, true))
     assert.isFalse(isInPlace({ ...REST, size: 0.4 }, true))
     assert.isFalse(isInPlace({ ...REST, offCenter: 0.3 }, true))

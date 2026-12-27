@@ -1378,6 +1378,10 @@ export const en = {
     fit: { title: "Fit your face in the circle", hint: "Find some light and take off sunglasses." },
     ready: "I'm ready",
     closer: { title: "A little closer", hint: "Fill the dotted oval with your face." },
+    further: {
+      title: "A little further back",
+      hint: "Your face should just fill the dotted oval.",
+    },
     ahead: { title: "Look straight ahead", hint: "Hold still for a moment." },
     moves: {
       left: { title: "Turn your head left", hint: "Slowly, then hold." },
@@ -1392,6 +1396,10 @@ export const en = {
       notSeen: {
         title: "We couldn't see you well",
         hint: "It may be too dark. Turn on “Light” or face a window, and keep your whole face in the circle.",
+      },
+      tooClose: {
+        title: "You were a little too close",
+        hint: "Hold the phone further away, so your whole face fits in the circle.",
       },
       notAlone: { title: "There's someone with you", hint: "Only your face can be in the circle." },
       noMove: {

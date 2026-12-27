@@ -5,6 +5,7 @@ import { TestButton } from "../ui/Button.tsx"
 
 const FAR: Look = { faces: 1, size: 0.4, offCenter: 0, turn: 0, tilt: 0, smile: 0, eyes: 1 }
 const REST: Look = { ...FAR, size: 0.7 }
+const TOO_CLOSE: Look = { ...FAR, size: 1.1 }
 const NOBODY: Look = { ...FAR, faces: 0 }
 
 const DOING: Record<Move, Partial<Look>> = {
@@ -52,6 +53,12 @@ export function TestFace({ check, onLook }: { check: Check | null; onLook: (look
   return (
     <View style={{ gap: 10 }}>
       <TestButton label="Test: do this" onPress={doIt} />
+      <TestButton
+        label="Test: come too close"
+        onPress={() => {
+          plan.current = [[TOO_CLOSE, 1]]
+        }}
+      />
       <TestButton
         label="Test: leave the circle"
         onPress={() => {
