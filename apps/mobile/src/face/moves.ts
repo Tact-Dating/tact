@@ -33,6 +33,8 @@ export interface Look {
 export type Failure =
   /** No face in the circle for too long, often because it is too dark. */
   | "notSeen"
+  /** So near that the circle can't hold the face, or the camera lost it there. */
+  | "tooClose"
   /** More than one face for too long. */
   | "notAlone"
   /** The face was there, but the move did not come. */
@@ -46,6 +48,10 @@ export interface Check {
   readonly failure: Failure | null
   /** They turned left instead of right, or the other way round. */
   readonly wrongWay: boolean
+  /** The face is too big for the circle, or was when the camera lost it. */
+  readonly tooClose: boolean
+  /** No face for a moment, so nobody can tell whether it is too far or too near. */
+  readonly lost: boolean
   readonly stepSince: number
   /** The last time a face was there. */
   readonly seenAt: number
@@ -67,6 +73,7 @@ const LIMITS = {
   ahead: 20_000,
   moving: 20_000,
   unseen: 3_000,
+  lost: 1_000,
   crowd: 3_000,
   hold: 300,
   holdAhead: 700,
@@ -77,12 +84,16 @@ const LIMITS = {
 const near = {
   /** The dotted oval is a bit bigger than this, so filling it is enough. */
   size: 0.55,
+  /** As wide as most of the window. A bit nearer and the camera loses the face. */
+  biggest: 0.88,
   offCenter: 0.18,
 }
 /** Someone who is there may move a little before the outline comes back. */
-const nearStill = { size: 0.47, offCenter: 0.25 }
+const nearStill = { size: 0.47, biggest: 1, offCenter: 0.25 }
 /** While moving, a face may get smaller, but not leave. */
 const STILL_THERE = 0.35
+/** Someone too close has to move back by this much, so the words don't flicker. */
+const BACK = 0.06
 
 const TURNED = 25
 const TILTED = 10
@@ -91,8 +102,15 @@ const SMILE = { off: 0.5, on: 0.75 }
 
 /** Whether the face is where it should be. `was` keeps the answer from flickering. */
 export const isInPlace = (look: Look, was = false) => {
-  const { size, offCenter } = was ? nearStill : near
-  return look.faces === 1 && look.size >= size && look.offCenter <= offCenter
+  const { size, biggest, offCenter } = was ? nearStill : near
+  return (
+    look.faces === 1 && look.size >= size && look.size <= biggest && look.offCenter <= offCenter
+  )
+}
+
+const isTooClose = (check: Check, look: Look) => {
+  const { biggest } = check.step === "closer" ? near : nearStill
+  return look.size > (check.tooClose ? biggest - BACK : biggest)
 }
 
 /** Different moves in a different order on each try. */
@@ -110,6 +128,8 @@ export const begin = (moves: ReadonlyArray<Move>, now: number): Check => ({
   done: 0,
   failure: null,
   wrongWay: false,
+  tooClose: false,
+  lost: false,
   stepSince: now,
   seenAt: now,
   crowdSince: null,
@@ -130,6 +150,8 @@ const next = (check: Check, now: number, change: Partial<Check>): Check => ({
   blinks: 0,
   shutSince: null,
   wrongWay: false,
+  tooClose: false,
+  lost: false,
   ...change,
 })
 
@@ -144,10 +166,14 @@ export const wait = (check: Check, now: number): Check => {
   if (check.step === "passed" || check.step === "failed") return check
   // Before the first step is done, people may still be looking for light.
   if (check.step !== "closer" && now - check.seenAt > LIMITS.unseen) {
-    return fail(check, now, "notSeen")
+    return fail(check, now, check.tooClose ? "tooClose" : "notSeen")
   }
-  if (now - check.stepSince <= LIMITS[check.step]) return check
-  return fail(check, now, check.step === "moving" ? "noMove" : "notSeen")
+  if (now - check.stepSince > LIMITS[check.step]) {
+    if (check.tooClose) return fail(check, now, "tooClose")
+    return fail(check, now, check.step === "moving" ? "noMove" : "notSeen")
+  }
+  const lost = now - check.seenAt > LIMITS.lost
+  return lost === check.lost ? check : { ...check, lost }
 }
 
 export const see = (before: Check, look: Look, now: number): Check => {
@@ -159,7 +185,7 @@ export const see = (before: Check, look: Look, now: number): Check => {
     // Whatever they were doing has to start again.
     return {
       ...check,
-      seenAt: look.faces === 0 ? check.seenAt : now,
+      ...(look.faces > 1 && { seenAt: now, lost: false, tooClose: false }),
       crowdSince,
       heldSince: null,
       ready: false,
@@ -167,13 +193,16 @@ export const see = (before: Check, look: Look, now: number): Check => {
       shutSince: null,
     }
   }
-  const seen = { ...check, seenAt: now, crowdSince: null }
+  const tooClose = isTooClose(check, look)
+  const seen = { ...check, seenAt: now, crowdSince: null, lost: false, tooClose }
+  // They are asked to move back, so the move has to start again after that.
+  if (tooClose) return { ...seen, heldSince: null, ready: false, blinks: 0, shutSince: null }
   if (check.step === "closer") {
     if (!isInPlace(look)) return { ...seen, heldSince: null }
     const held = { ...seen, heldSince: check.heldSince ?? now }
     return heldFor(held, now) >= LIMITS.hold ? next(held, now, { step: "ahead" }) : held
   }
-  if (look.size < STILL_THERE) return { ...check, crowdSince: null, heldSince: null }
+  if (look.size < STILL_THERE) return { ...check, crowdSince: null, heldSince: null, tooClose }
   return check.step === "ahead" ? lookAhead(seen, look, now) : move(seen, look, now)
 }
 
