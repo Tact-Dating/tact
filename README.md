@@ -488,8 +488,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
   passed. No picture, and nothing measured on a face, may be sent or stored. The server picks the moves and
-  gives each try a code that works once, for an hour (`FaceChecks.ts`). It still believes the phone about the
-  rest, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
+  gives each try a code that works once, for an hour (`FaceChecks.ts`). iPhones let Apple sign the code, which shows
+  that our own app ran the check, see "App Attest". Without that proof the server still believes the phone, so this
+  stops only simple fakes: texts must not promise that everyone is real. Calls that
   others notice, like a like or a chat, use `CheckedAuthentication`, which needs a passed check.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
@@ -693,6 +694,20 @@ fine, the next sign-in makes a new one.
   for reviewers there too, and their own login isn't added to it.
 - **In development** the number is +48 101 234 567 and the code 123456.
 
+## App Attest
+
+After a face check the app makes a new key and lets Apple sign it together with the code of the check
+(`apps/mobile/src/face/proveApp.ts`). The server checks Apple's certificates, the code, the key and which app it was
+(`apps/server/src/accounts/appAttest.ts`). It asks nobody for that, and keeps no key. This proves that our app,
+unchanged, ran on a real iPhone. It says nothing about the face.
+
+- `TACT_APP_ATTEST_APPS` holds the SHA-256 of `<team id>.<bundle id>` for each app, with commas between them:
+  `printf %s '<team id>.<bundle id>' | shasum -a 256`. Without any, nobody looks at proofs.
+- `app_proof` in the table `face_checks` says "AppAttest", or why there is no proof. A check without one counts
+  anyway, until `TACT_APP_PROOF_NEEDED` is "yes".
+- With `TACT_TEST_NUMBERS`, apps that come straight from Xcode count too.
+- Apple says that App Attest needs a registered app id. Simulators, browsers and Expo Go don't have it.
+
 ## Before a release
 
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
@@ -713,6 +728,8 @@ a way to sign in is off, and only the secret is required.
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
 | `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
+| `TACT_APP_ATTEST_APPS`      | Optional. Apps that Apple's proof counts for, see "App Attest"            |
+| `TACT_APP_PROOF_NEEDED`     | Optional. "yes" refuses face checks without it, see "App Attest"          |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
 | `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
@@ -815,9 +832,9 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
   decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
   everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
-- Let the phones prove that the face check ran in our own app, unchanged: App Attest on iPhones, which needs the paid
-  developer membership, and Play Integrity on Android. Both sign a value from the server, and the code from
-  `StartFaceCheck` is made for that. The signature comes as another field next to the code in `FaceCheckResult`.
+- Set `TACT_APP_ATTEST_APPS` once the app is signed with the paid developer membership, see "App Attest". For Android,
+  add Play Integrity as another kind of `AppProof`: `@expo/app-integrity` has it too. Only then can
+  `TACT_APP_PROOF_NEEDED` go on, because until then it keeps every Android phone out.
 - Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
   of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
   next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt

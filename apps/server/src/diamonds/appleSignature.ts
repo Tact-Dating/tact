@@ -1,4 +1,5 @@
 import { X509Certificate } from "node:crypto"
+import { isFrom, isValidAt, readMark } from "../appleCertificates.ts"
 
 /** The certificate that Apple signs everything about purchases with, "Apple Root CA - G3". */
 export const APPLE_ROOT =
@@ -32,11 +33,9 @@ export const readSignedByApple = async (signed: string, root = APPLE_ROOT): Prom
     isFrom(leaf, middle) &&
     middle.ca &&
     !leaf.ca &&
-    hasMark(leaf, SIGNS_PURCHASES) &&
-    hasMark(middle, SIGNS_FOR_APPLE) &&
-    chain.every(
-      ({ validFrom, validTo }) => Date.parse(validFrom) <= at && at <= Date.parse(validTo),
-    )
+    readMark(leaf, SIGNS_PURCHASES) !== undefined &&
+    readMark(middle, SIGNS_FOR_APPLE) !== undefined &&
+    chain.every(isValidAt(at))
   if (!holds) throw new Error("The certificates are not Apple's")
 
   const curve = { name: "ECDSA", namedCurve: "P-256" }
@@ -58,39 +57,3 @@ export const readSignedByApple = async (signed: string, root = APPLE_ROOT): Prom
 }
 
 const readJson = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString())
-
-const isFrom = (child: X509Certificate, parent: X509Certificate) =>
-  child.checkIssued(parent) && child.verify(parent.publicKey)
-
-/** One piece of a certificate's file: what kind it is, and what is in it. */
-interface Piece {
-  readonly tag: number
-  readonly content: Buffer
-}
-
-const piecesOf = (bytes: Buffer): ReadonlyArray<Piece> => {
-  const pieces: Array<Piece> = []
-  let at = 0
-  while (at < bytes.length) {
-    const tag = bytes.readUInt8(at)
-    const first = bytes.readUInt8(at + 1)
-    const extra = first < 0x80 ? 0 : first - 0x80
-    const length = extra === 0 ? first : bytes.readUIntBE(at + 2, extra)
-    const start = at + 2 + extra
-    at = start + length
-    if (at > bytes.length) throw new Error("The certificate is cut off")
-    pieces.push({ tag, content: bytes.subarray(start, at) })
-  }
-  return pieces
-}
-
-/** Looks only where these marks belong. The other fields can hold what a developer chose. */
-const hasMark = (certificate: X509Certificate, mark: string) => {
-  const [whole] = piecesOf(Buffer.from(certificate.raw))
-  const [facts] = piecesOf(whole?.content ?? Buffer.alloc(0))
-  const extensions = piecesOf(facts?.content ?? Buffer.alloc(0)).find(({ tag }) => tag === 0xa3)
-  const [list] = piecesOf(extensions?.content ?? Buffer.alloc(0))
-  return piecesOf(list?.content ?? Buffer.alloc(0)).some(
-    ({ content }) => piecesOf(content)[0]?.content.toString("hex") === mark,
-  )
-}

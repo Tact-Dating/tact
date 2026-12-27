@@ -53,6 +53,10 @@ export const releaseConfig = Config.all({
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
   /** The app's bundle id. With it, diamonds are sold through Apple, and the stand-in is off. */
   appStoreApp: Config.String("TACT_APPSTORE_BUNDLE_ID").pipe(Config.withDefault("")),
+  /** Whose App Attest counts, see "App Attest" in the README. Without any, nobody looks at it. */
+  ourApps: clientIds("TACT_APP_ATTEST_APPS"),
+  /** Refuses face checks without Apple's proof, so Android phones too. */
+  proofNeeded: Config.Boolean("TACT_APP_PROOF_NEEDED").pipe(Config.withDefault(false)),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

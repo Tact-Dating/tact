@@ -5,12 +5,13 @@ import { TestClock } from "effect/testing"
 import { CODE_WORKS_FOR, pickMoves } from "../src/accounts/FaceChecks.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
 
-const start = Effect.gen(function* () {
-  const started = yield* startAccounts()
+const startWith = Effect.fn(function* (proofNeeded: boolean) {
+  const started = yield* startAccounts(undefined, false, undefined, proofNeeded)
   const join = (n: number) =>
     Effect.flatMap(started.phoneProof(phoneOf(n)), (proof) => started.signInWith(proof))
   return { ...started, ania: yield* join(1), marek: yield* join(2) }
 })
+const start = startWith(false)
 const passed = (code: string) => ({ _tag: "OnPhone", code }) as const
 
 describe("a face check", () => {
@@ -65,6 +66,43 @@ describe("a face check", () => {
       yield* Effect.flip(faceChecks.finish(ania.me, passed(code)))
       yield* cleanUp.run
       assert.strictEqual(yield* count("face_check_starts"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  const noProof = [
+    [undefined, "not sent"],
+    [{ _tag: "None", why: "not supported" }, "not supported"],
+    [{ _tag: "AppAttest", key: "a", attestation: "bm90aGluZw==" }, "doesn't hold: "],
+  ] as const
+
+  it.effect("notes why nobody says that it was our app, and counts anyway", () =>
+    Effect.gen(function* () {
+      const { faceChecks, ania, sql } = yield* start
+      for (const [proof, why] of noProof) {
+        const { code } = yield* faceChecks.start(ania.me)
+        yield* TestClock.adjust("10 seconds")
+        const me = yield* faceChecks.finish(ania.me, {
+          ...passed(code),
+          ...(proof === undefined ? {} : { proof }),
+        })
+        assert.strictEqual(me.faceCheck.state, "passed")
+        const [row] = yield* sql<{ app_proof: string }>`SELECT app_proof FROM face_checks`
+        assert.isTrue(row?.app_proof.startsWith(why))
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("doesn't count without a proof once that is needed", () =>
+    Effect.gen(function* () {
+      const { faceChecks, ania, count } = yield* startWith(true)
+      for (const [proof] of noProof) {
+        const { code } = yield* faceChecks.start(ania.me)
+        yield* TestClock.adjust("10 seconds")
+        const result = { ...passed(code), ...(proof === undefined ? {} : { proof }) }
+        const refused = yield* Effect.flip(faceChecks.finish(ania.me, result))
+        assert.strictEqual(refused._tag, "FaceCheckExpired")
+      }
+      assert.strictEqual(yield* count("face_checks"), 0)
     }).pipe(Effect.scoped),
   )
 })

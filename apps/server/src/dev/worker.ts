@@ -203,7 +203,11 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
-          FaceChecks.layer({ withoutCode: true }),
+          FaceChecks.layer({
+            withoutCode: true,
+            ourApps: { ids: [], development: false },
+            proofNeeded: false,
+          }),
           missedDatesWith(yield* questionsAfter),
           Scores.layer({ isOn: true, sinceConsent: 1 }),
           Notifications.layer,

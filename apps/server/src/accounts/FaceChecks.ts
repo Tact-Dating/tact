@@ -10,6 +10,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { Accounts } from "./Accounts.ts"
+import { checkAppAttest, type OurApps, sha256 } from "./appAttest.ts"
 
 /** Nobody follows all the moves faster than this. */
 export const SHORTEST_CHECK = Duration.seconds(2)
@@ -30,9 +31,18 @@ export const pickMoves = (): ReadonlyArray<Move> => {
   )
 }
 
+export interface FaceCheckRules {
+  /** Believes apps that send no code. It must be off where real people are. */
+  readonly withoutCode: boolean
+  /** Whose proof counts. Without any, proofs are not looked at. */
+  readonly ourApps: OurApps
+  /** Refuses checks without a proof. Android phones have none yet, so they can't pass then. */
+  readonly proofNeeded: boolean
+}
+
 /**
  * Begins each face check and takes its result once. The check itself runs on the phone, so a
- * changed app can still lie. That ends when Apple and Google sign the code, see the README.
+ * changed app can lie, unless Apple's proof is needed. See "Face check" in the README.
  */
 export class FaceChecks extends Context.Service<
   FaceChecks,
@@ -43,13 +53,33 @@ export class FaceChecks extends Context.Service<
     readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/FaceChecks") {
-  /** `withoutCode` believes apps that send none. It must be off where real people are. */
-  static readonly layer = ({ withoutCode }: { readonly withoutCode: boolean }) =>
+  static readonly layer = ({ withoutCode, ourApps, proofNeeded }: FaceCheckRules) =>
     Layer.effect(
       FaceChecks,
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const accounts = yield* Accounts
+
+        /** "AppAttest", or why there is no proof. Null when we don't look. */
+        const proven = Effect.fn("FaceChecks.proven")(function* (
+          code: string,
+          { proof }: FaceCheckResult,
+        ) {
+          if (ourApps.ids.length === 0) return null
+          if (proof === undefined) return "not sent"
+          if (proof._tag === "None") return proof.why
+          const now = yield* Clock.currentTimeMillis
+          return yield* Effect.try(() => checkAppAttest(proof, sha256(code), ourApps, now)).pipe(
+            Effect.as("AppAttest"),
+            Effect.catch(({ cause }) =>
+              Effect.as(
+                Effect.logWarning("The proof of an app doesn't hold", cause),
+                `doesn't hold: ${cause instanceof Error ? cause.message : "unreadable"}`,
+              ),
+            ),
+          )
+        })
+
         return FaceChecks.of({
           start: Effect.fn("FaceChecks.start")(function* (me) {
             const now = yield* Clock.currentTimeMillis
@@ -63,7 +93,7 @@ export class FaceChecks extends Context.Service<
           }),
           finish: Effect.fn("FaceChecks.finish")(function* (me, result) {
             if (result.code === undefined) {
-              return withoutCode
+              return withoutCode && !proofNeeded
                 ? yield* accounts.passFaceCheck(me, result)
                 : yield* new FaceCheckExpired()
             }
@@ -73,7 +103,11 @@ export class FaceChecks extends Context.Service<
                 AND started_at > ${now - Duration.toMillis(CODE_WORKS_FOR)}
                 AND started_at <= ${now - Duration.toMillis(SHORTEST_CHECK)}
               RETURNING user_id`.pipe(Effect.orDie)
-            if (used.length > 0) return yield* accounts.passFaceCheck(me, result)
+            if (used.length > 0) {
+              const appProof = yield* proven(result.code, result)
+              if (proofNeeded && appProof !== "AppAttest") return yield* new FaceCheckExpired()
+              return yield* accounts.passFaceCheck(me, result, appProof)
+            }
             // The first answer may have got lost on its way to the phone. Nothing changes.
             if (me.faceCheck.state === "passed") return me
             return yield* new FaceCheckExpired()

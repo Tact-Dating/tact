@@ -20,8 +20,10 @@ import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { attest } from "./attest.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { FaceWindow, RING } from "./FaceWindow.tsx"
+import { proveApp } from "./proveApp.ts"
 import { Scan } from "./Scan.tsx"
 import { ScanLayout } from "./ScanLayout.tsx"
 
@@ -52,8 +54,13 @@ export function FaceCheck({
   const pass = useAtomSet(TactApi.mutation("PassFaceCheck"), { mode: "promiseExit" })
 
   const save = useCallback(
-    async (result: FaceCheckResult) => {
-      setStep({ at: "saving", result })
+    async (passed: FaceCheckResult) => {
+      setStep({ at: "saving", result: passed })
+      // Kept for another try, because Apple signs a code only once for each key.
+      const result =
+        passed.code === undefined || passed.proof?._tag === "AppAttest"
+          ? passed
+          : { ...passed, proof: await proveApp(passed.code, attest) }
       const exit = await pass({ payload: { result } })
       if (Exit.isSuccess(exit)) return setStep({ at: "done", me: exit.value })
       // Trying again with the same code would never work.
