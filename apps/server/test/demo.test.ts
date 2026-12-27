@@ -215,7 +215,7 @@ describe("the demo account", () => {
         [ania, me.id],
         [me, ania.id],
       ] as const) {
-        const purchase = { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds5" } as const
+        const purchase = { _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds7" } as const
         const { balance } = yield* purse.buy(from.id, purchase)
         const note = { id: MessageId.make(crypto.randomUUID()), text: "Hello" }
         const refused = yield* Effect.flip(likes.sendNote(from, to, note))

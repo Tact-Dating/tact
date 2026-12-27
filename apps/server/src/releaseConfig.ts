@@ -51,6 +51,8 @@ export const releaseConfig = Config.all({
   moderatorKeys: Config.Redacted("TACT_MODERATOR_KEYS").pipe(Config.withDefault(Redacted.make(""))),
   /** It gives diamonds away, so this must stay off where real people are. */
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
+  /** The app's bundle id. With it, diamonds are sold through Apple, and the stand-in is off. */
+  appStoreApp: Config.String("TACT_APPSTORE_BUNDLE_ID").pipe(Config.withDefault("")),
   smsapiToken: Config.option(Config.Redacted("TACT_SMSAPI_TOKEN")),
   smsapiSender: Config.option(Config.String("TACT_SMSAPI_SENDER")),
 })

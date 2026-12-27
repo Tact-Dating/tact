@@ -339,6 +339,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
   are left while someone writes a note, only on their own profile.
+- **A purchase** in the App Store carries the id of the account that paid (`accountToken`), and that account gets the
+  diamonds, whoever is signed in. Apple keeps the purchase as unfinished until the server has it (`settle` in
+  `apps/mobile/src/shop`), and the app sends unfinished ones again when it opens, comes back or gets through again.
+  Apple also tells the server by itself. All of these may come twice, and count once. After a refund the server takes
+  back what is left of the pack, and never more than someone has.
 - **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
   Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
   the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
@@ -705,6 +710,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
+| `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
 | `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                            |
@@ -732,6 +738,24 @@ Notifications are off until the app is built with `EXPO_PUBLIC_NOTIFICATIONS=yes
 mentions them. An iPhone build with it needs the paid developer membership and fails without it. For Android,
 `TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
 four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
+
+### Selling diamonds
+
+Diamonds are sold only by a server with `TACT_APPSTORE_BUNDLE_ID`, and only on iPhones. Everywhere else the app
+offers none: no shop, no button that leads to it, and the diamond next to the heart only for people who have some.
+The server needs no key from Apple. Everything about a purchase comes signed, and `appleSignature.ts` checks that.
+
+In App Store Connect, for the same bundle id:
+
+1. Accept the Paid Apps Agreement and fill in the bank and tax forms. Until it is active, the store shows no prices.
+2. Make three consumable purchases with the product ids `diamonds3`, `diamonds7` and `diamonds15`, each with a name in
+   every language, a price and a picture of the shop for the reviewers. The app shows the price that is set there.
+3. Under App Information, enter `https://<server>/stores/apple` for App Store Server Notifications, for production and
+   the sandbox, version 2. Refunds are only heard of there.
+4. Send the three to review together with a version of the app.
+
+TestFlight and Apple's reviewers pay nothing: Apple marks their purchases as "Sandbox", and they count like real ones.
+Whoever tests through TestFlight on the server for real people gets diamonds for free there.
 
 ### The map
 
@@ -789,10 +813,10 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
   decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
   everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
-- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
-  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
-  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
-  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
+  of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
+  next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt
+  can't be used again after the account is deleted.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until

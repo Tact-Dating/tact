@@ -68,6 +68,7 @@ export const startAccounts = (
     isTestToken,
   },
   withScores = false,
+  store = Store.standIn,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -135,7 +136,7 @@ export const startAccounts = (
         ),
         Layer.provide([
           Layer.succeed(CopyFiles, copyFiles.service),
-          Store.standIn,
+          store,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {

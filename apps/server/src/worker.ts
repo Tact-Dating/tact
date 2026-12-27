@@ -56,6 +56,7 @@ export default Cloudflare.Worker(
       photoCheckStandIn,
       photoCheckAi,
       purchaseStandIn,
+      appStoreApp,
       moderatorKeys,
       smsapiToken,
       smsapiSender,
@@ -87,6 +88,8 @@ export default Cloudflare.Worker(
     const ai = photoCheckAi ? yield* cloudflareAi : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
     const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
+    const storeWithoutApple = purchaseStandIn ? Store.standIn : Store.none
+    const store = appStoreApp === "" ? storeWithoutApple : Store.appStore(appStoreApp)
     const services = Layer.mergeAll(
       TactHandlers,
       CleanUp.layer,
@@ -115,13 +118,8 @@ export default Cloudflare.Worker(
         ),
       ),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([
-        ChatDirectory.layer,
-        photoFiles,
-        purchaseStandIn ? Store.standIn : Store.none,
-        settings,
-        texts,
-      ]),
+      Layer.provideMerge(store),
+      Layer.provide([ChatDirectory.layer, photoFiles, settings, texts]),
       Layer.provideMerge(photoCheck),
       Layer.provide(database),
     )

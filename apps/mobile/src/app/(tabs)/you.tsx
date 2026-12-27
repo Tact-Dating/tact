@@ -4,8 +4,9 @@ import { useIsFocused, useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { diamondsAtom, profileAtom } from "../../api.ts"
+import { profileAtom } from "../../api.ts"
 import { sessionAtom } from "../../session.ts"
+import { useDiamonds } from "../../shop/useDiamonds.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { Clock } from "../../ui/Clock.tsx"
 import { Diamond, Pencil, PictureButton, ShareIcon, Shield } from "../../ui/icons.tsx"
@@ -104,7 +105,7 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
   const texts = useTexts()
   const router = useRouter()
   const { details } = loaded.value ?? {}
-  const { value: diamonds, failed } = useLoaded(diamondsAtom)
+  const { balance, canBuy, hasSome } = useDiamonds()
   return (
     <>
       <Loads
@@ -150,21 +151,17 @@ function Profile({ me, loaded }: { me: Me; loaded: Loaded<MyProfile> }) {
           text={texts.invite.rowText}
           onPress={() => router.push("/invite")}
         />
-        <TornRow
-          surface="sky"
-          seed={8}
-          tilt={-0.4}
-          icon={<Diamond />}
-          title={
-            diamonds !== undefined
-              ? texts.diamonds.pack(diamonds.balance)
-              : failed
-                ? texts.diamonds.title
-                : undefined
-          }
-          text={texts.diamonds.forNote}
-          onPress={() => router.push("/diamonds")}
-        />
+        {balance !== null && (canBuy || hasSome) && (
+          <TornRow
+            surface="sky"
+            seed={8}
+            tilt={-0.4}
+            icon={<Diamond />}
+            title={texts.diamonds.pack(balance)}
+            text={texts.diamonds.forNote}
+            {...(canBuy && { onPress: () => router.push("/diamonds") })}
+          />
+        )}
       </View>
     </>
   )
@@ -178,7 +175,10 @@ const Info = ({ icon, text }: { icon: ReactNode; text: string }) => (
   </View>
 )
 
-/** One of the pieces of paper that open something. What isn't known yet shows as a bar. */
+/**
+ * One of the pieces of paper that open something. What isn't known yet shows as a bar.
+ * Without `onPress` it only says something.
+ */
 function TornRow({
   surface,
   seed,
@@ -194,13 +194,14 @@ function TornRow({
   icon: ReactNode
   title: string | undefined
   text: string | undefined
-  onPress: () => void
+  onPress?: () => void
 }) {
   const titleWaits = useShapes(title === undefined)
   const textWaits = useShapes(text === undefined)
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? "button" : "text"}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >

@@ -8,6 +8,7 @@ import { Bubble } from "../chat/Bubble.tsx"
 import { ChatHeader } from "../chat/ChatHeader.tsx"
 import { welcomeReadAtom } from "../inbox/atoms.ts"
 import { sessionAtom } from "../session.ts"
+import { useDiamonds } from "../shop/useDiamonds.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { SmallButton } from "../ui/Button.tsx"
 import { On } from "../ui/surface.tsx"
@@ -21,6 +22,7 @@ export default function TactRoute() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const session = useAtomValue(sessionAtom)
+  const { canBuy, hasSome } = useDiamonds()
   const markRead = useAtomSet(welcomeReadAtom)
   useEffect(() => markRead(true), [markRead])
   if (session === null || hasWithdrawn(session.me)) return <Redirect href="/" />
@@ -42,7 +44,7 @@ export default function TactRoute() {
         />
         <ScrollView contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 20 }}>
           <Bubble>{texts.tact.welcome}</Bubble>
-          <Bubble>{texts.tact.howChats}</Bubble>
+          <Bubble>{texts.tact.howChats(canBuy || hasSome)}</Bubble>
           <Bubble>{texts.tact.howGoodbye}</Bubble>
           <Bubble>{texts.tact.howReport}</Bubble>
           {faceCheck.state !== "passed" && (
