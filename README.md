@@ -696,28 +696,28 @@ fine, the next sign-in makes a new one.
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
 a way to sign in is off, and only the secret is required.
 
-| Setting                     | What it is                                                               |
-| --------------------------- | ------------------------------------------------------------------------ |
-| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out   |
-| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                             |
-| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
-| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
-| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
-| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
-| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
-| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
-| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"  |
-| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
-| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
-| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
+| Setting                     | What it is                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out    |
+| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                              |
+| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them        |
+| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                    |
+| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
+| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
+| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
+| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                      |
+| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"   |
+| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept     |
+| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
 | `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
-| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
-| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
-| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                            |
-| `TACT_APNS_KEY_ID`          | The id of that key                                                       |
-| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
-| `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
-| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
+| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
+| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
+| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
+| `TACT_APNS_KEY_ID`          | The id of that key                                                        |
+| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                  |
+| `TACT_APNS_TOPIC`           | The app's bundle id                                                       |
+| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                   |
 
 **Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
 release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
