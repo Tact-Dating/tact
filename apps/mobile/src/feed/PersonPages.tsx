@@ -9,6 +9,8 @@ import Animated, {
   useDerivedValue,
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
+import { Mark } from "../compare/Mark.tsx"
+import { MarkSheet } from "../compare/MarkSheet.tsx"
 import type { InCommon } from "../profile/shared.ts"
 import { hereForStickers } from "../profile/stickers.ts"
 import { useTexts } from "../texts/useTexts.ts"
@@ -92,6 +94,7 @@ export const PersonPages = memo(function PersonPages({
   const [page, setPage] = useState(0)
   const [seen, setSeen] = useState<ReadonlyArray<Photo["id"]>>([])
   const second = useRef(0)
+  const [explaining, setExplaining] = useState(false)
   // The first and the last page are there twice, so that the circle has no end.
   const count = (photos.length === 0 ? 1 : photos.length + 1) + (video ? 1 : 0) + 1
   const places = useMemo(
@@ -378,7 +381,23 @@ export const PersonPages = memo(function PersonPages({
             <PictureButton icon="filter" label={texts.filters.open} onPress={onFilters} />
           )}
           {onBack && <PictureButton icon="back" label={texts.common.back} onPress={onBack} />}
-          <View style={{ marginLeft: "auto" }}>
+          <View style={{ marginLeft: "auto", flexDirection: "row", gap: 4 }}>
+            {person.matchingPhotos > 0 && page === count - 1 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={texts.compare.mark.title(person.matchingPhotos)}
+                onPress={() => setExplaining(true)}
+                style={({ pressed }) => ({
+                  width: BACK_SIZE,
+                  height: BACK_SIZE,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Mark size={36} />
+              </Pressable>
+            )}
             <PictureButton
               icon="dots"
               label={texts.safety.more}
@@ -405,6 +424,9 @@ export const PersonPages = memo(function PersonPages({
           )}
           {onLike && <LikeButton liked={liked} onPress={() => onLike(person)} />}
         </View>
+        {explaining && (
+          <MarkSheet count={person.matchingPhotos} onClose={() => setExplaining(false)} />
+        )}
       </View>
     </On>
   )

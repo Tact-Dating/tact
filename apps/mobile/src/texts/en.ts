@@ -10,7 +10,7 @@ import type {
   ReportReason,
 } from "@tact/api"
 import type { Failure } from "../face/moves.ts"
-import { oneOrMore } from "./plural.ts"
+import { oneOrMore, oneToThree } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const login = (kind: LoginKind) => (kind === "phone" ? "your phone number" : providerNames[kind])
@@ -1437,6 +1437,78 @@ export const en = {
     closed: { title: "This chat is closed for now", hint: "Pass the face check to open it again." },
     scanStayed: "The scan never left your phone",
     onlyResult: "The scan stays on your phone. We only learn if you passed.",
+  },
+  /** Comparing the photos on a profile with the face, on the phone. */
+  compare: {
+    offer: {
+      title: "Show that it's you",
+      text: "Your phone can compare your photos with your face. If they match, people see a small mark on your profile. It's up to you.",
+      later: "Not now",
+      more: "Tell me more",
+    },
+    title: "Compare your photos with your face?",
+    agree: "I agree",
+    decline: "No, thanks",
+    next: "Next, a short look into the camera, as in the face check.",
+    working: "One moment",
+    which: {
+      title: "Which one is you?",
+      text: (photo: number) =>
+        `We found several faces in photo ${photo}. We only look at the face you tap.`,
+      face: (face: number) => `This is me: face ${face}`,
+      skip: "Skip this photo",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Your photos didn't load",
+        hint: "Check your internet, then try again.",
+      },
+      notSeen: {
+        title: "We couldn't see you well",
+        hint: "Find some light and look into the camera once more.",
+      },
+      notSaved: { title: "Almost done", hint: "We couldn't save which photos match." },
+      expired: { title: "That took too long", hint: "Please look into the camera once more." },
+    },
+    result: {
+      title: (count: number) =>
+        count === 0
+          ? "No match this time"
+          : `${oneToThree(count, "One photo shows", "Two photos show", "Three photos show")} you`,
+      noFace: (photo: number) => `Your phone saw no face in photo ${photo}`,
+      noMatch: (photo: number) => `Your phone couldn't match photo ${photo}`,
+      tip: "A photo that shows your face helps people trust your profile. Your phone can be wrong, and you can keep the photo as it is.",
+      keep: "Keep it",
+      another: "Pick another",
+      onlyYou: "Only you see this page.",
+      others: (count: number) =>
+        `Only you see this page. Others see the mark for ${oneToThree(count, "the photo that matches", "the two photos that match", "the three photos that match")}.`,
+    },
+    /** For screen readers, on the photos. */
+    matches: "Same face",
+    unmatched: "No match",
+    mark: {
+      title: (count: number) =>
+        oneToThree(count, "One photo matches", "Two photos match", "Three photos match"),
+      text: (count: number) =>
+        `${oneToThree(count, "One photo on this profile shows", "Two photos on this profile show", "Three photos on this profile show")} the same face as in the face check. Their phone compared them.`,
+      care: "A phone can be wrong, so still take care when you meet. And if someone has no mark, that means nothing: comparing photos is up to each person.",
+    },
+    setting: {
+      title: "Your photos and your face",
+      none: "Not compared",
+      off: "If you like, your phone compares your photos with your face. If they match, others see a small mark.",
+      nothing: "No photo matches at the moment, so others see no mark.",
+      comparedOn: (day: string, count: number) =>
+        `Compared on your phone on ${day}. ${oneToThree(count, "One photo matches", "Two photos match", "Three photos match")}, so others see a small mark.`,
+      photo: (photo: number) => `Photo ${photo}`,
+      lost: "If you change a photo, its match goes. Compare again to get it back.",
+      again: "Compare again",
+      start: "Compare my photos",
+      stop: "Stop and remove the mark",
+      stopped:
+        "Stopped. The mark and the matches are deleted. Your photos stay, and nothing else changes.",
+    },
   },
   consent: {
     title: "Your consent",

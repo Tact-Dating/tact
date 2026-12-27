@@ -16,6 +16,7 @@ import {
   type PhotoId,
   PROVIDER_RETURN_PATH,
   type SignedIn,
+  signedFor,
   TactRpcs,
   UPDATE_NEEDED,
   type UserId,
@@ -53,6 +54,7 @@ import { Notifications } from "./notifications/Notifications.ts"
 import { PlaceBucket } from "./places/PlaceBucket.ts"
 import { PlaceService, Places } from "./places/Places.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
+import { PhotoMatches } from "./profiles/PhotoMatches.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { Profiles } from "./profiles/Profiles.ts"
@@ -86,6 +88,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const chatsOf = yield* ChatsOf
     const profiles = yield* Profiles
     const photos = yield* Photos
+    const photoMatches = yield* PhotoMatches
     const profileCopies = yield* ProfileCopies
     const feeds = yield* Feeds
     const likes = yield* Likes
@@ -203,7 +206,11 @@ export const TactHandlers = TactRpcs.toLayer(
 
       WithdrawConsent: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.tap(accounts.withdrawConsent(me), () => chatsOf.lookAgain(me.id)),
+          // Nobody sees their photos any more, so the comparison has no purpose either.
+          photoMatches.stop(me.id).pipe(
+            Effect.andThen(accounts.withdrawConsent(me)),
+            Effect.tap(() => chatsOf.lookAgain(me.id)),
+          ),
         ),
       AgreeAgain: ({ consent }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -262,6 +269,27 @@ export const TactHandlers = TactRpcs.toLayer(
           Effect.andThen(photos.blur(me.id, id, blur), profiles.mine(me.id)),
         ),
       AskAboutPhoto: withPhoto(photos.askPerson),
+      AgreeToComparing: ({ consent }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photoMatches.agree(me.id, consent), profiles.mine(me.id)),
+        ),
+      StopComparing: () =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photoMatches.stop(me.id), profiles.mine(me.id)),
+        ),
+      SavePhotoMatches: ({ matches }) =>
+        Effect.gen(function* () {
+          const me = yield* accounts.look((yield* CurrentUser).id)
+          const known = (yield* photoMatches.mine(me.id))?.photos ?? []
+          yield* faceChecks.useCode(me, matches, signedFor(matches)).pipe(
+            Effect.flatMap((appProof) => photoMatches.add(me.id, matches.photos, appProof)),
+            // The first answer may have got lost on its way to the phone.
+            Effect.catch((expired) =>
+              matches.photos.every((id) => known.includes(id)) ? Effect.void : Effect.fail(expired),
+            ),
+          )
+          return yield* profiles.mine(me.id)
+        }),
       FinishProfile: () =>
         Effect.flatMap(CurrentUser, (me) =>
           Effect.andThen(profiles.finish(me.id), accounts.look(me.id)),

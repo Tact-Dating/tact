@@ -1,7 +1,7 @@
 import type { LoginKind } from "@tact/api"
 import type { Texts } from "./en.ts"
 import { inside, ofEach } from "./ofEach.ts"
-import { oneOrMore } from "./plural.ts"
+import { oneOrMore, oneToThree } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const login = (kind: LoginKind) => (kind === "phone" ? "tu número" : providerNames[kind])
@@ -1285,6 +1285,75 @@ export const es: Texts = {
     },
     scanStayed: "El escaneo no salió de tu teléfono",
     onlyResult: "El escaneo se queda en tu teléfono. Solo sabemos si la has superado.",
+  },
+  compare: {
+    offer: {
+      title: "Demuestra que eres tú",
+      text: "Tu teléfono puede comparar tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca en tu perfil. Tú decides.",
+      later: "Ahora no",
+      more: "Saber más",
+    },
+    title: "¿Comparar tus fotos con tu cara?",
+    agree: "Acepto",
+    decline: "No, gracias",
+    next: "Después, una breve mirada a la cámara, como en la prueba facial.",
+    working: "Un momento",
+    which: {
+      title: "¿Cuál eres tú?",
+      text: (photo) => `Hay varias caras en la foto ${photo}. Solo miramos la cara que toques.`,
+      face: (face) => `Soy yo: cara ${face}`,
+      skip: "Saltar esta foto",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Tus fotos no se han cargado",
+        hint: "Comprueba tu conexión y prueba otra vez.",
+      },
+      notSeen: {
+        title: "No te veíamos bien",
+        hint: "Busca algo de luz y mira a la cámara una vez más.",
+      },
+      notSaved: { title: "Casi listo", hint: "No hemos podido guardar qué fotos coinciden." },
+      expired: { title: "Ha tardado demasiado", hint: "Mira a la cámara una vez más." },
+    },
+    result: {
+      title: (count) =>
+        count === 0
+          ? "Esta vez no hay coincidencias"
+          : `Sales en ${oneToThree(count, "una foto", "dos fotos", "tres fotos")}`,
+      noFace: (photo) => `Tu teléfono no ve ninguna cara en la foto ${photo}`,
+      noMatch: (photo) => `Tu teléfono no encontró coincidencia en la foto ${photo}`,
+      tip: "Una foto que muestra tu cara ayuda a que confíen en tu perfil. Tu teléfono puede equivocarse, y puedes dejar la foto como está.",
+      keep: "Dejarla",
+      another: "Elegir otra",
+      onlyYou: "Solo tú ves esta página.",
+      others: (count) =>
+        `Solo tú ves esta página. Los demás ven la marca por ${oneToThree(count, "la foto que coincide", "las dos fotos que coinciden", "las tres fotos que coinciden")}.`,
+    },
+    matches: "La misma cara",
+    unmatched: "No coincide",
+    mark: {
+      title: (count) =>
+        oneToThree(count, "Una foto coincide", "Dos fotos coinciden", "Tres fotos coinciden"),
+      text: (count) =>
+        `${oneToThree(count, "Una foto de este perfil muestra", "Dos fotos de este perfil muestran", "Tres fotos de este perfil muestran")} la misma cara que en la prueba facial. Las comparó el teléfono de esa persona.`,
+      care: "Un teléfono puede equivocarse, así que ten cuidado igualmente cuando os veáis. Y si alguien no tiene marca, no significa nada: cada persona decide si compara sus fotos.",
+    },
+    setting: {
+      title: "Tus fotos y tu cara",
+      none: "Sin comparar",
+      off: "Si quieres, tu teléfono compara tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca.",
+      nothing: "Ahora mismo no coincide ninguna foto, así que los demás no ven ninguna marca.",
+      comparedOn: (day, count) =>
+        `Comparadas en tu teléfono: ${day}. ${oneToThree(count, "Una foto coincide", "Dos fotos coinciden", "Tres fotos coinciden")}, así que los demás ven una pequeña marca.`,
+      photo: (photo) => `Foto ${photo}`,
+      lost: "Si cambias una foto, se pierde su coincidencia. Compara otra vez para recuperarla.",
+      again: "Comparar otra vez",
+      start: "Comparar mis fotos",
+      stop: "Parar y quitar la marca",
+      stopped:
+        "Parado. Se han borrado la marca y las coincidencias. Tus fotos se quedan y nada más cambia.",
+    },
   },
   consent: {
     title: "Tu consentimiento",

@@ -42,6 +42,7 @@ import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
+import { PhotoMatches } from "../src/profiles/PhotoMatches.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
@@ -71,6 +72,7 @@ export const startAccounts = (
   withScores = false,
   store = Store.standIn,
   proofNeeded = false,
+  comparesPhotos = true,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -128,7 +130,7 @@ export const startAccounts = (
         ),
         Layer.provideMerge(
           Layer.mergeAll(
-            profilesLayer,
+            profilesLayer({ comparesPhotos }),
             Purse.layer,
             FaceChecks.layer({
               withoutCode: false,
@@ -256,6 +258,7 @@ export const startAccounts = (
       moderation: Context.get(services, Moderation),
       played,
       photos: Context.get(services, Photos),
+      photoMatches: Context.get(services, PhotoMatches),
       purse: Context.get(services, Purse),
       profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),

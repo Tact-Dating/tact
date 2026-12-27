@@ -1,4 +1,4 @@
-import { Language, MATCHING_CONSENT } from "@tact/api"
+import { COMPARING_CONSENT, Language, MATCHING_CONSENT } from "@tact/api"
 import { assert, describe, it } from "vitest"
 import { accountProblem } from "../src/account/problems.ts"
 import { limitNote, openUntil } from "../src/chat/timeLeft.ts"
@@ -53,14 +53,15 @@ describe.each(Language.literals)("the texts in %s", (language) => {
     const cyrillic = language === "uk" || language === "ru"
     // Letters that look the same in both alphabets are easy to mix up.
     const mixed = /[a-z][\u0400-\u04FF]|[\u0400-\u04FF][a-z]/i
-    for (const [path, text] of [...allTexts(texts), ["consent", MATCHING_CONSENT.text[language]]]) {
+    const consents = [MATCHING_CONSENT.text[language], ...COMPARING_CONSENT.text[language]]
+    const all = [...allTexts(texts), ...consents.map((text) => ["consent", text] as const)]
+    for (const [path, text] of all) {
       assert.notMatch(text ?? "", mixed, path)
       if (!cyrillic) assert.notMatch(text ?? "", /[\u0400-\u04FF]/, path)
     }
     // Letters that exist in only one of the two.
     const wrong = { uk: /[ыэёъ]/i, ru: /[іїєґ]/i }
-    if (cyrillic)
-      for (const [path, text] of allTexts(texts)) assert.notMatch(text, wrong[language], path)
+    if (cyrillic) for (const [path, text] of all) assert.notMatch(text, wrong[language], path)
   })
 })
 

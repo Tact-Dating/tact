@@ -4,6 +4,7 @@ import { isRunningInExpoGo } from "expo"
 import type { ComponentType } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Linking, Platform, View } from "react-native"
+import type { Photo } from "react-native-vision-camera"
 import { TactApi } from "../api.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -29,9 +30,12 @@ const TestFace: ComponentType<{ check: Check | null; onLook: (look: Look) => voi
  */
 export function Scan({
   onPassed,
+  onPicture,
   onBack,
 }: {
   onPassed: (result: FaceCheckResult) => void
+  /** Gets a picture before each move, while they look straight ahead. */
+  onPicture?: (picture: Photo) => void
   onBack: () => void
 }) {
   const texts = useTexts()
@@ -87,6 +91,7 @@ export function Scan({
     code.current = exit.value.code
     setCheck(begin(exit.value.moves, Date.now()))
   }
+  const shot = check?.step === "moving" && check.ready ? check.done : null
   const move = check?.step === "moving" ? check.moves[check.done] : undefined
 
   if (trouble !== null) {
@@ -174,7 +179,7 @@ export function Scan({
       }
     >
       {FaceCamera ? (
-        <FaceCamera onLook={onLook} onTrouble={setTrouble} />
+        <FaceCamera onLook={onLook} onTrouble={setTrouble} shot={shot} onPicture={onPicture} />
       ) : (
         <FaceDrawing move={move} />
       )}

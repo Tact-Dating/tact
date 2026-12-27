@@ -199,7 +199,7 @@ export default Cloudflare.Worker(
       ),
       Layer.provideMerge(
         Layer.mergeAll(
-          profilesLayer,
+          profilesLayer({ comparesPhotos: true }),
           chatsOf,
           copies,
           Purse.layer,

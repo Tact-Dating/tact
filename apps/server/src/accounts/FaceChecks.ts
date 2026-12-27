@@ -1,4 +1,5 @@
 import {
+  type AppProof,
   FaceCheckExpired,
   type FaceCheckResult,
   type FaceCheckStart,
@@ -49,6 +50,15 @@ export class FaceChecks extends Context.Service<
   {
     readonly start: (me: Me) => Effect.Effect<FaceCheckStart>
     readonly finish: (me: Me, result: FaceCheckResult) => Effect.Effect<Me, FaceCheckExpired>
+    /**
+     * Uses up the code of a look into the camera that is no face check, and says what is known
+     * about the app. `signed` is what Apple's proof has to be for.
+     */
+    readonly useCode: (
+      me: Me,
+      look: { readonly code: string; readonly proof?: AppProof },
+      signed: string,
+    ) => Effect.Effect<string | null, FaceCheckExpired>
     /** Deletes the codes that don't work any more. */
     readonly cleanUp: Effect.Effect<void>
   }
@@ -62,14 +72,14 @@ export class FaceChecks extends Context.Service<
 
         /** "AppAttest", or why there is no proof. Null when we don't look. */
         const proven = Effect.fn("FaceChecks.proven")(function* (
-          code: string,
-          { proof }: FaceCheckResult,
+          signed: string,
+          proof: AppProof | undefined,
         ) {
           if (ourApps.ids.length === 0) return null
           if (proof === undefined) return "not sent"
           if (proof._tag === "None") return proof.why
           const now = yield* Clock.currentTimeMillis
-          return yield* Effect.try(() => checkAppAttest(proof, sha256(code), ourApps, now)).pipe(
+          return yield* Effect.try(() => checkAppAttest(proof, sha256(signed), ourApps, now)).pipe(
             Effect.as("AppAttest"),
             Effect.catch(({ cause }) =>
               Effect.as(
@@ -78,6 +88,25 @@ export class FaceChecks extends Context.Service<
               ),
             ),
           )
+        })
+
+        /** False when it isn't the code of the last try, or not any more. */
+        const takeCode = Effect.fnUntraced(function* (me: Me, code: string) {
+          const now = yield* Clock.currentTimeMillis
+          const used = yield* sql`
+            DELETE FROM face_check_starts WHERE user_id = ${me.id} AND code = ${code}
+              AND started_at > ${now - Duration.toMillis(CODE_WORKS_FOR)}
+              AND started_at <= ${now - Duration.toMillis(SHORTEST_CHECK)}
+            RETURNING user_id`.pipe(Effect.orDie)
+          return used.length > 0
+        })
+        const provenEnough = Effect.fnUntraced(function* (
+          signed: string,
+          proof: AppProof | undefined,
+        ) {
+          const appProof = yield* proven(signed, proof)
+          if (proofNeeded && appProof !== "AppAttest") return yield* new FaceCheckExpired()
+          return appProof
         })
 
         return FaceChecks.of({
@@ -97,19 +126,16 @@ export class FaceChecks extends Context.Service<
                 ? yield* accounts.passFaceCheck(me, result)
                 : yield* new FaceCheckExpired()
             }
-            const now = yield* Clock.currentTimeMillis
-            const used = yield* sql`
-              DELETE FROM face_check_starts WHERE user_id = ${me.id} AND code = ${result.code}
-                AND started_at > ${now - Duration.toMillis(CODE_WORKS_FOR)}
-                AND started_at <= ${now - Duration.toMillis(SHORTEST_CHECK)}
-              RETURNING user_id`.pipe(Effect.orDie)
-            if (used.length > 0) {
-              const appProof = yield* proven(result.code, result)
-              if (proofNeeded && appProof !== "AppAttest") return yield* new FaceCheckExpired()
+            if (yield* takeCode(me, result.code)) {
+              const appProof = yield* provenEnough(result.code, result.proof)
               return yield* accounts.passFaceCheck(me, result, appProof)
             }
             // The first answer may have got lost on its way to the phone. Nothing changes.
             if (me.faceCheck.state === "passed") return me
+            return yield* new FaceCheckExpired()
+          }),
+          useCode: Effect.fn("FaceChecks.useCode")(function* (me, { code, proof }, signed) {
+            if (yield* takeCode(me, code)) return yield* provenEnough(signed, proof)
             return yield* new FaceCheckExpired()
           }),
           cleanUp: Effect.gen(function* () {

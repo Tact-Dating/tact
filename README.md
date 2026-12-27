@@ -487,7 +487,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
-  passed. No picture, and nothing measured on a face, may be sent or stored. The server picks the moves and
+  passed. No picture, and nothing measured on a face, may be sent or stored, except for the short time of a comparison
+  that someone agreed to, see "Comparing photos with the face". The server picks the moves and
   gives each try a code that works once, for an hour (`FaceChecks.ts`). iPhones let Apple sign the code, which shows
   that our own app ran the check, see "App Attest". Without that proof the server still believes the phone, so this
   stops only simple fakes: texts must not promise that everyone is real. Calls that
@@ -708,6 +709,24 @@ unchanged, ran on a real iPhone. It says nothing about the face.
 - With `TACT_TEST_NUMBERS`, apps that come straight from Xcode count too.
 - Apple says that App Attest needs a registered app id. Simulators, browsers and Expo Go don't have it.
 
+## Comparing photos with the face
+
+Whoever wants can have the phone check that their photos show them (`apps/mobile/src/compare`). Others then see a
+small mark on the profile. It is off until `TACT_COMPARE_PHOTOS` is "yes".
+
+- It runs only after a "yes" to `COMPARING_CONSENT` in `packages/api/src/photoMatches.ts`. A change of its meaning needs
+  a new version. Before that yes, nothing may look at a face in a photo.
+- The person looks into the camera once more and does the moves of a face check. `apps/mobile/modules/same-face` cuts
+  the faces out, paints over everyone else and lets Apple's MediaIntelligence sort them by person. That needs iOS 27.
+  Other phones, Android too, don't offer it, but show the marks of others.
+- Pictures and the numbers of a face lie in one folder of the phone's cache. It is deleted after each comparison, when
+  someone leaves, and when the app starts.
+- The server hears only which photos match, together with a code that works once (`PhotoMatches.ts`). It never hears
+  that one didn't, or that someone said no, so keep that out of logs too.
+- A match belongs to one photo and goes with it. Stopping it in the settings deletes all of them.
+- The mark is for people only. The feed's order, the score, limits and moderators must not use it, because saying no may
+  not cost anything. The phone can be wrong, so texts must not promise more than "the same face, says their phone".
+
 ## Before a release
 
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
@@ -730,6 +749,7 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
 | `TACT_APP_ATTEST_APPS`      | Optional. Apps that Apple's proof counts for, see "App Attest"            |
 | `TACT_APP_PROOF_NEEDED`     | Optional. "yes" refuses face checks without it, see "App Attest"          |
+| `TACT_COMPARE_PHOTOS`       | Optional. "yes" lets people compare photos with their face, see above     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
 | `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
@@ -835,6 +855,8 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Set `TACT_APP_ATTEST_APPS` once the app is signed with the paid developer membership, see "App Attest". For Android,
   add Play Integrity as another kind of `AppProof`: `@expo/app-integrity` has it too. Only then can
   `TACT_APP_PROOF_NEEDED` go on, because until then it keeps every Android phone out.
+- Turn on `TACT_COMPARE_PHOTOS` only once the terms and the privacy policy have it. Try it on a real iPhone before, with
+  several people, some of them alike: Apple doesn't say how often it is wrong, or for whom.
 - Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
   of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
   next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt
