@@ -487,15 +487,16 @@ export class Moderation extends Context.Service<
         }: Effect.Success<ReturnType<typeof chatFiles>>[number],
         { decision, state, rule, note }: Parameters<Moderation["Service"]["decidePhoto"]>[1],
       ) {
-        if (state === "refused" && message.photo !== null) {
-          // While it is still there.
-          const jpeg = yield* chatsOf.loadPhoto(message.photo.path)
-          if (jpeg !== null) yield* takenDown.remember(decision, jpeg)
-        }
+        // While it is still there.
+        const jpeg =
+          state === "refused" && message.photo !== null
+            ? yield* chatsOf.loadPhoto(message.photo.path)
+            : null
         // Whatever fails, the page sends it again, and the row is still there.
         yield* chatsOf.decideFile(chat, id, state)
         if (state === "refused") {
           yield* store(by, "chatPhoto", { id: decision, about, rule, note }, PhotoId.make(id))
+          if (jpeg !== null) yield* takenDown.remember(decision, jpeg)
           yield* chatsOf.profileChanged(about)
         }
         yield* writeDown(by, "decidedPhoto", about, state)

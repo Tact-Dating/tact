@@ -614,7 +614,7 @@ describe("a photo from a chat that waits", () => {
     Effect.gen(function* () {
       const { ania, chatsDown, decidedInChat, decision, decisions, did, endsAt, id, path, ...all } =
         yield* sendPhoto
-      const { moderation } = all
+      const { count, moderation } = all
       const queued = (yield* moderation.queue).photos
       assert.lengthOf(queued, 1)
       assert.deepInclude(queued[0], { id: decision.id, isVideo: false, chat: { endsAt } })
@@ -627,7 +627,9 @@ describe("a photo from a chat that waits", () => {
       assert.isTrue(Exit.isFailure(yield* Effect.exit(refuse)))
       assert.lengthOf((yield* moderation.queue).photos, 1)
       yield* Ref.set(chatsDown, false)
+      assert.strictEqual(yield* count("fingerprints"), 0)
       yield* refuse
+      assert.strictEqual(yield* count("fingerprints"), 1)
       assert.deepStrictEqual(decidedInChat, [[CHAT, id, "refused"]])
       assert.lengthOf((yield* moderation.queue).photos, 0)
       const news = yield* decisions.newsFor(ania.id)
