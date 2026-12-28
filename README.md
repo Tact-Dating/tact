@@ -112,6 +112,8 @@ that has changed. If an inbox can't be reached, the chat's alarm tries again. An
 was said. The list of chats itself, with names, is in the database. When a moderator has decided about a photo,
 the inbox says `ProfileChanged`, and the app asks for the own profile again.
 
+An iPhone closes its window for photos at once, but can need minutes to hand over the photo, for example from
+iCloud. The app isn't told, so the slot shows that it waits, and can be pressed again (`usePickPhotos`).
 The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
 an address with a key in it that works for a day or two. Which photos there are is in the database.
 All files are in one R2 bucket that only the server can reach (`apps/server/src/Files.ts`):
