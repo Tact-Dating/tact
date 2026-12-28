@@ -668,9 +668,8 @@ also takes a face check without a code, from apps built before 28 December 2026 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
 Cloudflare's AI decides about new photos and videos there, and what it isn't sure about waits for a moderator. With
-`TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through. In Settings on their page,
-moderators can choose to look at everything themselves. That choice is only there with the stand-in, and it is for
-everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+`TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through.
+`PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
 anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
 Nobody has to wait for a comparison: the AI decides at once. Under "How good is the AI?" in Settings, moderators can

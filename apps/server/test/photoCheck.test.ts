@@ -1,7 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, it } from "@effect/vitest"
 import { PhotoId } from "@tact/api"
-import type { WhoLooks } from "@tact/api/moderation"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Context, Effect, Fiber, Layer } from "effect"
 import { SqlClient } from "effect/sql"
@@ -30,27 +29,15 @@ const saying = (text: string, asked: Array<Question> = []) =>
 const build = <E, R>(layer: Layer.Layer<PhotoCheck, E, R>) =>
   Effect.map(Layer.build(layer), (services) => Context.get(services, PhotoCheck))
 
-it.effect("moderators of a test server choose who looks", () =>
+it.effect("on a test server the AI decides, and without one everything gets through", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    yield* sql`CREATE TABLE test_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)`
     yield* sql`CREATE TABLE ai_opinions (photo_id TEXT PRIMARY KEY, is_video, said, verdict, asked_at)`
-    const check = yield* build(PhotoCheck.standIn(saying("ADULT REVEALING")))
-    const withoutAi = yield* build(PhotoCheck.standIn(null))
-    const both = (from: typeof check) =>
-      Effect.all([from.look("a", picture), from.watch("b", picture, 8)])
-    const choose = (who: WhoLooks) => check.standIn?.set(who) ?? Effect.void
-
-    // Before anyone has chosen.
-    assert.deepStrictEqual(yield* both(check), ["blurred", "blurred"])
-    assert.deepStrictEqual(yield* both(withoutAi), ["shown", "shown"])
-    yield* choose("ai")
-    assert.deepStrictEqual(yield* both(check), ["blurred", "blurred"])
-    assert.deepStrictEqual(yield* both(withoutAi), ["checking", "checking"])
-    yield* choose("moderators")
-    assert.deepStrictEqual(yield* both(check), ["checking", "checking"])
-    yield* choose("nobody")
-    assert.deepStrictEqual(yield* both(check), ["shown", "shown"])
+    const both = (check: PhotoCheck["Service"]) =>
+      Effect.all([check.look("a", picture), check.watch("b", picture, 8)])
+    const withAi = yield* build(PhotoCheck.standIn(saying("ADULT REVEALING")))
+    assert.deepStrictEqual(yield* both(withAi), ["blurred", "blurred"])
+    assert.deepStrictEqual(yield* both(yield* build(PhotoCheck.standIn(null))), ["shown", "shown"])
   }).pipe(
     Effect.scoped,
     Effect.provideContext(noRuntime),
