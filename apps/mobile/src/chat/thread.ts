@@ -53,7 +53,8 @@ export type SaidCommand = Extract<
 
 export type LocalFile = LocalPhoto | LocalClip
 
-export type FileTrouble = ChatPhotoRefusal | "unreachable"
+/** With "final", a person has refused the same photo before. */
+export type FileTrouble = ChatPhotoRefusal | "final" | "unreachable"
 
 export interface PendingMessage {
   readonly id: MessageId

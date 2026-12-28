@@ -29,6 +29,7 @@ import { ChangeCaptions } from "../video/ChangeCaptions.tsx"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
+import { AppealPhotoSheet } from "./AppealPhotoSheet.tsx"
 import { shrink, uploadPhoto } from "./addPhoto.ts"
 import { CheckLines, GENTLY, useCheck } from "./CheckedPhoto.tsx"
 import { PhotoFrame } from "./PhotoFrame.tsx"
@@ -70,6 +71,7 @@ export function PhotosStep({
   const refresh = useAtomRefresh(profileAtom)
   const [added, setAdded] = useState<ReadonlyArray<Added>>([])
   const [opened, setOpened] = useState<PhotoId | null>(null)
+  const [appealing, setAppealing] = useState<PhotoId | null>(null)
   const [filming, setFilming] = useState(false)
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
@@ -243,8 +245,26 @@ export function PhotosStep({
           title={
             refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)
           }
-          text={texts.photos.refusedText}
-          first={{ label: texts.photos.askPerson, onPress: () => change.askPerson(refused.id) }}
+          text={
+            refused.afterNo === undefined
+              ? texts.photos.refusedText
+              : refused.afterNo === "appeal"
+                ? texts.photos.saidNo
+                : texts.photos.final
+          }
+          {...(refused.afterNo === undefined
+            ? {
+                first: {
+                  label: texts.photos.askPerson,
+                  onPress: () => change.askPerson(refused.id),
+                },
+              }
+            : refused.afterNo === "appeal" && {
+                first: {
+                  label: texts.photos.appeal.open,
+                  onPress: () => setAppealing(refused.id),
+                },
+              })}
           second={{ label: texts.photos.remove, onPress: () => remove(refused.id) }}
         />
       )}
@@ -255,6 +275,15 @@ export function PhotosStep({
           onAnother={(id) => {
             if (getting === "no" && !adding.waiting) void add(id)
           }}
+        />
+      )}
+      {appealing !== null && refused?.id === appealing && (
+        <AppealPhotoSheet
+          onSend={(note) => {
+            change.appeal(appealing, note)
+            setAppealing(null)
+          }}
+          onClose={() => setAppealing(null)}
         />
       )}
       {video && askingVideo && (
@@ -300,6 +329,7 @@ const usePhotoChanges = () => {
     caption: async (id: PhotoId, captions: ReadonlyArray<Caption>) =>
       (await send({ _tag: "CaptionVideo", id, captions }))._tag !== "Refused",
     askPerson: (id: PhotoId) => void send({ _tag: "AskAboutPhoto", id }),
+    appeal: (id: PhotoId, note: string) => void send({ _tag: "AppealPhoto", id, note }),
   }
 }
 

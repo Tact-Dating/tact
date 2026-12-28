@@ -286,6 +286,15 @@ export const es: Texts = {
     refusedTitle: (n) => `La foto ${n} no puede ir en tu perfil`,
     refusedText: "Parece que muestra sexo o desnudez. No mostramos ninguna de las dos cosas.",
     askPerson: "Preguntar a una persona",
+    saidNo:
+      "Una persona lo ha mirado y dice que no puede estar en Tact. Si es un error, puedes decirnos por qué una vez.",
+    final: "Una persona lo ha mirado y la respuesta es definitiva. Puedes añadir otra cosa.",
+    appeal: {
+      open: "Decir por qué",
+      title: "¿Por qué está bien?",
+      text: "Una persona lo mirará otra vez y leerá esto. Esa respuesta será definitiva.",
+      note: "Con tus palabras",
+    },
     makeMain: "Poner como principal",
     remove: "Quitar",
     keep: "Dejarla como está",
@@ -859,12 +868,17 @@ export const es: Texts = {
       title: "Nos hemos equivocado",
       text: "Lo hemos revisado todo otra vez y no estamos de acuerdo con la primera decisión. Lo sentimos. No contará en tu historial.",
       back: "Tu perfil ha vuelto.",
+      photoBack: "Tu foto o tu vídeo se vuelve a ver.",
       action: "Volver a Tact",
     },
     photo: {
       title: "Hemos quitado una foto o tu vídeo",
       text: "Moderación ha decidido que no puede estar en Tact. Puedes pedir otra revisión en tus fotos.",
       action: "Ver mis fotos",
+    },
+    photoStays: {
+      title: "No puede estar en Tact",
+      text: "Una persona ha vuelto a mirar tu foto o tu vídeo y está de acuerdo con la primera decisión. Esta respuesta es definitiva.",
     },
     chatPhoto: {
       title: "Hemos quitado algo de un chat",
@@ -960,6 +974,7 @@ export const es: Texts = {
     checking: "Estamos revisando esta foto",
     refused: "Esta foto no puede estar en Tact",
     drop: "Borrar",
+    final: "Una persona ya rechazó esta foto antes. Esa respuesta es definitiva.",
     problems: {
       unreadable: "Esta foto no ha salido bien. Haz otra.",
       tooSmall: "Esta foto no ha salido bien. Haz otra.",

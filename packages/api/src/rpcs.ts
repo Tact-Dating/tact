@@ -36,6 +36,7 @@ import {
   AppealReason,
   BlockedPerson,
   EndedChat,
+  PhotoAppeal,
   ReportedPage,
   ReportNote,
   ReportReason,
@@ -167,6 +168,11 @@ class ProfileRpcs extends RpcGroup.make(
   Rpc.make("BlurPhoto", { payload: { id: PhotoId, blur: Blur }, success: MyProfile }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** Asks for the last look at one that a person refused. It does nothing a second time. */
+  Rpc.make("AppealPhoto", {
+    payload: { id: PhotoId, note: PhotoAppeal },
+    success: MyProfile,
+  }),
   /** Only after this may their phone compare their photos with their face. */
   Rpc.make("AgreeToComparing", { payload: { consent: ComparingConsent }, success: MyProfile }),
   /** Takes that back and forgets the matches. */

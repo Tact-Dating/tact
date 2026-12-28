@@ -42,6 +42,16 @@ it("says how an appeal ended", () => {
   )
 })
 
+it("shows both answers about a photo, also when the first one was read a moment ago", () => {
+  const first = decision("1", "photo")
+  const read = [first.id]
+  assert.deepStrictEqual(kinds([decision("1", "photo", "rejected")], read), [
+    "photoStays",
+    "answer",
+  ])
+  assert.deepStrictEqual(kinds([decision("1", "photo", "reversed")], read), ["wrong", "answer"])
+})
+
 it("leaves closed accounts and new face checks to their own screens", () => {
   const check = decision("1", "faceCheck")
   assert.deepStrictEqual(kinds([check, decision("2", "closed", "rejected")]), ["answer"])

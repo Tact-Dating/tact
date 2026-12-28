@@ -94,6 +94,9 @@ export const MAX_APPEAL_NOTE = 500
 
 export const AppealNote = Schema.String.check(Schema.isMaxLength(MAX_APPEAL_NOTE))
 
+/** Why a photo is fine. Without a word there would be nothing new to think about. */
+export const PhotoAppeal = AppealNote.check(Schema.isPattern(/\S/))
+
 /** The terms promise both. */
 export const APPEAL_WITHIN = Duration.days(183)
 export const APPEAL_ANSWERED_WITHIN = Duration.days(14)
@@ -106,7 +109,7 @@ export const Decision = Schema.Struct({
   /** Can be empty. */
   note: Schema.String,
   decidedAt: Schema.Int,
-  /** Each decision can be appealed once. A refused photo has its own way, see AskAboutPhoto. */
+  /** Each decision can be appealed once. A refused photo has its own way, see AppealPhoto. */
   appeal: Schema.Literals(["possible", "waiting", "rejected", "reversed", "tooLate"]),
   /** No person looked at it yet. */
   automatic: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),

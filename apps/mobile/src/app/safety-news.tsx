@@ -48,7 +48,7 @@ function News() {
   const item = items[at]
 
   const finish = (done: ReadonlyArray<NewsItem>) => {
-    const decisions = done.flatMap((each) => ("decision" in each ? [each.decision.id] : []))
+    const decisions = done.flatMap((each) => ("decision" in each ? [each.decision] : []))
     const answers = done.flatMap((each) => (each.kind === "answer" ? [each.answer.id] : []))
     if (decisions.length + answers.length > 0) void markRead({ decisions, answers })
   }
@@ -179,7 +179,7 @@ function Item({
     )
   }
   if (item.kind === "wrong") {
-    const { title, text, back, action } = safetyNews.wrong
+    const { title, text, back, photoBack, action } = safetyNews.wrong
     return (
       <Screen scene="sunrise" topHeight={400}>
         <Words
@@ -187,7 +187,9 @@ function Item({
           text={
             item.decision.measure === "faceCheck" || item.decision.measure === "closed"
               ? `${text} ${back}`
-              : text
+              : item.decision.measure === "photo"
+                ? `${text} ${photoBack}`
+                : text
           }
         />
         <MainButton label={action} onPress={onNext} />

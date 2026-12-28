@@ -288,6 +288,16 @@ export const de: Texts = {
     refusedTitle: (n) => `Foto ${n} kann nicht in dein Profil`,
     refusedText: "Es sieht nach Sex oder Nacktheit aus. Beides zeigen wir nicht.",
     askPerson: "Einen Menschen fragen",
+    saidNo:
+      "Ein Mensch hat nachgesehen: Das kann nicht auf Tact sein. Wenn das falsch ist, kannst du uns einmal sagen, warum.",
+    final:
+      "Ein Mensch hat nachgesehen, und die Antwort ist endgültig. Du kannst stattdessen etwas anderes hinzufügen.",
+    appeal: {
+      open: "Sag uns, warum",
+      title: "Warum ist es in Ordnung?",
+      text: "Ein Mensch schaut noch einmal nach und liest das hier. Diese Antwort ist endgültig.",
+      note: "In deinen Worten",
+    },
     makeMain: "Zum Hauptfoto machen",
     remove: "Entfernen",
     keep: "So lassen",
@@ -864,12 +874,17 @@ export const de: Texts = {
       title: "Wir lagen falsch",
       text: "Wir haben alles noch einmal geprüft und sehen es anders als beim ersten Mal. Es tut uns leid. Das wird dir nicht angerechnet.",
       back: "Dein Profil ist wieder da.",
+      photoBack: "Dein Foto oder Video ist wieder zu sehen.",
       action: "Zurück zu Tact",
     },
     photo: {
       title: "Wir haben ein Foto oder dein Video entfernt",
       text: "Die Moderation hat entschieden, dass es nicht auf Tact sein kann. Bei deinen Fotos kannst du um eine neue Prüfung bitten.",
       action: "Meine Fotos ansehen",
+    },
+    photoStays: {
+      title: "Es kann nicht auf Tact sein",
+      text: "Ein Mensch hat sich dein Foto oder Video noch einmal angesehen und stimmt der ersten Entscheidung zu. Diese Antwort ist endgültig.",
     },
     chatPhoto: {
       title: "Wir haben etwas aus einem Chat entfernt",
@@ -967,6 +982,7 @@ export const de: Texts = {
     checking: "Dieses Foto wird geprüft",
     refused: "Dieses Foto kann nicht auf Tact sein",
     drop: "Löschen",
+    final: "Ein Mensch hat dieses Foto schon einmal abgelehnt. Diese Antwort ist endgültig.",
     problems: {
       unreadable: "Dieses Foto hat nicht geklappt. Nimm ein neues auf.",
       tooSmall: "Dieses Foto hat nicht geklappt. Nimm ein neues auf.",

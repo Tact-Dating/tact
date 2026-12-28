@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect"
 import { Blur, blurQuery } from "./blur.ts"
 import { hidesContact } from "./contact.ts"
 import { knownOr } from "./known.ts"
-import { PhotoId, PhotoState } from "./photo.ts"
+import { AfterNo, PhotoId, PhotoState } from "./photo.ts"
 import type { WordLists } from "./wordLists.ts"
 
 /** In seconds. People film for longer than they keep, and cut off the rest. */
@@ -69,6 +69,8 @@ export const Video = Schema.Struct({
   path: Schema.String,
   /** Of its first picture. */
   blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Like the one of a photo. */
+  afterNo: Schema.optionalKey(knownOr(AfterNo, "nothing")),
   topic: VideoTopic,
   seconds: Schema.Int,
   /** Empty when there are none. */

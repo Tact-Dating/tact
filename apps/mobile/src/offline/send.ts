@@ -40,6 +40,8 @@ const send = Effect.fnUntraced(function* (action: Action, token: string) {
       return yield* profile(client("CaptionVideo", { id: action.id, captions: action.captions }))
     case "AskAboutPhoto":
       return yield* profile(client("AskAboutPhoto", { id: action.id }))
+    case "AppealPhoto":
+      return yield* profile(client("AppealPhoto", { id: action.id, note: action.note }))
     case "SetSeenBy":
       return { seenBy: yield* client("SetSeenBy", { seenBy: action.seenBy }) }
     case "SetNotify":

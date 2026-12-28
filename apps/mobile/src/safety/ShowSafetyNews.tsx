@@ -21,7 +21,7 @@ export function ShowSafetyNews() {
 
   const news = AsyncResult.isSuccess(result) ? result.value : null
   const hasItems = news !== null && itemsOf(news, read).length > 0
-  const newCheck = news === null ? undefined : newCheckIn(news, read)?.id
+  const newCheck = news === null ? undefined : newCheckIn(news, read)
   useEffect(() => {
     if (!ready || path === "/safety-news") return
     if (hasItems) return router.push("/safety-news")

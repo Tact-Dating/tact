@@ -10,6 +10,7 @@ import { hiddenPeople, leftChats } from "../offline/actions.ts"
 import { outboxAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { inCheck } from "../profile/inCheck.ts"
+import { safetyNewsAtom } from "../safety/newsAtoms.ts"
 import { SOCKET_URL } from "../server.ts"
 import { askWhoIAmAtom, sessionAtom, tokenAtom } from "../session.ts"
 import { storage } from "../storage.ts"
@@ -17,6 +18,12 @@ import { useNow } from "../useNow.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { connectInbox } from "./liveInbox.ts"
 import { type emptyInbox, hasNews, without } from "./news.ts"
+
+/** What changed about the photos, and the message that says why. */
+const refreshBoth = (get: Atom.AtomContext) => {
+  get.refresh(profileAtom)
+  get.refresh(safetyNewsAtom)
+}
 
 /**
  * The one connection for all chats and for what a moderator decides about the own photos. The
@@ -31,9 +38,9 @@ const liveInboxAtom = Atom.make((get) =>
     // A decision may have been made while nobody was connected.
     onConnected: Effect.sync(() => {
       const profile = AsyncResult.getOrElse(get.once(profileAtom), () => undefined)
-      if (inCheck(profile).length > 0) get.refresh(profileAtom)
+      if (inCheck(profile).length > 0) refreshBoth(get)
     }),
-    onProfileChanged: Effect.sync(() => get.refresh(profileAtom)),
+    onProfileChanged: Effect.sync(() => refreshBoth(get)),
     onLost: noticeTrouble,
   }).pipe(
     Effect.tap(({ reconnect }) => reconnectOnBack(reconnect)),

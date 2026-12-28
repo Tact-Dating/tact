@@ -270,6 +270,10 @@ export const TactHandlers = TactRpcs.toLayer(
           Effect.andThen(photos.blur(me.id, id, blur), profiles.mine(me.id)),
         ),
       AskAboutPhoto: withPhoto(photos.askPerson),
+      AppealPhoto: ({ id, note }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photos.appeal(me.id, id, note), profiles.mine(me.id)),
+        ),
       AgreeToComparing: ({ consent }) =>
         Effect.flatMap(CurrentUser, (me) =>
           Effect.andThen(photoMatches.agree(me.id, consent), profiles.mine(me.id)),

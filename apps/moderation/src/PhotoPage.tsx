@@ -45,6 +45,7 @@ export function WaitingPhotos({ place, desk }: { place: PhotoPlace; desk: Desk }
       back={addressOf({ at: "todo" })}
       all={photos.map(({ id }) => id)}
       from={waits && whereFrom(waits)}
+      appeal={waits?.appeal ?? null}
     />
   )
 }
@@ -54,7 +55,13 @@ export function PhotosToCompare({ place }: { place: PhotoPlace }) {
   const result = useAtomValue(comparisonAtom)
   const all = Option.getOrNull(AsyncResult.value(result))?.toCompare ?? []
   return (
-    <PhotoPage place={place} back={addressOf({ at: "ai" })} all={all} from="Decided by the AI" />
+    <PhotoPage
+      place={place}
+      back={addressOf({ at: "ai" })}
+      all={all}
+      from="Decided by the AI"
+      appeal={null}
+    />
   )
 }
 
@@ -63,12 +70,15 @@ function PhotoPage({
   back,
   all,
   from,
+  appeal,
 }: {
   place: PhotoPlace
   back: string
   /** The ones to look at, in their order. */
   all: ReadonlyArray<PhotoId>
   from: string | undefined
+  /** Set when its owner disagrees with the first answer. */
+  appeal: WaitingPhoto["appeal"]
 }) {
   const { at, id, step } = place
   const atom = useMemo(() => Moderation.query("OpenPhoto", { id }), [id])
@@ -93,7 +103,13 @@ function PhotoPage({
         step === "why" ? (
           <Page>
             <Top back={addressOf({ at, id })}>{count}</Top>
-            <WhyDown about={about} file={file} isInChat={isInChat} onDecided={decided} />
+            <WhyDown
+              about={about}
+              file={file}
+              isInChat={isInChat}
+              isLast={appeal !== null}
+              onDecided={decided}
+            />
           </Page>
         ) : (
           <DarkPage key={id} ground="ink">
@@ -106,6 +122,7 @@ function PhotoPage({
             <LookAndJudge
               about={about}
               file={file}
+              says={appeal?.note ?? ""}
               onDecided={decided}
               whyDown={addressOf({ at, id, step: "why" })}
             />
@@ -116,13 +133,13 @@ function PhotoPage({
   )
 }
 
-const whereFrom = ({ chat, state, refusedBy }: WaitingPhoto) => {
+const whereFrom = ({ chat, state, appeal }: WaitingPhoto) => {
   if (chat?.endsAt != null) {
     const day = dayName(chat.endsAt, Date.now())
     return `From a chat that ends ${day === "Today" ? "" : "tomorrow "}at ${clockTime(chat.endsAt)}`
   }
   if (chat !== null) return "From a chat"
-  if (refusedBy !== null) return "Taken down before. Its owner disagrees"
+  if (appeal !== null) return `${appeal.refusedBy} took it down. This answer is final`
   return state === "asked" ? "Its owner wants a person to look" : "From a profile"
 }
 
@@ -147,11 +164,14 @@ const useVerdict = (about: UserId, file: ShownFile, onDecided: Decided) => {
 function LookAndJudge({
   about,
   file,
+  says,
   onDecided,
   whyDown,
 }: {
   about: UserId
   file: ShownFile
+  /** Why its owner thinks that it's fine. Empty when they didn't say. */
+  says: string
   onDecided: Decided
   whyDown: string
 }) {
@@ -185,6 +205,11 @@ function LookAndJudge({
         />
       </div>
       <div className="-mx-2 flex flex-col gap-3">
+        {says !== "" && (
+          <Text className="text-[17px] text-white">
+            They say: <strong>“{says}”</strong>
+          </Text>
+        )}
         <Problem text={problem} />
         <div className="grid grid-cols-3 gap-2">
           <Button
@@ -225,11 +250,14 @@ export function WhyDown({
   about,
   file,
   isInChat,
+  isLast,
   onDecided,
 }: {
   about: UserId
   file: ShownFile
   isInChat: boolean
+  /** They have used their one appeal. */
+  isLast: boolean
   onDecided: Decided
 }) {
   const [rule, setRule] = useState<ReportReason | null>(null)
@@ -274,7 +302,9 @@ export function WhyDown({
           <Text>
             {isInChat
               ? "It’s from a chat, so it’s gone at once and there’s no undo."
-              : "Nobody else sees it any more. They can ask for another look."}
+              : isLast
+                ? "This answer is final. They can’t ask again."
+                : "Nobody else sees it any more. They can disagree once."}
           </Text>
         </Foot>
       )}

@@ -24,7 +24,7 @@ const photoOf = (number: number, endsAt: number | null) => ({
   isVideo: false,
   state: "checking" as const,
   since: NOW - number * HOUR,
-  refusedBy: null,
+  appeal: null,
   chat: endsAt === null ? null : { endsAt },
 })
 const nothing: Queue = { locked: [], missed: [], cases: [], appeals: [], photos: [] }
