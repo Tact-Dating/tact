@@ -34,6 +34,10 @@ export const COMPARISON = "comparison"
 
 export const queueAtom = Moderation.query("GetQueue", undefined, { reactivityKeys: [QUEUE] })
 
+export const comparisonAtom = Moderation.query("CompareAi", undefined, {
+  reactivityKeys: [COMPARISON],
+})
+
 /** What the server says about the work of the moment. Every page may need a part of it. */
 export interface Desk {
   /** Who is signed in, by their email address. */

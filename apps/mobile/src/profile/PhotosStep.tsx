@@ -14,7 +14,6 @@ import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
 import { MainButton, SecondButton } from "../ui/Button.tsx"
-import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
 import { type Gap, Missing, Shake, useMissing } from "../ui/Missing.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
@@ -27,10 +26,12 @@ import { MakeVideo } from "../video/MakeVideo.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { CheckLines, GENTLY, useCheck } from "./CheckedPhoto.tsx"
 import { PhotoFrame } from "./PhotoFrame.tsx"
 import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
+import { useAwaitCheck } from "./useAwaitCheck.ts"
 
 const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
@@ -47,9 +48,6 @@ type Added = {
   /** How much of it is sent, from 0 to 1. Null before its turn. */
   readonly sent: number | null
 }
-
-/** So nothing about a photo changes from one moment to the next. */
-const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
 
 const NOTHING = {}
 
@@ -74,6 +72,7 @@ export function PhotosStep({
   const away = useAway()
   const { note: needs } = useNeedsInternet()
   const change = usePhotoChanges()
+  useAwaitCheck(profile)
   const allSaved = useAllSaved()
   const tell = useAtomSet(notSavedAtom)
   // Someone can go on to the next step while the other photos are on their way.
@@ -348,15 +347,23 @@ function PhotoCell({
 }) {
   const texts = useTexts()
   const state = photo?.state ?? "shown"
+  const check = useCheck(photo?.state ?? null, sent)
   const label =
-    photo === null
-      ? null
-      : state !== "shown"
-        ? texts.photos[state]
-        : at === 0
-          ? texts.photos.main
-          : null
-  const covered = state !== "shown" && state !== "blurred"
+    check === "checking"
+      ? texts.photos.checking
+      : photo === null
+        ? null
+        : state !== "shown"
+          ? texts.photos[state]
+          : at === 0
+            ? texts.photos.main
+            : null
+  const covered = check === "checking" || (photo !== null && isRefused(photo))
+  // What was there from the beginning doesn't have to come in.
+  const isNew = useRef(false)
+  useEffect(() => {
+    isNew.current = true
+  }, [])
   return (
     <Pressable
       accessibilityRole="button"
@@ -377,13 +384,18 @@ function PhotoCell({
             blurring={14}
           />
         </Animated.View>
-        {local !== undefined && <SentLine sent={sent} />}
-        {covered && (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,58,54,0.45)" }]} />
-        )}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            GENTLY,
+            { backgroundColor: "rgba(20,58,54,0.45)", opacity: covered ? 1 : 0 },
+          ]}
+        />
+        <CheckLines check={check} sent={sent} />
         {label !== null && (
           <Animated.View
-            {...(local !== undefined && { entering: FadeIn.duration(280) })}
+            key={label}
+            {...(isNew.current && { entering: FadeIn.duration(280) })}
             style={{
               position: "absolute",
               left: 5,
@@ -411,24 +423,6 @@ function PhotoCell({
     </Pressable>
   )
 }
-
-/** As long as what is sent already. It fades away when all of it is there. */
-const SentLine = ({ sent }: { sent: number | null | undefined }) => (
-  <Animated.View
-    style={[
-      StyleSheet.absoluteFill,
-      GENTLY,
-      { pointerEvents: "none", opacity: sent == null ? 0 : 1 },
-    ]}
-  >
-    <EdgeLine
-      radius={0}
-      thickness={5}
-      color={colors.butter}
-      done={sent === undefined ? 1 : (sent ?? 0)}
-    />
-  </Animated.View>
-)
 
 function EmptyCell({
   at,

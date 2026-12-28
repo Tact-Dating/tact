@@ -1,14 +1,15 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { AiComparison, AiOpinion, HowClose } from "@tact/api/moderation"
+import { useEffect } from "react"
 import { addressOf } from "./address.ts"
-import { COMPARISON, Moderation } from "./api.ts"
+import { comparisonAtom } from "./api.ts"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
+import { usePhotoTally } from "./photoTally.ts"
+import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
 import { Heading, Page, Text, Title, Top } from "./ui/parts.tsx"
 import { timeOf } from "./words.ts"
-
-const comparisonAtom = Moderation.query("CompareAi", undefined, { reactivityKeys: [COMPARISON] })
 
 const verdicts: Record<AiOpinion["verdict"], string> = {
   shown: "Fine",
@@ -28,6 +29,9 @@ const kinds: ReadonlyArray<readonly [HowClose, string, string]> = [
 export function AiPage() {
   const result = useAtomValue(comparisonAtom)
   const refresh = useAtomRefresh(comparisonAtom)
+  const { forget } = usePhotoTally()
+  // Whoever comes back here starts to count the photos anew.
+  useEffect(forget, [forget])
   return (
     <Page className="pb-8">
       <Top back={addressOf({ at: "settings" })} />
@@ -40,8 +44,8 @@ export function AiPage() {
   )
 }
 
-function Results({ counts, apart }: AiComparison) {
-  const { waiting, ...decided } = counts
+function Results({ counts: decided, toCompare, apart }: AiComparison) {
+  const [next] = toCompare
   const all = Object.values(decided).reduce((sum, each) => sum + each, 0)
   const most = Math.max(...Object.values(decided), 1)
   return (
@@ -53,7 +57,8 @@ function Results({ counts, apart }: AiComparison) {
       </Title>
       {all === 0 ? (
         <Text>
-          Choose “Both, to compare” in the settings, add photos in the app, and look at them here.
+          The AI decides by itself. Look at the same photos without knowing what it said, and see
+          here how often it was right.
         </Text>
       ) : (
         <dl className="flex flex-col gap-2">
@@ -72,9 +77,18 @@ function Results({ counts, apart }: AiComparison) {
         </dl>
       )}
       <Text>
-        Too mild is what matters: it would have shown something that you didn’t.
-        {waiting > 0 && ` ${waiting} still wait for your answer.`} Results go after 90 days.
+        Too mild is what matters: it showed something that you wouldn’t. Your answer counts from
+        then on. Results go after 90 days.
       </Text>
+      {next === undefined ? (
+        <Text className="text-ink">You have looked at everything that it decided.</Text>
+      ) : (
+        <Button asChild className="self-start">
+          <a href={addressOf({ at: "compare", id: next })}>
+            {toCompare.length === 1 ? "Look at 1 photo" : `Look at ${toCompare.length} photos`}
+          </a>
+        </Button>
+      )}
       {apart.length > 0 && <Heading className="mt-2">Where you differ</Heading>}
       <ul className="flex flex-col divide-y divide-line">
         {apart.map((each) => (

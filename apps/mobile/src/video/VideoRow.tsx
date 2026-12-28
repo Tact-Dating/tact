@@ -2,12 +2,16 @@ import type { Video } from "@tact/api"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
+import Animated from "react-native-reanimated"
+import { GENTLY } from "../profile/CheckedPhoto.tsx"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Camera, Forward } from "../ui/icons.tsx"
 import { OverBlur } from "../ui/OverBlur.tsx"
 import { Paper } from "../ui/Paper.tsx"
 import { Text } from "../ui/Text.tsx"
+import { colors } from "../ui/theme.ts"
 
 /** The own video under the photos, or the offer to film one. */
 export function VideoRow({
@@ -70,24 +74,22 @@ function Still({ video }: { video: Video }) {
     player.muted = true
   })
   return (
-    <View
-      style={{
-        width: 52,
-        height: 52,
-        overflow: "hidden",
-        opacity: video.state === "shown" ? 1 : 0.4,
-      }}
-    >
-      <OverBlur blur={video.blur} seen={seen}>
-        <VideoView
-          player={player}
-          nativeControls={false}
-          contentFit="cover"
-          playsInline
-          onFirstFrameRender={() => setSeen(true)}
-          style={StyleSheet.absoluteFill}
-        />
-      </OverBlur>
+    <View style={{ width: 52, height: 52, overflow: "hidden" }}>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, GENTLY, { opacity: video.state === "shown" ? 1 : 0.4 }]}
+      >
+        <OverBlur blur={video.blur} seen={seen}>
+          <VideoView
+            player={player}
+            nativeControls={false}
+            contentFit="cover"
+            playsInline
+            onFirstFrameRender={() => setSeen(true)}
+            style={StyleSheet.absoluteFill}
+          />
+        </OverBlur>
+      </Animated.View>
+      {video.state === "checking" && <EdgeLine radius={0} color={colors.pine} />}
     </View>
   )
 }

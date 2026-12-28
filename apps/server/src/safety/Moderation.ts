@@ -451,11 +451,12 @@ export class Moderation extends Context.Service<
           WHERE id = ${id}`.pipe(Effect.orDie)
       })
 
-      /** A photo that waits, or one of somebody with a case. */
+      /** A photo that waits, one that only the AI has decided about, or one of somebody with a case. */
       const photoToDecide = Effect.fnUntraced(function* (id: PhotoId) {
         const [photo] = yield* sql`
           SELECT user_id AS about, ${sql.literal(FILE_COLUMNS)} FROM photos
           WHERE id = ${id} AND (state IN ('checking', 'asked')
+              OR EXISTS (SELECT 1 FROM ai_opinions WHERE photo_id = photos.id AND person IS NULL)
               OR EXISTS (SELECT 1 FROM reports WHERE about_id = photos.user_id)
               OR EXISTS (SELECT 1 FROM decisions WHERE about_id = photos.user_id))
             AND NOT EXISTS (SELECT 1 FROM reports
@@ -657,8 +658,10 @@ export class Moderation extends Context.Service<
         decidePhoto: Effect.fn("Moderation.decidePhoto")(function* (by, decision) {
           const [sent] = yield* chatFiles(sql`id = ${decision.id}`)
           if (sent !== undefined) return yield* decideChatFile(by, sent, decision)
-          const { about } = yield* photoToDecide(decision.id)
+          const { about, state: now } = yield* photoToDecide(decision.id)
           const state: PhotoState = decision.state
+          // Somebody only agrees with the AI, so nothing changes for the owner.
+          if (state === now) return yield* writeDown(by, "decidedPhoto", about, state)
           if (state === "refused") {
             const { rule, note } = decision
             yield* store(by, "photo", { id: decision.decision, about, rule, note }, decision.id)

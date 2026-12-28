@@ -368,13 +368,7 @@ export const OpenedKeptChat = Schema.Struct({
 export type OpenedKeptChat = typeof OpenedKeptChat.Type
 
 /** Who looks at new photos and videos on a test server, before others see them. */
-export const WhoLooks = Schema.Literals([
-  "nobody",
-  "ai",
-  "moderators",
-  /** The AI says what it thinks and decides nothing. A moderator hears it after deciding. */
-  "both",
-])
+export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
 export type WhoLooks = typeof WhoLooks.Type
 
 /** What a moderator can decide about a photo or video. */
@@ -384,7 +378,7 @@ export type PersonVerdict = typeof PersonVerdict.Type
 export const AiOpinion = Schema.Struct({
   /** Its own words, like "ADULT FINE". */
   said: Schema.String,
-  /** What would have happened. "checking" means that it leaves it to a moderator. */
+  /** What happened then. "checking" means that it leaves it to a moderator. */
   verdict: Schema.Literals([...PersonVerdict.literals, "checking"]),
 })
 export type AiOpinion = typeof AiOpinion.Type
@@ -395,16 +389,16 @@ export type HowClose = typeof HowClose.Type
 
 export const OPINIONS_SHOWN = 100
 
-/** How well the AI judges, compared with moderators who didn't know what it thinks. */
+/** How well the AI judges, compared with moderators who look again without knowing its answer. */
 export const AiComparison = Schema.Struct({
   counts: Schema.Struct({
     same: Schema.Int,
     tooMild: Schema.Int,
     tooStrict: Schema.Int,
     unsure: Schema.Int,
-    /** No moderator has decided about these. */
-    waiting: Schema.Int,
   }),
+  /** Decided by the AI alone, and still on a profile. The newest first. */
+  toCompare: Schema.Array(PhotoId),
   /** Where the two differ, or the AI couldn't tell. The worst first, then the newest. */
   apart: Schema.Array(
     Schema.Struct({

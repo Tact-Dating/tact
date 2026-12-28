@@ -22,6 +22,8 @@ const depthOf = (place: Place) => {
       return place.id === undefined ? 2 : 3
     case "kept":
       return place.id === undefined ? 1 : 3
+    case "compare":
+      return place.step === undefined ? 3 : 4
     case "photo":
     case "missed":
     case "appeal":
@@ -36,7 +38,7 @@ const depthOf = (place: Place) => {
   }
 }
 /** Something is over there, so only the next question can follow. */
-const END = 4
+const END = 5
 
 /** Which way the pages move from one place to another. */
 export const wayBetween = (from: Place, to: Place): Way => {
@@ -44,7 +46,7 @@ export const wayBetween = (from: Place, to: Place): Way => {
   if (was === 0 && is === 0) return tabs.indexOf(to.at) < tabs.indexOf(from.at) ? "left" : "right"
   // The next question comes from the same side as the one before.
   if (was === END && is > 0) return "in"
-  if (from.at === "photo" && to.at === "photo" && from.id !== to.id) return "in"
+  if ("step" in from && "id" in to && from.at === to.at && from.id !== to.id) return "in"
   return is < was ? "out" : "in"
 }
 

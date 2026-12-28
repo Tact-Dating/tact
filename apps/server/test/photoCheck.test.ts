@@ -34,13 +34,16 @@ it.effect("moderators of a test server choose who looks", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     yield* sql`CREATE TABLE test_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)`
+    yield* sql`CREATE TABLE ai_opinions (photo_id TEXT PRIMARY KEY, is_video, said, verdict, asked_at)`
     const check = yield* build(PhotoCheck.standIn(saying("ADULT REVEALING")))
     const withoutAi = yield* build(PhotoCheck.standIn(null))
     const both = (from: typeof check) =>
       Effect.all([from.look("a", picture), from.watch("b", picture, 8)])
     const choose = (who: WhoLooks) => check.standIn?.set(who) ?? Effect.void
 
-    assert.deepStrictEqual(yield* both(check), ["shown", "shown"])
+    // Before anyone has chosen.
+    assert.deepStrictEqual(yield* both(check), ["blurred", "blurred"])
+    assert.deepStrictEqual(yield* both(withoutAi), ["shown", "shown"])
     yield* choose("ai")
     assert.deepStrictEqual(yield* both(check), ["blurred", "blurred"])
     assert.deepStrictEqual(yield* both(withoutAi), ["checking", "checking"])
@@ -95,7 +98,7 @@ it.effect("a check that breaks leaves it to a moderator", () =>
   }),
 )
 
-it.effect("both look, and the moderator hears what the AI thinks only after deciding", () =>
+it.effect("the AI decides, and a moderator can look again without knowing its answer", () =>
   Effect.gen(function* () {
     const { marek, moderation, photos, sql } = yield* startFeed
     const [photo] = yield* photos.listFor(marek.id, "owner")
@@ -106,19 +109,22 @@ it.effect("both look, and the moderator hears what the AI thinks only after deci
       )
     const { standIn } = yield* build(saying(""))
     assert(standIn !== null)
-    yield* standIn.set("both")
     const { compare, results } = standIn.opinions
-    const looksAt = Effect.fnUntraced(function* (said: string, id = crypto.randomUUID() as string) {
+    const looksAt = Effect.fnUntraced(function* (
+      said: string,
+      verdict: string,
+      id = crypto.randomUUID() as string,
+    ) {
       const check = yield* build(saying(said))
-      assert.strictEqual(yield* check.look(id, picture), "checking")
+      assert.strictEqual(yield* check.look(id, picture), verdict)
       return PhotoId.make(id)
     })
 
-    const fine = yield* looksAt("ADULT FINE")
-    const nude = yield* looksAt("ADULT FINE", there)
-    const beach = yield* looksAt("ADULT NUDE")
-    const young = yield* looksAt("YOUNG FINE")
-    yield* looksAt("ADULT NUDE", there)
+    const fine = yield* looksAt("ADULT FINE", "shown")
+    const nude = yield* looksAt("ADULT FINE", "shown", there)
+    const beach = yield* looksAt("ADULT NUDE", "refused")
+    const young = yield* looksAt("YOUNG FINE", "checking")
+    yield* looksAt("ADULT NUDE", "refused", there)
     const broken = yield* build(
       aiLook<never>({ ask: () => Effect.never, still: () => Effect.never }),
     )
@@ -126,7 +132,9 @@ it.effect("both look, and the moderator hears what the AI thinks only after deci
     yield* TestClock.adjust("18 seconds")
     assert.strictEqual(yield* Fiber.join(slow), "checking")
     const none = { same: 0, tooMild: 0, tooStrict: 0, unsure: 0 }
-    assert.deepStrictEqual(yield* results, { counts: { ...none, waiting: 5 }, apart: [] })
+    // The others are not on a profile.
+    assert.deepStrictEqual(yield* results, { counts: none, toCompare: [there], apart: [] })
+    assert.strictEqual((yield* moderation.openPhoto("Ola", there)).about, marek.id)
 
     assert.deepStrictEqual(yield* compare("Ola", fine, "shown"), {
       said: "ADULT FINE",
@@ -138,8 +146,9 @@ it.effect("both look, and the moderator hears what the AI thinks only after deci
     // Decided again, or never seen by the AI.
     assert.isNull(yield* compare("Ewa", nude, "shown"))
     assert.isNull(yield* compare("Ola", PhotoId.make(crypto.randomUUID()), "shown"))
-    const { counts, apart } = yield* results
-    assert.deepStrictEqual(counts, { same: 1, tooMild: 1, tooStrict: 1, unsure: 1, waiting: 1 })
+    const { counts, toCompare, apart } = yield* results
+    assert.deepStrictEqual(toCompare, [])
+    assert.deepStrictEqual(counts, { same: 1, tooMild: 1, tooStrict: 1, unsure: 1 })
     assert.deepStrictEqual(
       apart.map(({ id, how, isThere }) => [id, how, isThere]),
       [
@@ -152,6 +161,6 @@ it.effect("both look, and the moderator hears what the AI thinks only after deci
 
     yield* TestClock.adjust("90 days")
     yield* moderation.cleanUp
-    assert.deepStrictEqual((yield* results).counts, { ...none, waiting: 0 })
+    assert.deepStrictEqual((yield* results).counts, none)
   }).pipe(Effect.scoped, Effect.provideContext(noRuntime)),
 )

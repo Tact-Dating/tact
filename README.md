@@ -584,6 +584,8 @@ what people add, so they stay real pictures and never get a paper look of their 
   Whatever a new piece adds to `ChatCopy` has to follow these rules, and the privacy policy has to say it.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
+- **Checking a picture:** a line runs round it until it is decided, and a tick shows that it is through
+  (`apps/mobile/src/profile/CheckedPhoto.tsx`). The screen asks the server again by itself (`useAwaitCheck`).
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
 
 ## Texts and languages
@@ -662,14 +664,16 @@ also takes a face check without a code, from apps built before 28 December 2026 
 
 `pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
 
-Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through, until a moderator
-chooses on their page that the AI or they themselves look first. That choice is only there with the stand-in, and it
-is for everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+Cloudflare's AI decides about new photos and videos there, and what it isn't sure about waits for a moderator. With
+`TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through. In Settings on their page,
+moderators can choose to look at everything themselves. That choice is only there with the stand-in, and it is for
+everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
 anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
-With "Both, to compare", the AI gives its opinion on each photo and video and decides nothing. A moderator decides
-without knowing it, and then sees it. "AI check" on their page counts how often the two agree and lists where they
-don't. It is in Settings. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
+Nobody has to wait for a comparison: the AI decides at once. Under "How good is the AI?" in Settings, moderators can
+look again at what it decided about profiles, without knowing its answer. Where they say something else, their answer
+counts from then on. Photos from chats are left out, because nobody looks at those without a reason. The page counts
+how often the two agree and lists where they don't. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
 turned on for real people, look there for what it was too mild about.
 
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.

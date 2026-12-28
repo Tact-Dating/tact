@@ -25,7 +25,7 @@ export function SettingsPage({ desk }: { desk: Desk }) {
               <Line
                 href={addressOf({ at: "ai" })}
                 title="How good is the AI?"
-                sub="Its answers next to yours"
+                sub="Look again at what it decided"
               />
             )}
             {hasScores && (
@@ -48,20 +48,15 @@ export function SettingsPage({ desk }: { desk: Desk }) {
 
 const lookers: Record<WhoLooks, readonly [string, string]> = {
   nobody: ["Nobody", "Everyone sees them at once."],
-  ai: ["The AI", "It decides the clear ones. What it isn’t sure about waits for you."],
+  ai: ["The AI", "It decides the clear ones at once. What it isn’t sure about waits for you."],
   moderators: ["Me", "They wait for you. Nobody else sees them before that."],
-  both: [
-    "Both, to compare",
-    "They wait for you. The AI says what it thinks, but decides nothing, and you see it only afterwards.",
-  ],
 }
 
 function WhoLooksNow({ now, hasAi }: { now: WhoLooks; hasAi: boolean }) {
   const save = useAtomSet(Moderation.mutation("SetWhoLooks"), { mode: "promiseExit" })
   const { waiting, problem, decide } = useDecision()
-  const choices = (["nobody", "ai", "moderators", "both"] as const).filter(
-    (who) => hasAi || (who !== "ai" && who !== "both"),
-  )
+  // With an AI, something always looks.
+  const choices = hasAi ? (["ai", "moderators"] as const) : (["nobody", "moderators"] as const)
   return (
     <div className="flex flex-col gap-2.5">
       <Heading>Who looks at new photos?</Heading>
