@@ -53,8 +53,8 @@ export class Decisions extends Context.Service<
       return Decisions.of({
         appeal: Effect.fn("Decisions.appeal")(function* (me, id, reason, note) {
           const now = yield* Clock.currentTimeMillis
-          // A refused photo on a profile has its own way: its owner asks a person to look at
-          // it. One from a chat is deleted, so nobody could look again.
+          // A refused photo on a profile has its own way, see Photos.appeal. One from a chat is
+          // deleted, so nobody could look again.
           const appealed = sql`
             UPDATE decisions SET appealed_at = ${now}, known_at = COALESCE(known_at, ${now}),
               appeal_reason = ${reason},
@@ -71,7 +71,10 @@ export class Decisions extends Context.Service<
         newsFor: Effect.fn("Decisions.newsFor")(function* (me) {
           const now = yield* Clock.currentTimeMillis
           const decisions = yield* decisionsFrom(
-            sql`SELECT * FROM decisions WHERE about_id = ${me} AND read_at IS NULL
+            // Of several about one photo only the last. The others are no longer true.
+            sql`SELECT * FROM decisions AS news WHERE about_id = ${me} AND read_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM decisions WHERE photo_id = news.photo_id
+                  AND about_id = ${me} AND decided_at > news.decided_at)
                 ORDER BY decided_at`,
             now,
           )

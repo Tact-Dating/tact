@@ -59,8 +59,14 @@ export const WaitingPhoto = Schema.Struct({
   /** "checking" when no check has looked at it, "asked" when its owner wants a person to. */
   state: PhotoState,
   since: Schema.Int,
-  /** The moderator who refused it before, if one did. */
-  refusedBy: Schema.NullOr(Schema.String),
+  /** Set when a moderator refused it before. The next answer is the last one. */
+  appeal: Schema.NullOr(
+    Schema.Struct({
+      refusedBy: Schema.String,
+      /** Why its owner thinks that this was wrong. */
+      note: Schema.String,
+    }),
+  ),
   /** Set when it was sent in a chat. It is gone when the chat ends, unless that is kept. */
   chat: Schema.NullOr(Schema.Struct({ endsAt: Schema.NullOr(Schema.Int) })),
 })

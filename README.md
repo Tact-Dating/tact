@@ -227,10 +227,19 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   from the app itself (`apps/moderation/src/reads.ts`), so both always say the same.
 - **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
   check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
-  are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
-  within six months, and is then deleted. A refused one in a chat is deleted at once, and only its message
+  are shown, blurred or refused. A refused one on a profile stays for its owner for six
+  months, and is then deleted. When only the check refused it, they can ask for a person. When a person did, they can
+  say once why that is wrong (`Photos.appeal`). That second answer is final. `photos.decision_id` says which decision
+  refused a photo, and the server tells the app in `afterNo` what its owner can still do. A refused one in a chat is deleted at once, and only its message
   stays. The table `chat_files` lists those from chats, with an address that works only for moderators until they
   decide. A chat takes its rows along when it ends.
+- **Photos that a person took down** are recognized when they are uploaded again, also in a chat or by somebody else
+  (`TakenDown`). For that the table `fingerprints` keeps 256 bits per photo for a year: which waves of light and dark are
+  strong in it. The photo can't be made from them, and they say nothing about faces. Smaller, lighter or compressed copies
+  are recognized, but not mirrored or cropped ones, and not videos. The same person gets the same answer again. For
+  somebody else a match counts like a refusal by the check, so they can still ask for a person. After an appeal that was
+  right, the fingerprint is deleted. Cloudflare Images opens the photos, 5,000 a month for free. When it can't, the photo
+  is checked like any other. On your computer only exactly the same file is recognized.
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
@@ -669,7 +678,7 @@ also takes a face check without a code, from apps built before 28 December 2026 
 
 Cloudflare's AI decides about new photos and videos there, and what it isn't sure about waits for a moderator. With
 `TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through.
-`PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+`PUT /test/photo-check` says what the AI thinks of a JPEG and what its fingerprint is, or of an MP4 with `?kind=video`, for
 anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
 Nobody has to wait for a comparison: the AI decides at once. Under "How good is the AI?" in Settings, moderators can

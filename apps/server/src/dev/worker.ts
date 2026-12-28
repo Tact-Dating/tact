@@ -33,6 +33,7 @@ import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
+import { TakenDown } from "../profiles/TakenDown.ts"
 import { newChatId } from "../region.ts"
 import {
   carryOutDecisions,
@@ -45,6 +46,7 @@ import { AuthenticationLive, bearerToken } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
+import { testSqueeze } from "./testSqueeze.ts"
 
 const testSettings = Layer.succeed(SignInSettings, {
   secret: Redacted.make("only-for-development-and-not-secret-at-all"),
@@ -232,6 +234,7 @@ export default Cloudflare.Worker(
       Layer.provideMerge(Store.standIn),
       Layer.provide([ChatDirectory.layer, photoFiles, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn(null)),
+      Layer.provideMerge(TakenDown.layer(testSqueeze)),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)

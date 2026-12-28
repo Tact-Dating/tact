@@ -24,8 +24,10 @@ import { Pushes } from "./notifications/Pushes.ts"
 import { PushService } from "./notifications/PushService.ts"
 import { tellLate } from "./notifications/tellLate.ts"
 import { cloudflareAi } from "./profiles/cloudflareAi.ts"
+import { cloudflareImages } from "./profiles/cloudflareImages.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
+import { TakenDown } from "./profiles/TakenDown.ts"
 import {
   copyKeysConfig,
   feedScoreConfig,
@@ -100,6 +102,7 @@ export default Cloudflare.Worker(
     })
     // Only then, because its bindings don't exist on a developer's computer.
     const ai = photoCheckAi ? yield* cloudflareAi : null
+    const squeeze = photoCheckAi ? yield* cloudflareImages : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
     const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
     const storeWithoutApple = purchaseStandIn ? Store.standIn : Store.none
@@ -142,6 +145,7 @@ export default Cloudflare.Worker(
       Layer.provideMerge(store),
       Layer.provide([ChatDirectory.layer, photoFiles, settings, texts]),
       Layer.provideMerge(photoCheck),
+      Layer.provideMerge(TakenDown.layer(squeeze)),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
@@ -167,6 +171,7 @@ export default Cloudflare.Worker(
     ]),
     Effect.provide([
       Cloudflare.D1.QueryDatabaseBinding,
+      Cloudflare.Images.ImagesBinding,
       Cloudflare.Queues.EventSourceLive,
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Workers.AIBinding,

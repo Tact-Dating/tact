@@ -286,6 +286,15 @@ export const pl: Texts = {
     refusedText:
       "Wygląda na to, że widać na nim seks lub nagość. Nie pokazujemy ani jednego, ani drugiego.",
     askPerson: "Zapytaj człowieka",
+    saidNo:
+      "Człowiek to obejrzał i uznał, że nie może być na Tact. Jeśli to pomyłka, możesz raz napisać nam dlaczego.",
+    final: "Człowiek to obejrzał i ta odpowiedź jest ostateczna. Możesz dodać coś innego.",
+    appeal: {
+      open: "Napisz dlaczego",
+      title: "Dlaczego jest w porządku?",
+      text: "Człowiek obejrzy to jeszcze raz i przeczyta twoje słowa. Ta odpowiedź będzie ostateczna.",
+      note: "Własnymi słowami",
+    },
     makeMain: "Ustaw jako główne",
     remove: "Usuń",
     keep: "Zostaw, jak jest",
@@ -860,12 +869,17 @@ export const pl: Texts = {
       title: "To był nasz błąd",
       text: "Sprawdziliśmy wszystko jeszcze raz i nie zgadzamy się z pierwszą decyzją. Przepraszamy. Nie zostanie po niej ślad na twoim koncie.",
       back: "Twój profil wrócił.",
+      photoBack: "Twoje zdjęcie lub wideo znów widać.",
       action: "Wróć do Tact",
     },
     photo: {
       title: "Usunęliśmy z profilu zdjęcie lub film",
       text: "Moderacja uznała, że nie może być na Tact. O ponowne sprawdzenie poprosisz w swoich zdjęciach.",
       action: "Zobacz moje zdjęcia",
+    },
+    photoStays: {
+      title: "To nie może być na Tact",
+      text: "Człowiek jeszcze raz obejrzał twoje zdjęcie lub wideo i zgadza się z pierwszą decyzją. Ta odpowiedź jest ostateczna.",
     },
     chatPhoto: {
       title: "Usunęliśmy coś z czatu",
@@ -961,6 +975,7 @@ export const pl: Texts = {
     checking: "Sprawdzamy to zdjęcie",
     refused: "To zdjęcie nie może być na Tact",
     drop: "Usuń",
+    final: "Człowiek już wcześniej odrzucił to zdjęcie. Ta odpowiedź jest ostateczna.",
     problems: {
       unreadable: "To zdjęcie się nie udało. Zrób inne.",
       tooSmall: "To zdjęcie się nie udało. Zrób inne.",

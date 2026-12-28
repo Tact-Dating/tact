@@ -428,6 +428,7 @@ function Photos({ its, name }: About) {
           about={its.about}
           file={file}
           isInChat={false}
+          isLast={false}
           onDecided={() => {
             setGone([...gone, file.id])
             setPicked(null)

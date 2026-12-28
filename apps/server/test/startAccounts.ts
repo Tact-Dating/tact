@@ -31,6 +31,7 @@ import { CopyFiles } from "../src/chat/CopyFiles.ts"
 import { readCopyKeys } from "../src/chat/copyKeys.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { testSqueeze } from "../src/dev/testSqueeze.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
@@ -46,6 +47,7 @@ import { PhotoMatches } from "../src/profiles/PhotoMatches.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
+import { TakenDown } from "../src/profiles/TakenDown.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
@@ -175,6 +177,7 @@ export const startAccounts = (
                   : Effect.sync(() => void decidedInChat.push(what)),
               ),
           }),
+          TakenDown.layer(testSqueeze).pipe(Layer.provide(SqliteClient.layer({ filename }))),
           Layer.succeed(PhotoCheck, {
             // Takes a moment, so that two uploads at once can meet here.
             look: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),

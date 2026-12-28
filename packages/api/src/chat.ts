@@ -84,7 +84,11 @@ export const ChatPhotoRefusal = Schema.Literals([
 ])
 export type ChatPhotoRefusal = typeof ChatPhotoRefusal.Type
 /** The answer to an upload that didn't become a message. */
-export const ChatPhotoRefused = Schema.Struct({ reason: ChatPhotoRefusal })
+export const ChatPhotoRefused = Schema.Struct({
+  reason: ChatPhotoRefusal,
+  /** A person has refused the same photo from them before, so nobody looks at it again. */
+  final: Schema.optionalKey(Schema.Boolean),
+})
 
 /** A voice message or a round video. It is deleted together with the chat. */
 export const ClipKind = Schema.Literals(["voice", "circle"])

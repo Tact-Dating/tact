@@ -6,7 +6,6 @@ import {
   type ChatEvent,
   ChatEventJson,
   type ChatId,
-  type ChatPhotoRefusal,
   chatSocketPath,
   type DateRefusal,
   type GoodbyeLine,
@@ -20,6 +19,7 @@ import {
   askPerson,
   disconnected,
   drop,
+  type FileTrouble,
   fileTrouble,
   firstSeq,
   type LocalFile,
@@ -98,7 +98,7 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     id: MessageId,
     file: LocalFile,
     asksPerson: boolean,
-  ) => Promise<ChatPhotoRefusal | null>
+  ) => Promise<FileTrouble | null>
   /** What is said in a voice message, or null when the phone can't tell. */
   readonly wordsIn: (file: LocalFile) => Promise<string | null>
   /** Deletes the file from the phone. */

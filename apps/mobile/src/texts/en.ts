@@ -307,6 +307,16 @@ export const en = {
     refusedTitle: (n: number) => `Photo ${n} can't go on your profile`,
     refusedText: "It looks like it shows sex or nudity. We don't show either.",
     askPerson: "Ask a person",
+    /** After a person said no. */
+    saidNo:
+      "A person looked at it and says it can't be on Tact. If that is wrong, you can tell us why, once.",
+    final: "A person looked at it, and the answer is final. You can add another one instead.",
+    appeal: {
+      open: "Tell us why",
+      title: "Why is it fine?",
+      text: "A person will look once more and read this. That answer is final.",
+      note: "In your own words",
+    },
     makeMain: "Make it the main one",
     remove: "Remove it",
     keep: "Leave it as it is",
@@ -971,12 +981,17 @@ export const en = {
       title: "We got it wrong",
       text: "We looked at everything again and disagree with our first decision. We are sorry. This stays off your record.",
       back: "Your profile is back.",
+      photoBack: "Your photo or video can be seen again.",
       action: "Back to Tact",
     },
     photo: {
       title: "We took down a photo or your video",
       text: "A moderator found that it can't be on Tact. You can ask for another look in your photos.",
       action: "See my photos",
+    },
+    photoStays: {
+      title: "It can't be on Tact",
+      text: "A person looked at your photo or video once more and agrees with the first decision. This answer is final.",
     },
     chatPhoto: {
       title: "We took down something from a chat",
@@ -1082,6 +1097,7 @@ export const en = {
     checking: "This photo is being checked",
     refused: "This photo can't be on Tact",
     drop: "Delete",
+    final: "A person has said no to this photo before. That answer is final.",
     problems: {
       unreadable: "This photo didn't work. Take another one.",
       tooSmall: "This photo didn't work. Take another one.",
