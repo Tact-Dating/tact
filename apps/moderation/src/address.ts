@@ -1,6 +1,7 @@
 import { DecisionId, PhotoId, UserId } from "@tact/api"
 import { Schema } from "effect"
 import { useSyncExternalStore } from "react"
+import { move, type Way, wayBetween } from "./moving.ts"
 
 const caseSteps = [
   /** Everything that is known about somebody. */
@@ -83,13 +84,46 @@ export const goTo = (place: Place) => {
   location.hash = addressOf(place)
 }
 
-/** Without a way back to where the moderator is now, because it is over. */
-export const goOnTo = (place: Place) => location.replace(addressOf(place))
+/** Which way the next page moves, when its address can't tell. */
+let known: Way | undefined
 
-const listen = (changed: () => void) => {
-  addEventListener("hashchange", changed)
-  return () => removeEventListener("hashchange", changed)
+/** Without a way back to where the moderator is now, because it is over. */
+export const goOnTo = (place: Place, way?: Way) => {
+  known = way
+  location.replace(addressOf(place))
 }
 
-const hashNow = () => location.hash
+/** The address of the page that can be seen. The browser's own is ahead of it for a moment. */
+let shown: string | undefined
+
+const listen = (changed: () => void) => {
+  shown = location.hash
+  // Swiping back on an iPhone has moved the pages already.
+  let hasMoved = false
+  const popped = (event: PopStateEvent) => {
+    hasMoved = event.hasUAVisualTransition
+  }
+  const go = () => {
+    const from = placeOf(shown ?? "")
+    const to = placeOf(location.hash)
+    const way = known ?? wayBetween(from, to)
+    known = undefined
+    const draw = () => {
+      shown = location.hash
+      changed()
+    }
+    if (hasMoved || addressOf(from) === addressOf(to)) draw()
+    else move(way, draw)
+    hasMoved = false
+  }
+  addEventListener("popstate", popped)
+  addEventListener("hashchange", go)
+  return () => {
+    removeEventListener("popstate", popped)
+    removeEventListener("hashchange", go)
+    shown = undefined
+  }
+}
+
+const hashNow = () => shown ?? location.hash
 export const usePlace = () => placeOf(useSyncExternalStore(listen, hashNow))

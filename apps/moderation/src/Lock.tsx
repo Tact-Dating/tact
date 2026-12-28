@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { SIGN_OUT } from "./api.ts"
+import { stopMoving } from "./moving.ts"
 import { endSession, openSession } from "./session.ts"
 import { Button } from "./ui/button.tsx"
 import { DarkPage, Problem, Text, Tile, Title } from "./ui/parts.tsx"
@@ -64,6 +65,7 @@ export function Lock({ children }: { children: ReactNode }) {
     const lock = () => {
       localStorage.setItem(LEFT, session.current)
       // At once, before the phone takes its picture of the page for the list of open apps.
+      stopMoving()
       flushSync(() => setState("locked"))
       // When this fails, `unlock` does it again before anything can be seen.
       void endSession().catch(() => {})

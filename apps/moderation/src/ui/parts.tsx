@@ -118,7 +118,7 @@ export const Line = ({
     href={href}
     aria-current={current ? "true" : undefined}
     className={cn(
-      "flex min-h-[66px] items-center gap-3.5 border-t border-line py-2 text-ink first:border-t-0",
+      "flex min-h-[66px] items-center gap-3.5 border-t border-line py-2 text-ink transition-colors first:border-t-0",
       className,
     )}
   >
@@ -152,8 +152,20 @@ export const Top = ({ back, children }: { back: string; children?: ReactNode }) 
 )
 
 /** Where a page is decided. It stays in reach of the thumb, on torn paper. */
-export const Foot = ({ children }: { children: ReactNode }) => (
-  <div className="sticky bottom-0 z-10 -mx-6 mt-auto pt-6 lg:mx-0 lg:bg-white lg:pb-6">
+export const Foot = ({
+  comes = false,
+  children,
+}: {
+  /** It wasn't there when the page appeared. */
+  comes?: boolean
+  children: ReactNode
+}) => (
+  <div
+    className={cn(
+      "sticky bottom-0 z-10 -mx-6 mt-auto pt-6 lg:mx-0 lg:bg-white lg:pb-6",
+      comes && "animate-rise",
+    )}
+  >
     <svg
       aria-hidden="true"
       viewBox="0 0 390 16"
@@ -191,7 +203,10 @@ export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) =>
 export const Problem = ({ text }: { text: string | null }) => (
   <p
     role="alert"
-    className={cn("rounded-md bg-brick px-4 py-3 text-white", text === null && "hidden")}
+    className={cn(
+      "animate-come rounded-md bg-brick px-4 py-3 text-white",
+      text === null && "hidden",
+    )}
   >
     {text}
   </p>
@@ -258,7 +273,7 @@ export const Chip = ({ on, className, ...props }: ComponentProps<"button"> & { o
     type="button"
     aria-pressed={on}
     className={cn(
-      "min-h-11 cursor-pointer rounded-md px-3.5 text-[15px] font-semibold disabled:cursor-default disabled:opacity-50",
+      "min-h-11 cursor-pointer rounded-md px-3.5 text-[15px] font-semibold transition-colors disabled:cursor-default disabled:opacity-50",
       on ? "bg-pine text-white" : "bg-mint text-ink",
       className,
     )}
