@@ -47,7 +47,6 @@ export const releaseConfig = Config.all({
   photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
   /** Cloudflare's AI looks at photos and videos. With the stand-in, moderators switch it on. */
   photoCheckAi: Config.Boolean("TACT_PHOTO_CHECK_AI").pipe(Config.withDefault(false)),
-  /** "name:email" of each moderator, with commas. Without any, their page lets nobody in. */
   /** Cloudflare Access stands in front of their page. Without both, it lets nobody in. */
   accessTeam: Config.String("TACT_ACCESS_TEAM").pipe(Config.withDefault("")),
   accessAudience: Config.String("TACT_ACCESS_AUD").pipe(Config.withDefault("")),

@@ -1,27 +1,35 @@
-import { PhotoId, UserId } from "@tact/api"
+import { DecisionId, PhotoId, UserId } from "@tact/api"
 import { assert, it } from "vitest"
 import { addressOf, placeOf } from "../src/address.ts"
-import { outcomeOf, waitingFor } from "../src/words.ts"
+import { reasonOf } from "../src/history.ts"
+import { waitingFor } from "../src/words.ts"
 
 const id = "00000000-0000-4000-8000-000000000001"
 
+const person = UserId.make(`eu_user_${id}`)
+
 it("finds the way back from its own addresses", () => {
   for (const place of [
-    { at: "queue" },
-    { at: "log" },
+    { at: "todo" },
+    { at: "find" },
     { at: "kept" },
-    { at: "kept", id: UserId.make(`eu_user_${id}`) },
-    { at: "scores" },
-    { at: "scores", id: UserId.make(`eu_user_${id}`) },
-    { at: "case", id: UserId.make(`eu_user_${id}`) },
+    { at: "kept", id: person },
+    { at: "scores", id: person },
+    { at: "case", id: person },
+    { at: "case", id: person, step: "faceCheck" },
+    { at: "missed", id: person, step: "reads" },
+    { at: "locked", id: person },
     { at: "photo", id: PhotoId.make(id) },
+    { at: "photo", id: PhotoId.make(id), step: "why" },
+    { at: "decided", id: DecisionId.make(`eu_decision_${id}`) },
   ] as const)
     assert.deepStrictEqual(placeOf(addressOf(place)), place)
 })
 
-it("shows the queue for anything else", () => {
-  for (const hash of ["", "#/case", "#/case/nobody", "#/photo/../log", "#/else"])
-    assert.deepStrictEqual(placeOf(hash), { at: "queue" })
+it("shows the list for anything else", () => {
+  for (const hash of ["", "#/case", "#/case/nobody", "#/photo/../done", "#/else"])
+    assert.deepStrictEqual(placeOf(hash), { at: "todo" })
+  assert.deepStrictEqual(placeOf(`#/case/${person}/else`), { at: "case", id: person })
 })
 
 it("says how long something has waited", () => {
@@ -34,9 +42,8 @@ it("says how long something has waited", () => {
 
 it("tells in the log why an ended chat was needed", () => {
   assert.strictEqual(
-    outcomeOf("report: He threatens her: twice"),
+    reasonOf("report: He threatens her: twice"),
     "A report. He threatens her: twice",
   )
-  assert.strictEqual(outcomeOf("Letter 12"), "Letter 12")
-  assert.strictEqual(outcomeOf("closed"), "Account closed")
+  assert.strictEqual(reasonOf("Letter 12"), "Letter 12")
 })
