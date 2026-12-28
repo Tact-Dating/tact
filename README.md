@@ -238,7 +238,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   strong in it. The photo can't be made from them, and they say nothing about faces. Smaller, lighter or compressed copies
   are recognized, but not mirrored or cropped ones, and not videos. The same person gets the same answer again. For
   somebody else a match counts like a refusal by the check, so they can still ask for a person. After an appeal that was
-  right, the fingerprint is deleted. Cloudflare Images opens the photos, 5,000 a month for free. When it can't, the photo
+  right, the fingerprint is deleted. A moderator can also delete it by hand, on the page about a person, when we mixed
+  up two photos or the person objects (`Moderation.forgetPhoto`). Cloudflare Images opens the photos, 5,000 a month for free. When it can't, the photo
   is checked like any other. On your computer only exactly the same file is recognized.
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.

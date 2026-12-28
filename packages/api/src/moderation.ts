@@ -204,6 +204,8 @@ export const PastDecision = Schema.Struct({
   decidedBy: Schema.String,
   /** Whether an appeal that came by email can still be written down. */
   canAppeal: Schema.Boolean,
+  /** Whether the same photo is refused when somebody adds it again. */
+  isRemembered: Schema.Boolean,
   appeal: Schema.NullOr(
     Schema.Struct({
       reason: AppealReason,
@@ -288,6 +290,7 @@ export const LogEntry = Schema.Struct({
     "openedProfile",
     "heldProfile",
     "releasedProfile",
+    "forgotPhoto",
   ]),
   about: UserId,
   /** What was decided, like "warning" or "refused", or why a kept chat was needed. Empty for
@@ -523,6 +526,11 @@ export class ModerationRpcs extends RpcGroup.make(
   }),
   /** Only for one of `decided`. */
   Rpc.make("TakeBack", { payload: { id: DecisionId }, error: NothingToDecide }),
+  /**
+   * Deletes what a photo looked like that was taken down, because it was mixed up with another one
+   * or somebody objects to us keeping it. The decision stays.
+   */
+  Rpc.make("ForgetPhoto", { payload: { decision: DecisionId }, error: NothingToDecide }),
   /**
    * By the phone number or email address they sign in with, or by an id. Only people with a case.
    * Whoever is found is written into the log.

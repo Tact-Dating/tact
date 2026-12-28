@@ -139,6 +139,7 @@ const DecisionRow = Schema.Struct({
   reversed: Schema.NullOr(Schema.BooleanFromBit),
   answered_by: Schema.NullOr(Schema.String),
   canAppeal: Schema.BooleanFromBit,
+  isRemembered: Schema.BooleanFromBit,
   pause_left: Schema.NullOr(Schema.Int),
 })
 const decodeDecisions = Schema.decodeUnknownEffect(Schema.Array(DecisionRow))
@@ -163,6 +164,7 @@ const pastDecisionOf = (row: typeof DecisionRow.Type): PastDecision => ({
   decidedAt: row.decided_at,
   decidedBy: row.decided_by,
   canAppeal: row.canAppeal,
+  isRemembered: row.isRemembered,
   appeal:
     row.appealed_at === null || row.appeal_reason === null
       ? null
@@ -224,6 +226,8 @@ export class Moderation extends Context.Service<
         readonly state: "shown" | "blurred" | "refused"
       },
     ) => Effect.Effect<void, NothingToDecide>
+    /** Deletes the fingerprint. The same photo is then checked like any other. */
+    readonly forgetPhoto: (by: string, decision: DecisionId) => Effect.Effect<void, NothingToDecide>
     readonly lockMaterial: (
       by: string,
       id: DecisionId,
@@ -344,7 +348,9 @@ export class Moderation extends Context.Service<
       const openCase = Effect.fn("Moderation.openCase")(function* (by: string, about: UserId) {
         // Someone nobody reported is none of a moderator's business.
         const decisions = yield* sql`
-          SELECT *, ${yield* canAppeal} AS canAppeal FROM decisions
+          SELECT *, ${yield* canAppeal} AS canAppeal,
+            id IN (SELECT decision_id FROM fingerprints) AS isRemembered
+          FROM decisions
           WHERE about_id = ${about} ORDER BY decided_at DESC`.pipe(
           Effect.flatMap(decodeDecisions),
           Effect.orDie,
@@ -418,7 +424,10 @@ export class Moderation extends Context.Service<
             pause_left = IIF(paused_until > ${now}, paused_until - ${now}, pause_left),
             paused_until = NULL
           WHERE id = ${id} AND ${yield* canAppeal}
-          RETURNING *, 0 AS canAppeal`.pipe(Effect.flatMap(decodeDecisions), Effect.orDie)
+          RETURNING *, 0 AS canAppeal, 0 AS isRemembered`.pipe(
+          Effect.flatMap(decodeDecisions),
+          Effect.orDie,
+        )
         if (row === undefined) return yield* new NothingToDecide()
         if (row.pause_left !== null) yield* chatsOf.lookAgain(row.about_id)
         yield* writeDown(by, "wroteDownAppeal", row.about_id)
@@ -430,7 +439,7 @@ export class Moderation extends Context.Service<
         reversed: boolean,
       ) {
         const [row] = yield* sql`
-          SELECT *, 0 AS canAppeal FROM decisions
+          SELECT *, 0 AS canAppeal, 0 AS isRemembered FROM decisions
           WHERE id = ${id} AND appealed_at IS NOT NULL AND reversed IS NULL`.pipe(
           Effect.flatMap(decodeDecisions),
           Effect.orDie,
@@ -719,6 +728,17 @@ export class Moderation extends Context.Service<
             state === "refused" ? decision.decision : undefined,
           )
           yield* chatsOf.profileChanged(about)
+        }),
+        forgetPhoto: Effect.fn("Moderation.forgetPhoto")(function* (by, decision) {
+          const [photo] = yield* sql`
+            SELECT about_id AS id FROM decisions
+            WHERE id = ${decision} AND id IN (SELECT decision_id FROM fingerprints)`.pipe(
+            Effect.flatMap(decodeIds),
+            Effect.orDie,
+          )
+          if (photo === undefined) return yield* new NothingToDecide()
+          yield* writeDown(by, "forgotPhoto", photo.id)
+          yield* takenDown.forget(decision)
         }),
         lockMaterial,
         log: Effect.fn("Moderation.log")(function* (before, { words = "", opened = true } = {}) {
