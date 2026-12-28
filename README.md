@@ -676,8 +676,6 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                             |
-| `TACT_ACCESS_TEAM`      | See "Signing in on the moderators' page". Without these two it lets   nobody in                       |
-| `TACT_ACCESS_AUD`       | The same                                                                                              |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
@@ -794,13 +792,16 @@ that will grow, like badges and what attracts people, use `onlyKnown` or `knownO
 ### Signing in on the moderators' page
 
 Cloudflare Access stands in front of the page's Worker (`tact-eu-moderation-...`) and lets moderators sign in with
-Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it:
+Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it. The test server has it.
+For another server:
 
 1. In Zero Trust, pick a team name. Under Integrations, Identity providers, add Google with a "Web application" client
    from Google Cloud. Its redirect address is `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
-2. In Workers & Pages, open the Worker, then Access. Protect it for all traffic, and allow only the addresses of
-   moderators. Put the audience tag it shows into `TACT_ACCESS_AUD`.
-3. Put the team name into `TACT_ACCESS_TEAM`.
+2. Under Access controls, Policies, make one that allows only the addresses of moderators ("Tact moderators").
+3. In Workers & Pages, open the Worker, then Security. Enable access for all traffic, with that policy.
+4. Under Access controls, Applications, open the new one. Allow only Google as login method. In "Additional settings" is
+   its audience tag. Put it into `TACT_ACCESS_AUD`, and the team name into `TACT_ACCESS_TEAM`. Neither is a secret. For
+   the test server both are in `.github/workflows/ci.yml`.
 
 That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
 signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.
