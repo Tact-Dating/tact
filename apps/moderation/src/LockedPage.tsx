@@ -30,7 +30,7 @@ export function LockedPage({ id, desk }: { id: UserId; desk: Desk }) {
   return (
     <DarkPage ground="brick">
       <Top back="#/todo" />
-      <Tile icon="lock" color="butter" className="size-14" />
+      <Tile icon="lock" color="butter" className="size-14 animate-pop" />
       <Title className="text-[38px]">Closed and locked</Title>
       <Text className="text-[17px] text-white">
         Nobody can see it any more, and nothing of it gets deleted. Now do this:
@@ -82,7 +82,7 @@ export function LockedPage({ id, desk }: { id: UserId; desk: Desk }) {
                 onClick={() =>
                   void decide(
                     () => unlock(call),
-                    () => goOnTo({ at: "case", id }),
+                    () => goOnTo({ at: "case", id }, "out"),
                   )
                 }
               >

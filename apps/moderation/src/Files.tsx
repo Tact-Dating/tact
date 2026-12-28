@@ -30,9 +30,10 @@ export function File({
   startsClear?: boolean
   onSeen?: () => void
 }) {
-  const [clear, setClear] = useState(startsClear)
+  const [isOpened, setIsOpened] = useState(false)
+  const clear = isOpened || startsClear
   const look = cn(
-    "block object-contain",
+    "block object-contain transition-[filter] duration-300 motion-reduce:transition-none",
     large
       ? "max-h-[62dvh] min-h-60 max-w-full lg:max-h-[68dvh]"
       : small && !clear
@@ -61,7 +62,7 @@ export function File({
             type="button"
             className="absolute inset-0 flex cursor-pointer items-center justify-center"
             onClick={() => {
-              setClear(true)
+              setIsOpened(true)
               onSeen?.()
             }}
           >

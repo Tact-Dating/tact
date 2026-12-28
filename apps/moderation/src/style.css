@@ -25,6 +25,43 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Newsreader Variable", "Source Serif 4 Variable", Georgia, serif;
   --radius-md: 6px;
+
+  /* The app moves the same way (apps/mobile/src/ui/movement.ts), but there is more to get through here. */
+  --ease-page: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --default-transition-duration: 150ms;
+
+  --animate-fade: fade 200ms linear;
+  /* Only when it takes long, so that a quick answer doesn't make the page flicker. */
+  --animate-late: fade 200ms linear 250ms backwards;
+  --animate-come: come 200ms var(--ease-soft);
+  --animate-rise: rise 320ms var(--ease-page);
+  /* After the page has arrived. */
+  --animate-pop: pop 360ms cubic-bezier(0.34, 1.4, 0.64, 1) 180ms backwards;
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+      translate: 0 var(--way, 8px);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 var(--way, 48px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: var(--small, 0.6);
+    }
+  }
 }
 
 body {
@@ -41,4 +78,105 @@ h1:focus {
 }
 .on-dark :focus-visible {
   outline-color: var(--color-butter);
+}
+
+details[open] > :not(summary) {
+  animation: var(--animate-come);
+}
+
+/*
+ * One page takes the place of another (moving.ts). On a phone, a page further in comes from the
+ * right and lies over the one before, and going back uncovers that again. Next to each other, and
+ * on a computer, they only shift a little.
+ */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(side),
+::view-transition-old(tabs) {
+  display: none;
+}
+[data-way="left"] .tabs,
+[data-way="right"] .tabs {
+  view-transition-name: tabs;
+}
+
+@keyframes shift-out {
+  to {
+    opacity: 0;
+    translate: calc(var(--shift) * -1);
+  }
+}
+@keyframes shift-in {
+  from {
+    opacity: 0;
+    translate: var(--shift);
+  }
+}
+@keyframes come-over {
+  from {
+    translate: 100%;
+  }
+}
+@keyframes go-under {
+  to {
+    opacity: 0.85;
+    translate: -30%;
+  }
+}
+
+:root[data-way] {
+  --shift: 50px;
+}
+:root[data-way="left"],
+:root[data-way="out"] {
+  --shift: -50px;
+}
+::view-transition-old(root) {
+  animation: shift-out 100ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: shift-in 240ms var(--ease-soft) both;
+}
+
+@media (width < 64rem) {
+  /* Makes the page that lies further back a little darker, so that the edge in front can be seen. */
+  [data-way="in"]::view-transition,
+  [data-way="out"]::view-transition {
+    background: var(--color-ink);
+  }
+  [data-way="in"]::view-transition-new(root) {
+    animation: come-over 350ms var(--ease-page) both;
+  }
+  [data-way="in"]::view-transition-old(root) {
+    animation: go-under 350ms var(--ease-page) both;
+  }
+  [data-way="out"]::view-transition-new(root) {
+    animation: go-under 350ms var(--ease-page) reverse both;
+  }
+  [data-way="out"]::view-transition-old(root) {
+    z-index: 1;
+    animation: come-over 350ms var(--ease-page) reverse both;
+  }
+}
+
+/* Without any way to go, everything still fades. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --way: 0px;
+    --small: 1;
+  }
+  :root[data-way]::view-transition {
+    background: none;
+  }
+  :root[data-way]::view-transition-new(root) {
+    animation: fade 200ms linear both;
+  }
+  :root[data-way]::view-transition-old(root) {
+    z-index: auto;
+    animation: none;
+  }
 }

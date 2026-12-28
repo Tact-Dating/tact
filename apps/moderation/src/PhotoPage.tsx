@@ -55,7 +55,12 @@ export function PhotoPage({
     goOnTo(next === undefined ? { at: "photos" } : { at: "photo", id: next.id })
   }
   return (
-    <Loaded result={result} onRetry={refresh}>
+    <Loaded
+      result={result}
+      onRetry={refresh}
+      // Between two photos the page stays dark.
+      waiting={<DarkPage ground="ink">{null}</DarkPage>}
+    >
       {({ about, file, isInChat }) =>
         step === "why" ? (
           <Page>
@@ -143,9 +148,8 @@ function LookAndJudge({
   )
   return (
     <>
-      <div className="flex flex-1 items-center justify-center">
+      <div className="flex flex-1 animate-fade items-center justify-center">
         <File
-          key={isSeen ? "seen" : "covered"}
           large
           file={{ ...file, state: "shown" }}
           startsClear={isSeen}
@@ -226,7 +230,7 @@ export function WhyDown({
         </Chip>
       </div>
       {isYoung === true && rule === "sexual" && (
-        <Foot>
+        <Foot comes>
           <LockButton about={about}>Lock it for the police</LockButton>
           <Text>
             It’s not deleted. The account closes, nobody can see it any more, and you report it.
@@ -234,7 +238,7 @@ export function WhyDown({
         </Foot>
       )}
       {rule !== null && (isYoung === false || (isYoung === true && rule !== "sexual")) && (
-        <Foot>
+        <Foot comes>
           <Problem text={problem} />
           <Button variant="danger" disabled={waiting} onClick={() => choose("refused", rule)}>
             {isInChat ? `Delete the ${what}` : `Take the ${what} down`}
@@ -256,7 +260,7 @@ export function PhotosDone({ desk }: { desk: Desk }) {
   const all = up + down
   return (
     <DarkPage ground="pine">
-      <Tile icon="done" color="butter" className="mt-14 size-15" />
+      <Tile icon="done" color="butter" className="mt-14 size-15 animate-pop" />
       <Title className="text-[38px]">{all > 1 ? `All ${all} are done` : "No photos left"}</Title>
       {all > 0 && (
         <Text className="text-[17px] text-white">

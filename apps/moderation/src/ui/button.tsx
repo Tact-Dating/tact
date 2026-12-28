@@ -4,7 +4,7 @@ import type { ComponentProps } from "react"
 import { cn } from "./cn.ts"
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-center font-semibold no-underline disabled:cursor-default disabled:opacity-50",
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-center font-semibold no-underline transition-[scale,opacity] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-default disabled:opacity-50",
   {
     variants: {
       variant: {

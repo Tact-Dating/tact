@@ -249,7 +249,7 @@ function OldChats({
         </section>
       ))}
       {loose.length > 0 && (
-        <Foot>
+        <Foot comes>
           <Problem text={problem} />
           <Button disabled={waiting} onClick={() => keep(loose)}>
             {loose.length === 1 ? "Keep it longer, for this" : "Keep all of it longer, for this"}
@@ -359,7 +359,9 @@ function Copy<A>({
         )}
       </div>
       <Problem text={problem} />
-      {opened !== null && children(opened.value)}
+      {opened !== null && (
+        <div className="flex animate-come flex-col gap-3">{children(opened.value)}</div>
+      )}
     </section>
   )
 }

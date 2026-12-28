@@ -64,7 +64,11 @@ export function DecidedPage({
 }) {
   const decision = desk.decided.find((each) => each.id === id)
   if (decision === undefined && !isFresh) {
-    return <DarkPage ground="pine">Loading</DarkPage>
+    return (
+      <DarkPage ground="pine">
+        <p className="animate-late">Loading</p>
+      </DarkPage>
+    )
   }
   const [title, text] =
     decision === undefined
@@ -72,7 +76,7 @@ export function DecidedPage({
       : endingOf(decision, nameIn(desk.people, decision.about))
   return (
     <DarkPage ground="pine">
-      <Tile icon="done" color="butter" className="mt-14 size-15" />
+      <Tile icon="done" color="butter" className="mt-14 size-15 animate-pop" />
       <Title className="text-[38px]">{title}</Title>
       <Text className="text-[17px] text-white">{text}</Text>
       {decision !== undefined && <TakeBack decision={decision} className="text-butter" />}
@@ -103,7 +107,7 @@ export function TakeBack({
         onClick={() =>
           void decide(
             () => takeBack({ payload: { id: decision.id }, reactivityKeys: [QUEUE, LOG] }),
-            () => goOnTo(questionOf(decision)),
+            () => goOnTo(questionOf(decision), "out"),
           )
         }
       >

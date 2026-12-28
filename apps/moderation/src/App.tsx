@@ -70,7 +70,7 @@ function Shell({ desk, isFresh }: { desk: Desk; isFresh: boolean }) {
   }, [address])
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[340px_minmax(0,1fr)]">
-      <aside className="hidden bg-mint lg:block">
+      <aside className="hidden bg-mint [view-transition-name:side] lg:block">
         <div className="sticky top-0 flex h-dvh flex-col gap-4 overflow-y-auto px-4 py-5">
           <nav aria-label="Main" className="flex">
             {[...tabs, ["settings", "Settings"] as const].map(([at, label]) => (
@@ -157,7 +157,7 @@ const tabOf = ({ at }: Place) => {
 const Tabs = ({ current }: { current: "todo" | "find" | "done" }) => (
   <nav
     aria-label="Main"
-    className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+    className="tabs fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
   >
     {tabs.map(([at, label]) => (
       <a

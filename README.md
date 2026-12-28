@@ -62,6 +62,8 @@ computer. Report someone in the app, and the report waits there.
 "To do" asks one question after another, what can't wait first. "Find" is for one person, and for their old chats.
 "Done" is what was decided. On a computer, the number keys give the answers. What each place in the page is called in
 its address is in `apps/moderation/src/address.ts`, and what gets asked, and in which order, in `questions.ts`.
+Which way the pages move is worked out from how deep each lies (`moving.ts`), and how they move is in `style.css`.
+With "Reduce Motion" they only fade.
 
 ### A shorter chat
 
