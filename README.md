@@ -211,6 +211,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `moderation_log`. Anything new they can do has to be written there too.
   The released server takes these calls only from that Worker (`MODERATION_HOST`), and only with a proof from
   Cloudflare Access that somebody it lets in has signed in (`moderators.ts`). Without either, the page stays closed.
+- **The lock of the moderators' page** (`apps/moderation/src/Lock.tsx`) is for a phone that somebody else holds. The page
+  locks as soon as it is left, and after two minutes without a touch. That ends the sign-in for this page only, so
+  Cloudflare asks for a face or a finger again. Without a connection it stays locked.
 - **Five minutes to undo:** a decision waits in `waiting_decisions` before anyone hears of it, instead of an "Are you
   sure?". The page shows until when it can be undone. A chat's photo that is refused is deleted at once, so that has no
   undo. Material with someone under 18 is locked at once too, and stays in "To do" until somebody has written down that
@@ -803,6 +806,11 @@ For another server:
    its audience tag. Put it into `TACT_ACCESS_AUD`, and the team name into `TACT_ACCESS_TEAM`. Neither is a secret. For
    the test server both are in `.github/workflows/ci.yml`.
 
+5. Under Access controls, Access settings, allow "Biometrics", but don't apply it to everything by default. In the
+   application, under Login methods, MFA, choose it with "Requires MFA on every access", and a session of 15 minutes.
+6. Switch on the App Launcher for the same policy. Moderators add their phone and computer once at
+   `https://<team>.cloudflareaccess.com/AddMfaDevice`.
+
 That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
 signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.
 
@@ -873,8 +881,6 @@ Decide for each before a release whether it is on. All but the last one can be t
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
-- Ask each moderator for a second step after Google, like Face ID or a security key. Cloudflare Access can do that, under
-  Access controls, Access settings.
 - Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
   dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
   must name what is stored about missed dates and for how long, and that the first warning comes without a person.
