@@ -10,7 +10,6 @@ import { Cause, Exit } from "effect"
 import { type ReactNode, useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
-import { useNeedsInternet } from "../offline/Notes.tsx"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -26,6 +25,7 @@ import { FaceWindow, RING } from "./FaceWindow.tsx"
 import { proveApp } from "./proveApp.ts"
 import { Scan } from "./Scan.tsx"
 import { ScanLayout } from "./ScanLayout.tsx"
+import { TryAgain } from "./TryAgain.tsx"
 
 const ORDER = ["intro", "appeal", "check"] as const
 
@@ -72,7 +72,6 @@ export function FaceCheck({
     },
     [pass],
   )
-  const internet = useNeedsInternet()
   const goBack = useCallback(() => setStep({ at: "intro" }), [])
 
   return (
@@ -114,14 +113,7 @@ export function FaceCheck({
               ) : step.at === "expired" ? (
                 <MainButton label={texts.common.tryAgain} onPress={() => setStep({ at: "scan" })} />
               ) : step.at === "notSaved" ? (
-                <View style={{ gap: 14 }}>
-                  {internet.note}
-                  <MainButton
-                    label={texts.common.tryAgain}
-                    disabled={internet.blocked}
-                    onPress={() => void save(step.result)}
-                  />
-                </View>
+                <TryAgain onPress={() => void save(step.result)} />
               ) : undefined
             }
           >

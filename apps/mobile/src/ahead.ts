@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react"
-import { type AsyncResult, Atom } from "effect/reactivity"
+import { type AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { useContext } from "react"
 import type { Action } from "./offline/actions.ts"
 import { outboxAtom } from "./offline/outbox.ts"
@@ -38,11 +38,17 @@ export const makeAhead = <A, E>(
 }
 
 /** Shows what the server answered to a change, instead of asking it again. */
-export const useTakeAnswer = <A, E>({ server, answer }: Ahead<A, E>) => {
+export const takeAnswer = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  { server, answer }: Ahead<A, E>,
+  value: A,
+) => {
+  registry.set(answer, { value, at: Date.now() })
+  // An answer on its way may not know about the change yet.
+  if (registry.get(server).waiting) registry.refresh(server)
+}
+
+export const useTakeAnswer = <A, E>(ahead: Ahead<A, E>) => {
   const registry = useContext(RegistryContext)
-  return (value: A) => {
-    registry.set(answer, { value, at: Date.now() })
-    // An answer on its way may not know about the change yet.
-    if (registry.get(server).waiting) registry.refresh(server)
-  }
+  return (value: A) => takeAnswer(registry, ahead, value)
 }

@@ -42,7 +42,9 @@
           try add(face, of: image, as: "look-\(number)")
         }
       }
-      guard assets.count >= 2 else { return nil }
+      // One look is enough only if it is a photo that matched before.
+      let least = min(2, looks.count)
+      guard !looks.isEmpty, assets.count >= least else { return nil }
       for (number, photo) in photos.enumerated() {
         try add(photo.face.rect, of: Picture.load(photo.uri), as: "photo-\(number)")
       }
@@ -60,7 +62,7 @@
 
       // A head that is turned away can stay without a person. Two different people can't be right.
       let seen = looks.indices.compactMap { largest["look-\($0)"]?.entityID }
-      guard seen.count >= 2, let person = seen.first, seen.allSatisfy({ $0 == person }) else {
+      guard seen.count >= least, let person = seen.first, seen.allSatisfy({ $0 == person }) else {
         return nil
       }
       return photos.indices.map { largest["photo-\($0)"]?.entityID == person }
