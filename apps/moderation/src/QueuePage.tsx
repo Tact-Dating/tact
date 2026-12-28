@@ -134,13 +134,19 @@ const lookers: Record<WhoLooks, { readonly title: string; readonly text: string 
     title: "I do",
     text: "They wait here until you decide. Nobody else sees them before that.",
   },
+  both: {
+    title: "Both, to compare",
+    text: "The AI gives its opinion on each one, but decides nothing. They wait here until you decide. Only then you see what the AI said. The results are under “AI check”.",
+  },
 }
 
 /** Only on a test server. Where real people are, nobody can switch the check off. */
 function WhoLooksCard({ now, hasAi }: { now: WhoLooks; hasAi: boolean }) {
   const save = useAtomSet(Moderation.mutation("SetWhoLooks"), { mode: "promiseExit" })
   const { waiting, problem, decide } = useDecision()
-  const choices = (["nobody", "ai", "moderators"] as const).filter((who) => who !== "ai" || hasAi)
+  const choices = (["nobody", "ai", "moderators", "both"] as const).filter(
+    (who) => hasAi || (who !== "ai" && who !== "both"),
+  )
   return (
     <Card>
       <CardTitle>Test server: who looks at new photos and videos?</CardTitle>

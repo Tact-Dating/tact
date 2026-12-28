@@ -32,6 +32,7 @@ import { SqlClient, type SqlConnection, type Statement } from "effect/sql"
 import { Accounts } from "../accounts/Accounts.ts"
 import { Logins } from "../accounts/Logins.ts"
 import { ChatsOf } from "../chat/ChatsOf.ts"
+import { OPINIONS_STAY } from "../profiles/AiOpinions.ts"
 import { PhotoFiles } from "../profiles/PhotoFiles.ts"
 import {
   FILE_COLUMNS,
@@ -663,7 +664,8 @@ export class Moderation extends Context.Service<
             ORDER BY number DESC LIMIT ${LOG_PAGE}`.pipe(Effect.flatMap(decodeLog), Effect.orDie)
         }),
         cleanUp: Effect.gen(function* () {
-          const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(DECISIONS_STAY)
+          const now = yield* Clock.currentTimeMillis
+          const old = now - Duration.toMillis(DECISIONS_STAY)
           return yield* runAll([
             holdLocked,
             deleteCopies,
@@ -675,6 +677,7 @@ export class Moderation extends Context.Service<
             sql`
               DELETE FROM reports WHERE closed_at <= ${old} AND copies_deleted_at IS NOT NULL`,
             sql`DELETE FROM moderation_log WHERE at <= ${old}`,
+            sql`DELETE FROM ai_opinions WHERE asked_at <= ${now - Duration.toMillis(OPINIONS_STAY)}`,
           ])
         }).pipe(Effect.withSpan("Moderation.cleanUp")),
       })

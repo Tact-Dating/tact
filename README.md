@@ -650,6 +650,12 @@ Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and 
 chooses on their page that the AI or they themselves look first. That choice is only there with the stand-in, and it
 is for everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
 anyone who is signed in. It stores nothing. Send only made-up pictures there.
+
+With "Both, to compare", the AI gives its opinion on each photo and video and decides nothing. A moderator decides
+without knowing it, and then sees it. "AI check" on their page counts how often the two agree and lists where they
+don't. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
+turned on for real people, look there for what it was too mild about.
+
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:

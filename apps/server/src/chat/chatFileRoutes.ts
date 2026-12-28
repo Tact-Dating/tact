@@ -83,7 +83,7 @@ const addPhoto = Effect.fnUntraced(function* <E, R>(
   if (jpeg === null) return "unreadable"
   const { bytes, width, height } = jpeg
   if (Math.min(width, height) < SHORTEST_SIDE) return "tooSmall"
-  const state = asksPerson ? "checking" : yield* orUnsure((yield* PhotoCheck).look(bytes))
+  const state = asksPerson ? "checking" : yield* orUnsure((yield* PhotoCheck).look(id, bytes))
   if (state === "refused") return "refused"
   return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state, blur })
 })
@@ -102,7 +102,7 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   if (clean === null) return "unreadable"
   const { bytes, seconds } = clean
   // Nothing listens to voice messages. The rules are about what can be seen.
-  const look = Effect.flatMap(PhotoCheck, (check) => orUnsure(check.watch(bytes, seconds)))
+  const look = Effect.flatMap(PhotoCheck, (check) => orUnsure(check.watch(id, bytes, seconds)))
   const state = kind === "voice" ? "shown" : asksPerson ? "checking" : yield* look
   if (state === "refused") return "refused"
   return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes, blur })

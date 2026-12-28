@@ -1,6 +1,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
+import { AiPage } from "./AiPage.tsx"
 import { addressOf, usePlace } from "./address.ts"
 import { isWrongKey, keyAtom, queueAtom } from "./api.ts"
 import { CasePage } from "./CasePage.tsx"
@@ -56,14 +57,16 @@ function Inside() {
   if (AsyncResult.isFailure(result) && isWrongKey(result.cause)) return <SignIn wrong />
   const name = AsyncResult.isSuccess(result) ? result.value.moderator : ""
   const hasScores = AsyncResult.isSuccess(result) && result.value.hasScores
+  const hasAi = AsyncResult.isSuccess(result) && result.value.whoLooks?.hasAi === true
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
         <h1 className="mr-4 text-lg font-semibold">Tact moderation</h1>
-        <nav className="flex gap-1">
+        <nav className="flex flex-wrap gap-1">
           <Tab at="queue" now={place.at === "queue"} label="Waiting" />
           <Tab at="kept" now={place.at === "kept"} label="Kept copies" />
           <Tab at="log" now={place.at === "log"} label="Log" />
+          {hasAi && <Tab at="ai" now={place.at === "ai"} label="AI check" />}
           {hasScores && <Tab at="scores" now={place.at === "scores"} label="Scores" />}
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{name}</span>
@@ -75,6 +78,7 @@ function Inside() {
         {place.at === "queue" && <QueuePage />}
         {place.at === "kept" && <KeptPage key={place.id} who={place.id ?? ""} />}
         {place.at === "log" && <LogPage />}
+        {place.at === "ai" && <AiPage />}
         {place.at === "scores" && <ScoresPage whose={place.id} />}
         {place.at === "case" && <CasePage key={place.id} id={place.id} />}
         {place.at === "photo" && <PhotoPage key={place.id} id={place.id} />}
@@ -83,7 +87,7 @@ function Inside() {
   )
 }
 
-type TabPlace = "queue" | "kept" | "log" | "scores"
+type TabPlace = "queue" | "kept" | "log" | "ai" | "scores"
 const Tab = ({ at, now, label }: { at: TabPlace; now: boolean; label: string }) => (
   <Button asChild size="small" variant="ghost" className={now ? "bg-muted" : ""}>
     <a href={addressOf({ at })} aria-current={now ? "page" : undefined}>
