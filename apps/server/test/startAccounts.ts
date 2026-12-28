@@ -117,6 +117,7 @@ export const startAccounts = (
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
     const disconnected: Array<UserId> = []
+    const profilesChanged: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const copyFiles = copyFilesInMemory()
@@ -164,6 +165,7 @@ export const startAccounts = (
             loadPhoto: () => Effect.succeed(new Uint8Array([1])),
             loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,
+            profileChanged: (id) => Effect.sync(() => void profilesChanged.push(id)),
             disconnect: (id) => Effect.sync(() => void disconnected.push(id)),
             endLeftBehind: Effect.undefined,
             decideFile: (...what) =>
@@ -273,6 +275,7 @@ export const startAccounts = (
       said,
       decidedInChat,
       disconnected,
+      profilesChanged,
       toldAbout,
       pictures,
       picturesDown,

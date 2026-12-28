@@ -30,6 +30,9 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
   readonly start: Inbox
   /** The account's other phones were signed out. This one may be among them. */
   readonly onSignedOutElsewhere: Effect.Effect<void>
+  /** The server is there. Whatever it said before that didn't arrive. */
+  readonly onConnected?: Effect.Effect<void>
+  readonly onProfileChanged?: Effect.Effect<void>
   /** The connection broke, or there was none. */
   readonly onLost?: Effect.Effect<void>
 }) {
@@ -51,8 +54,13 @@ export const connectInbox = Effect.fnUntraced(function* (options: {
             if (data === INBOX_PONG) continue
             const event = yield* decodeEvent(data)
             if (event === null) continue
+            if (event._tag === "ProfileChanged") {
+              yield* options.onProfileChanged ?? Effect.void
+              continue
+            }
             yield* SubscriptionRef.update(inbox, (now) => receive(now, event))
             yield* connected
+            if (event._tag === "Inbox") yield* options.onConnected ?? Effect.void
           }
         }
       })

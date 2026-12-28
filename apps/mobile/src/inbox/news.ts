@@ -24,7 +24,10 @@ export const without = (inbox: Inbox, left: ReadonlySet<ChatId>): Inbox =>
         left,
       }
 
-export const receive = ({ news, gone, left }: Inbox, event: InboxEvent): Inbox => {
+export const receive = (
+  { news, gone, left }: Inbox,
+  event: Exclude<InboxEvent, { _tag: "ProfileChanged" }>,
+): Inbox => {
   switch (event._tag) {
     case "Inbox":
       return { left, gone, news: new Map(event.chats.map((chat) => [chat.id, chat])) }

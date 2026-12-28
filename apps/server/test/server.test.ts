@@ -397,6 +397,11 @@ test(
     yield* Effect.promise(() =>
       expect.poll(() => inbox.events).toEqual([{ _tag: "Inbox", chats: [] }]),
     )
+    // There is no such photo, but his app is told anyway.
+    yield* marek.client.DecideMyPhoto({ id: PhotoId.make(randomUUID()), state: "shown" })
+    yield* Effect.promise(() =>
+      expect.poll(() => inbox.events.at(-1)).toEqual({ _tag: "ProfileChanged" }),
+    )
     const chat = yield* ania.client.StartTestChat({ with: marek.id })
     yield* Effect.promise(async () => {
       const last = () => expect.poll(() => inbox.events.at(-1))

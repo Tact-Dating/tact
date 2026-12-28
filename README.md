@@ -109,7 +109,8 @@ send, for the limits over all their chats, and `TactInbox` knows what is new.
 While the app is open it has one WebSocket to its inbox, whatever the number of chats. A chat works out
 what each of the two should know (how many messages are unread, whose turn it is) and tells their inbox when
 that has changed. If an inbox can't be reached, the chat's alarm tries again. An inbox holds nothing of what
-was said. The list of chats itself, with names, is in the database.
+was said. The list of chats itself, with names, is in the database. When a moderator has decided about a photo,
+the inbox says `ProfileChanged`, and the app asks for the own profile again.
 
 The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
 an address with a key in it that works for a day or two. Which photos there are is in the database.

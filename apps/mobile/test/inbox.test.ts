@@ -180,6 +180,39 @@ it.effect("stays connected while the server answers, and starts over when it doe
   }).pipe(Effect.scoped),
 )
 
+it.effect("says when the own profile has changed, and when it may have, after a break", () =>
+  Effect.gen(function* () {
+    const sockets: Array<FakeSocket> = []
+    const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket as unknown as WebSocket
+    })
+    const told: Array<string> = []
+    const live = yield* connectInbox({
+      start: emptyInbox,
+      serverUrl: "ws://server",
+      token: "token",
+      onSignedOutElsewhere: Effect.void,
+      onConnected: Effect.sync(() => void told.push("connected")),
+      onProfileChanged: Effect.sync(() => void told.push("changed")),
+    }).pipe(Effect.provide(webSockets))
+    yield* TestClock.adjust(1)
+    sockets[0]?.accept()
+    sockets[0]?.tell({ _tag: "Inbox", chats: [news(1)] })
+    sockets[0]?.tell({ _tag: "ProfileChanged" })
+    yield* TestClock.adjust(1)
+    assert.deepStrictEqual(told, ["connected", "changed"])
+    assert.strictEqual((yield* SubscriptionRef.get(live.inbox)).news.size, 1)
+    sockets[0]?.close(1006)
+    yield* TestClock.adjust("1 second")
+    sockets[1]?.accept()
+    sockets[1]?.tell({ _tag: "Inbox", chats: [] })
+    yield* TestClock.adjust(1)
+    assert.deepStrictEqual(told, ["connected", "changed", "connected"])
+  }).pipe(Effect.scoped),
+)
+
 it.effect("says so when the server closes it because the other phones were signed out", () =>
   Effect.gen(function* () {
     const sockets: Array<FakeSocket> = []

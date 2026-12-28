@@ -668,6 +668,7 @@ export class Moderation extends Context.Service<
           }
           yield* writeDown(by, "decidedPhoto", about, state)
           yield* photos.decide(decision.id, state)
+          yield* chatsOf.profileChanged(about)
         }),
         lockMaterial,
         log: Effect.fn("Moderation.log")(function* (before, { words = "", opened = true } = {}) {
