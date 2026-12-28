@@ -9,7 +9,6 @@ import {
   NothingToDecide,
   type Queue,
   type WaitingDecision,
-  type WhoLooks,
 } from "@tact/api/moderation"
 import { Cause, type Exit, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -49,7 +48,7 @@ export interface Desk {
     readonly profiles: ReadonlyArray<KeptProfile>
   }
   readonly people: ReadonlyArray<KnownPerson>
-  readonly whoLooks: { readonly now: WhoLooks; readonly hasAi: boolean } | null
+  readonly comparesAi: boolean
   readonly hasScores: boolean
 }
 

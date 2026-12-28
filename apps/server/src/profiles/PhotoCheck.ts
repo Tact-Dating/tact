@@ -1,7 +1,6 @@
 import type { PhotoState } from "@tact/api"
-import { WhoLooks } from "@tact/api/moderation"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { type AiOpinions, aiOpinions } from "./AiOpinions.ts"
 import type { AiAnswer, AiLook } from "./aiLook.ts"
@@ -9,8 +8,6 @@ import type { AiAnswer, AiLook } from "./aiLook.ts"
 export type Verdict = Extract<PhotoState, "checking" | "shown" | "blurred" | "refused">
 
 type Ai = AiLook<RuntimeContext>
-
-const decodeSettings = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ value: WhoLooks })))
 
 /**
  * Looks at a photo or video before anyone else sees it. "checking" means that it can't
@@ -21,10 +18,8 @@ export class PhotoCheck extends Context.Service<
   {
     readonly look: (id: string, jpeg: Uint8Array) => Effect.Effect<Verdict>
     readonly watch: (id: string, mp4: Uint8Array, seconds: number) => Effect.Effect<Verdict>
-    /** Only on a test server, where moderators choose who looks. */
+    /** Only on a test server. */
     readonly standIn: {
-      readonly get: Effect.Effect<WhoLooks>
-      readonly set: (who: WhoLooks) => Effect.Effect<void>
       /** To find out how well the AI judges. It changes nothing. Null without an AI. */
       readonly ai: {
         readonly look: (jpeg: Uint8Array) => Effect.Effect<AiAnswer, unknown>
@@ -57,46 +52,24 @@ export class PhotoCheck extends Context.Service<
   /**
    * Stands in for the real check, so it must stay off where real people are. The AI decides if
    * there is one, and otherwise everything gets through. What it decides is written down, so
-   * that moderators can compare. They can also switch to looking at everything themselves.
+   * that moderators can compare.
    */
   static readonly standIn = (cloudAi: Ai | null) =>
     Layer.effect(
       PhotoCheck,
       Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
+        const opinions = aiOpinions(yield* SqlClient.SqlClient)
         const ai = cloudAi === null ? null : yield* ready(cloudAi)
-        const opinions = aiOpinions(sql)
-        const unset = ai === null ? "nobody" : "ai"
-        const get = sql`SELECT value FROM test_settings WHERE name = 'whoLooks'`.pipe(
-          Effect.flatMap(decodeSettings),
-          Effect.map(([setting]): WhoLooks => setting?.value ?? unset),
-          Effect.orDie,
-        )
         const verdict = (
           id: string,
           isVideo: boolean,
           askAi: (from: NonNullable<typeof ai>) => Effect.Effect<AiAnswer, unknown>,
-        ) =>
-          Effect.flatMap(get, (who): Effect.Effect<Verdict> => {
-            if (who === "nobody") return Effect.succeed("shown")
-            return who === "ai" && ai !== null
-              ? opinions.note(id, isVideo, askAi(ai))
-              : Effect.succeed("checking")
-          })
+        ): Effect.Effect<Verdict> =>
+          ai === null ? Effect.succeed("shown") : opinions.note(id, isVideo, askAi(ai))
         return PhotoCheck.of({
           look: (id, jpeg) => verdict(id, false, ({ look }) => look(jpeg)),
           watch: (id, mp4, seconds) => verdict(id, true, ({ watch }) => watch(mp4, seconds)),
-          standIn: {
-            get,
-            set: (who) =>
-              sql`INSERT INTO test_settings (name, value) VALUES ('whoLooks', ${who})
-                  ON CONFLICT (name) DO UPDATE SET value = excluded.value`.pipe(
-                Effect.asVoid,
-                Effect.orDie,
-              ),
-            ai,
-            opinions,
-          },
+          standIn: { ai, opinions },
         })
       }),
     )

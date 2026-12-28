@@ -367,10 +367,6 @@ export const OpenedKeptChat = Schema.Struct({
 })
 export type OpenedKeptChat = typeof OpenedKeptChat.Type
 
-/** Who looks at new photos and videos on a test server, before others see them. */
-export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
-export type WhoLooks = typeof WhoLooks.Type
-
 /** What a moderator can decide about a photo or video. */
 export const PersonVerdict = Schema.Literals(["shown", "blurred", "refused"])
 export type PersonVerdict = typeof PersonVerdict.Type
@@ -473,14 +469,12 @@ export class ModerationRpcs extends RpcGroup.make(
       }),
       /** Everyone with a case who is in one of these lists. */
       people: Schema.Array(KnownPerson),
-      /** Null on a server for real people, where nobody can switch the check off. */
-      whoLooks: Schema.NullOr(Schema.Struct({ now: WhoLooks, hasAi: Schema.Boolean })),
+      /** Whether `CompareAi` answers. Never on a server for real people. */
+      comparesAi: Schema.Boolean,
       /** Whether the two calls about scores answer. Never on a server for real people. */
       hasScores: Schema.Boolean,
     }),
   }),
-  /** Does nothing on a server for real people. */
-  Rpc.make("SetWhoLooks", { payload: { who: WhoLooks } }),
   /** Null on a server for real people, and without an AI. */
   Rpc.make("CompareAi", { success: Schema.NullOr(AiComparison) }),
   /** Everyone's hidden score. Empty on a server for real people. */

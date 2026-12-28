@@ -59,13 +59,11 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
               decided,
               held,
               people: yield* people.among(ids),
-              whoLooks:
-                standIn === null ? null : { now: yield* standIn.get, hasAi: standIn.ai !== null },
+              comparesAi: standIn !== null && standIn.ai !== null,
               hasScores,
             }
           }),
         ),
-      SetWhoLooks: ({ who }) => (standIn === null ? Effect.void : standIn.set(who)),
       CompareAi: Effect.fnUntraced(function* () {
         if (standIn === null || standIn.ai === null) return null
         const { apart, ...rest } = yield* standIn.opinions.results
