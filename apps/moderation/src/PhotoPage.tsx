@@ -1,8 +1,9 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { PhotoId, ReportReason, UserId } from "@tact/api"
-import type { ShownFile } from "@tact/api/moderation"
+import type { AiOpinion, PersonVerdict, ShownFile } from "@tact/api/moderation"
 import { useMemo, useState } from "react"
-import { LOG, Moderation, QUEUE } from "./api.ts"
+import { AiSaid } from "./AiPage.tsx"
+import { COMPARISON, LOG, Moderation, QUEUE } from "./api.ts"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { LockMaterial } from "./LockMaterial.tsx"
@@ -10,7 +11,7 @@ import { newDecisionId } from "./newDecisionId.ts"
 import { RuleAndNote } from "./RuleAndNote.tsx"
 import { Button } from "./ui/button.tsx"
 import { Card, CardTitle, Problem } from "./ui/parts.tsx"
-import { useDecision } from "./useDecision.ts"
+import { backToQueue, useDecision } from "./useDecision.ts"
 
 export function PhotoPage({ id }: { id: PhotoId }) {
   const atom = useMemo(() => Moderation.query("OpenPhoto", { id }), [id])
@@ -48,13 +49,16 @@ export function DecideFile({ about, file }: { about: UserId; file: ShownFile }) 
   const [rule, setRule] = useState<ReportReason>("sexual")
   const [note, setNote] = useState("")
   const { waiting, problem, decide } = useDecision()
-  const choose = (state: "shown" | "blurred" | "refused") =>
+  const [compared, setCompared] = useState<{ ai: AiOpinion; person: PersonVerdict } | null>(null)
+  const choose = (state: PersonVerdict) =>
     void decide(
       save({
         payload: { decision, id: file.id, state, rule, note },
-        reactivityKeys: [QUEUE, LOG],
+        reactivityKeys: [QUEUE, LOG, COMPARISON],
       }),
+      (ai) => (ai === null ? backToQueue() : setCompared({ ai, person: state })),
     )
+  if (compared !== null) return <AiSaid about={file.id} {...compared} />
   return (
     <>
       <div className="flex flex-wrap gap-2">

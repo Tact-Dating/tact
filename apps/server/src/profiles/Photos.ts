@@ -456,7 +456,7 @@ export class Photos extends Context.Service<
           owner,
           id,
           files.put(owner, id, clean.bytes),
-          check.look(clean.bytes),
+          check.look(id, clean.bytes),
         )
         return yield* withPath({ ...added, state }, "owner")
       })
@@ -493,7 +493,7 @@ export class Photos extends Context.Service<
           owner,
           id,
           files.putVideo(owner, id, bytes),
-          check.watch(bytes, seconds),
+          check.watch(id, bytes, seconds),
         )
         const others = yield* sql`
           SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video' AND id <> ${id}

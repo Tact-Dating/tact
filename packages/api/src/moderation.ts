@@ -326,8 +326,59 @@ export const OpenedKeptChat = Schema.Struct({
 export type OpenedKeptChat = typeof OpenedKeptChat.Type
 
 /** Who looks at new photos and videos on a test server, before others see them. */
-export const WhoLooks = Schema.Literals(["nobody", "ai", "moderators"])
+export const WhoLooks = Schema.Literals([
+  "nobody",
+  "ai",
+  "moderators",
+  /** The AI says what it thinks and decides nothing. A moderator hears it after deciding. */
+  "both",
+])
 export type WhoLooks = typeof WhoLooks.Type
+
+/** What a moderator can decide about a photo or video. */
+export const PersonVerdict = Schema.Literals(["shown", "blurred", "refused"])
+export type PersonVerdict = typeof PersonVerdict.Type
+
+export const AiOpinion = Schema.Struct({
+  /** Its own words, like "ADULT FINE". */
+  said: Schema.String,
+  /** What would have happened. "checking" means that it leaves it to a moderator. */
+  verdict: Schema.Literals([...PersonVerdict.literals, "checking"]),
+})
+export type AiOpinion = typeof AiOpinion.Type
+
+/** Too mild: it would have shown more than the moderator does. */
+export const HowClose = Schema.Literals(["same", "tooMild", "tooStrict", "unsure"])
+export type HowClose = typeof HowClose.Type
+
+export const OPINIONS_SHOWN = 100
+
+/** How well the AI judges, compared with moderators who didn't know what it thinks. */
+export const AiComparison = Schema.Struct({
+  counts: Schema.Struct({
+    same: Schema.Int,
+    tooMild: Schema.Int,
+    tooStrict: Schema.Int,
+    unsure: Schema.Int,
+    /** No moderator has decided about these. */
+    waiting: Schema.Int,
+  }),
+  /** Where the two differ, or the AI couldn't tell. The worst first, then the newest. */
+  apart: Schema.Array(
+    Schema.Struct({
+      id: PhotoId,
+      isVideo: Schema.Boolean,
+      ...AiOpinion.fields,
+      how: HowClose,
+      person: PersonVerdict,
+      decidedBy: Schema.String,
+      decidedAt: Schema.Int,
+      /** Null when it came from a chat or is deleted. No copy is kept for this. */
+      path: Schema.NullOr(Schema.String),
+    }),
+  ),
+})
+export type AiComparison = typeof AiComparison.Type
 
 /** The points that someone's hidden score is made of. Those below 0 are taken away. */
 export const ScoreParts = Schema.Struct({
@@ -385,6 +436,8 @@ export class ModerationRpcs extends RpcGroup.make(
   }),
   /** Does nothing on a server for real people. */
   Rpc.make("SetWhoLooks", { payload: { who: WhoLooks } }),
+  /** Null on a server for real people, and without an AI. */
+  Rpc.make("CompareAi", { success: Schema.NullOr(AiComparison) }),
   /** Everyone's hidden score. Empty on a server for real people. */
   Rpc.make("ListScores", { success: Schema.Array(ScoredPerson) }),
   /** Who would come next in someone's feed, if it was picked now. Chance decides anew each time. */
@@ -439,14 +492,16 @@ export class ModerationRpcs extends RpcGroup.make(
     success: Schema.Struct({ about: UserId, file: ShownFile, isInChat: Schema.Boolean }),
     error: NothingToDecide,
   }),
+  /** Answers with what the AI thought, if a test server asked it only for that. */
   Rpc.make("DecidePhoto", {
     payload: {
       decision: DecisionId,
       id: PhotoId,
-      state: Schema.Literals(["shown", "blurred", "refused"]),
+      state: PersonVerdict,
       rule: ReportReason,
       note: DecisionNote,
     },
+    success: Schema.NullOr(AiOpinion),
     error: NothingToDecide,
   }),
   /**

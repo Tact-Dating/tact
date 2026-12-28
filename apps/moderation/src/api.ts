@@ -32,6 +32,7 @@ export class Moderation extends AtomRpc.Service<Moderation>()("@tact/moderation/
 export const QUEUE = "queue"
 export const LOG = "log"
 export const HELD = "held"
+export const COMPARISON = "comparison"
 
 export const queueAtom = Moderation.query("GetQueue", undefined, { reactivityKeys: [QUEUE] })
 
