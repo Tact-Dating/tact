@@ -1,9 +1,11 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { PhotoId, ReportReason, UserId } from "@tact/api"
 import type { AiOpinion, PersonVerdict, ShownFile, WaitingPhoto } from "@tact/api/moderation"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useMemo, useState } from "react"
-import { addressOf, goOnTo } from "./address.ts"
-import { COMPARISON, type Desk, LOG, Moderation, QUEUE } from "./api.ts"
+import { addressOf, goOnTo, type Place } from "./address.ts"
+import { COMPARISON, comparisonAtom, type Desk, LOG, Moderation, QUEUE } from "./api.ts"
 import { File } from "./Files.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { LockButton } from "./LockedPage.tsx"
@@ -31,28 +33,54 @@ import { useDecision } from "./useDecision.ts"
 import { useKeys } from "./useKeys.ts"
 import { clockTime, dayName } from "./words.ts"
 
+type PhotoPlace = Extract<Place, { at: "photo" | "compare" }>
+
 /** One new photo or video after the other, the one that is gone first at the front. */
-export function PhotoPage({
-  id,
-  step,
-  desk,
+export function WaitingPhotos({ place, desk }: { place: PhotoPlace; desk: Desk }) {
+  const photos = photosInOrder(desk.queue.photos)
+  const waits = photos.find((each) => each.id === place.id)
+  return (
+    <PhotoPage
+      place={place}
+      back={addressOf({ at: "todo" })}
+      all={photos.map(({ id }) => id)}
+      from={waits && whereFrom(waits)}
+    />
+  )
+}
+
+/** What the AI has decided already. Its answer comes only after the moderator's. */
+export function PhotosToCompare({ place }: { place: PhotoPlace }) {
+  const result = useAtomValue(comparisonAtom)
+  const all = Option.getOrNull(AsyncResult.value(result))?.toCompare ?? []
+  return (
+    <PhotoPage place={place} back={addressOf({ at: "ai" })} all={all} from="Decided by the AI" />
+  )
+}
+
+function PhotoPage({
+  place,
+  back,
+  all,
+  from,
 }: {
-  id: PhotoId
-  step: "why" | undefined
-  desk: Desk
+  place: PhotoPlace
+  back: string
+  /** The ones to look at, in their order. */
+  all: ReadonlyArray<PhotoId>
+  from: string | undefined
 }) {
+  const { at, id, step } = place
   const atom = useMemo(() => Moderation.query("OpenPhoto", { id }), [id])
   const result = useAtomValue(atom)
   const refresh = useAtomRefresh(atom)
   const { tally, add } = usePhotoTally()
-  const photos = photosInOrder(desk.queue.photos)
   const done = tally.up + tally.down
-  const waits = photos.find((each) => each.id === id)
-  const count = `${done + 1} of ${done + Math.max(photos.length, 1)}`
+  const count = `${done + 1} of ${done + Math.max(all.length, 1)}`
   const decided = (person: PersonVerdict, ai: AiOpinion | null) => {
     add(person, ai)
-    const next = photos.find((each) => each.id !== id)
-    goOnTo(next === undefined ? { at: "photos" } : { at: "photo", id: next.id })
+    const next = all.find((each) => each !== id)
+    goOnTo(next === undefined ? { at: "photos" } : { at, id: next })
   }
   return (
     <Loaded
@@ -64,14 +92,14 @@ export function PhotoPage({
       {({ about, file, isInChat }) =>
         step === "why" ? (
           <Page>
-            <Top back={addressOf({ at: "photo", id })}>{count}</Top>
+            <Top back={addressOf({ at, id })}>{count}</Top>
             <WhyDown about={about} file={file} isInChat={isInChat} onDecided={decided} />
           </Page>
         ) : (
           <DarkPage key={id} ground="ink">
-            <Top back={addressOf({ at: "todo" })}>
+            <Top back={back}>
               <span className="block">{count}</span>
-              {waits && <span className="block">{whereFrom(waits)}</span>}
+              {from && <span className="block">{from}</span>}
             </Top>
             {/* A page that is only a picture still needs a name. */}
             <Title className="sr-only">{file.isVideo ? "A video" : "A photo"} to look at</Title>
@@ -79,7 +107,7 @@ export function PhotoPage({
               about={about}
               file={file}
               onDecided={decided}
-              whyDown={addressOf({ at: "photo", id, step: "why" })}
+              whyDown={addressOf({ at, id, step: "why" })}
             />
           </DarkPage>
         )
@@ -128,12 +156,12 @@ function LookAndJudge({
   whyDown: string
 }) {
   const { waiting, problem, choose } = useVerdict(about, file, onDecided)
-  // Nobody may let a photo through that they haven't looked at.
+  // Nobody may let a photo through before they can see it.
   const [isSeen, setIsSeen] = useState(false)
-  const lookFirst = (state: PersonVerdict) => (isSeen ? choose(state) : setIsSeen(true))
+  const answerWith = (state: PersonVerdict) => isSeen && choose(state)
   useKeys([
-    () => lookFirst("shown"),
-    () => lookFirst("blurred"),
+    () => answerWith("shown"),
+    () => answerWith("blurred"),
     () => {
       location.hash = whyDown
     },
@@ -152,8 +180,8 @@ function LookAndJudge({
         <File
           large
           file={{ ...file, state: "shown" }}
-          startsClear={isSeen}
-          onSeen={() => setIsSeen(true)}
+          startsClear
+          onLoaded={() => setIsSeen(true)}
         />
       </div>
       <div className="-mx-2 flex flex-col gap-3">

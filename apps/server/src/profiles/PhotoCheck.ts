@@ -55,9 +55,9 @@ export class PhotoCheck extends Context.Service<
     )
 
   /**
-   * Stands in for the real check. It lets everything through without looking, so it must stay
-   * off where real people are. To try the rest, moderators can switch to the AI, if there is
-   * one, to looking themselves, or to both, which shows how well the AI judges.
+   * Stands in for the real check, so it must stay off where real people are. The AI decides if
+   * there is one, and otherwise everything gets through. What it decides is written down, so
+   * that moderators can compare. They can also switch to looking at everything themselves.
    */
   static readonly standIn = (cloudAi: Ai | null) =>
     Layer.effect(
@@ -66,9 +66,10 @@ export class PhotoCheck extends Context.Service<
         const sql = yield* SqlClient.SqlClient
         const ai = cloudAi === null ? null : yield* ready(cloudAi)
         const opinions = aiOpinions(sql)
+        const unset = ai === null ? "nobody" : "ai"
         const get = sql`SELECT value FROM test_settings WHERE name = 'whoLooks'`.pipe(
           Effect.flatMap(decodeSettings),
-          Effect.map(([setting]): WhoLooks => setting?.value ?? "nobody"),
+          Effect.map(([setting]): WhoLooks => setting?.value ?? unset),
           Effect.orDie,
         )
         const verdict = (
@@ -78,11 +79,9 @@ export class PhotoCheck extends Context.Service<
         ) =>
           Effect.flatMap(get, (who): Effect.Effect<Verdict> => {
             if (who === "nobody") return Effect.succeed("shown")
-            if (who === "ai" && ai !== null) return verdictOf(askAi(ai))
-            const forModerators = Effect.succeed("checking" as const)
-            return who === "both" && ai !== null
-              ? Effect.andThen(opinions.note(id, isVideo, askAi(ai)), forModerators)
-              : forModerators
+            return who === "ai" && ai !== null
+              ? opinions.note(id, isVideo, askAi(ai))
+              : Effect.succeed("checking")
           })
         return PhotoCheck.of({
           look: (id, jpeg) => verdict(id, false, ({ look }) => look(jpeg)),

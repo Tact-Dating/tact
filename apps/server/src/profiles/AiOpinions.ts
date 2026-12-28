@@ -8,7 +8,7 @@ export const OPINIONS_STAY = Duration.days(90)
 
 const decodeOpinions = Schema.decodeUnknownEffect(Schema.Array(AiOpinion))
 const decodeCounts = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ how: Schema.NullOr(HowClose), photos: Schema.Int })),
+  Schema.Array(Schema.Struct({ how: HowClose, photos: Schema.Int })),
 )
 const decodeApart = Schema.decodeUnknownEffect(
   Schema.Array(
@@ -25,17 +25,18 @@ const decodeApart = Schema.decodeUnknownEffect(
   ),
 )
 
-/** Compares what the AI thinks of photos and videos with what moderators decide. */
+const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: PhotoId })))
+
+/** Compares what the AI decides about photos and videos with what moderators say afterwards. */
 export const aiOpinions = (sql: SqlClient.SqlClient) => {
   const strictness = (column: "verdict" | "person") =>
     sql`CASE ${sql.literal(column)} WHEN 'shown' THEN 0 WHEN 'blurred' THEN 1 ELSE 2 END`
-  const how = sql`CASE WHEN person IS NULL THEN NULL
-    WHEN verdict = 'checking' THEN 'unsure' WHEN verdict = person THEN 'same'
+  const how = sql`CASE WHEN verdict = 'checking' THEN 'unsure' WHEN verdict = person THEN 'same'
     WHEN ${strictness("verdict")} < ${strictness("person")} THEN 'tooMild'
     ELSE 'tooStrict' END`
 
   return {
-    /** Never fails. A photo sent twice keeps its first opinion. */
+    /** What it decides. Never fails. A photo sent twice keeps its first opinion. */
     note: Effect.fn("AiOpinions.note")(function* (
       id: string,
       isVideo: boolean,
@@ -56,6 +57,7 @@ export const aiOpinions = (sql: SqlClient.SqlClient) => {
         INSERT INTO ai_opinions (photo_id, is_video, said, verdict, asked_at)
         VALUES (${id}, ${isVideo ? 1 : 0}, ${said}, ${verdict}, ${now})
         ON CONFLICT (photo_id) DO NOTHING`.pipe(Effect.orDie)
+      return verdict
     }),
 
     /** Tells what the AI thought, now that a moderator has decided. Null when it wasn't asked. */
@@ -76,9 +78,8 @@ export const aiOpinions = (sql: SqlClient.SqlClient) => {
 
     results: Effect.gen(function* () {
       const counts = yield* sql`
-        SELECT ${how} AS how, COUNT(*) AS photos FROM ai_opinions GROUP BY 1`.pipe(
-        Effect.flatMap(decodeCounts),
-      )
+        SELECT ${how} AS how, COUNT(*) AS photos FROM ai_opinions
+        WHERE person IS NOT NULL GROUP BY 1`.pipe(Effect.flatMap(decodeCounts))
       const apart = yield* sql`
         SELECT * FROM (
           SELECT photo_id AS id, is_video AS isVideo, said, verdict, ${how} AS how, person,
@@ -90,16 +91,20 @@ export const aiOpinions = (sql: SqlClient.SqlClient) => {
         WHERE how <> 'same'
         ORDER BY how = 'tooMild' DESC, how = 'tooStrict' DESC, decidedAt DESC
         LIMIT ${OPINIONS_SHOWN}`.pipe(Effect.flatMap(decodeApart))
-      const countOf = (which: HowClose | null) =>
-        counts.find((each) => each.how === which)?.photos ?? 0
+      // Nobody looks at photos from chats without a reason, so those are left out.
+      const toCompare = yield* sql`
+        SELECT id FROM ai_opinions JOIN photos ON id = photo_id JOIN profiles USING (user_id)
+        WHERE person IS NULL AND state = verdict AND closed_by IS NULL
+        ORDER BY asked_at DESC LIMIT ${OPINIONS_SHOWN}`.pipe(Effect.flatMap(decodeIds))
+      const countOf = (which: HowClose) => counts.find((each) => each.how === which)?.photos ?? 0
       return {
         counts: {
           same: countOf("same"),
           tooMild: countOf("tooMild"),
           tooStrict: countOf("tooStrict"),
           unsure: countOf("unsure"),
-          waiting: countOf(null),
         },
+        toCompare: toCompare.map(({ id }) => id),
         apart,
       }
     }).pipe(Effect.orDie, Effect.withSpan("AiOpinions.results")),

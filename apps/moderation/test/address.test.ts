@@ -21,6 +21,7 @@ it("finds the way back from its own addresses", () => {
     { at: "locked", id: person },
     { at: "photo", id: PhotoId.make(id) },
     { at: "photo", id: PhotoId.make(id), step: "why" },
+    { at: "compare", id: PhotoId.make(id), step: "why" },
     { at: "decided", id: DecisionId.make(`eu_decision_${id}`) },
   ] as const)
     assert.deepStrictEqual(placeOf(addressOf(place)), place)

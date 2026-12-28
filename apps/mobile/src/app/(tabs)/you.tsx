@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { profileAtom } from "../../api.ts"
+import { useAwaitCheck } from "../../profile/useAwaitCheck.ts"
 import { sessionAtom } from "../../session.ts"
 import { useDiamonds } from "../../shop/useDiamonds.ts"
 import { useTexts } from "../../texts/useTexts.ts"
@@ -38,6 +39,7 @@ export default function You() {
   const loaded = useLoaded(profileAtom)
   // A photo can be through its check by now.
   useKeepFresh(profileAtom)
+  useAwaitCheck(loaded.value)
   if (session === null) return null
   const photo = loaded.value?.photos[0]
   return (

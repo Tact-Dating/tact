@@ -29,7 +29,8 @@ export type Place =
   | { readonly at: "case"; readonly id: UserId; readonly step?: CaseStep }
   | { readonly at: "missed" | "appeal"; readonly id: UserId; readonly step?: "reads" }
   | { readonly at: "locked"; readonly id: UserId }
-  | { readonly at: "photo"; readonly id: PhotoId; readonly step?: "why" }
+  /** A photo that waits, or one that the AI has decided about, to compare. */
+  | { readonly at: "photo" | "compare"; readonly id: PhotoId; readonly step?: "why" }
   /** Something was decided, and can still be taken back. */
   | { readonly at: "decided"; readonly id: DecisionId }
 
@@ -63,6 +64,7 @@ export const placeOf = (hash: string): Place => {
       if (isUserId(id)) return { at, id }
       break
     case "photo":
+    case "compare":
       if (isPhotoId(id)) return step === "why" ? { at, id, step } : { at, id }
       break
     case "decided":

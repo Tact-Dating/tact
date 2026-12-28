@@ -40,5 +40,8 @@ it("goes on from a decision to the next question, and out to the list", () => {
   goes("in", { at: "photo", id: photo, step: "why" }, { at: "photo", id: another })
   goes("out", { at: "photo", id: photo, step: "why" }, { at: "photo", id: photo })
   goes("in", { at: "photo", id: photo, step: "why" }, { at: "photos" })
+  goes("in", { at: "ai" }, { at: "compare", id: photo })
+  goes("in", { at: "compare", id: photo, step: "why" }, { at: "compare", id: another })
+  goes("out", { at: "compare", id: photo }, { at: "ai" })
   goes("out", decided, { at: "todo" })
 })

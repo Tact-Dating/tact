@@ -68,14 +68,14 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       SetWhoLooks: ({ who }) => (standIn === null ? Effect.void : standIn.set(who)),
       CompareAi: Effect.fnUntraced(function* () {
         if (standIn === null || standIn.ai === null) return null
-        const { counts, apart } = yield* standIn.opinions.results
+        const { apart, ...rest } = yield* standIn.opinions.results
         const withPaths = Effect.forEach(apart, ({ isThere, ...each }) =>
           Effect.map(
             isThere ? photos.pathFor(each, "moderator") : Effect.succeed(null),
             (path) => ({ ...each, path }),
           ),
         )
-        return { counts, apart: yield* withPaths }
+        return { ...rest, apart: yield* withPaths }
       }),
       ListScores: () => (hasScores ? scores.all : Effect.succeed([])),
       ExplainFeed: ({ whose }) => (hasScores ? feeds.explain(whose) : Effect.succeed([])),

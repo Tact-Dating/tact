@@ -18,7 +18,7 @@ export function File({
   small = false,
   second = 0,
   startsClear = false,
-  onSeen,
+  onLoaded,
 }: {
   file: Omit<ShownFile, "id" | "captions"> & Partial<Pick<ShownFile, "captions">>
   large?: boolean
@@ -28,7 +28,8 @@ export function File({
   second?: number
   /** When somebody has just asked for it. */
   startsClear?: boolean
-  onSeen?: () => void
+  /** It can be seen now. */
+  onLoaded?: () => void
 }) {
   const [isOpened, setIsOpened] = useState(false)
   const clear = isOpened || startsClear
@@ -51,11 +52,19 @@ export function File({
           <video
             src={second > 0 ? `${file.path}#t=${second}` : file.path}
             controls={clear}
+            playsInline
+            // An iPhone loads no more than that until somebody plays it.
+            onLoadedMetadata={onLoaded}
             preload="metadata"
             className={look}
           />
         ) : (
-          <img src={file.path} alt={`One ${what} of this person`} className={look} />
+          <img
+            src={file.path}
+            alt={`One ${what} of this person`}
+            className={look}
+            onLoad={onLoaded}
+          />
         )}
         {!clear && (
           <button
@@ -63,14 +72,11 @@ export function File({
             className="absolute inset-0 flex cursor-pointer items-center justify-center"
             onClick={() => {
               setIsOpened(true)
-              onSeen?.()
             }}
           >
             <span className="flex min-h-11 items-center gap-2 rounded-md bg-paper px-3.5 text-[15px] font-semibold text-ink">
               <Icon name="eye" size={20} />
-              <span className={cn(small && "sr-only")}>
-                {large ? `Tap to see the ${what}` : `See the ${what}`}
-              </span>
+              <span className={cn(small && "sr-only")}>See the {what}</span>
             </span>
           </button>
         )}

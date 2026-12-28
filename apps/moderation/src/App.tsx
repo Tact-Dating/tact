@@ -12,7 +12,7 @@ import { KeptPage } from "./KeptPage.tsx"
 import { Loaded } from "./Loaded.tsx"
 import { LockedPage } from "./LockedPage.tsx"
 import { DecidedPage } from "./Next.tsx"
-import { PhotoPage, PhotosDone } from "./PhotoPage.tsx"
+import { PhotosDone, PhotosToCompare, WaitingPhotos } from "./PhotoPage.tsx"
 import { questionsOf } from "./questions.ts"
 import { ScoresPage } from "./ScoresPage.tsx"
 import { SettingsPage } from "./SettingsPage.tsx"
@@ -129,7 +129,9 @@ function Content({ place, desk, isFresh }: { place: Place; desk: Desk; isFresh: 
     case "photos":
       return <PhotosDone desk={desk} />
     case "photo":
-      return <PhotoPage key={place.id} id={place.id} step={place.step} desk={desk} />
+      return <WaitingPhotos key={place.id} place={place} desk={desk} />
+    case "compare":
+      return <PhotosToCompare key={place.id} place={place} />
     case "locked":
       return <LockedPage id={place.id} desk={desk} />
     case "decided":
@@ -150,7 +152,7 @@ const tabs = [
 /** Which of the main places a page belongs to. */
 const tabOf = ({ at }: Place) => {
   if (at === "find" || at === "kept" || at === "held") return "find"
-  if (at === "settings" || at === "ai" || at === "scores") return "settings"
+  if (at === "settings" || at === "ai" || at === "compare" || at === "scores") return "settings"
   return at === "done" ? "done" : "todo"
 }
 
