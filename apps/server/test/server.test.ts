@@ -980,14 +980,30 @@ test(
     expect(middle.status).toBe(206)
     expect((yield* Effect.promise(() => middle.arrayBuffer())).byteLength).toBe(6)
 
+    const id = newDecisionId()
+    const about = marek.id
     yield* moderator.DecideCase({
-      id: newDecisionId(),
-      about: marek.id,
+      id,
+      about,
       reports: reports.map((report) => report.id),
       measure: "closed",
       rule: "sexual",
       note: "",
     })
+    const isWaiting = Effect.map(moderator.GetQueue(), ({ queue }) =>
+      queue.cases.some((each) => each.about === about),
+    )
+    const { decided, people } = yield* moderator.GetQueue()
+    expect(decided).toMatchObject([{ id, about, outcome: "closed" }])
+    expect(people.find((each) => each.id === about)?.name).toBe("Marek")
+    expect(yield* isWaiting).toBe(false)
+    expect((yield* marek.client.GetMe()).decision).toBeNull()
+    yield* moderator.TakeBack({ id })
+    expect(yield* isWaiting).toBe(true)
+
+    // This one doesn't wait.
+    yield* moderator.LockMaterial({ id: newDecisionId(), about })
+    expect((yield* moderator.GetQueue()).queue.locked).toMatchObject([{ about }])
     const closed = yield* marek.client.GetMe()
     expect(closed.decision).toMatchObject({ measure: "closed", appeal: "possible" })
     expect((yield* Effect.flip(marek.client.ListChats()))._tag).toBe("AccountClosed")

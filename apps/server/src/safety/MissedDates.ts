@@ -229,6 +229,8 @@ export class MissedDates extends Context.Service<
           waiting: sql`
             SELECT about_id AS about, COUNT(*) AS dates, MIN(answered_at) AS since
             FROM missed_dates WHERE ${waits}
+              AND date_id NOT IN (SELECT answer ->> 'date' FROM waiting_decisions
+                WHERE answer ->> 'date' IS NOT NULL)
             GROUP BY about_id ORDER BY since LIMIT 200`.pipe(
             Effect.flatMap(decodeWaiting),
             Effect.orDie,

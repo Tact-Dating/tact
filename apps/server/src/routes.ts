@@ -65,6 +65,7 @@ import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
 import { keptFileRoute } from "./safety/keptFileRoute.ts"
+import { LaterDecisions } from "./safety/LaterDecisions.ts"
 import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type ModeratorOf, moderatorsLayer } from "./safety/moderators.ts"
@@ -524,6 +525,18 @@ export const makeFetch = (options: {
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */
 const CLEAN_UP_PATH = "/health/clean-up"
+
+/**
+ * Moderators can take back a decision for a few minutes. This does those that are over that. The
+ * page does it too, but nobody has it open all day.
+ */
+export const carryOutDecisions = <E, R>(services: Layer.Layer<LaterDecisions, E, R>) =>
+  Cloudflare.Workers.cron("* * * * *", () =>
+    Effect.flatMap(LaterDecisions, (later) => later.carryOut).pipe(
+      Effect.provide(services),
+      Effect.tapCause((cause) => Effect.logError("Decisions were not carried out", cause)),
+    ),
+  )
 
 /** Every hour. Not on the full hour, when everyone's jobs run. */
 export const CLEAN_UP_AT = "17 * * * *"

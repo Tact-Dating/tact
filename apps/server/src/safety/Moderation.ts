@@ -16,6 +16,7 @@ import {
   type CaseReport,
   CopiedDate,
   CopiedPage,
+  type KnownPerson,
   LOG_PAGE,
   LogEntry,
   NothingToDecide,
@@ -42,13 +43,18 @@ import {
   type Viewer,
 } from "../profiles/Photos.ts"
 import { type More, moreIf, runAll } from "../runAll.ts"
+import { KnownPeople } from "./KnownPeople.ts"
 import { MissedDates } from "./MissedDates.ts"
+import { openAgainWith } from "./openAgain.ts"
 import { Reports } from "./Reports.ts"
 import { writeDownWith } from "./writeDown.ts"
 
 /** The privacy policy promises both. */
 export const COPIES_STAY = Duration.days(90)
 export const DECISIONS_STAY = Duration.days(3 * 365 + 1)
+
+/** Why the copies of ended chats and of a profile stay, when the material is locked. */
+export const HELD_BY_LOCK = "Locked for the police"
 
 /** So long can someone still read that their account stays closed. */
 export const REJECTED_ACCOUNT_STAYS = Duration.days(30)
@@ -143,6 +149,7 @@ const decodeOwned = Schema.decodeUnknownEffect(
 const decodeCopies = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: ReportId, files: Schema.String, messages: Schema.String })),
 )
+const isUserId = Schema.is(UserId)
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: UserId })))
 
 const pastDecisionOf = (row: typeof DecisionRow.Type): PastDecision => ({
@@ -177,7 +184,7 @@ export interface NewDecision {
 export class Moderation extends Context.Service<
   Moderation,
   {
-    readonly queue: Effect.Effect<Queue>
+    readonly queue: Effect.Effect<Omit<Queue, "locked">>
     readonly openCase: (by: string, about: UserId) => Effect.Effect<Case, NothingToDecide>
     readonly decideCase: (
       by: string,
@@ -186,8 +193,8 @@ export class Moderation extends Context.Service<
         readonly measure: "warning" | "faceCheck" | "closed" | null
       },
     ) => Effect.Effect<void, NothingToDecide>
-    /** Everyone with this phone number or email address about whom something was decided. */
-    readonly findDecided: (by: string, login: string) => Effect.Effect<ReadonlyArray<UserId>>
+    /** Everyone with this phone number, email address or id who has a case. */
+    readonly findPeople: (by: string, who: string) => Effect.Effect<ReadonlyArray<KnownPerson>>
     /** An appeal that came by email. From then on it waits like the others. */
     readonly writeDownAppeal: (
       by: string,
@@ -219,7 +226,11 @@ export class Moderation extends Context.Service<
       id: DecisionId,
       about: UserId,
     ) => Effect.Effect<void, NothingToDecide>
-    readonly log: (before: number | null) => Effect.Effect<ReadonlyArray<LogEntry>>
+    /** The newest first. Without `opened`, it leaves out who only looked at a case or a photo. */
+    readonly log: (
+      before: number | null,
+      which?: { readonly words?: string; readonly opened?: boolean },
+    ) => Effect.Effect<ReadonlyArray<LogEntry>>
     /** Deletes what has been kept for as long as we promised, and no longer. */
     readonly cleanUp: Effect.Effect<More>
   }
@@ -235,8 +246,10 @@ export class Moderation extends Context.Service<
       const files = yield* PhotoFiles
       const reports = yield* Reports
       const missedDates = yield* MissedDates
+      const people = yield* KnownPeople
 
       const writeDown = writeDownWith(sql)
+      const openAgain = openAgainWith(sql, accounts, logins)
 
       const exists = (rows: Statement.Statement<SqlConnection.Row>) =>
         rows.pipe(
@@ -335,6 +348,8 @@ export class Moderation extends Context.Service<
         const locked = yield* isLocked(about)
         const rows = yield* sql`
           SELECT * FROM reports WHERE about_id = ${about} AND locked_at IS NULL
+            -- A copy for the police that is left from a mistake, or from a try that failed.
+            AND from_id <> 'moderator'
           ORDER BY closed_at IS NOT NULL, reported_at DESC LIMIT 50`.pipe(
           Effect.flatMap(decodeReports),
           Effect.orDie,
@@ -380,17 +395,11 @@ export class Moderation extends Context.Service<
         },
       )
 
-      const findDecided = Effect.fn("Moderation.findDecided")(function* (
-        by: string,
-        login: string,
-      ) {
-        const decided: Array<UserId> = []
-        for (const about of yield* logins.peopleWith(login)) {
-          if (!(yield* exists(sql`SELECT 1 FROM decisions WHERE about_id = ${about}`))) continue
-          yield* writeDown(by, "searchedDecisions", about)
-          decided.push(about)
-        }
-        return decided
+      const findPeople = Effect.fn("Moderation.findPeople")(function* (by: string, who: string) {
+        const ids = isUserId(who) ? [who] : yield* logins.peopleWith(who)
+        const found = yield* people.among(ids)
+        for (const { id } of found) yield* writeDown(by, "searchedDecisions", id)
+        return found
       })
 
       const writeDownAppeal = Effect.fn("Moderation.writeDownAppeal")(function* (
@@ -424,19 +433,10 @@ export class Moderation extends Context.Service<
         )
         if (row === undefined) return yield* new NothingToDecide()
         const about = row.about_id
-        const isThere = yield* hasAccount(about)
-        if (reversed && !isThere && row.measure === "closed") {
-          const isClosedAgain = yield* exists(sql`
-            SELECT 1 FROM decisions WHERE about_id = ${about} AND id <> ${id}
-              AND measure = 'closed' AND reversed IS NOT 1`)
-          if (!isClosedAgain) yield* logins.unban(about)
-        }
-        if (reversed && isThere) {
-          if (row.measure === "closed") yield* accounts.reopen(about, id)
-          if (row.measure === "faceCheck") {
-            yield* accounts.takeBackFaceCheck(about)
-            yield* chatsOf.lookAgain(about)
-          }
+        if (reversed && row.measure === "closed") yield* openAgain(about, id)
+        if (reversed && row.measure === "faceCheck" && (yield* hasAccount(about))) {
+          yield* accounts.takeBackFaceCheck(about)
+          yield* chatsOf.lookAgain(about)
         }
         if (reversed) {
           yield* sql`UPDATE missed_dates SET counts = 0 WHERE decision_id = ${id}`.pipe(
@@ -493,11 +493,11 @@ export class Moderation extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         yield* sql`
           UPDATE chat_copies SET held_at = ${now},
-            held_by = ${"Tact"}, held_because = ${"Locked for the police"}
+            held_by = ${"Tact"}, held_because = ${HELD_BY_LOCK}
           WHERE held_at IS NULL AND (person_a IN ${locked} OR person_b IN ${locked})`
         yield* sql`
           UPDATE profile_copies SET held_at = ${now},
-            held_by = ${"Tact"}, held_because = ${"Locked for the police"}
+            held_by = ${"Tact"}, held_because = ${HELD_BY_LOCK}
           WHERE held_at IS NULL AND user_id IN ${locked}`
       }).pipe(Effect.orDie)
 
@@ -532,6 +532,11 @@ export class Moderation extends Context.Service<
             decision_id = COALESCE(decision_id, ${id})
           -- Not what is left of a try that failed. The clean-up deletes it.
           WHERE about_id = ${about} AND closed_at IS NOT 0`.pipe(Effect.orDie)
+        yield* sql`
+          INSERT INTO locked_people (about_id, decision_id, locked_at, locked_by)
+          VALUES (${about}, ${id}, ${now}, ${by}) ON CONFLICT (about_id) DO NOTHING`.pipe(
+          Effect.orDie,
+        )
         yield* holdLocked
       })
 
@@ -539,7 +544,10 @@ export class Moderation extends Context.Service<
         const cases = yield* sql`
           SELECT about_id AS about, COUNT(*) AS reports, MIN(reported_at) AS since,
             json_group_array(DISTINCT reason) AS reasons
-          FROM reports WHERE closed_at IS NULL GROUP BY about_id
+          FROM reports WHERE closed_at IS NULL
+            AND id NOT IN (SELECT report.value
+              FROM waiting_decisions, json_each(answer, '$.reports') AS report)
+          GROUP BY about_id
           ORDER BY MAX(reason = 'under18') DESC, since LIMIT ${QUEUE_SIZE}`.pipe(
           Effect.flatMap(decodeCases),
         )
@@ -547,6 +555,8 @@ export class Moderation extends Context.Service<
           SELECT id AS decision, about_id AS about, measure, appealed_at AS since,
             decided_by AS decidedBy
           FROM decisions WHERE appealed_at IS NOT NULL AND reversed IS NULL
+            AND id NOT IN (SELECT answer ->> 'decision' FROM waiting_decisions
+              WHERE answer ->> 'decision' IS NOT NULL)
           ORDER BY appealed_at LIMIT ${QUEUE_SIZE}`.pipe(Effect.flatMap(decodeAppeals))
         const now = yield* Clock.currentTimeMillis
         const waiting = yield* sql`
@@ -620,7 +630,7 @@ export class Moderation extends Context.Service<
         queue,
         openCase,
         decideCase,
-        findDecided,
+        findPeople,
         writeDownAppeal,
         decideAppeal,
         openPhoto: Effect.fn("Moderation.openPhoto")(function* (by, id) {
@@ -657,10 +667,14 @@ export class Moderation extends Context.Service<
           yield* photos.decide(decision.id, state)
         }),
         lockMaterial,
-        log: Effect.fn("Moderation.log")(function* (before) {
+        log: Effect.fn("Moderation.log")(function* (before, { words = "", opened = true } = {}) {
+          const about = words === "" ? [] : yield* people.named(words)
           return yield* sql`
             SELECT number, at, moderator, did, about_id AS about, outcome FROM moderation_log
-            ${before === null ? sql`` : sql`WHERE number < ${before}`}
+            WHERE ${before === null ? sql`1` : sql`number < ${before}`}
+              AND ${opened ? sql`1` : sql`did NOT IN ('openedCase', 'openedPhoto')`}
+              AND (instr(lower(outcome), lower(${words})) > 0
+                OR about_id IN (SELECT value FROM json_each(${JSON.stringify(about)})))
             ORDER BY number DESC LIMIT ${LOG_PAGE}`.pipe(Effect.flatMap(decodeLog), Effect.orDie)
         }),
         cleanUp: Effect.gen(function* () {

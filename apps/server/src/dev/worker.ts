@@ -34,7 +34,13 @@ import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
 import { newChatId } from "../region.ts"
-import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
+import {
+  carryOutDecisions,
+  cleanUpEveryHour,
+  makeFetch,
+  moderationLayer,
+  TactHandlers,
+} from "../routes.ts"
 import { AuthenticationLive, bearerToken } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
@@ -224,6 +230,7 @@ export default Cloudflare.Worker(
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
+    yield* carryOutDecisions(services)
     yield* tellLate(Pushes.layer.pipe(Layer.provide(testPushes), Layer.provide(database)))
     const rpc = Effect.flatten(RpcServer.toHttpEffect(DevRpcs))
     const withTestProvider = Effect.gen(function* () {
