@@ -1,12 +1,17 @@
+import { useAtomSet } from "@effect/atom-react"
+import type { DecisionId } from "@tact/api"
 import type { Case, PastDecision } from "@tact/api/moderation"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { addressOf } from "./address.ts"
+import { LOG, Moderation } from "./api.ts"
 import { type About, openReports } from "./CasePage.tsx"
 import { File } from "./Files.tsx"
 import { saysOf } from "./MissedPage.tsx"
 import { Facts, Proof } from "./Proof.tsx"
+import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
-import { Heading, Label, Line, Lines, Page, Text, Tile, Title, Top } from "./ui/parts.tsx"
+import { Heading, Label, Line, Lines, Page, Problem, Text, Tile, Title, Top } from "./ui/parts.tsx"
+import { useDecision } from "./useDecision.ts"
 import { appealReasons, dayOf, measures, reasons, rules, timeOf } from "./words.ts"
 
 /** All that we have about one person, in one line of time. */
@@ -91,7 +96,8 @@ interface Event {
   readonly title: string
   readonly sub?: string | undefined
   readonly isReport?: boolean
-  readonly more?: ReactNode
+  /** What opens with a tap, and the words to tap. */
+  readonly more?: readonly [string, ReactNode] | undefined
 }
 
 const answerOf = ({ appeal }: PastDecision) => {
@@ -99,6 +105,38 @@ const answerOf = ({ appeal }: PastDecision) => {
   const said = `“${appeal.note || appealReasons[appeal.reason]}”`
   if (appeal.reversed === null) return `Asks for another look: ${said}`
   return `${appeal.reversed ? "Taken back" : "It stayed"} after another look by ${appeal.answeredBy}. ${said}`
+}
+
+/** For someone whose photo we mixed up, or who doesn't want us to keep this. */
+function Forget({ decision, name }: { decision: DecisionId; name: string }) {
+  const forget = useAtomSet(Moderation.mutation("ForgetPhoto"), { mode: "promiseExit" })
+  const { waiting, problem, decide } = useDecision()
+  const [isForgotten, setForgotten] = useState(false)
+  if (isForgotten) {
+    return <Text>We forgot it. If the photo is added again, it’s checked like any other.</Text>
+  }
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Text>
+        If someone adds this photo again, it’s refused at once. Forget it if we mixed up two photos,
+        or if {name} doesn’t want us to keep this. The decision stays.
+      </Text>
+      <Problem text={problem} />
+      <Button
+        variant="line"
+        size="small"
+        disabled={waiting}
+        onClick={() =>
+          void decide(
+            () => forget({ payload: { decision }, reactivityKeys: [LOG] }),
+            () => setForgotten(true),
+          )
+        }
+      >
+        Forget the photo
+      </Button>
+    </div>
+  )
 }
 
 const eventsOf = ({ about, reports, decisions, missed, now }: Case, name: string) => {
@@ -109,7 +147,7 @@ const eventsOf = ({ about, reports, decisions, missed, now }: Case, name: string
       title: `Reported: ${reasons[report.reason]}`,
       sub: report.closedAt === null ? "Not answered yet" : `Answered ${dayOf(report.closedAt)}`,
       isReport: true,
-      more: <Proof report={report} about={about} name={name} />,
+      more: ["See it", <Proof key="proof" report={report} about={about} name={name} />] as const,
     })),
     ...decisions.map((decision) => ({
       key: decision.id,
@@ -118,6 +156,12 @@ const eventsOf = ({ about, reports, decisions, missed, now }: Case, name: string
       sub: [`By ${decision.decidedBy}`, decision.note && `“${decision.note}”`, answerOf(decision)]
         .filter(Boolean)
         .join(". "),
+      more: decision.isRemembered
+        ? ([
+            "We recognize this photo",
+            <Forget key="forget" decision={decision.id} name={name} />,
+          ] as const)
+        : undefined,
     })),
     ...missed.map((date) => ({
       key: date.date,
@@ -165,9 +209,9 @@ export function Timeline({
             {more !== undefined && (
               <details>
                 <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium underline underline-offset-4">
-                  See it
+                  {more[0]}
                 </summary>
-                <div className="pt-2">{more}</div>
+                <div className="pt-2">{more[1]}</div>
               </details>
             )}
           </div>

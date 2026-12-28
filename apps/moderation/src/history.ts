@@ -72,6 +72,8 @@ export const deedOf = ({ did, outcome }: LogEntry, name: string): readonly [stri
       return [`Kept the deleted profile of ${name}`, outcome]
     case "releasedProfile":
       return [`Let go of the deleted profile of ${name}`, outcome]
+    case "forgotPhoto":
+      return [`Forgot what a photo of ${name} looked like`, "It can be added again"]
   }
 }
 

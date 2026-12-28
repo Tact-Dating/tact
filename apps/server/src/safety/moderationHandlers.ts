@@ -85,6 +85,7 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       DecideAppeal: ({ id, about, ...answer }) =>
         as((by) => later.decide(by, { id, about, answer: { _tag: "Appeal", ...answer } })),
       TakeBack: ({ id }) => as((by) => later.takeBack(by, id)),
+      ForgetPhoto: ({ decision }) => as((by) => moderation.forgetPhoto(by, decision)),
       FindPeople: ({ who }) => as((by) => moderation.findPeople(by, who)),
       WriteDownAppeal: ({ id, note }) => as((by) => moderation.writeDownAppeal(by, id, note)),
       OpenPhoto: ({ id }) => as((by) => moderation.openPhoto(by, id)),

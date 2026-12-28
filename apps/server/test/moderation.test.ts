@@ -557,6 +557,27 @@ describe("a photo that waits", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("is forgotten when a moderator says so", () =>
+    Effect.gen(function* () {
+      const { count, decision, did, id, jpeg, marek, moderation, photos, verdict } = yield* takeDown
+      const remembered = Effect.map(moderation.openCase("Ewa", marek.id), ({ decisions }) =>
+        decisions.map(({ isRemembered }) => isRemembered),
+      )
+      assert.deepStrictEqual(yield* remembered, [true])
+      yield* moderation.forgetPhoto("Ewa", decision.decision)
+      assert.strictEqual((yield* did)[0], "forgotPhoto")
+      assert.strictEqual(yield* count("fingerprints"), 0)
+      assert.deepStrictEqual(yield* remembered, [false])
+      const twice = moderation.forgetPhoto("Ewa", decision.decision)
+      assert.strictEqual((yield* Effect.flip(twice))._tag, "NothingToDecide")
+
+      yield* photos.remove(marek.id, id)
+      yield* Ref.set(verdict, "shown")
+      const again = yield* photos.add(marek.id, PhotoId.make(crypto.randomUUID()), jpeg)
+      assert.strictEqual(again.state, "shown")
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("of someone without a case is nobody's business once it is decided", () =>
     Effect.gen(function* () {
       const { marek, moderation, photos } = yield* start
