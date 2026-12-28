@@ -1,5 +1,16 @@
 import { Unauthorized } from "@tact/api"
-import { MODERATION_PATH, ModerationRpcs, NoReport, NothingToDecide } from "@tact/api/moderation"
+import {
+  type KeptChat,
+  type KeptProfile,
+  type KnownPerson,
+  MODERATION_PATH,
+  ModerationRpcs,
+  NoReport,
+  NothingToDecide,
+  type Queue,
+  type WaitingDecision,
+  type WhoLooks,
+} from "@tact/api/moderation"
 import { Cause, type Exit, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { AtomRpc } from "effect/reactivity"
@@ -23,6 +34,21 @@ export const COMPARISON = "comparison"
 
 export const queueAtom = Moderation.query("GetQueue", undefined, { reactivityKeys: [QUEUE] })
 
+/** What the server says about the work of the moment. Every page may need a part of it. */
+export interface Desk {
+  /** Who is signed in, by their email address. */
+  readonly moderator: string
+  readonly queue: Queue
+  readonly decided: ReadonlyArray<WaitingDecision>
+  readonly held: {
+    readonly chats: ReadonlyArray<KeptChat>
+    readonly profiles: ReadonlyArray<KeptProfile>
+  }
+  readonly people: ReadonlyArray<KnownPerson>
+  readonly whoLooks: { readonly now: WhoLooks; readonly hasAi: boolean } | null
+  readonly hasScores: boolean
+}
+
 export const isKeptOut = (cause: Cause.Cause<unknown>) =>
   Cause.squash(cause) instanceof Unauthorized
 
@@ -31,7 +57,7 @@ export const problemOf = (cause: Cause.Cause<unknown>) => {
   if (error instanceof Unauthorized)
     return "You are not let in any more. Reload the page to sign in again."
   if (error instanceof NothingToDecide)
-    return "Nothing to decide here. Someone may have been faster."
+    return "There is nothing to decide here any more. Someone may have been faster."
   if (error instanceof NoReport)
     return "There is no report by or about this person, so pick another reason."
   return "The server can't be reached. Reload the page, you may have to sign in again."

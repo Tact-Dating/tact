@@ -1,6 +1,7 @@
 import type { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import type { ReactNode } from "react"
+import { addressOf } from "./address.ts"
 import { problemOf } from "./api.ts"
 import { Button } from "./ui/button.tsx"
 import { Problem } from "./ui/parts.tsx"
@@ -19,14 +20,17 @@ export function Loaded<A>({
   if (AsyncResult.isFailure(result) && !result.waiting) {
     return <Failed cause={result.cause} onRetry={onRetry} />
   }
-  return <p className="text-muted-foreground">Loading</p>
+  return <p className="px-6 py-8 text-soft">Loading</p>
 }
 
 const Failed = ({ cause, onRetry }: { cause: Cause.Cause<unknown>; onRetry: () => void }) => (
-  <div className="flex flex-col items-start gap-3">
+  <div className="flex flex-col items-start gap-4 px-6 py-8">
     <Problem text={problemOf(cause)} />
-    <Button variant="outline" onClick={onRetry}>
-      Try again
-    </Button>
+    <div className="flex flex-wrap gap-2.5">
+      <Button onClick={onRetry}>Try again</Button>
+      <Button asChild variant="line">
+        <a href={addressOf({ at: "todo" })}>Back to the list</a>
+      </Button>
+    </div>
   </div>
 )

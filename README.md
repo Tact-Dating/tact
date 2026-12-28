@@ -59,6 +59,10 @@ phone, install Android Studio, turn on USB debugging and run `pnpm android`.
 With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. Nobody signs in on your
 computer. Report someone in the app, and the report waits there.
 
+"To do" asks one question after another, what can't wait first. "Find" is for one person, and for their old chats.
+"Done" is what was decided. On a computer, the number keys give the answers. What each place in the page is called in
+its address is in `apps/moderation/src/address.ts`, and what gets asked, and in which order, in `questions.ts`.
+
 ### A shorter chat
 
 To see a chat end without waiting a day:
@@ -182,7 +186,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
   for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
-  copies: "Kept copies" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
+  copies: "Look at old chats" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
   number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
   load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
   don't open there. Reviewers' demo chats have none.
@@ -207,6 +211,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   `moderation_log`. Anything new they can do has to be written there too.
   The released server takes these calls only from that Worker (`MODERATION_HOST`), and only with a proof from
   Cloudflare Access that somebody it lets in has signed in (`moderators.ts`). Without either, the page stays closed.
+- **Five minutes to undo:** a decision waits in `waiting_decisions` before anyone hears of it, instead of an "Are you
+  sure?". The page shows until when it can be undone. A chat's photo that is refused is deleted at once, so that has no
+  undo. Material with someone under 18 is locked at once too, and stays in "To do" until somebody has written down that
+  the police know.
+- **What a person will read** is shown before it is sent, in their language and in English. The page takes those texts
+  from the app itself (`apps/moderation/src/reads.ts`), so both always say the same.
 - **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
   check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
   are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
@@ -219,8 +229,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
   somebody who has deleted the account bans the logins that still rest (`released_logins`) and those with the copy of the profile. If they opened a
   new account in the meantime, that one stays. When a banned login tries to sign in, the app says which rule it was
-  about, and the six months for an appeal by email start. A moderator finds the decision by the login ("An appeal
-  came by email?") and writes the appeal down. Whatever shows someone to
+  about, and the six months for an appeal by email start. A moderator finds the person by the
+  login ("Find") and writes the appeal down there. Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.
@@ -256,7 +266,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
     server and is content with any version.
   - People can object. Then add a row to `score_objections`. Their score and notes go within an hour, and they get the same
     middle points as everyone without a score.
-  - On a test server, the tab "Scores" on the moderators' page shows everyone's points and who comes next in a feed.
+  - On a test server, "Hidden scores" in Settings on the moderators' page shows everyone's points and who comes next in a feed.
 - **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
   opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
   themselves. The sender hears only of a hello, never of how many came. Someone who joined with the link and says no
@@ -654,7 +664,7 @@ anyone who is signed in. It stores nothing. Send only made-up pictures there.
 
 With "Both, to compare", the AI gives its opinion on each photo and video and decides nothing. A moderator decides
 without knowing it, and then sees it. "AI check" on their page counts how often the two agree and lists where they
-don't. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
+don't. It is in Settings. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
 turned on for real people, look there for what it was too mild about.
 
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
@@ -666,8 +676,6 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                             |
-| `TACT_ACCESS_TEAM`      | See "Signing in on the moderators' page". Without these two it lets   nobody in                       |
-| `TACT_ACCESS_AUD`       | The same                                                                                              |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
@@ -784,13 +792,16 @@ that will grow, like badges and what attracts people, use `onlyKnown` or `knownO
 ### Signing in on the moderators' page
 
 Cloudflare Access stands in front of the page's Worker (`tact-eu-moderation-...`) and lets moderators sign in with
-Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it:
+Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it. The test server has it.
+For another server:
 
 1. In Zero Trust, pick a team name. Under Integrations, Identity providers, add Google with a "Web application" client
    from Google Cloud. Its redirect address is `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
-2. In Workers & Pages, open the Worker, then Access. Protect it for all traffic, and allow only the addresses of
-   moderators. Put the audience tag it shows into `TACT_ACCESS_AUD`.
-3. Put the team name into `TACT_ACCESS_TEAM`.
+2. Under Access controls, Policies, make one that allows only the addresses of moderators ("Tact moderators").
+3. In Workers & Pages, open the Worker, then Security. Enable access for all traffic, with that policy.
+4. Under Access controls, Applications, open the new one. Allow only Google as login method. In "Additional settings" is
+   its audience tag. Put it into `TACT_ACCESS_AUD`, and the team name into `TACT_ACCESS_TEAM`. Neither is a secret. For
+   the test server both are in `.github/workflows/ci.yml`.
 
 That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
 signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.

@@ -33,7 +33,13 @@ import {
   pushConfig,
   releaseConfig,
 } from "./releaseConfig.ts"
-import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./routes.ts"
+import {
+  carryOutDecisions,
+  cleanUpEveryHour,
+  makeFetch,
+  moderationLayer,
+  TactHandlers,
+} from "./routes.ts"
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
 import { MissedDates } from "./safety/MissedDates.ts"
@@ -139,6 +145,7 @@ export default Cloudflare.Worker(
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
+    yield* carryOutDecisions(services)
     yield* tellLate(Pushes.layer.pipe(Layer.provide(yield* pushService), Layer.provide(database)))
     // The RPC server is built for each request. One shared between requests would
     // stay broken if the request that started it was cancelled.

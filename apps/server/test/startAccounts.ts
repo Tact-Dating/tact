@@ -49,6 +49,9 @@ import { Profiles } from "../src/profiles/Profiles.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
+import { KnownPeople } from "../src/safety/KnownPeople.ts"
+import { LaterDecisions } from "../src/safety/LaterDecisions.ts"
+import { LockedPeople } from "../src/safety/LockedPeople.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { MissedDates } from "../src/safety/MissedDates.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
@@ -256,6 +259,9 @@ export const startAccounts = (
       decisions: Context.get(services, Decisions),
       missedDates: Context.get(services, MissedDates),
       moderation: Context.get(services, Moderation),
+      knownPeople: Context.get(services, KnownPeople),
+      later: Context.get(services, LaterDecisions),
+      lockedPeople: Context.get(services, LockedPeople),
       played,
       photos: Context.get(services, Photos),
       photoMatches: Context.get(services, PhotoMatches),

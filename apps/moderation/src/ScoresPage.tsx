@@ -6,7 +6,7 @@ import { addressOf } from "./address.ts"
 import { Moderation } from "./api.ts"
 import { Loaded } from "./Loaded.tsx"
 import { Button } from "./ui/button.tsx"
-import { Badge, Card, CardTitle } from "./ui/parts.tsx"
+import { Badge, Page, Text, Title, Top } from "./ui/parts.tsx"
 import { shortId } from "./words.ts"
 
 const scoresAtom = Moderation.query("ListScores", undefined, { reactivityKeys: [] })
@@ -40,12 +40,13 @@ function Everyone() {
   const result = useAtomValue(scoresAtom)
   const refresh = useAtomRefresh(scoresAtom)
   return (
-    <Card>
-      <Title text="Hidden scores" onRefresh={refresh} />
-      <p className="text-sm text-muted-foreground">
+    <Page className="max-w-none pb-8">
+      <Top back={addressOf({ at: "settings" })} />
+      <Head text="Hidden scores" onRefresh={refresh} />
+      <Text className="max-w-[640px]">
         Worked out once a day, for everyone who was here in the last three days. Up to 10 points for
         the last visit come on top. Open someone to see who comes next in their feed.
-      </p>
+      </Text>
       <Loaded result={result} onRetry={refresh}>
         {(people) => (
           <Table
@@ -58,7 +59,7 @@ function Everyone() {
           </Table>
         )}
       </Loaded>
-    </Card>
+    </Page>
   )
 }
 
@@ -85,16 +86,14 @@ function NextFor({ whose }: { whose: UserId }) {
   const result = useAtomValue(atom)
   const refresh = useAtomRefresh(atom)
   return (
-    <Card>
-      <a href={addressOf({ at: "scores" })} className="text-sm underline underline-offset-4">
-        All scores
-      </a>
-      <Title text={`Next in the feed of ${shortId(whose)}`} onRefresh={refresh} />
-      <p className="text-sm text-muted-foreground">
+    <Page className="max-w-none pb-8">
+      <Top back={addressOf({ at: "scores" })} />
+      <Head text={`Next in the feed of ${shortId(whose)}`} onRefresh={refresh} />
+      <Text className="max-w-[640px]">
         The first ten would come now, shuffled, with new people on top. The place among the best is
         60% of the fit and 40% of the score, minus the likes that wait. Looking here adds nobody to
         the feed, and chance decides anew each time.
-      </p>
+      </Text>
       <Loaded result={result} onRetry={refresh}>
         {(people) => (
           <Table
@@ -119,14 +118,14 @@ function NextFor({ whose }: { whose: UserId }) {
           </Table>
         )}
       </Loaded>
-    </Card>
+    </Page>
   )
 }
 
-const Title = ({ text, onRefresh }: { text: string; onRefresh: () => void }) => (
+const Head = ({ text, onRefresh }: { text: string; onRefresh: () => void }) => (
   <div className="flex items-center justify-between gap-4">
-    <CardTitle>{text}</CardTitle>
-    <Button variant="outline" size="small" onClick={onRefresh}>
+    <Title>{text}</Title>
+    <Button variant="line" size="small" onClick={onRefresh}>
       Load again
     </Button>
   </div>
@@ -148,11 +147,11 @@ const Table = ({
   children: ReadonlyArray<ReactNode>
 }) =>
   children.length === 0 ? (
-    <p className="text-sm text-muted-foreground">{empty}</p>
+    <Text>{empty}</Text>
   ) : (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="text-muted-foreground">
+        <thead className="text-soft">
           <tr>
             {heads.map((head) => (
               <th key={head} className="py-2 pr-4 font-medium whitespace-nowrap">
@@ -161,7 +160,7 @@ const Table = ({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">{children}</tbody>
+        <tbody className="divide-y divide-line">{children}</tbody>
       </table>
     </div>
   )

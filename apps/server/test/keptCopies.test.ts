@@ -207,8 +207,12 @@ describe("a report about someone who deleted the account", () => {
       yield* TestClock.adjust("150 days")
       yield* profileCopies.cleanUp
       assert.strictEqual(yield* count("profile_copies"), 0)
-      assert.deepStrictEqual(yield* moderation.findDecided("Ola", phoneOf(2)), [ania.id])
-      assert.deepStrictEqual(yield* moderation.findDecided("Ola", phoneOf(1)), [])
+      const found = yield* moderation.findPeople("Ola", phoneOf(2))
+      assert.deepStrictEqual(
+        found.map(({ id }) => id),
+        [ania.id],
+      )
+      assert.deepStrictEqual(yield* moderation.findPeople("Ola", phoneOf(1)), [])
       const [decision] = (yield* moderation.openCase("Ola", ania.id)).decisions
       if (decision === undefined) return assert.fail("No decision")
       assert.isTrue(decision.canAppeal)

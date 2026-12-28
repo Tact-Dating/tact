@@ -1,21 +1,23 @@
 import type { Exit } from "effect"
-import { useState } from "react"
-import { goTo } from "./address.ts"
+import { useRef, useState } from "react"
 import { problemIn } from "./api.ts"
 
-export const backToQueue = () => goTo({ at: "queue" })
-
-/** For a button that decides something. Once the server has it, the queue is shown again. */
+/** For a button that asks the server for something: one call at a time, and what went wrong. */
 export const useDecision = () => {
   const [waiting, setWaiting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Two taps in the same moment would both still see `waiting` as false.
+  const busy = useRef(false)
   const decide = async <A>(
-    call: Promise<Exit.Exit<A, unknown>>,
-    then: (answer: A) => void = backToQueue,
+    call: () => Promise<Exit.Exit<A, unknown>>,
+    then: (answer: A) => void,
   ) => {
+    if (busy.current) return
+    busy.current = true
     setWaiting(true)
     setProblem(null)
-    const exit = await call
+    const exit = await call()
+    busy.current = false
     setWaiting(false)
     setProblem(problemIn(exit))
     if (exit._tag === "Success") then(exit.value)

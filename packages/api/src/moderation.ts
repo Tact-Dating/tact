@@ -1,5 +1,5 @@
 /** Calls for the moderators' page. The app never makes them. */
-import { Context, Schema } from "effect"
+import { Context, Duration, Schema } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
 import { Unauthorized } from "./auth.ts"
 import { Message, MessageId, Person } from "./chat.ts"
@@ -74,14 +74,50 @@ export const WaitingMissed = Schema.Struct({
 })
 export type WaitingMissed = typeof WaitingMissed.Type
 
+/** So long can a moderator take back what they decided, and nobody has noticed anything. */
+export const TAKE_BACK_WITHIN = Duration.minutes(5)
+
+/** Whose material is locked, and nobody has said yet that the police know. */
+export const LockedPerson = Schema.Struct({
+  about: UserId,
+  since: Schema.Int,
+  /** Until then it can still turn out to be a mistake. Null for what was locked long ago. */
+  canUnlockUntil: Schema.NullOr(Schema.Int),
+})
+export type LockedPerson = typeof LockedPerson.Type
+
 /** What waits for a moderator, the most urgent first. */
 export const Queue = Schema.Struct({
+  locked: Schema.Array(LockedPerson),
   missed: Schema.Array(WaitingMissed),
   cases: Schema.Array(WaitingCase),
   appeals: Schema.Array(WaitingAppeal),
   photos: Schema.Array(WaitingPhoto),
 })
 export type Queue = typeof Queue.Type
+
+/** What a moderator has decided, and the server does only when it can't be taken back any more. */
+export const WaitingDecision = Schema.Struct({
+  id: DecisionId,
+  about: UserId,
+  by: Schema.String,
+  what: Schema.Literals(["case", "missed", "appeal"]),
+  /** In the words of the log, like "closed" or "nothing". */
+  outcome: Schema.String,
+  decidedAt: Schema.Int,
+  until: Schema.Int,
+})
+export type WaitingDecision = typeof WaitingDecision.Type
+
+/** Somebody with a case. Moderators never read the name of anyone else here. */
+export const KnownPerson = Schema.Struct({
+  id: UserId,
+  /** Empty when the account and the copies are gone. */
+  name: Schema.String,
+  /** The path of their first photo, if everybody can see it. */
+  photo: Schema.NullOr(Schema.String),
+})
+export type KnownPerson = typeof KnownPerson.Type
 
 export const ShownFile = Schema.Struct({
   id: PhotoId,
@@ -235,7 +271,10 @@ export const LogEntry = Schema.Struct({
     "decidedMissed",
     "searchedDecisions",
     "wroteDownAppeal",
+    "tookBack",
     "lockedMaterial",
+    "unlockedMaterial",
+    "toldPolice",
     "searchedCopies",
     "openedChat",
     "heldChat",
@@ -252,6 +291,9 @@ export const LogEntry = Schema.Struct({
 export type LogEntry = typeof LogEntry.Type
 
 export const LOG_PAGE = 100
+
+/** Agreed: somebody asks again after so long whether a copy still has to be kept. */
+export const HOLD_ASKED_AFTER = Duration.days(90)
 
 /** Why someone may look at the kept copy of an ended chat. */
 export const WhyKept = Schema.Literals(["report", "order", "danger"])
@@ -428,6 +470,15 @@ export class ModerationRpcs extends RpcGroup.make(
     success: Schema.Struct({
       moderator: Schema.String,
       queue: Queue,
+      /** What can still be taken back. */
+      decided: Schema.Array(WaitingDecision),
+      /** Copies that were kept so long ago that somebody should ask if they are still needed. */
+      held: Schema.Struct({
+        chats: Schema.Array(KeptChat),
+        profiles: Schema.Array(KeptProfile),
+      }),
+      /** Everyone with a case who is in one of these lists. */
+      people: Schema.Array(KnownPerson),
       /** Null on a server for real people, where nobody can switch the check off. */
       whoLooks: Schema.NullOr(Schema.Struct({ now: WhoLooks, hasAi: Schema.Boolean })),
       /** Whether the two calls about scores answer. Never on a server for real people. */
@@ -451,7 +502,10 @@ export class ModerationRpcs extends RpcGroup.make(
     success: Case,
     error: NothingToDecide,
   }),
-  /** Closes these reports. Null as the measure means that nothing was wrong. */
+  /**
+   * Closes these reports. Null as the measure means that nothing was wrong. Like the next two, it
+   * can be taken back for `TAKE_BACK_WITHIN`, and nobody hears of it before.
+   */
   Rpc.make("DecideCase", {
     payload: {
       /** Made by the page, so that sending it twice decides once. */
@@ -466,20 +520,22 @@ export class ModerationRpcs extends RpcGroup.make(
   }),
   /** Whether a missed date counts. What follows depends on the ones before it. */
   Rpc.make("DecideMissed", {
-    payload: { id: DecisionId, date: DateId, counts: Schema.Boolean },
+    payload: { id: DecisionId, about: UserId, date: DateId, counts: Schema.Boolean },
     error: NothingToDecide,
   }),
   Rpc.make("DecideAppeal", {
-    payload: { id: DecisionId, reversed: Schema.Boolean },
+    payload: { id: DecisionId, about: UserId, decision: DecisionId, reversed: Schema.Boolean },
     error: NothingToDecide,
   }),
+  /** Only for one of `decided`. */
+  Rpc.make("TakeBack", { payload: { id: DecisionId }, error: NothingToDecide }),
   /**
-   * Whom an appeal by email is from, by the phone number or email address they sign in with. Only
-   * people about whom something was decided.
+   * By the phone number or email address they sign in with, or by an id. Only people with a case.
+   * Whoever is found is written into the log.
    */
-  Rpc.make("FindDecided", {
-    payload: { login: Schema.String.check(Schema.isMinLength(5), Schema.isMaxLength(200)) },
-    success: Schema.Array(UserId),
+  Rpc.make("FindPeople", {
+    payload: { who: Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(320)) },
+    success: Schema.Array(KnownPerson),
   }),
   /** For whoever can't appeal in the app, like after deleting the account. */
   Rpc.make("WriteDownAppeal", {
@@ -512,6 +568,12 @@ export class ModerationRpcs extends RpcGroup.make(
     payload: { id: DecisionId, about: UserId },
     error: NothingToDecide,
   }),
+  /** Within `TAKE_BACK_WITHIN`, and before the police know. */
+  Rpc.make("UnlockMaterial", { payload: { about: UserId }, error: NothingToDecide }),
+  /** The moderator has reported it to the police. */
+  Rpc.make("ToldPolice", { payload: { about: UserId }, error: NothingToDecide }),
+  /** Puts it back on top of the list in an hour. */
+  Rpc.make("RemindLater", { payload: { about: UserId }, error: NothingToDecide }),
   /**
    * The kept copies of someone's ended chats and deleted profile, by their phone number, email
    * address or id. Several people when a login had more than one account. Written into the log.
@@ -561,8 +623,17 @@ export class ModerationRpcs extends RpcGroup.make(
   }),
   /** The newest first. `before` is the number of the last entry of the page before. */
   Rpc.make("ListLog", {
-    payload: { before: Schema.NullOr(Schema.Int) },
-    success: Schema.Array(LogEntry),
+    payload: {
+      before: Schema.NullOr(Schema.Int),
+      /** Letters of a name, or of a reason like the number of a letter. Empty for all. */
+      words: Schema.String.check(Schema.isMaxLength(100)),
+      /** Also when somebody only opened a case or a photo. */
+      opened: Schema.Boolean,
+    },
+    success: Schema.Struct({
+      entries: Schema.Array(LogEntry),
+      people: Schema.Array(KnownPerson),
+    }),
   }),
 ).middleware(ModeratorAuthentication) {}
 

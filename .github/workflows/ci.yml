@@ -54,8 +54,6 @@ jobs:
         shell: bash
         run: |
           # GitHub turns a secret that nobody has set into an empty text.
-          if [ -z "$TACT_ACCESS_TEAM" ]; then unset TACT_ACCESS_TEAM; fi
-          if [ -z "$TACT_ACCESS_AUD" ]; then unset TACT_ACCESS_AUD; fi
           if [ -z "$TACT_REVIEWER_LOGIN" ]; then unset TACT_REVIEWER_LOGIN; fi
           if [ -z "$TACT_CHAT_COPY_KEYS" ]; then unset TACT_CHAT_COPY_KEYS; fi
           if [ -z "$TACT_APNS_KEY" ]; then unset TACT_APNS_KEY; fi
@@ -79,8 +77,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TACT_AUTH_SECRET: ${{ secrets.TACT_AUTH_SECRET }}
-          TACT_ACCESS_TEAM: ${{ secrets.TACT_ACCESS_TEAM }}
-          TACT_ACCESS_AUD: ${{ secrets.TACT_ACCESS_AUD }}
           TACT_REVIEWER_LOGIN: ${{ secrets.TACT_REVIEWER_LOGIN }}
           TACT_CHAT_COPY_KEYS: ${{ secrets.TACT_CHAT_COPY_KEYS }}
           TACT_APNS_KEY: ${{ secrets.TACT_APNS_KEY }}
@@ -88,6 +84,9 @@ jobs:
           TACT_APNS_TEAM_ID: ${{ secrets.TACT_APNS_TEAM_ID }}
           TACT_APNS_TOPIC: ${{ secrets.TACT_APNS_TOPIC }}
           TACT_FIREBASE_KEY: ${{ secrets.TACT_FIREBASE_KEY }}
+          # Whose proofs the moderators' page believes. Neither is a secret, and neither lets anyone in.
+          TACT_ACCESS_TEAM: "makeadir"
+          TACT_ACCESS_AUD: "7fc4820167373d2d6b9667f4c40ee8e10480356393420bb0cab3d0cfd2c87fd4"
           TACT_TEST_NUMBERS: "yes"
           TACT_PHOTO_CHECK_STAND_IN: "yes"
           TACT_PHOTO_CHECK_AI: "yes"

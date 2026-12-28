@@ -1,25 +1,44 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/newsreader/opsz.css";
+/* Newsreader has no Cyrillic letters. */
+@import "@fontsource-variable/source-serif-4/opsz.css";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @theme {
-  --color-background: #121214;
-  --color-card: #1d1d20;
-  --color-muted: #29282b;
-  --color-border: #3c3c41;
-  --color-foreground: #fff8ee;
-  --color-muted-foreground: #b5b0ab;
-  --color-primary: #ffffff;
-  --color-primary-foreground: #141416;
-  --color-accent: #6e1a2d;
-  --color-danger: #e58a9c;
-  --color-gold: #e3b77e;
-  --color-ring: #b5596b;
-  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #17302f;
+  --color-soft: #4c6361;
+  --color-line: #d5dfda;
+  --color-field: #6f8480;
+  --color-pine: #1c4a45;
+  --color-butter: #f5d27b;
+  --color-brick: #7e3531;
+  --color-night: #2c3f66;
+  --color-peach: #e9a27e;
+  --color-paper: #fbf6ea;
+  --color-mint: #e3ece8;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", "Source Serif 4 Variable", Georgia, serif;
+  --radius-md: 6px;
 }
 
 body {
-  @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+  @apply min-h-dvh bg-white font-sans text-ink antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-night);
+  outline-offset: 2px;
+}
+/* A new page puts the focus on its title, so that screen readers begin there. */
+h1:focus {
+  outline: none;
+}
+.on-dark :focus-visible {
+  outline-color: var(--color-butter);
 }
