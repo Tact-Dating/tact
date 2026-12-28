@@ -47,7 +47,6 @@ vitestBeforeAll(() => {
   process.env.TACT_TEST_NUMBERS = "yes"
   process.env.TACT_ACCESS_TEAM = "tact"
   process.env.TACT_ACCESS_AUD = "the-moderators-page"
-  process.env.TACT_MODERATORS = "Ola:ola@example.com"
   process.env.TACT_REVIEWER_LOGIN = "+48107654321:482913"
 })
 vitestAfterAll(() => {
@@ -55,7 +54,6 @@ vitestAfterAll(() => {
   delete process.env.TACT_TEST_NUMBERS
   delete process.env.TACT_ACCESS_TEAM
   delete process.env.TACT_ACCESS_AUD
-  delete process.env.TACT_MODERATORS
   delete process.env.TACT_REVIEWER_LOGIN
 })
 

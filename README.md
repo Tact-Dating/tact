@@ -206,7 +206,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
   The released server takes these calls only from that Worker (`MODERATION_HOST`), and only with a proof from
-  Cloudflare Access that somebody on our own list signed in (`moderators.ts`). Without either, the page stays closed.
+  Cloudflare Access that somebody it lets in has signed in (`moderators.ts`). Without either, the page stays closed.
 - **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
   check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
   are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
@@ -666,9 +666,8 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                             |
-| `TACT_ACCESS_TEAM`      | See "Signing in on the moderators' page". Without these three it lets nobody in                       |
+| `TACT_ACCESS_TEAM`      | See "Signing in on the moderators' page". Without these two it lets   nobody in                       |
 | `TACT_ACCESS_AUD`       | The same                                                                                              |
-| `TACT_MODERATORS`       | The same                                                                                              |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
@@ -753,7 +752,6 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them        |
 | `TACT_ACCESS_TEAM`          | The team name in Cloudflare Zero Trust, see below                         |
 | `TACT_ACCESS_AUD`           | The audience tag of the moderators' page there                            |
-| `TACT_MODERATORS`           | "name:email" of each moderator, with commas between them                  |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
@@ -792,11 +790,10 @@ Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no
    from Google Cloud. Its redirect address is `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
 2. In Workers & Pages, open the Worker, then Access. Protect it for all traffic, and allow only the addresses of
    moderators. Put the audience tag it shows into `TACT_ACCESS_AUD`.
-3. Put the team name into `TACT_ACCESS_TEAM`, and the moderators into `TACT_MODERATORS`, like `Ola:ola@example.com`.
-   The name is what the log shows. The addresses are private, so keep them out of this repository.
+3. Put the team name into `TACT_ACCESS_TEAM`.
 
-A moderator has to be on both lists. To take one away, remove them from Access first, which works at once, and then
-from the setting. Deleting the application in Access and making a new one changes the audience tag.
+That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
+signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.
 
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.

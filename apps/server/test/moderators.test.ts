@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Redacted } from "effect"
+import { Effect } from "effect"
 import { Headers } from "effect/http"
 import { afterAll, beforeAll, vi } from "vitest"
-import { ACCESS_HEADER, readModerators, throughAccess } from "../src/safety/moderators.ts"
+import { ACCESS_HEADER, throughAccess } from "../src/safety/moderators.ts"
 
 // The real check of what Cloudflare Access sends. Only its published keys are ours here.
 const CERTS = "https://tact.cloudflareaccess.com/cdn-cgi/access/certs"
@@ -56,7 +56,6 @@ const proofOf = (claims: Record<string, unknown> = {}, key = ours.privateKey) =>
 const settings = {
   team: "tact",
   audience: "the-page",
-  moderators: [{ name: "Ola", email: "ola@example.com" }],
 }
 const nameOf = (proof: string, changed: Partial<typeof settings> = {}) =>
   throughAccess({ ...settings, ...changed })(Headers.fromInput({ [ACCESS_HEADER]: proof }))
@@ -65,9 +64,9 @@ describe("the door of the moderators' page", () => {
   it.effect("opens for a moderator who signed in through Cloudflare Access", () =>
     Effect.gen(function* () {
       const proof = yield* proofOf()
-      assert.strictEqual(yield* nameOf(proof), "Ola")
+      assert.strictEqual(yield* nameOf(proof), "ola@example.com")
       for (const team of ["tact.cloudflareaccess.com", "https://Tact.cloudflareaccess.com/"]) {
-        assert.strictEqual(yield* nameOf(proof, { team: team.toLowerCase() }), "Ola")
+        assert.strictEqual(yield* nameOf(proof, { team: team.toLowerCase() }), "ola@example.com")
       }
     }),
   )
@@ -76,8 +75,8 @@ describe("the door of the moderators' page", () => {
     Effect.gen(function* () {
       const hourAgo = Math.floor(Date.now() / 1000) - 3600
       const wrong = {
-        "somebody Access let through by mistake": yield* proofOf({ email: "ewa@example.com" }),
         "a program without an email": yield* proofOf({ email: undefined }),
+        "an empty email": yield* proofOf({ email: "" }),
         "another page of the team": yield* proofOf({ aud: ["another-page"] }),
         "another team": yield* proofOf({ iss: "https://evil.cloudflareaccess.com" }),
         "an old sign-in": yield* proofOf({ exp: hourAgo }),
@@ -100,28 +99,9 @@ describe("the door of the moderators' page", () => {
       assert.isNull(yield* nameOf(proof, { team: "" }))
       assert.isNull(yield* nameOf(proof, { team: "evil.example/" }))
       assert.isNull(yield* nameOf(proof, { audience: "" }))
-      assert.isNull(yield* nameOf(proof, { moderators: [] }))
       isDown = true
       assert.isNull(yield* nameOf(proof))
       isDown = false
-    }),
-  )
-})
-
-describe("the list of moderators", () => {
-  it.effect("has names with addresses, and a mistake doesn't repeat the address", () =>
-    Effect.gen(function* () {
-      const read = (text: string) => readModerators(Redacted.make(text))
-      assert.deepStrictEqual(yield* read(""), [])
-      assert.deepStrictEqual(yield* read(" Ola:Ola@example.com, Ewa: ewa@example.com "), [
-        { name: "Ola", email: "ola@example.com" },
-        { name: "Ewa", email: "ewa@example.com" },
-      ])
-      for (const wrong of ["secret@example.com", "Ola:secret", "Ola:secret@example.com:x"]) {
-        const { message } = yield* Effect.flip(read(wrong))
-        assert.include(message, "Entry 1")
-        assert.notInclude(message, "secret")
-      }
     }),
   )
 })

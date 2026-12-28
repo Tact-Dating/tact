@@ -37,7 +37,7 @@ import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "./ro
 import { AuthenticationLive } from "./Sessions.ts"
 import { safetyLayer } from "./safety/layer.ts"
 import { MissedDates } from "./safety/MissedDates.ts"
-import { readModerators, throughAccess } from "./safety/moderators.ts"
+import { throughAccess } from "./safety/moderators.ts"
 
 const pushService = Effect.map(pushConfig, (keys) =>
   PushService.layer(keys).pipe(Layer.provide(FetchHttpClient.layer)),
@@ -58,7 +58,6 @@ export default Cloudflare.Worker(
       photoCheckAi,
       purchaseStandIn,
       appStoreApp,
-      moderators,
       accessTeam,
       accessAudience,
       ourApps,
@@ -70,7 +69,6 @@ export default Cloudflare.Worker(
     const moderatorOf = throughAccess({
       team: accessTeam,
       audience: accessAudience,
-      moderators: yield* Effect.orDie(readModerators(moderators)),
     })
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
     const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
