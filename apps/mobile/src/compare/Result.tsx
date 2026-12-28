@@ -1,46 +1,38 @@
-import type { Photo, PhotoId } from "@tact/api"
+import { useAtom } from "@effect/atom-react"
+import type { MyProfile } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { PhotoFrame } from "../profile/PhotoFrame.tsx"
 import { photoPlaces } from "../profile/photoPlaces.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { FaceMatches } from "../ui/icons.tsx"
-import { Frame } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { comparisonAtom } from "./atoms.ts"
+import { unmatchedOf } from "./comparison.ts"
 import { Mark } from "./Mark.tsx"
 import { Note } from "./Note.tsx"
 
-export interface Unmatched {
-  readonly id: PhotoId
-  /** Its number on the profile. */
-  readonly photo: number
-  readonly noFace: boolean
-}
-
-const TILTS = [-2, 2.5, -1.5]
-
 /** What the phone found out. The server doesn't know this about photos without a match. */
 export function Result({
-  photos,
-  matched,
-  unmatched,
+  profile: { photos, matches },
   onLeave,
   onPhotos,
 }: {
-  photos: ReadonlyArray<Photo>
-  matched: ReadonlyArray<PhotoId>
-  unmatched: ReadonlyArray<Unmatched>
+  profile: MyProfile
   onLeave: () => void
   onPhotos: () => void
 }) {
   const texts = useTexts()
-  const { result, matches, unmatched: noMatch } = texts.compare
+  const { result, matches: same, unmatched: noMatch } = texts.compare
+  const [{ candidates, kept }, change] = useAtom(comparisonAtom)
   const [width, setWidth] = useState(0)
-  const [kept, setKept] = useState(0)
+  const matched = matches?.photos ?? []
+  const unmatched = unmatchedOf(candidates, matched)
   const places = photoPlaces(width)
-  const about = unmatched[kept]
+  const about = unmatched.find(({ id }) => !kept.includes(id))
   const count = matched.length
   return (
     <Screen onBack={onLeave}>
@@ -58,23 +50,23 @@ export function Result({
               const isMatch = matched.includes(photo.id)
               return (
                 <View key={photo.id} style={{ position: "absolute", left: x, top: y, ...size }}>
-                  <Frame seed={at * 5 + 3} tilt={TILTS[at] ?? 0} style={{ flex: 1 }}>
+                  <PhotoFrame at={at}>
                     <PhotoView photo={photo} label={texts.photos.one(at + 1)} />
                     {(isMatch || unmatched.some(({ id }) => id === photo.id)) && (
                       <View style={{ position: "absolute", left: 6, bottom: 6 }}>
-                        <Mark matches={isMatch} label={isMatch ? matches : noMatch} />
+                        <Mark matches={isMatch} label={isMatch ? same : noMatch} />
                       </View>
                     )}
-                  </Frame>
+                  </PhotoFrame>
                 </View>
               )
             })}
         </View>
         {about && (
           <Note
-            title={(about.noFace ? result.noFace : result.noMatch)(about.photo)}
+            title={(about.face === null ? result.noFace : result.noMatch)(about.photo)}
             text={result.tip}
-            first={{ label: result.keep, onPress: () => setKept(kept + 1) }}
+            first={{ label: result.keep, onPress: () => change({ kept: [...kept, about.id] }) }}
             second={{ label: result.another, onPress: onPhotos }}
           />
         )}

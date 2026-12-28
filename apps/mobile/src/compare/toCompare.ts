@@ -1,4 +1,4 @@
-import type { MyProfile, Photo } from "@tact/api"
+import type { MyProfile, Photo, PhotoId } from "@tact/api"
 
 /** Others see these, or will soon. */
 const isForOthers = ({ state }: Photo) => state !== "refused" && state !== "asked"
@@ -6,3 +6,9 @@ const isForOthers = ({ state }: Photo) => state !== "refused" && state !== "aske
 /** The photos that a comparison would look at. The others match already. */
 export const toCompare = ({ photos, matches }: MyProfile) =>
   photos.filter((photo) => isForOthers(photo) && !matches?.photos.includes(photo.id))
+
+/** Whether a photo came after the last comparison. */
+export const isNew =
+  (compared: ReadonlyArray<PhotoId>) =>
+  ({ id }: Photo) =>
+    !compared.includes(id)

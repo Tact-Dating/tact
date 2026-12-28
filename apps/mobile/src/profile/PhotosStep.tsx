@@ -5,6 +5,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { profileAtom } from "../api.ts"
+import { Note } from "../compare/Note.tsx"
 import { Offer } from "../compare/Offer.tsx"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
@@ -12,11 +13,10 @@ import { useAway } from "../offline/useReach.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
-import { MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
+import { MainButton, SecondButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
 import { type Gap, Missing, Shake, useMissing } from "../ui/Missing.tsx"
-import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -27,6 +27,7 @@ import { MakeVideo } from "../video/MakeVideo.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
 import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { PhotoFrame } from "./PhotoFrame.tsx"
 import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
@@ -206,29 +207,16 @@ export function PhotosStep({
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
       />
       {refused && (
-        <Paper surface="butter" seed={12} tilt={-0.5} style={{ marginTop: 18, padding: 20 }}>
-          <Text look="heading">
-            {refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)}
-          </Text>
-          <Text style={{ fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 14 }}>
-            {texts.photos.refusedText}
-          </Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <SmallButton
-              main={false}
-              label={texts.photos.askPerson}
-              onPress={() => change.askPerson(refused.id)}
-              style={{ flex: 1 }}
-            />
-            <SmallButton
-              label={texts.photos.remove}
-              onPress={() => remove(refused.id)}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </Paper>
+        <Note
+          title={
+            refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)
+          }
+          text={texts.photos.refusedText}
+          first={{ label: texts.photos.askPerson, onPress: () => change.askPerson(refused.id) }}
+          second={{ label: texts.photos.remove, onPress: () => remove(refused.id) }}
+        />
       )}
-      {progress === undefined && refused === undefined && <Offer profile={profile} />}
+      {progress === undefined && refused === undefined && pending.length === 0 && <Offer />}
       {video && askingVideo && (
         <VideoSheet
           id={video.id}
@@ -340,15 +328,6 @@ function VideoSheet({
     </BottomSheet>
   )
 }
-
-/** Each place has its own, like photos that someone laid on a table. */
-const TILTS = [-2, 2.5, -1.5] as const
-
-const PhotoFrame = ({ at, children }: { at: number; children: ReactNode }) => (
-  <Frame seed={at * 5 + 3} tilt={TILTS[at] ?? 0} style={{ flex: 1 }}>
-    {children}
-  </Frame>
-)
 
 /** A photo, also while it is on its way. It is the same view then, so nothing flashes. */
 function PhotoCell({

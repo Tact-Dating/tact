@@ -1,4 +1,4 @@
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router"
+import { Redirect, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import { profileAtom } from "../../api.ts"
 import { BadgesPart } from "../../badges/BadgesPart.tsx"
@@ -13,6 +13,7 @@ import { useChangeProfile } from "../../profile/useProfile.ts"
 import { WhoPart } from "../../profile/WhoPart.tsx"
 import { useTexts } from "../../texts/useTexts.ts"
 import { useShapes } from "../../ui/shapes.ts"
+import { useLeave } from "../../useLeave.ts"
 import { useLoaded } from "../../useLoaded.ts"
 
 const parts = {
@@ -27,14 +28,13 @@ const parts = {
 
 /** One part of the own profile, on the same screen as in sign-up. Every change saves itself. */
 export default function EditPart() {
-  const router = useRouter()
   const { part } = useLocalSearchParams<{ part: keyof typeof parts }>()
   const loaded = useLoaded(profileAtom)
   const waits = useShapes(loaded.value === undefined && !loaded.failed)
   const changeProfile = useChangeProfile()
   const texts = useTexts()
   const [round, setRound] = useState(0)
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/edit"))
+  const back = useLeave("/edit")
   if (!Object.hasOwn(parts, part)) return <Redirect href="/edit" />
   if (loaded.value === undefined || waits) {
     return <NotLoaded loaded={loaded} photos={part === "photos"} onBack={back} />

@@ -1288,10 +1288,18 @@ export const es: Texts = {
   },
   compare: {
     offer: {
-      title: "Demuestra que eres tú",
-      text: "Tu teléfono puede comparar tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca en tu perfil. Tú decides.",
+      first: {
+        title: "Demuestra que eres tú",
+        text: "Tu teléfono puede comparar tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca en tu perfil. Tú decides.",
+        more: "Saber más",
+      },
+      /** For a photo that came after the last comparison. */
+      new: {
+        title: "¿Comparar también la foto nueva?",
+        text: "Tu teléfono comprueba si sales tú, como en las demás.",
+        more: "Comparar",
+      },
       later: "Ahora no",
-      more: "Saber más",
     },
     title: "¿Comparar tus fotos con tu cara?",
     agree: "Acepto",

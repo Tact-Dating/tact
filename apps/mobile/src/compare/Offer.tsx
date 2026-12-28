@@ -1,25 +1,22 @@
-import { useAtomValue } from "@effect/atom-react"
-import type { MyProfile } from "@tact/api"
+import { useAtom } from "@effect/atom-react"
 import { useRouter } from "expo-router"
-import { sessionAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { offerAtom } from "./atoms.ts"
 import { Note } from "./Note.tsx"
-import { canCompare, useOffer } from "./offer.ts"
 
-/** Under the photos of someone who has not compared any yet. */
-export function Offer({ profile }: { profile: MyProfile }) {
-  const texts = useTexts()
+/** Under the photos, for someone who has not compared any yet, or has a new one since. */
+export function Offer() {
+  const { offer } = useTexts().compare
   const router = useRouter()
-  const { isOpen, close } = useOffer()
-  const passed = useAtomValue(sessionAtom)?.me.faceCheck.state === "passed"
-  if (!isOpen || !canCompare(profile, passed) || profile.matches?.photos.length !== 0) return null
-  const { offer } = texts.compare
+  const [kind, answer] = useAtom(offerAtom)
+  if (kind === null) return null
+  const { title, text, more } = offer[kind]
   return (
     <Note
-      title={offer.title}
-      text={offer.text}
-      first={{ label: offer.later, onPress: close }}
-      second={{ label: offer.more, onPress: () => router.push("/compare-photos") }}
+      title={title}
+      text={text}
+      first={{ label: offer.later, onPress: () => answer("later") }}
+      second={{ label: more, onPress: () => router.push("/compare-photos") }}
     />
   )
 }

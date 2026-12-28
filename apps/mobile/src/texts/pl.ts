@@ -1297,10 +1297,18 @@ export const pl: Texts = {
   },
   compare: {
     offer: {
-      title: "Pokaż, że to ty",
-      text: "Twój telefon może porównać twoje zdjęcia z twoją twarzą. Jeśli pasują, inni widzą mały znak w twoim profilu. Decyzja należy do ciebie.",
+      first: {
+        title: "Pokaż, że to ty",
+        text: "Twój telefon może porównać twoje zdjęcia z twoją twarzą. Jeśli pasują, inni widzą mały znak w twoim profilu. Decyzja należy do ciebie.",
+        more: "Dowiedz się więcej",
+      },
+      /** For a photo that came after the last comparison. */
+      new: {
+        title: "Porównać też nowe zdjęcie?",
+        text: "Twój telefon sprawdzi, czy jesteś na nim Ty, tak jak na innych.",
+        more: "Porównaj",
+      },
       later: "Nie teraz",
-      more: "Dowiedz się więcej",
     },
     title: "Porównać twoje zdjęcia z twoją twarzą?",
     agree: "Zgadzam się",

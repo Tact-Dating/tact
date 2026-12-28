@@ -1,14 +1,13 @@
 import { useAtom } from "@effect/atom-react"
-import { useRouter } from "expo-router"
 import { FaceCheck } from "../face/FaceCheck.tsx"
 import { sessionAtom } from "../session.ts"
+import { useLeave } from "../useLeave.ts"
 
 /** The check, started from anywhere after sign-up. */
 export default function FaceCheckRoute() {
-  const router = useRouter()
   const [session, setSession] = useAtom(sessionAtom)
+  const leave = useLeave("/")
   if (session === null) return null
-  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"))
   return (
     <FaceCheck
       standing={session.me.faceCheck}

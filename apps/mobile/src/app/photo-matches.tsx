@@ -1,14 +1,11 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { Exit } from "effect"
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import { AsyncResult } from "effect/reactivity"
 import { Redirect, useRouter } from "expo-router"
-import { useState } from "react"
 import { View } from "react-native"
-import { problemOf } from "../account/problems.ts"
-import { useTakeAnswer } from "../ahead.ts"
-import { profileAhead, profileAtom, TactApi } from "../api.ts"
-import { canCompare } from "../compare/offer.ts"
+import { problemIn } from "../account/problems.ts"
+import { profileAtom } from "../api.ts"
+import { canCompareAtom, stopAtom } from "../compare/atoms.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
-import { sessionAtom } from "../session.ts"
 import { dayText } from "../texts/dayText.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton, SecondButton } from "../ui/Button.tsx"
@@ -17,7 +14,6 @@ import { PhotoView } from "../ui/PhotoView.tsx"
 import { SettingsScreen } from "../ui/SettingsScreen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
-import { useAsk } from "../useAsk.ts"
 import { useLoaded } from "../useLoaded.ts"
 
 /** Which of the own photos match, and the way to stop it. */
@@ -25,12 +21,9 @@ export default function PhotoMatches() {
   const router = useRouter()
   const texts = useTexts()
   const { value: profile } = useLoaded(profileAtom)
-  const passed = useAtomValue(sessionAtom)?.me.faceCheck.state === "passed"
-  const stop = useAtomSet(TactApi.mutation("StopComparing"), { mode: "promiseExit" })
-  const take = useTakeAnswer(profileAhead)
-  const { waiting, problem, ask } = useAsk()
+  const canCompare = useAtomValue(canCompareAtom)
+  const [stopped, stop] = useAtom(stopAtom)
   const { blocked, note } = useNeedsInternet()
-  const [stopped, setStopped] = useState(false)
   if (profile === undefined) return null
   if (profile.matches === null) return <Redirect href="/settings" />
   const { setting, matches: same } = texts.compare
@@ -39,7 +32,7 @@ export default function PhotoMatches() {
     ? at === null
       ? setting.nothing
       : setting.comparedOn(dayText(at, texts), matched.length)
-    : stopped
+    : AsyncResult.isSuccess(stopped)
       ? setting.stopped
       : setting.off
   return (
@@ -72,8 +65,8 @@ export default function PhotoMatches() {
         </View>
       )}
       <View style={{ flex: 1, justifyContent: "flex-end", gap: 12, marginTop: 24 }}>
-        {note ?? <Problem text={problem} />}
-        {canCompare(profile, passed) && (
+        {note ?? <Problem text={problemIn(stopped, texts)} />}
+        {canCompare && (
           <MainButton
             label={agreed ? setting.again : setting.start}
             disabled={blocked}
@@ -84,17 +77,8 @@ export default function PhotoMatches() {
           <SecondButton
             label={setting.stop}
             disabled={blocked}
-            waiting={waiting && texts.loading.saving}
-            onPress={() =>
-              ask(async () => {
-                const exit = await stop({ payload: undefined })
-                if (Exit.isSuccess(exit)) {
-                  take(exit.value)
-                  setStopped(true)
-                }
-                return problemOf(exit, texts)
-              })
-            }
+            waiting={stopped.waiting && texts.loading.saving}
+            onPress={() => stop()}
           />
         )}
       </View>

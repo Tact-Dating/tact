@@ -1441,10 +1441,18 @@ export const en = {
   /** Comparing the photos on a profile with the face, on the phone. */
   compare: {
     offer: {
-      title: "Show that it's you",
-      text: "Your phone can compare your photos with your face. If they match, people see a small mark on your profile. It's up to you.",
+      first: {
+        title: "Show that it's you",
+        text: "Your phone can compare your photos with your face. If they match, people see a small mark on your profile. It's up to you.",
+        more: "Tell me more",
+      },
+      /** For a photo that came after the last comparison. */
+      new: {
+        title: "Compare the new photo too?",
+        text: "Your phone checks whether it shows you, like the others.",
+        more: "Compare",
+      },
       later: "Not now",
-      more: "Tell me more",
     },
     title: "Compare your photos with your face?",
     agree: "I agree",

@@ -1,8 +1,8 @@
-import { useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
+import { useLeave } from "../useLeave.ts"
 import { Clock } from "./Clock.tsx"
 import { BackButton } from "./icons.tsx"
 import { Hills } from "./Paper.tsx"
@@ -48,7 +48,7 @@ function Page({
   const texts = useTexts()
   const { ground } = useSurface()
   const insets = useSafeAreaInsets()
-  const router = useRouter()
+  const leave = useLeave("/")
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
       <Hills />
@@ -64,10 +64,7 @@ function Page({
         }}
       >
         <View style={{ marginLeft: BACK_LEFT - SIDE }}>
-          <BackButton
-            label={texts.common.back}
-            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
-          />
+          <BackButton label={texts.common.back} onPress={onBack ?? leave} />
         </View>
         <Text look="title" accessibilityRole="header" style={{ marginTop: 8, marginBottom: 12 }}>
           {title}

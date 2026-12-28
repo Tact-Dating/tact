@@ -716,11 +716,16 @@ small mark on the profile. It is off until `TACT_COMPARE_PHOTOS` is "yes".
 
 - It runs only after a "yes" to `COMPARING_CONSENT` in `packages/api/src/photoMatches.ts`. A change of its meaning needs
   a new version. Before that yes, nothing may look at a face in a photo.
-- The person looks into the camera once more and does the moves of a face check. `apps/mobile/modules/same-face` cuts
-  the faces out, paints over everyone else and lets Apple's MediaIntelligence sort them by person. That needs iOS 27.
+- The first time, the person looks into the camera once more and does the moves of a face check, because nothing is
+  kept from the check at sign-up. Later photos are compared with their photos that match already, loaded from the
+  profile again, so nobody has to look again for each one. Only photos with a single face stand in for the camera. It
+  is asked again when none is left, when they don't show one person, or after stopping it in the settings.
+- `comparison.ts` says what comes next, and `atoms.ts` keeps it for as long as the screen is open, so a new comparison
+  never begins with old photos.
+- `apps/mobile/modules/same-face` cuts the faces out, paints over everyone else and lets Apple's MediaIntelligence sort them by person. That needs iOS 27.
   Other phones, Android too, don't offer it, but show the marks of others.
-- Pictures and the numbers of a face lie in one folder of the phone's cache. It is deleted after each comparison, when
-  someone leaves, and when the app starts.
+- Pictures and the numbers of a face lie in the phone's cache, in a folder of each comparison. It is deleted right after,
+  when someone leaves, and when the app starts.
 - The server hears only which photos match, together with a code that works once (`PhotoMatches.ts`). It never hears
   that one didn't, or that someone said no, so keep that out of logs too.
 - A match belongs to one photo and goes with it. Stopping it in the settings deletes all of them.

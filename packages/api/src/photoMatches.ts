@@ -61,8 +61,9 @@ export const PhotoMatches = Schema.Struct({
 export type PhotoMatches = typeof PhotoMatches.Type
 
 /**
- * The photos that show the face from a live look into the camera. That look is a try of the face
- * check, so it has moves and a code too. A phone never sends an empty list.
+ * The photos that show the face from a live look into the camera, or from a photo that matched such
+ * a look before. The code is one of the face check, and works once. A phone never sends an empty
+ * list.
  */
 export const NewPhotoMatches = Schema.Struct({
   code: Schema.String,
