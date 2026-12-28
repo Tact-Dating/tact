@@ -13,8 +13,8 @@ import { useChangeProfile } from "../../profile/useProfile.ts"
 import { WhoPart } from "../../profile/WhoPart.tsx"
 import { useTexts } from "../../texts/useTexts.ts"
 import { useShapes } from "../../ui/shapes.ts"
-import { useLeave } from "../../useLeave.ts"
 import { useLoaded } from "../../useLoaded.ts"
+import { useWayBack } from "../../useWayBack.ts"
 
 const parts = {
   photos: PhotosStep,
@@ -34,7 +34,7 @@ export default function EditPart() {
   const changeProfile = useChangeProfile()
   const texts = useTexts()
   const [round, setRound] = useState(0)
-  const back = useLeave("/edit")
+  const back = useWayBack("/edit")
   if (!Object.hasOwn(parts, part)) return <Redirect href="/edit" />
   if (loaded.value === undefined || waits) {
     return <NotLoaded loaded={loaded} photos={part === "photos"} onBack={back} />

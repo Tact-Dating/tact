@@ -1346,18 +1346,13 @@ export const de: Texts = {
       expired: { title: "Das hat zu lange gedauert", hint: "Schau bitte noch mal in die Kamera." },
     },
     result: {
-      title: (count) =>
-        count === 0
-          ? "Diesmal kein Treffer"
-          : `${oneToThree(count, "Ein Foto zeigt", "Zwei Fotos zeigen", "Drei Fotos zeigen")} dich`,
+      nothing: "Diesmal kein Treffer",
+      seen: "Andere sehen ein kleines Zeichen",
       noFace: (photo) => `Dein Handy sieht kein Gesicht auf Foto ${photo}`,
       noMatch: (photo) => `Dein Handy konnte Foto ${photo} nicht zuordnen`,
       tip: "Ein Foto, das dein Gesicht zeigt, hilft anderen, deinem Profil zu vertrauen. Dein Handy kann sich irren, und du kannst das Foto behalten, wie es ist.",
       keep: "Behalten",
       another: "Anderes wählen",
-      onlyYou: "Nur du siehst diese Seite.",
-      others: (count) =>
-        `Nur du siehst diese Seite. Andere sehen das Zeichen für ${oneToThree(count, "das Foto, das übereinstimmt", "die zwei Fotos, die übereinstimmen", "die drei Fotos, die übereinstimmen")}.`,
     },
     matches: "Dasselbe Gesicht",
     unmatched: "Kein Treffer",
@@ -1376,17 +1371,12 @@ export const de: Texts = {
     setting: {
       title: "Deine Fotos und dein Gesicht",
       none: "Nicht verglichen",
-      off: "Wenn du magst, vergleicht dein Handy deine Fotos mit deinem Gesicht. Wenn sie übereinstimmen, sehen andere ein kleines Zeichen.",
       nothing: "Gerade stimmt kein Foto überein, also sehen andere kein Zeichen.",
       comparedOn: (day, count) =>
         `Auf deinem Handy verglichen: ${day}. ${oneToThree(count, "Ein Foto stimmt überein", "Zwei Fotos stimmen überein", "Drei Fotos stimmen überein")}, also sehen andere ein kleines Zeichen.`,
-      photo: (photo) => `Foto ${photo}`,
       lost: "Wenn du ein Foto änderst, verschwindet sein Treffer. Vergleich noch mal, um ihn zurückzubekommen.",
-      again: "Noch mal vergleichen",
       start: "Meine Fotos vergleichen",
       stop: "Beenden und Zeichen entfernen",
-      stopped:
-        "Beendet. Das Zeichen und die Treffer sind gelöscht. Deine Fotos bleiben, und sonst ändert sich nichts.",
     },
   },
   consent: {

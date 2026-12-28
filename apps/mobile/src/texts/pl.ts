@@ -1339,23 +1339,13 @@ export const pl: Texts = {
       expired: { title: "To trwało za długo", hint: "Spójrz w aparat jeszcze raz." },
     },
     result: {
-      title: (count) =>
-        count === 0
-          ? "Tym razem nic nie pasuje"
-          : oneToThree(
-              count,
-              "Jesteś na jednym zdjęciu",
-              "Jesteś na dwóch zdjęciach",
-              "Jesteś na trzech zdjęciach",
-            ),
+      nothing: "Tym razem nic nie pasuje",
+      seen: "Inni widzą mały znak",
       noFace: (photo) => `Telefon nie widzi twarzy na zdjęciu ${photo}`,
       noMatch: (photo) => `Telefon nie dopasował zdjęcia ${photo}`,
       tip: "Zdjęcie, na którym widać twoją twarz, pomaga innym zaufać twojemu profilowi. Telefon może się mylić, a zdjęcie może zostać takie, jakie jest.",
       keep: "Zostaw",
       another: "Wybierz inne",
-      onlyYou: "Tę stronę widzisz tylko ty.",
-      others: (count) =>
-        `Tę stronę widzisz tylko ty. Inni widzą znak za ${oneToThree(count, "zdjęcie, które pasuje", "dwa zdjęcia, które pasują", "trzy zdjęcia, które pasują")}.`,
     },
     matches: "Ta sama twarz",
     unmatched: "Nie pasuje",
@@ -1369,17 +1359,12 @@ export const pl: Texts = {
     setting: {
       title: "Twoje zdjęcia i twoja twarz",
       none: "Nieporównane",
-      off: "Jeśli chcesz, telefon porówna twoje zdjęcia z twoją twarzą. Jeśli pasują, inni widzą mały znak.",
       nothing: "Teraz żadne zdjęcie nie pasuje, więc inni nie widzą znaku.",
       comparedOn: (day, count) =>
         `Porównane na twoim telefonie: ${day}. ${oneToThree(count, "Jedno zdjęcie pasuje", "Dwa zdjęcia pasują", "Trzy zdjęcia pasują")}, więc inni widzą mały znak.`,
-      photo: (photo) => `Zdjęcie ${photo}`,
       lost: "Gdy zmienisz zdjęcie, jego wynik znika. Porównaj ponownie, żeby go odzyskać.",
-      again: "Porównaj ponownie",
       start: "Porównaj moje zdjęcia",
       stop: "Wyłącz i usuń znak",
-      stopped:
-        "Wyłączone. Znak i wyniki porównania są usunięte. Twoje zdjęcia zostają i nic innego się nie zmienia.",
     },
   },
   consent: {

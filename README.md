@@ -748,6 +748,8 @@ small mark on the profile. It is off until `TACT_COMPARE_PHOTOS` is "yes".
   kept from the check at sign-up. Later photos are compared with their photos that match already, loaded from the
   profile again, so nobody has to look again for each one. Only photos with a single face stand in for the camera. It
   is asked again when none is left, when they don't show one person, or after stopping it in the settings.
+- Everything about it stands under the own photos in "Edit profile": the offer, the marks, what didn't match. No other
+  screen repeats the photos. The settings only have a way to stop it.
 - `comparison.ts` says what comes next, and `atoms.ts` keeps it for as long as the screen is open, so a new comparison
   never begins with old photos.
 - `apps/mobile/modules/same-face` cuts the faces out, paints over everyone else and lets Apple's MediaIntelligence sort them by person. That needs iOS 27.

@@ -1,16 +1,15 @@
 import type { Video } from "@tact/api"
 import { useVideoPlayer, VideoView } from "expo-video"
 import { useState } from "react"
-import { Pressable, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
 import Animated from "react-native-reanimated"
 import { GENTLY } from "../profile/CheckedPhoto.tsx"
 import { SERVER_URL } from "../server.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
-import { Camera, Forward } from "../ui/icons.tsx"
+import { Camera } from "../ui/icons.tsx"
 import { OverBlur } from "../ui/OverBlur.tsx"
-import { Paper } from "../ui/Paper.tsx"
-import { Text } from "../ui/Text.tsx"
+import { PaperRow } from "../ui/PaperRow.tsx"
 import { colors } from "../ui/theme.ts"
 
 /** The own video under the photos, or the offer to film one. */
@@ -31,39 +30,17 @@ export function VideoRow({
         ? texts.video.seconds(video.seconds)
         : texts.photos[video.state]
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
+    <PaperRow
+      drawing={video === null ? <Camera /> : <Still key={video.id} video={video} />}
+      title={video === null ? texts.video.add : texts.video.yours}
+      text={about}
+      textColor={video?.state === "refused" ? "danger" : "text"}
+      seed={6}
+      tilt={0.5}
       disabled={disabled}
+      arrow={video !== null}
       onPress={onPress}
-      style={({ pressed }) => ({ marginTop: 18, opacity: pressed || disabled ? 0.6 : 1 })}
-    >
-      <Paper
-        surface="paper"
-        seed={6}
-        tilt={0.5}
-        style={{
-          minHeight: 76,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 14,
-          paddingVertical: 12,
-          paddingHorizontal: 18,
-        }}
-      >
-        {video === null ? <Camera /> : <Still key={video.id} video={video} />}
-        <View style={{ flex: 1 }}>
-          <Text look="heading">{video === null ? texts.video.add : texts.video.yours}</Text>
-          <Text
-            color={video?.state === "refused" ? "danger" : "text"}
-            style={{ fontSize: 15, lineHeight: 20, marginTop: 2 }}
-          >
-            {about}
-          </Text>
-        </View>
-        {video !== null && <Forward />}
-      </Paper>
-    </Pressable>
+    />
   )
 }
 

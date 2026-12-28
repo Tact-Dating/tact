@@ -9,6 +9,6 @@ export const toCompare = ({ photos, matches }: MyProfile) =>
 
 /** Whether a photo came after the last comparison. */
 export const isNew =
-  (compared: ReadonlyArray<PhotoId>) =>
+  (compared: ReadonlyArray<{ readonly id: PhotoId }>) =>
   ({ id }: Photo) =>
-    !compared.includes(id)
+    !compared.some((one) => one.id === id)

@@ -1484,18 +1484,13 @@ export const en = {
       expired: { title: "That took too long", hint: "Please look into the camera once more." },
     },
     result: {
-      title: (count: number) =>
-        count === 0
-          ? "No match this time"
-          : `${oneToThree(count, "One photo shows", "Two photos show", "Three photos show")} you`,
+      nothing: "No match this time",
+      seen: "Others see a small mark",
       noFace: (photo: number) => `Your phone saw no face in photo ${photo}`,
       noMatch: (photo: number) => `Your phone couldn't match photo ${photo}`,
       tip: "A photo that shows your face helps people trust your profile. Your phone can be wrong, and you can keep the photo as it is.",
       keep: "Keep it",
       another: "Pick another",
-      onlyYou: "Only you see this page.",
-      others: (count: number) =>
-        `Only you see this page. Others see the mark for ${oneToThree(count, "the photo that matches", "the two photos that match", "the three photos that match")}.`,
     },
     /** For screen readers, on the photos. */
     matches: "Same face",
@@ -1510,17 +1505,12 @@ export const en = {
     setting: {
       title: "Your photos and your face",
       none: "Not compared",
-      off: "If you like, your phone compares your photos with your face. If they match, others see a small mark.",
       nothing: "No photo matches at the moment, so others see no mark.",
       comparedOn: (day: string, count: number) =>
         `Compared on your phone on ${day}. ${oneToThree(count, "One photo matches", "Two photos match", "Three photos match")}, so others see a small mark.`,
-      photo: (photo: number) => `Photo ${photo}`,
       lost: "If you change a photo, its match goes. Compare again to get it back.",
-      again: "Compare again",
       start: "Compare my photos",
       stop: "Stop and remove the mark",
-      stopped:
-        "Stopped. The mark and the matches are deleted. Your photos stay, and nothing else changes.",
     },
   },
   consent: {

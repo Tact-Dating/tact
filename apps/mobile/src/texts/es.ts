@@ -1329,18 +1329,13 @@ export const es: Texts = {
       expired: { title: "Ha tardado demasiado", hint: "Mira a la cámara una vez más." },
     },
     result: {
-      title: (count) =>
-        count === 0
-          ? "Esta vez no hay coincidencias"
-          : `Sales en ${oneToThree(count, "una foto", "dos fotos", "tres fotos")}`,
+      nothing: "Esta vez no hay coincidencias",
+      seen: "Los demás ven una pequeña marca",
       noFace: (photo) => `Tu teléfono no ve ninguna cara en la foto ${photo}`,
       noMatch: (photo) => `Tu teléfono no encontró coincidencia en la foto ${photo}`,
       tip: "Una foto que muestra tu cara ayuda a que confíen en tu perfil. Tu teléfono puede equivocarse, y puedes dejar la foto como está.",
       keep: "Dejarla",
       another: "Elegir otra",
-      onlyYou: "Solo tú ves esta página.",
-      others: (count) =>
-        `Solo tú ves esta página. Los demás ven la marca por ${oneToThree(count, "la foto que coincide", "las dos fotos que coinciden", "las tres fotos que coinciden")}.`,
     },
     matches: "La misma cara",
     unmatched: "No coincide",
@@ -1354,17 +1349,12 @@ export const es: Texts = {
     setting: {
       title: "Tus fotos y tu cara",
       none: "Sin comparar",
-      off: "Si quieres, tu teléfono compara tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca.",
       nothing: "Ahora mismo no coincide ninguna foto, así que los demás no ven ninguna marca.",
       comparedOn: (day, count) =>
         `Comparadas en tu teléfono: ${day}. ${oneToThree(count, "Una foto coincide", "Dos fotos coinciden", "Tres fotos coinciden")}, así que los demás ven una pequeña marca.`,
-      photo: (photo) => `Foto ${photo}`,
       lost: "Si cambias una foto, se pierde su coincidencia. Compara otra vez para recuperarla.",
-      again: "Comparar otra vez",
       start: "Comparar mis fotos",
       stop: "Parar y quitar la marca",
-      stopped:
-        "Parado. Se han borrado la marca y las coincidencias. Tus fotos se quedan y nada más cambia.",
     },
   },
   consent: {
