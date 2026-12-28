@@ -1,9 +1,8 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
 import { AiPage } from "./AiPage.tsx"
 import { addressOf, usePlace } from "./address.ts"
-import { isWrongKey, keyAtom, queueAtom } from "./api.ts"
+import { isKeptOut, queueAtom, SIGN_OUT } from "./api.ts"
 import { CasePage } from "./CasePage.tsx"
 import { KeptPage } from "./KeptPage.tsx"
 import { LogPage } from "./LogPage.tsx"
@@ -11,50 +10,29 @@ import { PhotoPage } from "./PhotoPage.tsx"
 import { QueuePage } from "./QueuePage.tsx"
 import { ScoresPage } from "./ScoresPage.tsx"
 import { Button } from "./ui/button.tsx"
-import { Card, Input, Problem } from "./ui/parts.tsx"
+import { Card } from "./ui/parts.tsx"
 
-export function App() {
-  const key = useAtomValue(keyAtom)
-  return key === null ? <SignIn wrong={false} /> : <Inside />
-}
-
-function SignIn({ wrong }: { wrong: boolean }) {
-  const [, setKey] = useAtom(keyAtom)
-  const [typed, setTyped] = useState("")
+/** Shown to whoever got past Cloudflare Access, or found it missing, and isn't on our list. */
+function KeptOut() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-6">
       <Card>
         <h1 className="text-xl font-semibold">Tact moderation</h1>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (typed.trim() !== "") setKey(typed.trim())
-          }}
-        >
-          <label htmlFor="key" className="text-sm text-muted-foreground">
-            Your private key
-          </label>
-          <Input
-            id="key"
-            type="password"
-            autoComplete="off"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-          <Problem text={wrong ? "This key doesn't work." : null} />
-          <Button type="submit">Sign in</Button>
-        </form>
+        <p className="text-sm text-muted-foreground">
+          This page is only for our moderators, and this account isn't one of them.
+        </p>
+        <Button asChild>
+          <a href={SIGN_OUT}>Use another account</a>
+        </Button>
       </Card>
     </main>
   )
 }
 
-function Inside() {
-  const [, setKey] = useAtom(keyAtom)
+export function App() {
   const place = usePlace()
   const result = useAtomValue(queueAtom)
-  if (AsyncResult.isFailure(result) && isWrongKey(result.cause)) return <SignIn wrong />
+  if (AsyncResult.isFailure(result) && isKeptOut(result.cause)) return <KeptOut />
   const name = AsyncResult.isSuccess(result) ? result.value.moderator : ""
   const hasScores = AsyncResult.isSuccess(result) && result.value.hasScores
   const hasAi = AsyncResult.isSuccess(result) && result.value.whoLooks?.hasAi === true
@@ -70,8 +48,8 @@ function Inside() {
           {hasScores && <Tab at="scores" now={place.at === "scores"} label="Scores" />}
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{name}</span>
-        <Button variant="outline" size="small" onClick={() => setKey(null)}>
-          Sign out
+        <Button asChild variant="outline" size="small">
+          <a href={SIGN_OUT}>Sign out</a>
         </Button>
       </header>
       <main>

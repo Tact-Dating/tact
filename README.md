@@ -56,8 +56,8 @@ phone, install Android Studio, turn on USB debugging and run `pnpm android`.
 
 ### The moderators' page
 
-With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. The key is
-`the-key-of-the-test-moderator-on-this-computer`. Report someone in the app, and the report waits there.
+With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. Nobody signs in on your
+computer. Report someone in the app, and the report waits there.
 
 ### A shorter chat
 
@@ -205,7 +205,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
-  The released server takes these calls only from that Worker (`MODERATION_HOST`).
+  The released server takes these calls only from that Worker (`MODERATION_HOST`), and only with a proof from
+  Cloudflare Access that somebody it lets in has signed in (`moderators.ts`). Without either, the page stays closed.
 - **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
   check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
   are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
@@ -665,7 +666,8 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                             |
-| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                            |
+| `TACT_ACCESS_TEAM`      | See "Signing in on the moderators' page". Without these two it lets   nobody in                       |
+| `TACT_ACCESS_AUD`       | The same                                                                                              |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
@@ -748,7 +750,8 @@ a way to sign in is off, and only the secret is required.
 | `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out    |
 | `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                              |
 | `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them        |
-| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                    |
+| `TACT_ACCESS_TEAM`          | The team name in Cloudflare Zero Trust, see below                         |
+| `TACT_ACCESS_AUD`           | The audience tag of the moderators' page there                            |
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
@@ -778,8 +781,19 @@ nothing but a screen that asks for the update. `EXPO_PUBLIC_APP_STORE_ID` is the
 for the button there. The test doesn't see rules that are plain functions, or the paths for photos and clips. Lists
 that will grow, like badges and what attracts people, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
 
-A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
-what the log shows. To replace a key or take one away, change the setting and deploy again.
+### Signing in on the moderators' page
+
+Cloudflare Access stands in front of the page's Worker (`tact-eu-moderation-...`) and lets moderators sign in with
+Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it:
+
+1. In Zero Trust, pick a team name. Under Integrations, Identity providers, add Google with a "Web application" client
+   from Google Cloud. Its redirect address is `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
+2. In Workers & Pages, open the Worker, then Access. Protect it for all traffic, and allow only the addresses of
+   moderators. Put the audience tag it shows into `TACT_ACCESS_AUD`.
+3. Put the team name into `TACT_ACCESS_TEAM`.
+
+That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
+signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.
 
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
@@ -848,8 +862,8 @@ Decide for each before a release whether it is on. All but the last one can be t
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
-- Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
-  and a second sign-in step for each moderator. A key alone is not enough where real people are.
+- Ask each moderator for a second step after Google, like Face ID or a security key. Cloudflare Access can do that, under
+  Access controls, Access settings.
 - Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
   dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
   must name what is stored about missed dates and for how long, and that the first warning comes without a person.
