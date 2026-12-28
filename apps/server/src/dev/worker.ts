@@ -35,7 +35,7 @@ import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
 import { newChatId } from "../region.ts"
 import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
-import { AuthenticationLive } from "../Sessions.ts"
+import { AuthenticationLive, bearerToken } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
@@ -185,7 +185,10 @@ export default Cloudflare.Worker(
       testHandlers,
       TactHandlers,
       CleanUp.layer,
-      moderationLayer([{ name: "Test", key: TEST_MODERATOR_KEY }]),
+      // No Cloudflare Access here. `pnpm moderation` sends the key along.
+      moderationLayer((headers) =>
+        Effect.succeed(bearerToken(headers) === TEST_MODERATOR_KEY ? "Test" : null),
+      ),
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(

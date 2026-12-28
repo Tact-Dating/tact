@@ -31,8 +31,6 @@ import { sitePage } from "../src/SitePage.ts"
 import ReleaseWorker from "../src/worker.ts"
 import { phoneOf } from "./startAccounts.ts"
 
-const MODERATOR_KEY = "a-key-that-is-only-used-in-these-tests"
-
 // Stands for what `vite build` makes.
 const builtPage = mkdtempSync(join(tmpdir(), "moderation-"))
 writeFileSync(join(builtPage, "index.html"), "<!doctype html><title>The page</title>")
@@ -47,13 +45,17 @@ writeFileSync(join(builtSite, "_headers"), "/*\n  X-Robots-Tag: noindex\n")
 vitestBeforeAll(() => {
   process.env.TACT_AUTH_SECRET = "a-secret-that-is-only-used-in-these-tests"
   process.env.TACT_TEST_NUMBERS = "yes"
-  process.env.TACT_MODERATOR_KEYS = `Ola:${MODERATOR_KEY}`
+  process.env.TACT_ACCESS_TEAM = "tact"
+  process.env.TACT_ACCESS_AUD = "the-moderators-page"
+  process.env.TACT_MODERATORS = "Ola:ola@example.com"
   process.env.TACT_REVIEWER_LOGIN = "+48107654321:482913"
 })
 vitestAfterAll(() => {
   delete process.env.TACT_AUTH_SECRET
   delete process.env.TACT_TEST_NUMBERS
-  delete process.env.TACT_MODERATOR_KEYS
+  delete process.env.TACT_ACCESS_TEAM
+  delete process.env.TACT_ACCESS_AUD
+  delete process.env.TACT_MODERATORS
   delete process.env.TACT_REVIEWER_LOGIN
 })
 
@@ -120,8 +122,8 @@ test(
       expect((await fetch(`${url}${TEST_PROVIDER_PATH}`)).status).toBe(404)
       // Only with the AI and the stand-in.
       expect((await fetch(`${url}${TRY_AI_PATH}`, { method: "PUT", body: "x" })).status).toBe(404)
-      // Calls of moderators only come through their page, also with the right key.
-      for (const key of ["", TEST_MODERATOR_KEY, MODERATOR_KEY]) {
+      // Calls of moderators only come through their page.
+      for (const key of ["", TEST_MODERATOR_KEY]) {
         const answer = await fetch(`${url}${MODERATION_PATH}`, {
           method: "POST",
           headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -306,10 +308,10 @@ test(
       expect(await shown.text()).toContain("The page")
       expect(shown.headers.get("content-security-policy")).toContain("frame-ancestors 'none'")
 
-      const call = (path: string, key: string) =>
+      const call = (path: string, headers: Record<string, string> = {}) =>
         fetch(`${page}${path}`, {
           method: "POST",
-          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          headers: { ...headers, "content-type": "application/json" },
           body: JSON.stringify({
             _tag: "Request",
             id: "1",
@@ -318,11 +320,13 @@ test(
             headers: [],
           }),
         })
-      expect(await (await call(MODERATION_PATH, MODERATOR_KEY)).text()).toContain("Ola")
-      for (const key of ["guess", TEST_MODERATOR_KEY]) {
-        expect(await (await call(MODERATION_PATH, key)).text()).toContain("Unauthorized")
+      // They reach the server, and without a proof from Cloudflare Access it lets nobody in.
+      const madeUp = { "cf-access-jwt-assertion": "a.b.c" }
+      const ofDevelopment = { authorization: `Bearer ${TEST_MODERATOR_KEY}` }
+      for (const headers of [{}, madeUp, ofDevelopment]) {
+        expect(await (await call(MODERATION_PATH, headers)).text()).toContain("Unauthorized")
       }
-      expect((await call("/rpc", MODERATOR_KEY)).status).toBe(404)
+      expect((await call("/rpc")).status).toBe(404)
       expect((await fetch(`${page}/health`)).status).toBe(404)
     })
   }),

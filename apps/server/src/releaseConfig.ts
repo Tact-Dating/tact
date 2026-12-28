@@ -47,8 +47,11 @@ export const releaseConfig = Config.all({
   photoCheckStandIn: Config.Boolean("TACT_PHOTO_CHECK_STAND_IN").pipe(Config.withDefault(false)),
   /** Cloudflare's AI looks at photos and videos. With the stand-in, moderators switch it on. */
   photoCheckAi: Config.Boolean("TACT_PHOTO_CHECK_AI").pipe(Config.withDefault(false)),
-  /** "name:key" of each moderator, with commas. Without any, their page lets nobody in. */
-  moderatorKeys: Config.Redacted("TACT_MODERATOR_KEYS").pipe(Config.withDefault(Redacted.make(""))),
+  /** "name:email" of each moderator, with commas. Without any, their page lets nobody in. */
+  moderators: Config.Redacted("TACT_MODERATORS").pipe(Config.withDefault(Redacted.make(""))),
+  /** Cloudflare Access stands in front of their page. Without both, it lets nobody in. */
+  accessTeam: Config.String("TACT_ACCESS_TEAM").pipe(Config.withDefault("")),
+  accessAudience: Config.String("TACT_ACCESS_AUD").pipe(Config.withDefault("")),
   /** It gives diamonds away, so this must stay off where real people are. */
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
   /** The app's bundle id. With it, diamonds are sold through Apple, and the stand-in is off. */

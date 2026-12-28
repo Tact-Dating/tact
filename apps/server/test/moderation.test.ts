@@ -1,12 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { ChatId, MessageId, PhotoId, type UserId } from "@tact/api"
-import { Context, Effect, Exit, Layer, Redacted, Ref } from "effect"
+import { Context, Effect, Exit, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { personOf } from "../src/accounts/Accounts.ts"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newDecisionId } from "../src/region.ts"
-import { readModerators } from "../src/safety/moderators.ts"
 import { phoneOf, reasonOf } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
 import { testJpeg } from "./testJpeg.ts"
@@ -553,24 +552,5 @@ describe("a photo from a chat that waits", () => {
       assert.isTrue([...pictures.keys()].some((key) => key.includes(id)))
       assert.strictEqual(yield* count("chat_files"), 0)
     }).pipe(Effect.scoped),
-  )
-})
-
-describe("the keys of moderators", () => {
-  it.effect("are names with long keys, and a mistake doesn't repeat the key", () =>
-    Effect.gen(function* () {
-      const key = "k".repeat(32)
-      assert.deepStrictEqual(yield* readModerators(Redacted.make("")), [])
-      assert.deepStrictEqual(yield* readModerators(Redacted.make(` Ola:${key}, Ewa: ${key} `)), [
-        { name: "Ola", key },
-        { name: "Ewa", key },
-      ])
-      for (const wrong of [key, "Ola:secret", `Ola:${key}:x`]) {
-        const { message } = yield* Effect.flip(readModerators(Redacted.make(wrong)))
-        assert.include(message, "Entry 1")
-        assert.notInclude(message, "secret")
-        assert.notInclude(message, key)
-      }
-    }),
   )
 })

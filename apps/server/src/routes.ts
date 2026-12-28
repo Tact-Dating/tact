@@ -67,7 +67,7 @@ import { Decisions } from "./safety/Decisions.ts"
 import { keptFileRoute } from "./safety/keptFileRoute.ts"
 import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
-import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
+import { type ModeratorOf, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
 
 const isChatId = Schema.is(ChatId)
@@ -414,8 +414,8 @@ const liveChat = Effect.fn("liveChat")(function* (
 const moderation = Effect.flatten(RpcServer.toHttpEffect(ModerationRpcs))
 
 /** What they need, and who may make them. */
-export const moderationLayer = (moderators: ReadonlyArray<Moderator>) =>
-  Layer.merge(ModerationHandlers, moderatorsLayer(moderators))
+export const moderationLayer = (moderatorOf: ModeratorOf) =>
+  Layer.merge(ModerationHandlers, moderatorsLayer(moderatorOf))
 
 /** Everything both servers share. They differ in settings, calls and chat length. */
 export const makeFetch = (options: {
