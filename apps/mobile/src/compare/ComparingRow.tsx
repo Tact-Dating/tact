@@ -1,25 +1,28 @@
 import { useAtomValue } from "@effect/atom-react"
-import { useRouter } from "expo-router"
-import { profileAtom } from "../api.ts"
+import { useState } from "react"
+import { myProfileAtom } from "../api.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Row } from "../ui/Row.tsx"
-import { useLoaded } from "../useLoaded.ts"
-import { canCompareAtom } from "./atoms.ts"
+import { MatchesSheet } from "./MatchesSheet.tsx"
 
-/** The line in the settings. Whoever agreed can stop it on any phone, also where nothing compares. */
+/**
+ * The line in the settings, only to stop it, on any phone. Everything else about it stands where
+ * the photos are.
+ */
 export function ComparingRow() {
-  const router = useRouter()
-  const { setting, mark } = useTexts().compare
-  const { value: profile } = useLoaded(profileAtom)
-  const canCompare = useAtomValue(canCompareAtom)
-  if (!profile?.matches) return null
-  if (!profile.matches.agreed && !canCompare) return null
-  const count = profile.matches.photos.length
+  const { setting, mark, result } = useTexts().compare
+  const matches = useAtomValue(myProfileAtom)?.matches
+  const [opened, setOpened] = useState(false)
+  if (!matches?.agreed) return null
+  const count = matches.photos.length
   return (
-    <Row
-      title={setting.title}
-      value={count === 0 ? setting.none : mark.title(count)}
-      onPress={() => router.push("/photo-matches")}
-    />
+    <>
+      <Row
+        title={setting.title}
+        value={count === 0 ? result.nothing : mark.title(count)}
+        onPress={() => setOpened(true)}
+      />
+      {opened && <MatchesSheet matches={matches} onClose={() => setOpened(false)} />}
+    </>
   )
 }

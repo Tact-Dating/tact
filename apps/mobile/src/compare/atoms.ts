@@ -7,11 +7,11 @@ import {
   type Photo as ProfilePhoto,
   signedFor,
 } from "@tact/api"
-import { Clock, Duration, Effect, Option } from "effect"
-import { AsyncResult, Atom } from "effect/reactivity"
+import { Clock, Duration, Effect } from "effect"
+import { Atom } from "effect/reactivity"
 import type { Photo } from "react-native-vision-camera"
 import { takeAnswer } from "../ahead.ts"
-import { profileAhead, profileAtom, TactApi } from "../api.ts"
+import { myProfileAtom, profileAhead, profileAtom, TactApi } from "../api.ts"
 import { attest } from "../face/attest.ts"
 import { proveApp } from "../face/proveApp.ts"
 import { sessionAtom } from "../session.ts"
@@ -19,19 +19,17 @@ import { storage } from "../storage.ts"
 import { type Box, comparer } from "./comparer.ts"
 import {
   type Candidate,
+  type Compared,
   type Comparison,
   candidateOf,
   hasFace,
   nextStep,
   type Step,
+  unmatchedOf,
   withFace,
 } from "./comparison.ts"
 import { openFolder } from "./files.ts"
 import { isNew, toCompare } from "./toCompare.ts"
-
-const myProfileAtom = Atom.map(profileAtom, (result) =>
-  Option.getOrUndefined(AsyncResult.value(result)),
-)
 
 /** Whether this phone can compare a photo of theirs right now. */
 export const canCompareAtom = Atom.make((get) => {
@@ -55,24 +53,41 @@ const laterAtom = Atom.keepAlive(
   ),
 )
 
-/** The photos of the last comparison, until the app is closed. Later ones are new. */
-const comparedAtom = Atom.keepAlive(Atom.make<ReadonlyArray<PhotoId> | null>(null))
+/** The last comparison, until the app is closed. Photos that came later are new. */
+const comparedAtom = Atom.keepAlive(Atom.make<Compared | null>(null))
 
-/** What stands under the photos: the first offer, one for a new photo, or nothing. */
+/** Photos without a match. Only this phone knows them. Setting it to one of them keeps it. */
+export const unmatchedAtom = Atom.writable(
+  (get) => {
+    const compared = get(comparedAtom)
+    const profile = get(myProfileAtom)
+    return compared === null || profile === undefined ? [] : unmatchedOf(compared, profile)
+  },
+  (ctx, kept: PhotoId) => {
+    const compared = ctx.get(comparedAtom)
+    if (compared !== null) ctx.set(comparedAtom, { ...compared, kept: [...compared.kept, kept] })
+  },
+)
+
+const notNow = (set: <R, W>(atom: Atom.Writable<R, W>, value: W) => void) => {
+  storage.write(KEY, "yes")
+  set(laterAtom, true)
+  set(comparedAtom, null)
+}
+
+/** What to offer under the photos: the first comparison, one for a new photo, or nothing. */
 export const offerAtom = Atom.writable(
   (get): "first" | "new" | null => {
-    const matches = get(myProfileAtom)?.matches
-    if (!matches || !get(canCompareAtom)) return null
+    const profile = get(myProfileAtom)
+    if (!profile?.matches || !get(canCompareAtom)) return null
     const compared = get(comparedAtom)
     if (compared !== null) {
-      return toCompare(get(myProfileAtom) as MyProfile).some(isNew(compared)) ? "new" : null
+      return toCompare(profile).some(isNew(compared.candidates)) ? "new" : null
     }
-    return matches.photos.length === 0 && !get(laterAtom) ? "first" : null
+    return profile.matches.photos.length === 0 && !get(laterAtom) ? "first" : null
   },
   (ctx, _: "later") => {
-    storage.write(KEY, "yes")
-    ctx.set(laterAtom, true)
-    ctx.set(comparedAtom, null)
+    notNow((atom, value) => ctx.set(atom, value))
   },
 )
 
@@ -92,19 +107,16 @@ export const comparisonAtom = Atom.writable(
     get.mount(folderAtom)
     get.mount(looksAtom)
     const agreed = get.once(myProfileAtom)?.matches?.agreed === true
-    return { step: { at: agreed ? "loading" : "consent" }, candidates: [], known: [], kept: [] }
+    return { step: { at: agreed ? "loading" : "consent" }, candidates: [], known: [] }
   },
   (ctx, change: Partial<Comparison>) => ctx.setSelf({ ...ctx.get(comparisonAtom), ...change }),
 ).pipe(Atom.setIdleTTL(0))
 
 const go = (get: Atom.FnContext, step: Step) => {
-  // Nothing of a face stays, also while they still look at how it ended.
+  // Nothing of a face stays.
   if (step.at === "result" || step.at === "trouble") get(folderAtom).forget()
   if (step.at === "result") {
-    get.set(
-      comparedAtom,
-      get(comparisonAtom).candidates.map(({ id }) => id),
-    )
+    get.set(comparedAtom, { candidates: get(comparisonAtom).candidates, kept: [] })
   }
   get.set(comparisonAtom, { step })
 }
@@ -274,6 +286,7 @@ export const stopAtom = TactApi.runtime.fn<void>()((_, get) =>
   Effect.gen(function* () {
     const client = yield* TactApi
     takeProfile(get, yield* client("StopComparing", undefined))
-    get.set(comparedAtom, null)
+    // Whoever just stopped it doesn't want to be asked again.
+    notNow((atom, value) => get.set(atom, value))
   }),
 )

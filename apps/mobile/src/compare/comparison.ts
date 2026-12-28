@@ -1,4 +1,4 @@
-import type { PhotoId } from "@tact/api"
+import type { MyProfile, PhotoId } from "@tact/api"
 import type { Box, Seen } from "./comparer.ts"
 
 /** One photo and what the phone saw in it. */
@@ -31,8 +31,6 @@ export interface Comparison {
    * has to look into it again for each new photo.
    */
   readonly known: ReadonlyArray<string>
-  /** Photos without a match that their owner wants to keep. */
-  readonly kept: ReadonlyArray<PhotoId>
 }
 
 export const candidateOf = (id: PhotoId, photo: number, uri: string, seen: Seen): Candidate => ({
@@ -58,8 +56,24 @@ export const withFace = (
   face: Box | "skipped",
 ) => candidates.map((each) => (each.id === asked.id ? { ...each, face } : each))
 
-/** What to tell the owner about photos without a match. */
+/** A comparison that is over. */
+export interface Compared {
+  readonly candidates: ReadonlyArray<Candidate>
+  /** Photos without a match that their owner wants to keep. */
+  readonly kept: ReadonlyArray<PhotoId>
+}
+
+/** Photos without a match that their owner still has to decide about, where they are now. */
 export const unmatchedOf = (
-  candidates: ReadonlyArray<Candidate>,
-  matched: ReadonlyArray<PhotoId>,
-) => candidates.filter(({ id, face }) => face !== "skipped" && !matched.includes(id))
+  { candidates, kept }: Compared,
+  { photos, matches }: Pick<MyProfile, "photos" | "matches">,
+) =>
+  candidates.flatMap((each) => {
+    const at = photos.findIndex(({ id }) => id === each.id)
+    const isOpen =
+      at !== -1 &&
+      each.face !== "skipped" &&
+      !kept.includes(each.id) &&
+      !matches?.photos.includes(each.id)
+    return isOpen ? [{ ...each, photo: at + 1 }] : []
+  })

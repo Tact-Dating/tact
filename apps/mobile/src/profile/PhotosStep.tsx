@@ -6,8 +6,10 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { profileAtom } from "../api.ts"
+import { unmatchedAtom } from "../compare/atoms.ts"
+import { Comparing } from "../compare/Comparing.tsx"
+import { Mark } from "../compare/Mark.tsx"
 import { Note } from "../compare/Note.tsx"
-import { Offer } from "../compare/Offer.tsx"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
 import { useAway } from "../offline/useReach.ts"
@@ -72,6 +74,7 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
+  const unmatched = useAtomValue(unmatchedAtom)
   const { pick, getting } = usePickPhotos()
   const away = useAway()
   const { note: needs } = useNeedsInternet()
@@ -116,18 +119,23 @@ export function PhotosStep({
   }
 
   // Outside of `adding`, so that the slot can be pressed again while the phone gets the photo.
-  const add = async () => {
+  const add = async (instead?: PhotoId) => {
     adding.forget()
-    const assets = await pick(MAX_PHOTOS - photos.length).catch((error: unknown) => {
-      console.warn(error)
-      return "failed" as const
-    })
+    const assets = await pick(instead === undefined ? MAX_PHOTOS - photos.length : 1).catch(
+      (error: unknown) => {
+        console.warn(error)
+        return "failed" as const
+      },
+    )
     if (assets === "failed") return adding.ask(async () => texts.photos.problems.notHandedOver)
-    if (assets !== null && assets.length > 0) await send(assets)
+    if (assets !== null && assets.length > 0) await send(assets, instead)
   }
 
-  const send = (assets: ReadonlyArray<ImagePickerAsset>) =>
+  const send = (assets: ReadonlyArray<ImagePickerAsset>, instead?: PhotoId) =>
     adding.ask(async () => {
+      // The old one stays until the new one is there, if there is room for both.
+      const hasRoom = photos.length < MAX_PHOTOS
+      if (instead !== undefined && !hasRoom) remove(instead)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
       setAdded((all) => [
         ...all,
@@ -155,6 +163,7 @@ export function PhotosStep({
           refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
         forgetAdded(id)
       }
+      if (instead !== undefined && hasRoom && problem === null) remove(instead)
       if (problem !== null && !isHere.current) tell(problem)
       return problem
     })
@@ -169,6 +178,15 @@ export function PhotosStep({
         local={uri}
         sent={photo ? undefined : sent}
         at={over}
+        matches={
+          photo === undefined || progress !== undefined
+            ? null
+            : profile.matches?.photos.includes(photo.id)
+              ? true
+              : unmatched.some(({ id }) => id === photo.id)
+                ? false
+                : null
+        }
         onPress={() => photo && setOpened(photo.id)}
       />
     )
@@ -180,7 +198,7 @@ export function PhotosStep({
       gap={at === photos.length + pending.length ? gap : null}
       getting={at === photos.length + pending.length ? getting : "no"}
       disabled={adding.waiting || away !== null}
-      onPress={add}
+      onPress={() => void add()}
     />
   )
   const shown = photos.find(({ id }) => id === opened)
@@ -230,7 +248,15 @@ export function PhotosStep({
           second={{ label: texts.photos.remove, onPress: () => remove(refused.id) }}
         />
       )}
-      {progress === undefined && refused === undefined && pending.length === 0 && <Offer />}
+      {progress === undefined && refused === undefined && pending.length === 0 && (
+        <Comparing
+          profile={profile}
+          getting={getting !== "no"}
+          onAnother={(id) => {
+            if (getting === "no" && !adding.waiting) void add(id)
+          }}
+        />
+      )}
       {video && askingVideo && (
         <VideoSheet
           id={video.id}
@@ -349,6 +375,7 @@ function PhotoCell({
   local,
   sent,
   at,
+  matches,
   onPress,
 }: {
   /** Null until the server has it. */
@@ -358,6 +385,8 @@ function PhotoCell({
   /** How much of it is sent, while it is on its way. Null before its turn. */
   sent: number | null | undefined
   at: number
+  /** Whether the phone found the own face in it. Null when it didn't compare it. */
+  matches: boolean | null
   onPress: () => void
 }) {
   const texts = useTexts()
@@ -373,6 +402,7 @@ function PhotoCell({
           : at === 0
             ? texts.photos.main
             : null
+  const mark = matches === null ? null : matches ? texts.compare.matches : texts.compare.unmatched
   const covered = check === "checking" || (photo !== null && isRefused(photo))
   // What was there from the beginning doesn't have to come in.
   const isNew = useRef(false)
@@ -382,7 +412,7 @@ function PhotoCell({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[texts.photos.one(at + 1), label].filter(Boolean).join(", ")}
+      accessibilityLabel={[texts.photos.one(at + 1), label, mark].filter(Boolean).join(", ")}
       accessibilityState={{ busy: photo === null }}
       disabled={photo === null}
       onPress={onPress}
@@ -416,7 +446,7 @@ function PhotoCell({
               left: 5,
               bottom: 7,
               // On the small photos it can be as wide as the photo, so longer words fit.
-              maxWidth: "92%",
+              maxWidth: mark === null ? "92%" : "64%",
               paddingVertical: 3,
               paddingHorizontal: 9,
               borderRadius: 10,
@@ -432,6 +462,14 @@ function PhotoCell({
             >
               {label}
             </Text>
+          </Animated.View>
+        )}
+        {matches !== null && !covered && (
+          <Animated.View
+            {...(isNew.current && { entering: FadeIn.duration(280) })}
+            style={{ position: "absolute", right: 5, bottom: 6 }}
+          >
+            <Mark matches={matches} size={30} />
           </Animated.View>
         )}
       </PhotoFrame>

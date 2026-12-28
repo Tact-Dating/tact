@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
-import { useLeave } from "../useLeave.ts"
+import { useWayBack } from "../useWayBack.ts"
 import { Clock } from "./Clock.tsx"
 import { BackButton } from "./icons.tsx"
 import { Hills } from "./Paper.tsx"
@@ -48,7 +48,7 @@ function Page({
   const texts = useTexts()
   const { ground } = useSurface()
   const insets = useSafeAreaInsets()
-  const leave = useLeave("/")
+  const leave = useWayBack("/")
   return (
     <View style={{ flex: 1, backgroundColor: ground }}>
       <Hills />

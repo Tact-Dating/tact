@@ -20,7 +20,7 @@ const candidate = (at: number, faces: number) =>
 const comparison = (
   candidates: Comparison["candidates"],
   known: ReadonlyArray<string> = [],
-): Comparison => ({ step: { at: "loading" }, candidates, known, kept: [] })
+): Comparison => ({ step: { at: "loading" }, candidates, known })
 
 it("asks about each photo with several faces first", () => {
   const one = candidate(1, 1)
@@ -45,14 +45,30 @@ it("ends without the camera when there is no face to compare", () => {
   assert.deepStrictEqual(nextStep(comparison(skipped, ["a.jpg"])), { at: "result" })
 })
 
-it("tells only about photos that were compared and don't match", () => {
+const photo = (at: number) => ({ id: id(at), path: "", blur: null, state: "shown" }) as const
+const profile = (photos: ReadonlyArray<number>, matching: ReadonlyArray<number>) => ({
+  photos: photos.map(photo),
+  matches: { agreed: true, photos: matching.map(id), at: null },
+})
+
+it("asks only about photos that were compared and don't match", () => {
   const [one, two, three] = [candidate(1, 1), candidate(2, 2), candidate(3, 0)]
   const candidates = withFace([one, two, three], two, "skipped")
-  assert.deepStrictEqual(unmatchedOf(candidates, [id(1)]), [three])
+  const open = unmatchedOf({ candidates, kept: [] }, profile([1, 2, 3], [1]))
+  assert.deepStrictEqual(open, [three])
+  assert.deepStrictEqual(unmatchedOf({ candidates, kept: [id(3)] }, profile([1, 2, 3], [1])), [])
+})
+
+it("forgets photos that are gone, and knows where the others are now", () => {
+  const compared = { candidates: [candidate(1, 1), candidate(2, 1)], kept: [] }
+  const open = unmatchedOf(compared, profile([2, 3], []))
+  assert.deepStrictEqual(
+    open.map(({ id, photo }) => ({ id, photo })),
+    [{ id: id(2), photo: 1 }],
+  )
 })
 
 it("knows a photo that came after the last comparison", () => {
-  const photo = (at: number) => ({ id: id(at), path: "", blur: null, state: "shown" }) as const
-  assert.isTrue(isNew([id(1)])(photo(2)))
-  assert.isFalse(isNew([id(1)])(photo(1)))
+  assert.isTrue(isNew([{ id: id(1) }])(photo(2)))
+  assert.isFalse(isNew([{ id: id(1) }])(photo(1)))
 })

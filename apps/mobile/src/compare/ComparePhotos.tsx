@@ -1,5 +1,5 @@
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { COMPARING_CONSENT, type FaceCheckResult, type MyProfile } from "@tact/api"
+import { COMPARING_CONSENT, type FaceCheckResult } from "@tact/api"
 import { useCallback, useEffect } from "react"
 import { View } from "react-native"
 import { problemIn } from "../account/problems.ts"
@@ -24,26 +24,18 @@ import {
   saveAgainAtom,
 } from "./atoms.ts"
 import type { Step } from "./comparison.ts"
-import { Result } from "./Result.tsx"
 import { WhichFace } from "./WhichFace.tsx"
 
-const ORDER = ["consent", "which", "look", "result"] as const
+const ORDER = ["consent", "which", "look"] as const
 
 /** What stands on one screen, with the same round window. */
-const placeOf = ({ at }: Step) =>
-  at === "consent" || at === "which" || at === "result" ? at : "look"
+const placeOf = ({ at }: Step) => (at === "consent" || at === "which" ? at : "look")
 
-/** From the consent to the result. The phone compares, and the server hears only of matches. */
-export function ComparePhotos({
-  profile,
-  onLeave,
-  onPhotos,
-}: {
-  profile: MyProfile
-  onLeave: () => void
-  /** To pick another photo. */
-  onPhotos: () => void
-}) {
+/**
+ * From the consent to the result, which stands where the photos are. The phone compares, and the
+ * server hears only of matches.
+ */
+export function ComparePhotos({ onLeave }: { onLeave: () => void }) {
   const { step } = useAtomValue(comparisonAtom)
   const load = useAtomSet(loadAtom)
   const pick = useAtomSet(pickAtom)
@@ -60,6 +52,11 @@ export function ComparePhotos({
   useEffect(() => {
     if (begins) load()
   }, [load])
+  const isOver = step.at === "result"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when there is a result
+  useEffect(() => {
+    if (isOver) onLeave()
+  }, [isOver])
   const onPassed = useCallback(
     ({ code }: FaceCheckResult) => {
       if (code !== undefined) looked(code)
@@ -79,8 +76,6 @@ export function ComparePhotos({
           onSkip={() => pick({ asked: step.asked, face: "skipped" })}
           onBack={onLeave}
         />
-      ) : step.at === "result" ? (
-        <Result profile={profile} onLeave={onLeave} onPhotos={onPhotos} />
       ) : step.at === "scan" ? (
         <Scan onPassed={onPassed} onPicture={look} onBack={onLeave} />
       ) : step.at === "trouble" ? (
