@@ -19,7 +19,7 @@ const fileIn = (path: string) => {
   return { chat, id, key: url.searchParams.get("key") ?? "" }
 }
 
-/** Tells someone's chats that something about the account has changed. */
+/** Tells someone's chats and open apps that something about the account has changed. */
 export class ChatsOf extends Context.Service<
   ChatsOf,
   {
@@ -46,6 +46,8 @@ export class ChatsOf extends Context.Service<
     ) => Effect.Effect<Uint8Array | null>
     /** What a moderator decided about a photo or round video. Fails when the chat isn't reached. */
     readonly decideFile: (id: ChatId, file: MessageId, state: DecidedState) => Effect.Effect<void>
+    /** Tells the open apps of someone that their own profile is different. Never fails. */
+    readonly profileChanged: (userId: UserId) => Effect.Effect<void>
     /** Closes every live connection of someone. Phones that are still signed in connect again. */
     readonly disconnect: (userId: UserId) => Effect.Effect<void>
     /**
@@ -84,6 +86,7 @@ export class ChatsOf extends Context.Service<
     ) => Effect.Effect<void, E3, RuntimeContext>
     readonly forget: (id: UserId) => Effect.Effect<void, E2, RuntimeContext>
     readonly disconnect: (id: ChatId, who: UserId) => Effect.Effect<void, E1, RuntimeContext>
+    readonly profileChanged: (who: UserId) => Effect.Effect<void, E2, RuntimeContext>
     readonly disconnectInbox: (who: UserId) => Effect.Effect<void, E2, RuntimeContext>
   }) =>
     Layer.effect(
@@ -167,6 +170,7 @@ export class ChatsOf extends Context.Service<
             yield* lookAgain(userId)
             yield* tell(objects.forget(userId))
           }),
+          profileChanged: (userId) => Effect.asVoid(tell(objects.profileChanged(userId))),
           disconnect: Effect.fn("ChatsOf.disconnect")(function* (userId) {
             const ids = yield* directory.idsFor(userId)
             yield* tell(objects.disconnectInbox(userId))

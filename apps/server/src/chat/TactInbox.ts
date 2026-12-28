@@ -28,6 +28,8 @@ export class TactInbox extends Cloudflare.DurableObject<
      */
     readonly tell: (news: ChatNews, number: number) => Effect.Effect<boolean>
     readonly remove: (id: ChatId) => Effect.Effect<void>
+    /** Only says so. Whoever isn't connected sees it when their app opens. */
+    readonly profileChanged: () => Effect.Effect<void>
     /** Null when the chat is over. */
     readonly newsOf: (id: ChatId) => Effect.Effect<ChatNews | null>
     /** Closes all connections. A phone that is still signed in connects again. */
@@ -103,6 +105,8 @@ export const tactInbox = TactInbox.make(
             yield* sql`DELETE FROM chats WHERE id = ${id}`
             yield* broadcast({ _tag: "ChatGone", id })
           }).pipe(Effect.orDie),
+
+        profileChanged: () => broadcast({ _tag: "ProfileChanged" }),
 
         newsOf: (id: ChatId) =>
           Effect.map(everything, (chats) => chats.find((news) => news.id === id) ?? null),

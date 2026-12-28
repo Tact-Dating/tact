@@ -502,6 +502,7 @@ export const makeFetch = (options: {
       end: (id) => here.getByName(id).end(),
       lookAgain: (id) => here.getByName(id).lookAgain(),
       disconnect: (id, who) => here.getByName(id).disconnect(who),
+      profileChanged: (who) => inboxes.jurisdiction(REGION).getByName(who).profileChanged(),
       disconnectInbox: (who) => inboxes.jurisdiction(REGION).getByName(who).disconnect(),
       copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),

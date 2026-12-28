@@ -181,7 +181,12 @@ export default Cloudflare.Worker(
             }).pipe(Effect.orDie),
           DecideMyPhoto: ({ id, state }) =>
             Effect.flatMap(CurrentUser, (me) =>
-              Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),
+              photos
+                .decide(id, state)
+                .pipe(
+                  Effect.andThen(told.profileChanged(me.id)),
+                  Effect.andThen(profiles.mine(me.id)),
+                ),
             ),
         }
       }),

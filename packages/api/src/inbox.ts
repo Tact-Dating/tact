@@ -38,6 +38,8 @@ export const InboxEvent = Schema.Union([
   Schema.TaggedStruct("Inbox", { chats: Schema.Array(ChatNews) }),
   Schema.TaggedStruct("ChatChanged", { chat: ChatNews }),
   Schema.TaggedStruct("ChatGone", { id: ChatId }),
+  /** Something on the own profile is different, like a photo that a moderator decided about. */
+  Schema.TaggedStruct("ProfileChanged", {}),
 ])
 export type InboxEvent = typeof InboxEvent.Type
 

@@ -478,7 +478,7 @@ describe("a photo that waits", () => {
 
   it.effect("can be looked at again when only the AI has decided about it", () =>
     Effect.gen(function* () {
-      const { decisions, marek, moderation, photos, sql } = yield* start
+      const { decisions, marek, moderation, photos, profilesChanged, sql } = yield* start
       const [photo] = yield* photos.listFor(marek.id, "owner")
       const id = photo?.id as PhotoId
       yield* sql`INSERT INTO ai_opinions (photo_id, is_video, said, verdict, asked_at)
@@ -486,7 +486,9 @@ describe("a photo that waits", () => {
       const decision = { id, decision: newDecisionId(), rule: "sexual", note: "" } as const
       yield* moderation.decidePhoto("Ola", { ...decision, state: "shown" })
       assert.lengthOf((yield* decisions.newsFor(marek.id)).decisions, 0)
+      assert.deepStrictEqual(profilesChanged, [])
       yield* moderation.decidePhoto("Ola", { ...decision, state: "refused" })
+      assert.deepStrictEqual(profilesChanged, [marek.id])
       assert.strictEqual((yield* photos.listFor(marek.id, "owner"))[0]?.state, "refused")
       assert.lengthOf((yield* decisions.newsFor(marek.id)).decisions, 1)
     }).pipe(Effect.scoped),
