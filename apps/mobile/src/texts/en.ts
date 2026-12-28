@@ -297,6 +297,9 @@ export const en = {
     /** For screen readers. */
     one: (n: number) => `Photo ${n}`,
     main: "Main",
+    /** The phone hasn't handed over the picked photo yet. */
+    getting: "Getting it",
+    gettingSlowly: "Still getting it. Tap to pick another",
     checking: "Checking it",
     blurred: "Blurred",
     refused: "Not accepted",
@@ -309,6 +312,8 @@ export const en = {
     keep: "Leave it as it is",
     note: "We check photos and videos before anyone sees them. No sex or nudity.",
     problems: {
+      notHandedOver:
+        "Your phone couldn't give us this photo. If it is in iCloud, check your internet, or pick another one.",
       unreadable: "We can't open this one. Try another photo.",
       tooSmall: "This photo is too small to look good. Try another one.",
       noRoom: "Your profile is full. Remove a photo first.",

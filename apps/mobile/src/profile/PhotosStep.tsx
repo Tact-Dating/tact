@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, MAX_PHOTOS, type Photo, PhotoId } from "@tact/api"
 import * as Crypto from "expo-crypto"
+import type { ImagePickerAsset } from "expo-image-picker"
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
@@ -14,6 +15,7 @@ import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
 import { MainButton, SecondButton } from "../ui/Button.tsx"
+import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
 import { type Gap, Missing, Shake, useMissing } from "../ui/Missing.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
@@ -25,13 +27,14 @@ import { ChangeCaptions } from "../video/ChangeCaptions.tsx"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
-import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { shrink, uploadPhoto } from "./addPhoto.ts"
 import { CheckLines, GENTLY, useCheck } from "./CheckedPhoto.tsx"
 import { PhotoFrame } from "./PhotoFrame.tsx"
 import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
 import { useAwaitCheck } from "./useAwaitCheck.ts"
+import { usePickPhotos } from "./usePickPhotos.ts"
 
 const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
@@ -69,6 +72,7 @@ export function PhotosStep({
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
+  const { pick, getting } = usePickPhotos()
   const away = useAway()
   const { note: needs } = useNeedsInternet()
   const change = usePhotoChanges()
@@ -93,7 +97,7 @@ export function PhotosStep({
   const { isReady, gapOf } = useMissing({
     photo: !photos.every(isRefused)
       ? null
-      : pending.length > 0
+      : pending.length > 0 || getting !== "no"
         ? away === null
           ? missing.photoComing
           : texts.offline.needs
@@ -111,9 +115,19 @@ export function PhotosStep({
     change.remove(id)
   }
 
-  const add = () =>
+  // Outside of `adding`, so that the slot can be pressed again while the phone gets the photo.
+  const add = async () => {
+    adding.forget()
+    const assets = await pick(MAX_PHOTOS - photos.length).catch((error: unknown) => {
+      console.warn(error)
+      return "failed" as const
+    })
+    if (assets === "failed") return adding.ask(async () => texts.photos.problems.notHandedOver)
+    if (assets !== null && assets.length > 0) await send(assets)
+  }
+
+  const send = (assets: ReadonlyArray<ImagePickerAsset>) =>
     adding.ask(async () => {
-      const assets = await pickPhotos(MAX_PHOTOS - photos.length)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
       setAdded((all) => [
         ...all,
@@ -164,6 +178,7 @@ export function PhotosStep({
       at={at}
       // The first one is where the next photo goes.
       gap={at === photos.length + pending.length ? gap : null}
+      getting={at === photos.length + pending.length ? getting : "no"}
       disabled={adding.waiting || away !== null}
       onPress={add}
     />
@@ -427,20 +442,25 @@ function PhotoCell({
 function EmptyCell({
   at,
   gap,
+  getting,
   disabled,
   onPress,
 }: {
   at: number
   /** What is said about it, if it is the one to fill. */
   gap: Gap | null
+  /** Its photo is picked, but the phone hasn't handed it over yet. */
+  getting: "no" | "yes" | "slowly"
   disabled: boolean
   onPress: () => void
 }) {
   const texts = useTexts()
+  const says =
+    getting === "no" ? null : getting === "yes" ? texts.photos.getting : texts.photos.gettingSlowly
   const cell = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={texts.photos.add}
+      accessibilityLabel={[texts.photos.add, says].filter(Boolean).join(", ")}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}
@@ -454,7 +474,25 @@ function EmptyCell({
             backgroundColor: colors.mint,
           }}
         >
-          <Plus />
+          {says !== null ? (
+            <Animated.View
+              entering={FadeIn.duration(280)}
+              style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
+            >
+              <EdgeLine radius={0} thickness={5} color={colors.ink} />
+              <Text
+                look="label"
+                color={colors.ink}
+                numberOfLines={4}
+                adjustsFontSizeToFit
+                style={{ fontSize: 13, lineHeight: 18, textAlign: "center", padding: 12 }}
+              >
+                {says}
+              </Text>
+            </Animated.View>
+          ) : (
+            <Plus />
+          )}
         </View>
       </PhotoFrame>
     </Pressable>

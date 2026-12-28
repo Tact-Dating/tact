@@ -279,6 +279,8 @@ export const de: Texts = {
     add: "Foto hinzufügen",
     one: (n) => `Foto ${n}`,
     main: "Hauptfoto",
+    getting: "Wird geholt",
+    gettingSlowly: "Dauert noch. Tippe für ein anderes",
     checking: "Wird geprüft",
     blurred: "Unscharf",
     refused: "Abgelehnt",
@@ -291,6 +293,8 @@ export const de: Texts = {
     keep: "So lassen",
     note: "Wir prüfen Fotos und Videos, bevor sie jemand sieht. Kein Sex, keine Nacktheit.",
     problems: {
+      notHandedOver:
+        "Dein Handy konnte uns das Foto nicht geben. Wenn es in der iCloud liegt, prüfe dein Internet oder nimm ein anderes.",
       unreadable: "Diese Datei können wir nicht öffnen. Nimm ein anderes Foto.",
       tooSmall: "Dieses Foto ist zu klein, um gut auszusehen. Nimm ein anderes.",
       noRoom: "Es ist kein Platz mehr. Entferne zuerst ein Foto.",

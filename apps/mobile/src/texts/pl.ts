@@ -276,6 +276,8 @@ export const pl: Texts = {
     add: "Dodaj zdjęcie",
     one: (n) => `Zdjęcie ${n}`,
     main: "Główne",
+    getting: "Pobieramy",
+    gettingSlowly: "To jeszcze potrwa. Dotknij, żeby wybrać inne",
     checking: "Sprawdzamy",
     blurred: "Zamazane",
     refused: "Odrzucone",
@@ -289,6 +291,8 @@ export const pl: Texts = {
     keep: "Zostaw, jak jest",
     note: "Sprawdzamy zdjęcia i wideo, zanim ktokolwiek je zobaczy. Bez seksu i nagości.",
     problems: {
+      notHandedOver:
+        "Telefon nie mógł przekazać tego zdjęcia. Jeśli jest w iCloud, sprawdź internet albo wybierz inne.",
       unreadable: "Nie możemy otworzyć tego pliku. Wybierz inne zdjęcie.",
       tooSmall: "To zdjęcie jest za małe, żeby dobrze wyglądać. Wybierz inne.",
       noRoom: "Nie ma już miejsca. Najpierw usuń któreś zdjęcie.",

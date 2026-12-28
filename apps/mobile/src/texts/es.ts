@@ -277,6 +277,8 @@ export const es: Texts = {
     add: "Añadir una foto",
     one: (n) => `Foto ${n}`,
     main: "Principal",
+    getting: "Cargando",
+    gettingSlowly: "Aún cargando. Toca para elegir otra",
     checking: "Revisando",
     blurred: "Borrosa",
     refused: "No aceptada",
@@ -289,6 +291,8 @@ export const es: Texts = {
     keep: "Dejarla como está",
     note: "Revisamos las fotos y los vídeos antes de que nadie los vea. Sin sexo ni desnudez.",
     problems: {
+      notHandedOver:
+        "Tu móvil no ha podido darnos esta foto. Si está en iCloud, comprueba tu conexión o elige otra.",
       unreadable: "No podemos abrir este archivo. Prueba con otra foto.",
       tooSmall: "Esta foto es demasiado pequeña para verse bien. Prueba con otra.",
       noRoom: "Ya no hay sitio. Quita antes alguna foto.",
