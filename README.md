@@ -302,9 +302,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   because the landing page names the key that the app is signed with (`ANDROID_KEY` in `apps/site/src/build.ts`). iPhones
   do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
   membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
-- **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
-  their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
-  iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Speech to text** happens on the phone. Never send sound anywhere for this. `writeDown` (`apps/mobile/src/speech`)
+  uses Apple's recognizers, which need iOS 26. It gives back short phrases with their times, and null when the phone
+  can't do it. `writeDownVoice`, for voice messages, uses [TinyASR](https://github.com/dkaraush/tinyasr) for Polish,
+  Ukrainian and Russian, also on Android and older iPhones. See "Writing down speech".
 - **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
 - **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
   asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
@@ -884,6 +885,25 @@ ones, changes the search over, and deletes the old ones. Dates keep the name and
 Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
 the names it finds together with a map, and nobody may keep them.
 
+### Writing down speech
+
+TinyASR comes from Telegram, under the Apache License 2.0. A voice message goes through these steps on the phone:
+
+1. A small model finds which language of the app and the profile it is. With six seconds of speech or more it also
+   notices when it is none of them, and then there are no words.
+2. For Polish, Ukrainian and Russian the phone loads a pack of about 32 MB, once, from our server (`speechRoute`). It
+   lies in the cache, so the phone may delete it, and then it is loaded again. The first message gets its words later.
+3. Other languages, and all of them while the files can't be loaded, go to Apple's recognizers where there are some.
+
+- **The files** are in the bucket `speech`. The workflow "Speech" puts them there. Start it by hand on GitHub after the
+  first deploy, and when `SPEECH_VERSION` or the packs in `packages/api/src/speech.ts` change. Without them, nothing
+  breaks: phones go on with step 3.
+- **The library** is in `apps/mobile/modules/speech`, ready made, so nobody needs Rust to build the app.
+  `build-tinyasr.sh` there makes it again for a newer version. `ios/tinyasr/heard.c` is ours and the same on both phones.
+- **Another language:** add its pack to `packages/api/src/speech.ts` and its sum to `scripts/speech/files.sha256`.
+- **How good it is:** with 100 recordings of people reading in each language, squeezed like our voice messages, 7% of the
+  words were wrong. With six other voices behind, it was 24 to 45%.
+
 ### What costs money
 
 Decide for each before a release whether it is on. All but the last one can be turned off later without a new app.
@@ -898,6 +918,7 @@ Decide for each before a release whether it is on. All but the last one can be t
 ### To do
 
 - Go through "What costs money" and decide what is on.
+- Show the licenses of what the app is made of somewhere in it. TinyASR (Apache 2.0) and others ask for that.
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.

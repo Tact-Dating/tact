@@ -70,6 +70,8 @@ import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
 import { type ModeratorOf, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
+import { SpeechBucket } from "./speech/SpeechBucket.ts"
+import { speechRoute } from "./speech/speechRoute.ts"
 
 const isChatId = Schema.is(ChatId)
 
@@ -437,6 +439,7 @@ export const makeFetch = (options: {
     const inboxes = yield* TactInbox
     const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
     const placeBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* PlaceBucket)
+    const speechBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* SpeechBucket)
     const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
@@ -485,6 +488,8 @@ export const makeFetch = (options: {
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
         if (chatFile !== undefined) return yield* chatFile
+        const speech = speechRoute(request.method, url, speechBucket)
+        if (speech !== undefined) return yield* speech
         if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)

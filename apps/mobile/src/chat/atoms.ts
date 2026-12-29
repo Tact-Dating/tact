@@ -6,13 +6,15 @@ import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { useEffect } from "react"
 import { AppState } from "react-native"
+import { myProfileAtom } from "../api.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { notSavedAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
+import { spokenBy } from "../speech/listen.ts"
 import { textOf } from "../speech/phrases.ts"
-import { writeDown } from "../speech/writeDown.ts"
+import { writeDownVoice } from "../speech/writeDown.ts"
 import { textsOf } from "../texts/languages.ts"
 import { languageNow } from "../texts/useTexts.ts"
 import { connectChat, type LiveChat } from "./liveChat.ts"
@@ -93,7 +95,10 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
           ),
         ),
       wordsIn: async ({ uri }) => {
-        const said = textOf((await writeDown(uri, languageNow())) ?? []).slice(0, MAX_CLIP_WORDS)
+        const own = languageNow()
+        const spoken = spokenBy(own, get.once(myProfileAtom)?.details.languages)
+        const heard = await writeDownVoice(uri, own, spoken, token)
+        const said = textOf(heard ?? []).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said
       },
       forgetFile: ({ uri }) => forgetFiles([uri]),

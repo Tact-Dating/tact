@@ -1,0 +1,29 @@
+name: Speech
+
+# Puts the files that phones need to write down speech into the test server's bucket.
+# Start it by hand after the first deploy, and when SPEECH_VERSION or the packs have changed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech
+
+jobs:
+  update:
+    name: Update the speech files
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: bash scripts/speech/upload.sh tact-eu-speech-test
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

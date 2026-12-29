@@ -29,6 +29,8 @@ import {
   PROVIDER_RETURN_PATH,
   photoUploadPath,
   REQUESTS_A_MINUTE,
+  SPEECH_VOICES,
+  speechPath,
   UPDATE_NEEDED,
   Video,
   videoUploadPath,
@@ -1067,6 +1069,16 @@ test(
     expect((yield* send(testJpeg(), randomUUID(), "made-up")).status).toBe(401)
     expect((yield* send(pictureOf(1_600_000))).status).toBe(413)
     expect((yield* send(testJpeg(), "no-id")).status).toBe(404)
+
+    // Nobody has put the speech files into this bucket. Without an account nobody even learns that.
+    const loadSpeech = (path: string, as: string) =>
+      Effect.promise(async () => {
+        const answer = await fetch(url + path, { headers: { authorization: `Bearer ${as}` } })
+        await answer.arrayBuffer()
+        return answer.status
+      })
+    expect(yield* loadSpeech(speechPath(SPEECH_VOICES), "made-up")).toBe(401)
+    expect(yield* loadSpeech(speechPath(SPEECH_VOICES), token)).toBe(404)
 
     yield* client.SaveProfile({ change: { hereFor: "date", line: "Tea or coffee?" } })
     expect(yield* client.FinishProfile()).toMatchObject({ hasProfile: true })

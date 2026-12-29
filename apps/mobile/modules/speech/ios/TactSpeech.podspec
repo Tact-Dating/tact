@@ -10,5 +10,10 @@ Pod::Spec.new do |s|
   s.source         = { git: '' }
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.source_files = "**/*.swift"
+  s.source_files = "*.swift", "tinyasr/*.{h,c}"
+  # Swift sees only this one.
+  s.public_header_files = "tinyasr/heard.h"
+  # Made by build-tinyasr.sh.
+  s.vendored_frameworks = "TinyASR.xcframework"
+  s.libraries = "z"
 end
