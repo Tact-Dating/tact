@@ -1,0 +1,27 @@
+name: Keep the test people around
+
+# Nobody is in the feed after three days without the app, and these people have none. It only runs
+# from the default branch, and GitHub turns it off after 60 days without a commit.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SERVER: https://tact-eu-api-test-jlt4r52zh5d2i3yp.bv-shulha.workers.dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test-people "$SERVER"
