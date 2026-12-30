@@ -15,7 +15,7 @@ import { copyOf, encodeCopy, lastEnd } from "./chatCopy.ts"
 import { deleteChats, writeChatsNow, writeChatsSoon } from "./copyOnPhone.ts"
 import { filesIn, keepOpen, unsent } from "./remembered.ts"
 import { copyAtom } from "./saved.ts"
-import { forgetFiles, pathOf } from "./unsentFiles.ts"
+import { forgetFiles, forgetLeftovers, pathOf } from "./unsentFiles.ts"
 import { useChats } from "./useChats.ts"
 
 /**
@@ -80,10 +80,11 @@ function Keep({ person, canSend }: { person: UserId; canSend: boolean }) {
   }, [isLoaded, remembered, chats, inbox, now, setRemembered])
 
   // The files of what was sent, taken back, or can't be sent any more.
-  const files = useRef<ReadonlySet<string>>(new Set())
+  const files = useRef<ReadonlySet<string> | null>(null)
   useEffect(() => {
     const left = filesIn(remembered)
-    forgetFiles([...files.current].filter((uri) => !left.has(uri)))
+    if (files.current === null) forgetLeftovers(left)
+    else forgetFiles([...files.current].filter((uri) => !left.has(uri)))
     files.current = left
   }, [remembered])
 

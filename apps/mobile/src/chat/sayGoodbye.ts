@@ -24,6 +24,7 @@ export const sayGoodbye = Effect.fnUntraced(
       isVisible: () => false,
       uploadFile: async () => null,
       wordsIn: async () => null,
+      holdFile: () => () => undefined,
       forgetFile: () => undefined,
     })
     yield* live.leave(line)
