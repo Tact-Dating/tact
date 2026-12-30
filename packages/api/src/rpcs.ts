@@ -190,8 +190,19 @@ class ComparingRpcs extends RpcGroup.make(
   }),
 ).middleware(CheckedAuthentication) {}
 
+/** In so many chats. */
+export const ARRIVED_AT_ONCE = 100
+
 class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
+  /** This phone knows about the messages up to these, although their chats are not open. */
+  Rpc.make("MessagesArrived", {
+    payload: {
+      chats: Schema.Array(Schema.Struct({ id: ChatId, seq: Schema.Int })).check(
+        Schema.isMaxLength(ARRIVED_AT_ONCE),
+      ),
+    },
+  }),
 ).middleware(Authentication) {}
 
 class PersonRpcs extends RpcGroup.make(

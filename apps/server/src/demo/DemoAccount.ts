@@ -104,6 +104,7 @@ const stepsOf = (chat: DemoChat, me: UserId, now: number): ReadonlyArray<ChatSte
         [from, { _tag: "Words", id, words }],
       ]
     }),
+    [chat.with.id, { _tag: "Read", seq: chat.says.length }],
     ...(chat.read ? [[me, { _tag: "Read", seq: chat.says.length }] satisfies ChatStep] : []),
     ...chat.keptBy.map((who): ChatStep => [idOf[who], { _tag: "Keep", keep: true }]),
     ...(asksOut

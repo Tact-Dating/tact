@@ -4,8 +4,9 @@ import { Effect, type SubscriptionRef } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import { useCallback } from "react"
-import { chatsAtom, profileAtom, startedChatsAtom } from "../api.ts"
+import { chatsAtom, profileAtom, startedChatsAtom, TactApi } from "../api.ts"
 import { savedAtom } from "../chat/saved.ts"
+import { isOnScreen } from "../chat/shown.ts"
 import { hiddenPeople, leftChats } from "../offline/actions.ts"
 import { outboxAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
@@ -29,20 +30,24 @@ const refreshBoth = (get: Atom.AtomContext) => {
  * The one connection for all chats and for what a moderator decides about the own photos. The
  * tabs keep it, so it lives as long as they do.
  */
-const liveInboxAtom = Atom.make((get) =>
-  connectInbox({
-    serverUrl: SOCKET_URL,
-    token: get(tokenAtom),
-    start: get.once(savedAtom).inbox,
-    onSignedOutElsewhere: Effect.sync(() => get.set(askWhoIAmAtom, get.once(askWhoIAmAtom) + 1)),
-    // A decision may have been made while nobody was connected.
-    onConnected: Effect.sync(() => {
-      const profile = AsyncResult.getOrElse(get.once(profileAtom), () => undefined)
-      if (inCheck(profile).length > 0) refreshBoth(get)
+const liveInboxAtom = TactApi.runtime.atom((get) =>
+  Effect.flatMap(TactApi, (api) =>
+    connectInbox({
+      serverUrl: SOCKET_URL,
+      token: get(tokenAtom),
+      start: get.once(savedAtom).inbox,
+      onSignedOutElsewhere: Effect.sync(() => get.set(askWhoIAmAtom, get.once(askWhoIAmAtom) + 1)),
+      // A decision may have been made while nobody was connected.
+      onConnected: Effect.sync(() => {
+        const profile = AsyncResult.getOrElse(get.once(profileAtom), () => undefined)
+        if (inCheck(profile).length > 0) refreshBoth(get)
+      }),
+      onProfileChanged: Effect.sync(() => refreshBoth(get)),
+      onLost: noticeTrouble,
+      sayArrived: (chats) => api("MessagesArrived", { chats }),
+      isOnScreen,
     }),
-    onProfileChanged: Effect.sync(() => refreshBoth(get)),
-    onLost: noticeTrouble,
-  }).pipe(
+  ).pipe(
     Effect.tap(({ reconnect }) => reconnectOnBack(reconnect)),
     Effect.provide(Socket.layerWebSocketConstructorGlobal),
   ),

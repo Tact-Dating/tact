@@ -1186,6 +1186,8 @@ export const ru: Texts = {
     yourDate: "Ваше свидание",
     cancel: "Не сейчас",
   },
+  /** For people who can't see the ticks of a message. */
+  receipts: { sent: "Отправлено", arrived: "Доставлено", read: "Прочитано" },
   clips: {
     record: { voice: "Записать голосовое", circle: "Снять круглое видео" },
     changeTo: { voice: "Перейти к голосовым", circle: "Перейти к круглым видео" },

@@ -1188,6 +1188,8 @@ export const es: Texts = {
     yourDate: "Vuestra cita",
     cancel: "Ahora no",
   },
+  /** For people who can't see the ticks of a message. */
+  receipts: { sent: "Enviado", arrived: "Entregado", read: "Leído" },
   clips: {
     record: { voice: "Grabar un mensaje de voz", circle: "Grabar un vídeo redondo" },
     changeTo: { voice: "Cambiar a mensajes de voz", circle: "Cambiar a vídeos redondos" },

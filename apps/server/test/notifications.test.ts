@@ -284,6 +284,7 @@ describe("sending without a key", () => {
 /** What an inbox says about a chat with something new. */
 const unread = {
   unread: 1,
+  newest: 1,
   isNew: false,
   yourTurn: true,
   silence: null,

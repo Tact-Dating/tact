@@ -164,6 +164,7 @@ export const startAccounts = (
             endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
             copyBetween: () => Ref.get(said),
+            arrived: () => Effect.void,
             loadPhoto: () => Effect.succeed(new Uint8Array([1])),
             loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,

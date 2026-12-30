@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, View } from "react-native"
 import Animated from "react-native-reanimated"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { useTexts } from "../texts/useTexts.ts"
+import { Appear } from "../ui/Appear.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { CloseCorner } from "../ui/icons.tsx"
 import { Frame, Paper } from "../ui/Paper.tsx"
@@ -12,7 +13,8 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { bubble } from "./Bubble.tsx"
-import type { LocalPhoto } from "./thread.ts"
+import { Receipt } from "./Receipt.tsx"
+import type { LocalPhoto, Mark } from "./thread.ts"
 
 /** So nothing about a photo changes from one moment to the next. */
 const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
@@ -64,6 +66,7 @@ export function PhotoBubble({
   photo,
   file,
   sent = 1,
+  mark = null,
   mine,
 }: {
   id: MessageId
@@ -73,6 +76,8 @@ export function PhotoBubble({
   file: LocalPhoto | null
   /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
   sent?: number | null
+  /** How far an own one got. */
+  mark?: Mark | null
   mine: boolean
 }) {
   const texts = useTexts()
@@ -80,7 +85,8 @@ export function PhotoBubble({
   const [revealed, setRevealed] = useState(mine)
   // The file is deleted soon after sending, but what is on the screen stays.
   const [local] = useState(file?.uri)
-  const label = mine ? texts.chatPhoto.yours : texts.chatPhoto.theirs
+  const about = mine ? texts.chatPhoto.yours : texts.chatPhoto.theirs
+  const label = mark === null ? about : `${about}, ${texts.receipts[mark]}`
 
   const size = photo ?? file
   if (size === null) return null
@@ -117,6 +123,23 @@ export function PhotoBubble({
             >
               <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent ?? 0} />
             </Animated.View>
+          )}
+          {mark !== null && (
+            <Appear
+              style={{
+                position: "absolute",
+                right: 8,
+                bottom: 8,
+                height: 24,
+                justifyContent: "center",
+                paddingHorizontal: 8,
+                borderRadius: 12,
+                backgroundColor: colors.label,
+                pointerEvents: "none",
+              }}
+            >
+              <Receipt mark={mark} />
+            </Appear>
           )}
           {hidden && (
             <View

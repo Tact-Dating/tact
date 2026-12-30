@@ -22,6 +22,7 @@ const news = (id: ChatId, endsAt: number | null) => ({
   id,
   endsAt,
   unread: 1,
+  newest: 1,
   isNew: false,
   yourTurn: true,
   silence: null,
@@ -50,6 +51,7 @@ const thread = (endsAt: number | null): Thread =>
       ],
       hasOlder: true,
       outcome: null,
+      receipts: { arrived: 0, read: 0 },
     },
     0,
   )
@@ -70,6 +72,13 @@ const reopened = (chats: Chats, closedAt: number, openedAt: number) => {
   if (copy === null) throw new Error("It can't be read")
   return chatsIn(copy, openedAt)
 }
+
+it("still knows what the other person has read", () => {
+  const receipts = { arrived: 3, read: 2 }
+  const open = receive(thread(1000), { _tag: "ReceiptsChanged", receipts }, 0)
+  const remembered = remember(new Map(), first, open, 0)
+  expect(reopened({ ...all, remembered }, 0, 500).remembered.get(first)?.receipts).toEqual(receipts)
+})
 
 it("has the chats, their messages and the unsent texts after the app was closed", () => {
   const { chats, inbox, remembered } = reopened(all, 0, 500)

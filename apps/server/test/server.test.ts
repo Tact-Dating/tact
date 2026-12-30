@@ -422,7 +422,10 @@ test(
       await expect
         .poll(() => second.events)
         .toMatchObject([{ _tag: "Inbox", chats: [{ id: chat.id, unread: 1 }] }])
+      await Effect.runPromise(marek.client.MessagesArrived({ chats: [{ id: chat.id, seq: 1 }] }))
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ receipts: { arrived: 1, read: 0 } })
       b.send({ _tag: "Read", seq: 1 })
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ receipts: { arrived: 1, read: 1 } })
       await last().toMatchObject({ chat: { unread: 0, isNew: false } })
 
       a.send({ _tag: "Goodbye", line: "badTime" })

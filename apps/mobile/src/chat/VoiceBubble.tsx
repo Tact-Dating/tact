@@ -8,8 +8,10 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { Bars } from "./Bars.tsx"
-import { bubble } from "./Bubble.tsx"
+import { bubble, InCorner } from "./Bubble.tsx"
 import { ClipWords } from "./ClipWords.tsx"
+import { RECEIPT_ROOM } from "./Receipt.tsx"
+import type { Mark } from "./thread.ts"
 
 /** A voice message. Only one plays at a time, so the chat knows which. */
 export function VoiceBubble({
@@ -19,6 +21,7 @@ export function VoiceBubble({
   words,
   mine,
   sent = true,
+  mark,
   playing,
   onPlay,
 }: {
@@ -28,6 +31,8 @@ export function VoiceBubble({
   words: string | null
   mine: boolean
   sent?: boolean
+  /** How far an own one got. Null while it is on its way. */
+  mark?: Mark | null
   playing: boolean
   onPlay: (play: boolean) => void
 }) {
@@ -64,7 +69,11 @@ export function VoiceBubble({
             {clock(at > 0 ? at : seconds)}
           </Text>
         </View>
-        {words !== null && <ClipWords words={words} />}
+        {words !== null && (
+          <ClipWords words={words} {...(mark !== undefined && { room: RECEIPT_ROOM })} />
+        )}
+        {/* Without words it stands under the time. */}
+        {mark !== undefined && <InCorner mark={mark} {...(words === null && { bottom: 8 })} />}
         {playing && (
           <Sound
             uri={uri}

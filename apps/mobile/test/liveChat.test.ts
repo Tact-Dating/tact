@@ -52,6 +52,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   messages: [],
   hasOlder: false,
   outcome: null,
+  receipts: { arrived: 0, read: 0 },
 }
 
 const settle = TestClock.adjust(1)

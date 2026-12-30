@@ -5,7 +5,6 @@ import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { useEffect } from "react"
-import { AppState } from "react-native"
 import { profileAtom } from "../api.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { notSavedAtom } from "../offline/outbox.ts"
@@ -22,6 +21,7 @@ import { type Remembered, remember, startOf } from "./remembered.ts"
 import { withSaid } from "./said.ts"
 import { savedAtom } from "./saved.ts"
 import { sendChatFile } from "./sendChatFile.ts"
+import { isOnScreen, shown } from "./shown.ts"
 import type { emptyThread } from "./thread.ts"
 import { forgetFiles, holdFile } from "./unsentFiles.ts"
 
@@ -48,9 +48,6 @@ export const openedLinksAtom = Atom.keepAlive(
 
 /** Messages that seem to ask for money, and are fine. Only until the app is closed. */
 export const fineAtom = Atom.keepAlive(Atom.make<ReadonlySet<MessageId>>(new Set<MessageId>()))
-
-/** The chats on the screen. Another one can be connected only to send what was written. */
-const shown = new Set<ChatId>()
 
 /** Lets what arrives in this chat count as read while its screen is there. */
 export const useShown = (id: ChatId, live: LiveChat | null) => {
@@ -87,7 +84,7 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       token,
       start: get.once(startAtom(chatId)),
       newId: Crypto.randomUUID,
-      isVisible: () => shown.has(chatId) && AppState.currentState === "active",
+      isVisible: () => isOnScreen(chatId),
       uploadFile: (id, file, asksPerson) =>
         uploadOnce(id, () =>
           sendChatFile(chatId, id, { ...file, asksPerson }, token, (sent) =>

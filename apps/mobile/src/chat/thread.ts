@@ -13,9 +13,11 @@ import type {
   Message,
   MessageId,
   Person,
+  Receipts,
   Silence,
   UserId,
 } from "@tact/api"
+import { NO_RECEIPTS } from "@tact/api"
 
 /** A photo that is still on the phone. */
 export interface LocalPhoto {
@@ -105,6 +107,8 @@ export interface Thread {
   readonly leaving: GoodbyeLine | null
   /** How the last date went for this person. The other one is never told. */
   readonly outcome: DateOutcome | null
+  /** How far the other person got with the messages of this one. */
+  readonly receipts: Receipts
   /** Why the server didn't take the last date that was asked for here. */
   readonly refused: { readonly id: DateId; readonly reason: DateRefusal } | null
 }
@@ -124,6 +128,7 @@ export const emptyThread: Thread = {
   left: null,
   leaving: null,
   outcome: null,
+  receipts: NO_RECEIPTS,
   refused: null,
 }
 
@@ -168,6 +173,7 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
           peer: event.peer,
           status: event.status,
           outcome: event.outcome,
+          receipts: event.receipts,
           limitedUntil: null,
           said: thread.said
             // A chat that both keep has no end, and nobody can take that back.
@@ -182,6 +188,8 @@ export const receive = (thread: Thread, event: ChatEvent, now: number): Thread =
       const isNotLoaded = thread.older !== "none" && event.message.seq < firstSeq(thread)
       return isNotLoaded ? thread : withMessages(thread, [event.message])
     }
+    case "ReceiptsChanged":
+      return { ...thread, receipts: event.receipts }
     case "OlderMessages":
       if (event.before !== firstSeq(thread)) return thread
       return { ...withMessages(thread, event.messages), older: event.hasOlder ? "more" : "none" }
@@ -301,6 +309,19 @@ export const leave = (thread: Thread, line: GoodbyeLine): Thread =>
 /** Own voice messages that the other person can't read yet. */
 export const withoutWords = ({ me, messages }: Thread) =>
   messages.filter(({ from, clip }) => from === me && clip?.kind === "voice" && clip.words === null)
+
+/** What someone knows about an own message once the server has it. */
+export type Mark = "sent" | "arrived" | "read"
+
+/** Null for a picture that the other person doesn't get to see, or not yet. */
+export const markOf = (
+  { seq, photo, clip }: Pick<Message, "seq" | "photo" | "clip">,
+  { arrived, read }: Receipts,
+): Mark | null => {
+  const state = (photo ?? clip)?.state
+  if (state === "checking" || state === "refused") return null
+  return seq <= read ? "read" : seq <= arrived ? "arrived" : "sent"
+}
 
 /** The number of the oldest message that is here, or 0. */
 export const firstSeq = ({ messages }: Pick<Thread, "messages">) => messages[0]?.seq ?? 0
