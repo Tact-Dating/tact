@@ -28,6 +28,9 @@
 /// French and Italian were always above this, and none of our languages ever was.
 #define CLEARLY_OTHER 20
 
+/// Silence stays silence with this.
+#define MOST_GAIN 30
+
 /// Up to this length, it is worth trying again when no words were found.
 #define SHORT (8 * RATE)
 
@@ -140,6 +143,18 @@ static void close_file(File file) {
   if (file.bytes != NULL) munmap(file.bytes, file.length);
 }
 
+/// A copy that is as loud as someone who speaks close to the phone. Without this, quiet speech was
+/// taken for silence. NULL without memory.
+static float *louder(const float *sound, size_t length) {
+  float *copy = malloc((length + 1) * sizeof *copy);
+  if (copy == NULL) return NULL;
+  float peak = 0;
+  for (size_t i = 0; i < length; i++) peak = fmaxf(peak, fabsf(sound[i]));
+  const float gain = peak > 0 ? fmaxf(1, fminf(MOST_GAIN, 0.5f / peak)) : 1;
+  for (size_t i = 0; i < length; i++) copy[i] = sound[i] * gain;
+  return copy;
+}
+
 /// Whether a list like "pl,uk" has this language.
 static int lists(const char *list, const char *language) {
   const size_t length = strlen(language);
@@ -177,10 +192,10 @@ int tact_find_language(const char *finder_path, const char *voices_path, const c
   TinylidModel *finder =
       finder_file.bytes == NULL ? NULL : tinylid_load(finder_file.bytes, finder_file.length);
   int answer = -1;
-  float *speech = malloc(length * sizeof *speech);
-  if (finder != NULL && voices.bytes != NULL && speech != NULL &&
+  float *speech = malloc(length * sizeof *speech), *loud = louder(sound, length);
+  if (finder != NULL && voices.bytes != NULL && speech != NULL && loud != NULL &&
       tinylid_set_vad(finder, voices.bytes, voices.length) == 0) {
-    const int64_t spoken = tinylid_speech(finder, sound, length, speech);
+    const int64_t spoken = tinylid_speech(finder, loud, length, speech);
     answer = spoken < 0 ? -1 : 0;
     float *chances = malloc(tinylid_num_languages(finder) * sizeof *chances);
     if (chances == NULL) answer = -1;
@@ -197,6 +212,7 @@ int tact_find_language(const char *finder_path, const char *voices_path, const c
     free(chances);
   }
   free(speech);
+  free(loud);
   tinylid_free(finder);
   close_file(finder_file);
   close_file(voices);
@@ -293,11 +309,13 @@ char *tact_write_down(const char *pack_path, const char *voices_path, const char
   if (sysctlbyname("hw.perflevel0.physicalcpu", &fast, &size, NULL, 0) != 0) fast = 1;
   if (fast > 1) tinyasr_set_parallel_for(models, in_parallel, NULL, (uint32_t)fast);
 #endif
-  char *words = words_of(models, language, 0, sound, length);
+  float *loud = louder(sound, length);
+  char *words = loud == NULL ? NULL : words_of(models, language, 0, loud, length);
   if (words != NULL && words[1] == ']' && length > 0 && length <= SHORT) {
     free(words);
-    words = try_again(models, language, sound, length);
+    words = try_again(models, language, loud, length);
   }
+  free(loud);
   tinyasr_free(models);
   return words;
 }

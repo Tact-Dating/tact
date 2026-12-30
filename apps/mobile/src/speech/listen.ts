@@ -41,7 +41,7 @@ export const listen = async (ears: Ears, own: Language): Promise<ReadonlyArray<P
   try {
     language = await ears.findLanguage()
     if (language === null) {
-      console.info("No speech in a language of ours")
+      console.warn("No speech in a language of ours")
       return []
     }
     const pack = SPEECH_PACK_OF[language]
