@@ -893,10 +893,12 @@ the names it finds together with a map, and nobody may keep them.
 
 TinyASR comes from Telegram, under the Apache License 2.0. A voice message goes through these steps on the phone:
 
-1. A small model finds which language of the app and the profile it is. With six seconds of speech or more it also
-   notices when it is none of them, and then there are no words.
+1. A small model finds which of our six languages it is. Those of the app and the profile win close calls, but the
+   others count too, because many people don't list everything they speak. With six seconds of speech or more it also
+   notices when it is clearly none of them, and then there are no words.
 2. For Polish, Ukrainian and Russian the phone loads a pack of about 32 MB, once, from our server (`speechRoute`). It
    lies in the cache, so the phone may delete it, and then it is loaded again. The first message gets its words later.
+   Quiet recordings are made louder first, only for this, and short ones without words are tried again.
 3. Other languages, and all of them while the files can't be loaded, go to Apple's recognizers where there are some.
 
 - **The files** are in the bucket `speech`. The workflow "Speech" puts them there. Start it by hand on GitHub after the

@@ -16,6 +16,7 @@ const TactSpeech = requireOptionalNativeModule<{
     finder: string,
     voices: string,
     languages: ReadonlyArray<string>,
+    likely: ReadonlyArray<string>,
   ) => Promise<string | null>
   writeDownWith: (source: string, pack: string, voices: string, language: string) => Promise<string>
 }>("TactSpeech")
@@ -73,13 +74,13 @@ const isBroken = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ERR_SPEECH_FILE_NOT_READ"
 
 /**
- * Writes down a voice message. Finds out which of the languages it is, and loads what it needs for
+ * Writes down a voice message. Finds out which language it is, and loads what it needs for
  * that from our server the first time, about 32 MB. The sound stays on the phone.
  */
 export const writeDownVoice = (
   uri: string,
   own: Language,
-  spoken: ReadonlyArray<Language>,
+  likely: ReadonlyArray<Language>,
   token: string,
 ): Promise<ReadonlyArray<Phrase> | null> => {
   const alone = (language: Language) => writeDown(uri, language)
@@ -95,9 +96,11 @@ export const writeDownVoice = (
   }
   return listen(
     {
-      findLanguage: async (languages) => {
+      findLanguage: async () => {
         const { finder, voices } = await loadFinder(token, unpack)
-        const found = await next(() => orForget(findLanguage(uri, finder, voices, languages)))
+        const found = await next(() =>
+          orForget(findLanguage(uri, finder, voices, Language.literals, likely)),
+        )
         return isLanguage(found) ? found : null
       },
       writeWith: async (pack, language) => {
@@ -108,6 +111,5 @@ export const writeDownVoice = (
       writeAlone: alone,
     },
     own,
-    spoken,
   )
 }
