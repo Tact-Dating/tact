@@ -101,6 +101,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
   ) => Promise<FileTrouble | null>
   /** What is said in a voice message, or null when the phone can't tell. */
   readonly wordsIn: (file: LocalFile) => Promise<string | null>
+  /** Keeps the file on the phone, whoever deletes it, until the function it gives back is called. */
+  readonly holdFile: (file: LocalFile) => () => void
   /** Deletes the file from the phone. */
   readonly forgetFile: (file: LocalFile) => void
   /** The connection broke, or there was none. */
@@ -162,7 +164,11 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       Effect.timeoutOption(FILE_SHOWN_WITHIN),
     )
 
-  const upload = Effect.fnUntraced(function* (id: MessageId, file: LocalFile, asksPerson: boolean) {
+  const sendAndRead = Effect.fnUntraced(function* (
+    id: MessageId,
+    file: LocalFile,
+    asksPerson: boolean,
+  ) {
     const trouble = yield* Effect.tryPromise(() => options.uploadFile(id, file, asksPerson)).pipe(
       Effect.tapError((error) => Effect.logWarning("A file was not sent", error)),
       Effect.orElseSucceed(() => "unreachable" as const),
@@ -174,6 +180,15 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     yield* sendWords
     options.forgetFile(file)
   })
+
+  /** Once the message is in the chat, the app deletes its file, and its words need it for longer. */
+  const upload = (id: MessageId, file: LocalFile, asksPerson: boolean) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => options.holdFile(file)),
+      () => sendAndRead(id, file, asksPerson),
+      (letGo) => Effect.sync(letGo),
+    )
+
   const pendingMessage = (id: MessageId) =>
     SubscriptionRef.get(thread).pipe(
       Effect.map(({ pending }) => pending.find((message) => message.id === id)),
