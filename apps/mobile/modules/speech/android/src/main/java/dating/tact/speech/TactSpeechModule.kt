@@ -30,12 +30,17 @@ class TactSpeechModule : Module() {
 
     // Null when nobody speaks, or it's clearly none of these languages.
     AsyncFunction("findLanguage") {
-        source: Uri, finder: Uri, voices: Uri, languages: List<String> ->
+        source: Uri, finder: Uri, voices: Uri, languages: List<String>, likely: List<String> ->
       onNewPhones {
         val sound = samplesOf(context, source)
         val found =
-          Heard.findLanguage(pathOf(finder), pathOf(voices), languages.joinToString(","), sound)
-            ?: throw SpeechFileNotRead()
+          Heard.findLanguage(
+            pathOf(finder),
+            pathOf(voices),
+            languages.joinToString(","),
+            likely.joinToString(","),
+            sound
+          ) ?: throw SpeechFileNotRead()
         found.ifEmpty { null }
       }
     }

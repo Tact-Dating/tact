@@ -12,19 +12,19 @@ const piecesOf = (words: ReadonlyArray<Word>): ReadonlyArray<Piece> =>
   words.map(({ text, start, end }) => ({ text: ` ${text}`, from: start, to: end }))
 
 /**
- * The languages that someone may speak: the one of the app, and those on their profile. All that we
- * know while the profile isn't loaded.
+ * The languages that someone probably speaks: the one of the app, and those on their profile. Only
+ * to help in close calls, because many people don't list all of them.
  */
-export const spokenBy = (
+export const likelyFor = (
   own: Language,
-  onProfile: ReadonlyArray<string> | undefined,
+  onProfile: ReadonlyArray<string>,
 ): ReadonlyArray<Language> =>
-  Language.literals.filter((each) => each === own || (onProfile?.includes(each) ?? true))
+  Language.literals.filter((each) => each === own || onProfile.includes(each))
 
 /** What the phone can do. */
 export interface Ears {
-  /** Null when nobody speaks, or it's clearly none of these languages. */
-  readonly findLanguage: (languages: ReadonlyArray<Language>) => Promise<Language | null>
+  /** Null when nobody speaks, or it's clearly none of our languages. */
+  readonly findLanguage: () => Promise<Language | null>
   /** With TinyASR, as JSON. */
   readonly writeWith: (pack: SpeechPack, language: Language) => Promise<string>
   /** With what the phone itself brings. Null when it has nothing for this language. */
@@ -36,16 +36,14 @@ export interface Ears {
  * is better at than the phone. Without a connection, before its files are there, the phone does
  * them too, if it can. Null when this phone can't do it at all.
  */
-export const listen = async (
-  ears: Ears,
-  own: Language,
-  spoken: ReadonlyArray<Language>,
-): Promise<ReadonlyArray<Phrase> | null> => {
-  if (spoken.every((each) => SPEECH_PACK_OF[each] === undefined)) return ears.writeAlone(own)
+export const listen = async (ears: Ears, own: Language): Promise<ReadonlyArray<Phrase> | null> => {
   let language: Language | null = own
   try {
-    language = await ears.findLanguage(spoken)
-    if (language === null) return []
+    language = await ears.findLanguage()
+    if (language === null) {
+      console.info("No speech in a language of ours")
+      return []
+    }
     const pack = SPEECH_PACK_OF[language]
     if (pack !== undefined) {
       return phrasesOf(piecesOf(JSON.parse(await ears.writeWith(pack, language))))

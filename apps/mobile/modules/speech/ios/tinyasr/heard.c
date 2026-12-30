@@ -22,6 +22,15 @@
 /// With less speech than this, it's too often unsure whether it is another language at all.
 #define ENOUGH_TO_TELL (6 * RATE)
 
+/// Tried out with recordings of 2, 4 and 9 seconds: with this, a language that someone lists wins
+/// close calls, and one that they forgot to list is still found.
+#define LIKELY 5
+/// French and Italian were always above this, and none of our languages ever was.
+#define CLEARLY_OTHER 20
+
+/// Up to this length, it is worth trying again when no words were found.
+#define SHORT (8 * RATE)
+
 int tact_unpack(const char *from, const char *to) {
   char part[1100];
   if (snprintf(part, sizeof part, "%s.part", to) >= (int)sizeof part) return 0;
@@ -131,17 +140,37 @@ static void close_file(File file) {
   if (file.bytes != NULL) munmap(file.bytes, file.length);
 }
 
-/// The likeliest one, "other" included.
-static const char *likeliest(const TinylidModel *finder, const float *chances) {
-  uint32_t best = 0;
-  for (uint32_t i = 1; i < tinylid_num_languages(finder); i++) {
-    if (chances[i] > chances[best]) best = i;
+/// Whether a list like "pl,uk" has this language.
+static int lists(const char *list, const char *language) {
+  const size_t length = strlen(language);
+  for (const char *at = list; (at = strstr(at, language)) != NULL; at += length) {
+    const int begins = at == list || at[-1] == ',';
+    if (begins && (at[length] == ',' || at[length] == 0)) return 1;
   }
-  return tinylid_language(finder, best);
+  return 0;
+}
+
+/// The likeliest language, or NULL when it's clearly none of them.
+static const char *likeliest(const TinylidModel *finder, const float *chances,
+                             const char *languages, const char *likely, int is_long) {
+  const char *best = NULL;
+  float most = 0, plain = 0, other = 0;
+  for (uint32_t i = 0; i < tinylid_num_languages(finder); i++) {
+    const char *language = tinylid_language(finder, i);
+    if (strcmp(language, "other") == 0) other = chances[i];
+    if (!lists(languages, language)) continue;
+    const float chance = chances[i] * (lists(likely, language) ? LIKELY : 1);
+    if (chances[i] > plain) plain = chances[i];
+    if (best == NULL || chance > most) {
+      best = language;
+      most = chance;
+    }
+  }
+  return is_long && other > CLEARLY_OTHER * plain ? NULL : best;
 }
 
 int tact_find_language(const char *finder_path, const char *voices_path, const char *languages,
-                       const float *sound, size_t length, char found[32]) {
+                       const char *likely, const float *sound, size_t length, char found[32]) {
   found[0] = 0;
   if (sound == NULL || length == 0) return 0;
   File finder_file = open_file(finder_path), voices = open_file(voices_path);
@@ -153,18 +182,19 @@ int tact_find_language(const char *finder_path, const char *voices_path, const c
       tinylid_set_vad(finder, voices.bytes, voices.length) == 0) {
     const int64_t spoken = tinylid_speech(finder, sound, length, speech);
     answer = spoken < 0 ? -1 : 0;
-    if (spoken > 0) answer = tinylid_detect(finder, sound, length, languages, found, 32, NULL);
-    if (answer == 1 && spoken >= ENOUGH_TO_TELL) {
-      float *chances = malloc(tinylid_num_languages(finder) * sizeof *chances);
-      if (chances != NULL &&
-          tinylid_predict(finder, speech, (size_t)spoken, RATE, 1, chances) == 0 &&
-          tinylid_restrict(finder, chances, languages, chances) == 0 &&
-          strcmp(likeliest(finder, chances), "other") == 0) {
-        found[0] = 0;
-        answer = 0;
+    float *chances = malloc(tinylid_num_languages(finder) * sizeof *chances);
+    if (chances == NULL) answer = -1;
+    if (spoken > 0 && chances != NULL) {
+      answer = -1;
+      if (tinylid_predict(finder, speech, (size_t)spoken, RATE, 1, chances) == 0 &&
+          tinylid_restrict(finder, chances, languages, chances) == 0) {
+        const char *language =
+            likeliest(finder, chances, languages, likely, spoken >= ENOUGH_TO_TELL);
+        answer = language == NULL ? 0 : 1;
+        if (language != NULL) snprintf(found, 32, "%s", language);
       }
-      free(chances);
     }
+    free(chances);
   }
   free(speech);
   tinylid_free(finder);
@@ -193,6 +223,59 @@ static void in_parallel(void *user, size_t count, tinyasr_task task, void *conte
 }
 #endif
 
+/// The words of one try. NULL on failure, "[]" when there are none.
+static char *words_of(const tinyasr_models *models, const char *language, uint32_t beam,
+                      const float *sound, size_t length) {
+  char reason[256] = "";
+  tinyasr_file *file = tinyasr_file_new(models, language, beam, reason, sizeof reason);
+  char *all = file == NULL ? NULL : malloc(3);
+  if (all == NULL) {
+    tinyasr_file_free(file);
+    return NULL;
+  }
+  size_t at = 1;
+  int good = 1;
+  all[0] = '[';
+  // In parts, because it would keep a copy of everything that it was given at once.
+  for (size_t from = 0; good; from += 10 * RATE) {
+    const size_t left = length - from;
+    const int is_last = left <= 10 * RATE;
+    tinyasr_file_push(file, sound + from, is_last ? left : 10 * RATE);
+    if (is_last) tinyasr_file_finish(file);
+    const char *some;
+    while (good && (some = tinyasr_file_next(file)) != NULL) good = add(&all, &at, some);
+    if (is_last) break;
+  }
+  tinyasr_file_free(file);
+  if (!good) {
+    free(all);
+    return NULL;
+  }
+  // There was always room for these two.
+  all[at] = ']';
+  all[at + 1] = 0;
+  return all;
+}
+
+/// With one or two seconds of speech, every fifth recording gives no words at all, although
+/// somebody speaks. Another way to search, or some silence around it, finds them.
+static char *try_again(const tinyasr_models *models, const char *language, const float *sound,
+                       size_t length) {
+  char *words = words_of(models, language, 1, sound, length);
+  if (words == NULL || words[1] != ']') return words;
+  const size_t silence = 3 * RATE / 10;
+  float *wider = calloc(length + 2 * silence, sizeof *wider);
+  if (wider == NULL) return words;
+  memcpy(wider + silence, sound, length * sizeof *wider);
+  // Greedy first, then the usual way.
+  for (uint32_t beam = 1; words != NULL && words[1] == ']' && beam <= 4; beam += 3) {
+    free(words);
+    words = words_of(models, language, beam, wider, length + 2 * silence);
+  }
+  free(wider);
+  return words;
+}
+
 char *tact_write_down(const char *pack_path, const char *voices_path, const char *language,
                       const float *sound, size_t length) {
   char reason[256] = "";
@@ -210,35 +293,11 @@ char *tact_write_down(const char *pack_path, const char *voices_path, const char
   if (sysctlbyname("hw.perflevel0.physicalcpu", &fast, &size, NULL, 0) != 0) fast = 1;
   if (fast > 1) tinyasr_set_parallel_for(models, in_parallel, NULL, (uint32_t)fast);
 #endif
-  char *all = NULL;
-  tinyasr_file *file = tinyasr_file_new(models, language, 0, reason, sizeof reason);
-  if (file != NULL && (all = malloc(3)) != NULL) {
-    size_t at = 1;
-    int good = 1;
-    all[0] = '[';
-    // In parts, because it would keep a copy of everything that it was given at once.
-    for (size_t from = 0; good && from <= length; from += 10 * RATE) {
-      const size_t left = length - from;
-      if (left > 10 * RATE) {
-        tinyasr_file_push(file, sound + from, 10 * RATE);
-      } else {
-        tinyasr_file_push(file, sound + from, left);
-        tinyasr_file_finish(file);
-      }
-      const char *some;
-      while (good && (some = tinyasr_file_next(file)) != NULL) good = add(&all, &at, some);
-      if (left <= 10 * RATE) break;
-    }
-    if (good) {
-      // There was always room for these two.
-      all[at] = ']';
-      all[at + 1] = 0;
-    } else {
-      free(all);
-      all = NULL;
-    }
+  char *words = words_of(models, language, 0, sound, length);
+  if (words != NULL && words[1] == ']' && length > 0 && length <= SHORT) {
+    free(words);
+    words = try_again(models, language, sound, length);
   }
-  tinyasr_file_free(file);
   tinyasr_free(models);
-  return all;
+  return words;
 }

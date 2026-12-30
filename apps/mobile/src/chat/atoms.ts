@@ -12,7 +12,7 @@ import { notSavedAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
-import { spokenBy } from "../speech/listen.ts"
+import { likelyFor } from "../speech/listen.ts"
 import { textOf } from "../speech/phrases.ts"
 import { writeDownVoice } from "../speech/writeDown.ts"
 import { textsOf } from "../texts/languages.ts"
@@ -96,8 +96,8 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
         ),
       wordsIn: async ({ uri }) => {
         const own = languageNow()
-        const spoken = spokenBy(own, get.once(myProfileAtom)?.details.languages)
-        const heard = await writeDownVoice(uri, own, spoken, token)
+        const likely = likelyFor(own, get.once(myProfileAtom)?.details.languages ?? [])
+        const heard = await writeDownVoice(uri, own, likely, token)
         const said = textOf(heard ?? []).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said
       },

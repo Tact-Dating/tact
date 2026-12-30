@@ -1,6 +1,6 @@
 import type { Language } from "@tact/api"
 import { assert, describe, it } from "vitest"
-import { type Ears, listen, spokenBy } from "../src/speech/listen.ts"
+import { type Ears, likelyFor, listen } from "../src/speech/listen.ts"
 import { oncePer, oneByOne } from "../src/speech/oncePer.ts"
 import { textOf } from "../src/speech/phrases.ts"
 
@@ -8,8 +8,8 @@ import { textOf } from "../src/speech/phrases.ts"
 const phone = (finds: Language | null | "offline") => {
   const asked: string[] = []
   const ears: Ears = {
-    findLanguage: async (languages) => {
-      asked.push(`find ${languages}`)
+    findLanguage: async () => {
+      asked.push("find")
       if (finds === "offline") throw new Error("No connection")
       return finds
     },
@@ -28,8 +28,8 @@ const phone = (finds: Language | null | "offline") => {
 describe("a voice message", () => {
   it("is written down in the language that is spoken", async () => {
     const { asked, ears } = phone("pl")
-    const phrases = await listen(ears, "en", ["en", "pl"])
-    assert.deepStrictEqual(asked, ["find en,pl", "pl-cs-sk pl"])
+    const phrases = await listen(ears, "en")
+    assert.deepStrictEqual(asked, ["find", "pl-cs-sk pl"])
     assert.deepStrictEqual(phrases, [
       { text: "Cześć!", from: 0.5, to: 0.9 },
       { text: "Co słychać?", from: 1, to: 1.8 },
@@ -39,34 +39,24 @@ describe("a voice message", () => {
 
   it("is left to the phone in a language that the phone is better at", async () => {
     const { asked, ears } = phone("en")
-    await listen(ears, "pl", ["en", "pl"])
-    assert.deepStrictEqual(asked, ["find en,pl", "alone en"])
-  })
-
-  it("loads nothing for someone who speaks none of our languages", async () => {
-    const { asked, ears } = phone(null)
-    await listen(ears, "de", ["en", "de"])
-    assert.deepStrictEqual(asked, ["alone de"])
+    await listen(ears, "pl")
+    assert.deepStrictEqual(asked, ["find", "alone en"])
   })
 
   it("has no words when nobody speaks", async () => {
     const { asked, ears } = phone(null)
-    assert.deepStrictEqual(await listen(ears, "uk", ["uk"]), [])
-    assert.deepStrictEqual(asked, ["find uk"])
+    assert.deepStrictEqual(await listen(ears, "uk"), [])
+    assert.deepStrictEqual(asked, ["find"])
   })
 
   it("is left to the phone when our files can't be loaded", async () => {
     const { asked, ears } = phone("offline")
-    await listen(ears, "uk", ["uk", "ru"])
-    assert.deepStrictEqual(asked, ["find uk,ru", "alone uk"])
+    await listen(ears, "uk")
+    assert.deepStrictEqual(asked, ["find", "alone uk"])
   })
 
-  it("is in the app's language or one of the profile", () => {
-    assert.deepStrictEqual(spokenBy("en", ["uk", "fr"]), ["en", "uk"])
-  })
-
-  it("can be in any of our languages while the profile isn't known", () => {
-    assert.deepStrictEqual(spokenBy("en", undefined), ["pl", "en", "uk", "ru", "de", "es"])
+  it("is most likely in the app's language or one of the profile", () => {
+    assert.deepStrictEqual(likelyFor("en", ["uk", "fr"]), ["en", "uk"])
   })
 })
 
