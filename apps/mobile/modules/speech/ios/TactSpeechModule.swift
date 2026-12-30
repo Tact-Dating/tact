@@ -30,14 +30,12 @@ public class TactSpeechModule: Module {
 
     /// Null when nobody speaks, or it's clearly none of these languages.
     AsyncFunction("findLanguage") {
-      (source: URL, finder: URL, voices: URL, languages: [String], likely: [String])
-        async throws -> String? in
+      (source: URL, finder: URL, voices: URL, languages: [String]) async throws -> String? in
       let sound = try await samples(of: source)
       return try await aside {
         var found = [CChar](repeating: 0, count: 32)
         let answer = tact_find_language(
-          finder.path, voices.path, languages.joined(separator: ","),
-          likely.joined(separator: ","), sound, sound.count, &found)
+          finder.path, voices.path, languages.joined(separator: ","), sound, sound.count, &found)
         guard answer >= 0 else { throw SpeechFileNotRead() }
         return answer == 0 ? nil : String(cString: found)
       }

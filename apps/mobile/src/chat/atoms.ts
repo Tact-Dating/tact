@@ -6,13 +6,13 @@ import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { useEffect } from "react"
 import { AppState } from "react-native"
-import { myProfileAtom } from "../api.ts"
+import { profileAtom } from "../api.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { notSavedAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
-import { likelyFor } from "../speech/listen.ts"
+import { spokenBy } from "../speech/listen.ts"
 import { textOf } from "../speech/phrases.ts"
 import { writeDownVoice } from "../speech/writeDown.ts"
 import { textsOf } from "../texts/languages.ts"
@@ -96,8 +96,15 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
         ),
       wordsIn: async ({ uri }) => {
         const own = languageNow()
-        const likely = likelyFor(own, get.once(myProfileAtom)?.details.languages ?? [])
-        const heard = await writeDownVoice(uri, own, likely, token)
+        // No screen may have asked for the profile yet, and guessing would give wrong words.
+        const onProfile = await Effect.runPromise(
+          get.resultOnce(profileAtom).pipe(
+            Effect.map((profile) => profile?.details.languages ?? []),
+            Effect.timeout("10 seconds"),
+            Effect.catch(() => Effect.succeed([])),
+          ),
+        )
+        const heard = await writeDownVoice(uri, own, spokenBy(own, onProfile), token)
         const said = textOf(heard ?? []).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said
       },

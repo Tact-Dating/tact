@@ -14,7 +14,6 @@ internal object Heard {
     finder: String,
     voices: String,
     languages: String,
-    likely: String,
     sound: FloatArray
   ): String?
 

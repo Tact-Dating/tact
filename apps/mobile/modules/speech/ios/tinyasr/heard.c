@@ -22,9 +22,6 @@
 /// With less speech than this, it's too often unsure whether it is another language at all.
 #define ENOUGH_TO_TELL (6 * RATE)
 
-/// Tried out with recordings of 2, 4 and 9 seconds: with this, a language that someone lists wins
-/// close calls, and one that they forgot to list is still found.
-#define LIKELY 5
 /// French and Italian were always above this, and none of our languages ever was.
 #define CLEARLY_OTHER 20
 
@@ -171,37 +168,21 @@ static float *louder(const float *sound, size_t length) {
   return copy;
 }
 
-/// Whether a list like "pl,uk" has this language.
-static int lists(const char *list, const char *language) {
-  const size_t length = strlen(language);
-  for (const char *at = list; (at = strstr(at, language)) != NULL; at += length) {
-    const int begins = at == list || at[-1] == ',';
-    if (begins && (at[length] == ',' || at[length] == 0)) return 1;
-  }
-  return 0;
-}
-
-/// The likeliest language, or NULL when it's clearly none of them.
-static const char *likeliest(const TinylidModel *finder, const float *chances,
-                             const char *languages, const char *likely, int is_long) {
-  const char *best = NULL;
-  float most = 0, plain = 0, other = 0;
+/// Whether it's clearly another language than the ones that `chances` was limited to.
+static int is_other(const TinylidModel *finder, const float *chances) {
+  float most = 0, other = 0;
   for (uint32_t i = 0; i < tinylid_num_languages(finder); i++) {
-    const char *language = tinylid_language(finder, i);
-    if (strcmp(language, "other") == 0) other = chances[i];
-    if (!lists(languages, language)) continue;
-    const float chance = chances[i] * (lists(likely, language) ? LIKELY : 1);
-    if (chances[i] > plain) plain = chances[i];
-    if (best == NULL || chance > most) {
-      best = language;
-      most = chance;
+    if (strcmp(tinylid_language(finder, i), "other") == 0) {
+      other = chances[i];
+    } else {
+      most = fmaxf(most, chances[i]);
     }
   }
-  return is_long && other > CLEARLY_OTHER * plain ? NULL : best;
+  return other > CLEARLY_OTHER * most;
 }
 
 int tact_find_language(const char *finder_path, const char *voices_path, const char *languages,
-                       const char *likely, const float *sound, size_t length, char found[32]) {
+                       const float *sound, size_t length, char found[32]) {
   found[0] = 0;
   if (sound == NULL || length == 0) return 0;
   File finder_file = open_file(finder_path), voices = open_file(voices_path);
@@ -213,17 +194,14 @@ int tact_find_language(const char *finder_path, const char *voices_path, const c
       tinylid_set_vad(finder, voices.bytes, voices.length) == 0) {
     const int64_t spoken = tinylid_speech(finder, loud, length, speech);
     answer = spoken < 0 ? -1 : 0;
-    float *chances = malloc(tinylid_num_languages(finder) * sizeof *chances);
-    if (chances == NULL) answer = -1;
-    if (spoken > 0 && chances != NULL) {
-      answer = -1;
-      if (tinylid_predict(finder, speech, (size_t)spoken, RATE, 1, chances) == 0 &&
-          tinylid_restrict(finder, chances, languages, chances) == 0) {
-        const char *language =
-            likeliest(finder, chances, languages, likely, spoken >= ENOUGH_TO_TELL);
-        answer = language == NULL ? 0 : 1;
-        if (language != NULL) snprintf(found, 32, "%s", language);
-      }
+    if (spoken > 0) answer = tinylid_detect(finder, loud, length, languages, found, 32, NULL);
+    const int is_long = answer == 1 && spoken >= ENOUGH_TO_TELL;
+    float *chances = is_long ? malloc(tinylid_num_languages(finder) * sizeof *chances) : NULL;
+    if (chances != NULL &&
+        tinylid_predict(finder, speech, (size_t)spoken, RATE, 1, chances) == 0 &&
+        tinylid_restrict(finder, chances, languages, chances) == 0 && is_other(finder, chances)) {
+      found[0] = 0;
+      answer = 0;
     }
     free(chances);
   }

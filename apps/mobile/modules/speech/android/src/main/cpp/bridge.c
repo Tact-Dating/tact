@@ -45,22 +45,20 @@ JNIEXPORT jfloatArray JNICALL CALLED(resample)(JNIEnv *env, jobject self, jshort
 /// Empty when nobody speaks or it's clearly another language, null when a file can't be used.
 JNIEXPORT jstring JNICALL CALLED(findLanguage)(JNIEnv *env, jobject self, jstring finder,
                                                jstring voices, jstring languages,
-                                               jstring likely, jfloatArray sound) {
+                                               jfloatArray sound) {
   (void)self;
   const char *a = text(env, finder), *b = text(env, voices), *c = text(env, languages);
-  const char *d = text(env, likely);
   jfloat *samples = (*env)->GetFloatArrayElements(env, sound, NULL);
   char found[32] = "";
   int answer = -1;
-  if (a != NULL && b != NULL && c != NULL && d != NULL && samples != NULL) {
+  if (a != NULL && b != NULL && c != NULL && samples != NULL) {
     const size_t length = (size_t)(*env)->GetArrayLength(env, sound);
-    answer = tact_find_language(a, b, c, d, samples, length, found);
+    answer = tact_find_language(a, b, c, samples, length, found);
   }
   if (samples != NULL) (*env)->ReleaseFloatArrayElements(env, sound, samples, JNI_ABORT);
   done(env, finder, a);
   done(env, voices, b);
   done(env, languages, c);
-  done(env, likely, d);
   return answer < 0 ? NULL : (*env)->NewStringUTF(env, found);
 }
 
