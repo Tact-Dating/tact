@@ -9,6 +9,7 @@ import {
   keeping,
   LAST_CALL,
   leave,
+  markOf,
   receive as receiveAt,
   silenceSoFar,
   type Thread,
@@ -50,9 +51,25 @@ const opened = (...messages: Array<ReturnType<typeof message>>) =>
     messages,
     hasOlder: false,
     outcome: null,
+    receipts: { arrived: 0, read: 0 },
   }) as const
 
 describe("a chat on the phone", () => {
+  it("knows how far each own message got", () => {
+    const receipts = { arrived: 2, read: 1 }
+    const thread = receive(receive(emptyThread, opened(message(1, me))), {
+      _tag: "ReceiptsChanged",
+      receipts,
+    })
+    const marks = [1, 2, 3].map((seq) => markOf(message(seq, me), thread.receipts))
+    expect(marks).toEqual(["read", "arrived", "sent"])
+    const photo = { state: "checking", path: "/photo", width: 1, height: 1, blur: null } as const
+    expect(markOf({ ...message(1, me), photo }, receipts)).toBeNull()
+    expect(markOf({ ...message(1, me), photo: { ...photo, state: "shown" } }, receipts)).toBe(
+      "read",
+    )
+  })
+
   it("keeps messages in order and shows each once", () => {
     let thread = receive(emptyThread, opened(message(1)))
     thread = receive(thread, { _tag: "MessageAdded", message: message(3) })

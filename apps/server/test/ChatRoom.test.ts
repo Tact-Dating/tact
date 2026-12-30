@@ -67,7 +67,7 @@ const say = (text: string, id: string = crypto.randomUUID()): ChatAction => ({
 const keep = (value: boolean): ChatAction => ({ _tag: "Keep", keep: value })
 
 const TABLES = [
-  ...["chat", "keeps", "messages", "photos", "clips", "reads", "goodbye"],
+  ...["chat", "keeps", "messages", "photos", "clips", "reads", "arrivals", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
   ...["date_spots", "date_times", "date_instead", "date_arrivals", "date_missed", "quiet"],
   ...["date_reminders", "date_for_phones"],
@@ -1112,6 +1112,58 @@ describe("when the chat list can't be reached", () => {
 })
 
 const read = (seq: number): ChatAction => ({ _tag: "Read", seq })
+
+describe("receipts", () => {
+  it.effect("tell only the writer what has arrived and what was read", () =>
+    Effect.gen(function* () {
+      const { room, sentTo, events, inboxes } = yield* startChat
+      const told = Ref.get(sentTo)
+      yield* room.handle(marek.id, say("Hi"))
+      yield* room.handle(marek.id, say("Are you there?"))
+      assert.strictEqual(inboxes.get(ania.id)?.newest, 2)
+      assert.strictEqual(inboxes.get(marek.id)?.newest, 0)
+      yield* room.arrived(ania.id, 2)
+      yield* room.arrived(ania.id, 1)
+      const arrived = { _tag: "ReceiptsChanged", receipts: { arrived: 2, read: 0 } } as const
+      assert.deepStrictEqual(yield* told, [[marek.id, arrived]])
+
+      yield* room.handle(ania.id, read(1))
+      yield* room.handle(ania.id, read(2))
+      yield* room.handle(ania.id, read(2))
+      assert.deepStrictEqual(
+        (yield* told).slice(1).map(([, event]) => "receipts" in event && event.receipts),
+        [
+          { arrived: 2, read: 1 },
+          { arrived: 2, read: 2 },
+        ],
+      )
+      assert.isFalse((yield* Ref.get(events)).some(({ _tag }) => _tag === "ReceiptsChanged"))
+      assert.deepInclude(yield* room.enter(marek.id), { receipts: { arrived: 2, read: 2 } })
+      assert.deepInclude(yield* room.enter(ania.id), { receipts: { arrived: 0, read: 0 } })
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("are only about what is written already, and only from the two", () =>
+    Effect.gen(function* () {
+      const { room, sentTo } = yield* startChat
+      yield* room.handle(ania.id, say("Hello"))
+      yield* room.arrived(stranger, 1)
+      yield* room.arrived(ania.id, 1)
+      yield* room.handle(ania.id, read(1))
+      yield* room.handle(marek.id, read(99))
+      yield* room.handle(ania.id, say("And this one?"))
+      const receipts = { arrived: 1, read: 1 }
+      assert.deepStrictEqual(yield* Ref.get(sentTo), [
+        [ania.id, { _tag: "ReceiptsChanged", receipts }],
+      ])
+      assert.deepInclude(yield* room.enter(ania.id), { receipts })
+
+      yield* TestClock.adjust("25 hours")
+      yield* room.arrived(marek.id, 2)
+      assert.strictEqual((yield* Ref.get(sentTo)).length, 1)
+    }).pipe(Effect.scoped),
+  )
+})
 
 describe("an inbox", () => {
   it.effect("knows what is new, whose turn it is, and what was seen", () =>

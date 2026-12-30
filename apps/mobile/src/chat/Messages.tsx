@@ -33,6 +33,8 @@ import {
   type FileTrouble,
   type LocalFile,
   lostFiles,
+  type Mark,
+  markOf,
   type PendingMessage,
   type Thread,
 } from "./thread.ts"
@@ -163,10 +165,19 @@ export function Messages({
       onPlay: (play: boolean) => hearing.onPlaying(play ? item.id : null),
     }
     const mine = item.isPending || item.from === thread.me
-    if (isPicture(item)) return <Picture message={item} mine={mine} live={live} {...shared} />
+    const mark = item.isPending || !mine ? null : markOf(item, thread.receipts)
+    if (isPicture(item)) {
+      return <Picture message={item} mine={mine} mark={mark} live={live} {...shared} />
+    }
     if (item.isPending) return <Pending message={item} live={live} {...shared} />
     if (item.clip === null) {
-      if (mine) return <Bubble mine>{item.text}</Bubble>
+      if (mine) {
+        return (
+          <Bubble mine mark={mark}>
+            {item.text}
+          </Bubble>
+        )
+      }
       return (
         <View>
           <TheirWords text={item.text} isOpen={opened.has(item.id)} onOpen={() => setAsked(item)} />
@@ -181,7 +192,7 @@ export function Messages({
       )
     }
     const uri = `${SERVER_URL}${item.clip.path}`
-    return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} />
+    return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} {...(mine && { mark })} />
   }
   return (
     <View ref={frame} collapsable={false} style={{ flex: 1 }}>
@@ -212,7 +223,7 @@ export function Messages({
         onContentSizeChange={look}
         onLayout={look}
         data={newestFirst}
-        extraData={[visible, hearing.playing, opened, warnsAbout]}
+        extraData={[visible, hearing.playing, opened, warnsAbout, thread.receipts]}
         keyExtractor={(message) => message.id}
         onEndReached={() => live && Effect.runFork(live.loadOlder)}
         onEndReachedThreshold={1.5}
@@ -272,10 +283,11 @@ const isPicture = (item: Sent) => {
 function Picture({
   message,
   mine,
+  mark,
   live,
   connected,
   ...shared
-}: { message: Sent; mine: boolean } & Shared) {
+}: { message: Sent; mine: boolean; mark: Mark | null } & Shared) {
   const part = useAtomValue(sentAtom(message.id))
   const trouble = message.isPending ? message.trouble : null
   const sent = !message.isPending ? 1 : trouble === null ? part : null
@@ -292,10 +304,17 @@ function Picture({
           photo={photo}
           file={file?.kind === "photo" ? file : null}
           sent={sent}
+          mark={mark}
           mine={mine}
         />
       ) : clip !== null ? (
-        <CircleBubble {...clip} {...shared} uri={`${SERVER_URL}${clip.path}`} mine={mine} />
+        <CircleBubble
+          {...clip}
+          {...shared}
+          uri={`${SERVER_URL}${clip.path}`}
+          mark={mark}
+          mine={mine}
+        />
       ) : (
         file !== null && (
           <CircleBubble {...file} {...shared} blur={ownBlur} sent={sent} mine={mine} />
@@ -316,14 +335,14 @@ function Pending({
   const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   if (file?.kind !== "voice") {
     return (
-      <Bubble mine sent={false}>
+      <Bubble mine sent={false} mark={null}>
         {text}
       </Bubble>
     )
   }
   return (
     <View>
-      <VoiceBubble {...file} {...shared} mine sent={false} words={null} />
+      <VoiceBubble {...file} {...shared} mine sent={false} mark={null} words={null} />
       {isStuck && <Trouble id={id} file={file} trouble={trouble} live={live} />}
     </View>
   )

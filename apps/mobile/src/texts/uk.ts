@@ -1180,6 +1180,8 @@ export const uk: Texts = {
     yourDate: "Ваше побачення",
     cancel: "Не зараз",
   },
+  /** For people who can't see the ticks of a message. */
+  receipts: { sent: "Надіслано", arrived: "Доставлено", read: "Прочитано" },
   clips: {
     record: { voice: "Записати голосове", circle: "Зняти кругле відео" },
     changeTo: { voice: "Перейти до голосових", circle: "Перейти до круглих відео" },

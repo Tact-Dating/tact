@@ -380,8 +380,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
   something, the sender can't send anything else in that chat (`canAdd`), and this has to hold for every new
   kind of message. Photos that someone hides stay hidden from the sender until then too.
-- **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
-  other person is never told.
+- **Ticks on own messages** (`Receipt.tsx`): one when the server has the message, two when the other person's phone
+  knows about it, two yellow ones when it was on their screen. A phone hears of new messages only while the app is
+  open, so the second tick waits until then. It says so once (`MessagesArrived`), and not for a chat on the screen,
+  where `Read` follows at once. Only whoever wrote a message learns this, and only up to which one (`receipts`),
+  never when. Read is not heard: a voice message counts as read when it was on the screen. A photo that waits for a
+  moderator, or was refused, has no ticks.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
   it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
   chat, and phones hold the picture only in memory. A photo loads with a key that only the two people get.

@@ -160,6 +160,20 @@ export const ChatStatus = Schema.Struct({
 })
 export type ChatStatus = typeof ChatStatus.Type
 
+/**
+ * How far the other person got with the messages of whoever hears this. Each is the `seq` of
+ * their newest message that is there, or 0.
+ */
+export const Receipts = Schema.Struct({
+  /** Their phone knows about it. */
+  arrived: Schema.Int,
+  /** It was on their screen. */
+  read: Schema.Int,
+})
+export type Receipts = typeof Receipts.Type
+
+export const NO_RECEIPTS: Receipts = { arrived: 0, read: 0 }
+
 export const ChatSummary = Schema.Struct({
   id: ChatId,
   peer: Person,
@@ -249,8 +263,11 @@ export const ChatEvent = Schema.Union([
     hasOlder: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
     /** How the last date went for this person. */
     outcome: Schema.NullOr(DateOutcome).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+    receipts: Receipts.pipe(Schema.withDecodingDefaultKey(Effect.succeed(NO_RECEIPTS))),
   }),
   Schema.TaggedStruct("MessageAdded", { message: Message }),
+  /** Only whoever wrote the messages hears this. */
+  Schema.TaggedStruct("ReceiptsChanged", { receipts: Receipts }),
   /** The answer to "Older": the ones right before that message. */
   Schema.TaggedStruct("OlderMessages", {
     before: Schema.Int,

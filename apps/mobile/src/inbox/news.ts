@@ -1,4 +1,10 @@
-import type { ChatId, ChatNews, ChatSummary, InboxEvent } from "@tact/api"
+import {
+  ARRIVED_AT_ONCE,
+  type ChatId,
+  type ChatNews,
+  type ChatSummary,
+  type InboxEvent,
+} from "@tact/api"
 import { isOnHold, openUntil } from "../chat/timeLeft.ts"
 import { shortWhen } from "../dates/days.ts"
 import type { Texts } from "../texts/languages.ts"
@@ -40,6 +46,23 @@ export const receive = (
     }
   }
 }
+
+/**
+ * What this phone just learned of, up to the newest message of each chat. `told` is what the
+ * server knows already. In a chat on the screen the messages are read at once.
+ */
+export const arrivedIn = (
+  { news }: Inbox,
+  told: ReadonlyMap<ChatId, number>,
+  isOnScreen: (id: ChatId) => boolean,
+) =>
+  [...news.values()]
+    .filter(
+      ({ id, unread, newest, saidGoodbye }) =>
+        unread > 0 && !saidGoodbye && newest > (told.get(id) ?? 0) && !isOnScreen(id),
+    )
+    .slice(0, ARRIVED_AT_ONCE)
+    .map(({ id, newest }) => ({ id, seq: newest }))
 
 /** The other person can still be there. After a goodbye only their line is left. */
 export const isListed = ({ news, gone }: Inbox, id: ChatId) =>

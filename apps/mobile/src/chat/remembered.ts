@@ -54,7 +54,7 @@ export const remember = (all: Remembered, id: ChatId, thread: Thread, now: numbe
     if (lost !== null) return next.set(id, lost)
   }
   if (thread.phase !== "open" || thread.leaving !== null) return next.size === all.size ? all : next
-  const { me, peer, status, messages, older, outcome, pending, said } = thread
+  const { me, peer, status, messages, older, outcome, receipts, pending, said } = thread
   const newest = messages.slice(-MESSAGES_AT_ONCE)
   return next.set(id, {
     ...emptyThread,
@@ -67,6 +67,7 @@ export const remember = (all: Remembered, id: ChatId, thread: Thread, now: numbe
     said,
     older: newest.length < messages.length || older !== "none" ? "more" : "none",
     outcome,
+    receipts,
   })
 }
 

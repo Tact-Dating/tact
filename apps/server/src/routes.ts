@@ -309,6 +309,9 @@ export const TactHandlers = TactRpcs.toLayer(
           return yield* summariesFor(yield* directory.listFor(me.id))
         }),
 
+      MessagesArrived: ({ chats }) =>
+        Effect.flatMap(CurrentUser, (me) => chatsOf.arrived(me.id, chats)),
+
       GetPerson: ({ id }) =>
         Effect.gen(function* () {
           const me = yield* CurrentUser
@@ -513,6 +516,7 @@ export const makeFetch = (options: {
       disconnect: (id, who) => here.getByName(id).disconnect(who),
       profileChanged: (who) => inboxes.jurisdiction(REGION).getByName(who).profileChanged(),
       disconnectInbox: (who) => inboxes.jurisdiction(REGION).getByName(who).disconnect(),
+      arrived: (id, who, seq) => here.getByName(id).arrived(who, seq),
       copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),
       decideFile: (id, file, state) => here.getByName(id).decideFile(file, state),

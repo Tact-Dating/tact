@@ -30,6 +30,7 @@ const idOf = (n: number) => ChatId.make(`eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0
 const news = (n: number, more: Partial<ChatNews> = {}): ChatNews => ({
   id: idOf(n),
   unread: 0,
+  newest: 0,
   isNew: false,
   yourTurn: false,
   saidGoodbye: false,
@@ -243,5 +244,55 @@ it.effect("says so when the server closes it because the other phones were signe
     assert.strictEqual(told, 1)
     // The phone that is still signed in connects again.
     assert.strictEqual(sockets.length, 3)
+  }).pipe(Effect.scoped),
+)
+
+it.effect("says once what has arrived, and again after it didn't get through", () =>
+  Effect.gen(function* () {
+    const sockets: Array<FakeSocket> = []
+    const webSockets = Layer.succeed(Socket.WebSocketConstructor, () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket as unknown as WebSocket
+    })
+    const said: Array<ReadonlyArray<{ id: ChatId; seq: number }>> = []
+    let works = true
+    yield* connectInbox({
+      start: inboxWith(news(4, { unread: 1, newest: 1 })),
+      serverUrl: "ws://server",
+      token: "token",
+      onSignedOutElsewhere: Effect.void,
+      isOnScreen: (id) => id === idOf(3),
+      sayArrived: (chats) =>
+        Effect.suspend(() => {
+          said.push(chats)
+          return works ? Effect.void : Effect.fail("No network")
+        }),
+    }).pipe(Effect.provide(webSockets))
+    yield* TestClock.adjust(1)
+    const [socket] = sockets as [FakeSocket]
+    socket.accept()
+    const unread = (n: number, newest: number) => news(n, { unread: 1, newest })
+    const tell = (chat: ChatNews) => {
+      socket.tell({ _tag: "ChatChanged", chat })
+      return TestClock.adjust(1)
+    }
+    // Nothing is new in the second one, and the third is on the screen.
+    socket.tell({ _tag: "Inbox", chats: [unread(1, 5), news(2, { newest: 3 }), unread(3, 2)] })
+    yield* TestClock.adjust(1)
+    yield* tell(unread(1, 5))
+    assert.deepStrictEqual(said, [[{ id: idOf(1), seq: 5 }]])
+
+    works = false
+    yield* tell(unread(1, 6))
+    works = true
+    yield* tell(unread(2, 4))
+    assert.deepStrictEqual(said.slice(1), [
+      [{ id: idOf(1), seq: 6 }],
+      [
+        { id: idOf(1), seq: 6 },
+        { id: idOf(2), seq: 4 },
+      ],
+    ])
   }).pipe(Effect.scoped),
 )
