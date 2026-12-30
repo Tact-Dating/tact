@@ -30,6 +30,7 @@
 
 /// Silence stays silence with this.
 #define MOST_GAIN 30
+#define LEVELS 32768
 
 /// Up to this length, it is worth trying again when no words were found.
 #define SHORT (8 * RATE)
@@ -144,14 +145,29 @@ static void close_file(File file) {
 }
 
 /// A copy that is as loud as someone who speaks close to the phone. Without this, quiet speech was
-/// taken for silence. NULL without memory.
+/// taken for silence. The loudest hundredth doesn't count, because a tap on the phone is much
+/// louder than a voice. NULL without memory.
 static float *louder(const float *sound, size_t length) {
   float *copy = malloc((length + 1) * sizeof *copy);
-  if (copy == NULL) return NULL;
-  float peak = 0;
-  for (size_t i = 0; i < length; i++) peak = fmaxf(peak, fabsf(sound[i]));
-  const float gain = peak > 0 ? fmaxf(1, fminf(MOST_GAIN, 0.5f / peak)) : 1;
-  for (size_t i = 0; i < length; i++) copy[i] = sound[i] * gain;
+  size_t *counts = calloc(LEVELS, sizeof *counts);
+  if (copy == NULL || counts == NULL) {
+    free(copy);
+    free(counts);
+    return NULL;
+  }
+  for (size_t i = 0; i < length; i++) {
+    counts[(size_t)(fminf(fabsf(sound[i]), 1) * (LEVELS - 1))]++;
+  }
+  size_t level = LEVELS - 1;
+  for (size_t above = counts[level]; level > 0 && above <= length / 100; above += counts[level]) {
+    level--;
+  }
+  free(counts);
+  const float loud = (float)(level + 1) / LEVELS;
+  const float gain = fmaxf(1, fminf(MOST_GAIN, 0.2f / loud));
+  for (size_t i = 0; i < length; i++) {
+    copy[i] = gain > 1 ? fmaxf(-1, fminf(1, sound[i] * gain)) : sound[i];
+  }
   return copy;
 }
 
