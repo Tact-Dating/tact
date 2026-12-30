@@ -29,36 +29,30 @@ export interface Ears {
   readonly findLanguage: (languages: ReadonlyArray<Language>) => Promise<Language | null>
   /** With TinyASR, as JSON. */
   readonly writeWith: (pack: SpeechPack, language: Language) => Promise<string>
-  /** With what the phone itself brings. Null when it has nothing for this language. */
-  readonly writeAlone: (language: Language) => Promise<ReadonlyArray<Phrase> | null>
+  /** With what the phone itself brings, in the one of these languages that fits. Often nothing. */
+  readonly writeAlone: (languages: ReadonlyArray<Language>) => Promise<ReadonlyArray<Phrase>>
 }
 
 /**
- * Writes down a recording in the language that is spoken in it. TinyASR does the languages that it
- * is better at than the phone. Without a connection, before its files are there, the phone does
- * them too, if it can. Null when this phone can't do it at all.
+ * Writes down a recording in the language that is spoken in it, with TinyASR on every phone. Only
+ * without a connection, before its files are there, the phone does it alone, if it can.
  */
 export const listen = async (
   ears: Ears,
-  own: Language,
   spoken: ReadonlyArray<Language>,
-): Promise<ReadonlyArray<Phrase> | null> => {
-  const alone = spoken.includes(own) ? own : (spoken[0] ?? own)
-  // Nothing to find out and nothing to load.
-  if (spoken.length === 1 && SPEECH_PACK_OF[alone] === undefined) return ears.writeAlone(alone)
-  let language: Language | null = alone
+): Promise<ReadonlyArray<Phrase>> => {
+  let languages = spoken
   try {
-    language = await ears.findLanguage(spoken)
+    const language = await ears.findLanguage(spoken)
     if (language === null) {
       console.warn("No speech in their languages")
       return []
     }
-    const pack = SPEECH_PACK_OF[language]
-    if (pack !== undefined) {
-      return phrasesOf(piecesOf(JSON.parse(await ears.writeWith(pack, language))))
-    }
+    languages = [language]
+    const words = await ears.writeWith(SPEECH_PACK_OF[language], language)
+    return phrasesOf(piecesOf(JSON.parse(words)))
   } catch (error) {
     console.warn("TinyASR could not write it down", error)
   }
-  return ears.writeAlone(language ?? alone)
+  return ears.writeAlone(languages)
 }

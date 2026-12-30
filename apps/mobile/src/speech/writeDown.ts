@@ -8,7 +8,7 @@ import { bestHeard, type Phrase, type Piece, phrasesOf } from "./phrases.ts"
 
 /** Our own small native part, in modules/speech. */
 const TactSpeech = requireOptionalNativeModule<{
-  /** With Apple's recognizer, so only iPhones have it. */
+  /** With Apple's recognizer, so only iPhones have it. Null when it doesn't know the language. */
   writeDown?: (source: string, language: string) => Promise<ReadonlyArray<Piece> | null>
   unpack: (from: string, to: string) => Promise<void>
   findLanguage: (
@@ -31,21 +31,10 @@ const locales = {
 } as const satisfies Record<Language, string>
 
 /**
- * Writes down what is said in a sound or video file. Nothing leaves the phone.
- * Null when the phone can't do it in this language. Empty when nobody speaks.
- * Slow the first time, because the phone may have to load the language first,
- * and it throws when that fails.
+ * With Apple's recognizer, which only iPhones with iOS 26 have. Tries all of the languages, because
+ * nobody said which one it is. Never throws.
  */
-export const writeDown = async (
-  uri: string,
-  language: Language,
-): Promise<ReadonlyArray<Phrase> | null> => {
-  const pieces = (await TactSpeech?.writeDown?.(uri, locales[language])) ?? null
-  return pieces === null ? null : phrasesOf(pieces)
-}
-
-/** Like `writeDown`, for when nobody said which of these languages it is. Never throws. */
-export const writeDownAny = async (
+const writeAlone = async (
   uri: string,
   languages: ReadonlyArray<Language>,
 ): Promise<ReadonlyArray<Phrase>> => {
@@ -73,17 +62,16 @@ const isBroken = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ERR_SPEECH_FILE_NOT_READ"
 
 /**
- * Writes down a voice message. Finds out which of the languages it is, and loads what it needs for
- * that from our server the first time, about 32 MB. The sound stays on the phone.
+ * Writes down what is said in a sound or video file. Finds out which of the languages it is, and
+ * loads what it needs for that from our server the first time, about 32 MB. The sound stays on the
+ * phone. Empty when nobody speaks or the phone can't do it. Never throws.
  */
-export const writeDownVoice = (
+export const writeDown = async (
   uri: string,
-  own: Language,
   spoken: ReadonlyArray<Language>,
   token: string,
-): Promise<ReadonlyArray<Phrase> | null> => {
-  const alone = (language: Language) => writeDown(uri, language)
-  if (TactSpeech === null) return alone(own)
+): Promise<ReadonlyArray<Phrase>> => {
+  if (TactSpeech === null) return []
   const { unpack, findLanguage, writeDownWith } = TactSpeech
   const orForget = async <A>(work: Promise<A>) => {
     try {
@@ -105,9 +93,8 @@ export const writeDownVoice = (
         const file = await speechFile(speechFileOf(pack), token, unpack)
         return next(() => orForget(writeDownWith(uri, file, voices, language)))
       },
-      writeAlone: alone,
+      writeAlone: (languages) => writeAlone(uri, languages),
     },
-    own,
     spoken,
   )
 }
