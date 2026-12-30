@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated"
 import { scheduleOnUI } from "react-native-worklets"
 import { firstSlot } from "./firstSlot.ts"
-import { type Sideways, type Swipes, useSwipeGesture, useSwipes } from "./swiping.ts"
+import { LONG_GLIDE, type Sideways, type Swipes, useSwipeGesture, useSwipes } from "./swiping.ts"
 
 export interface PeopleHandle {
   /** To whoever is below, or to the end. */
@@ -30,8 +30,9 @@ export interface PeopleHandle {
 }
 
 /**
- * Everyone in the feed, one below the other. Only the one in front and their
- * neighbors are drawn.
+ * Everyone in the feed, one below the other. Only the one in front, the one above and the
+ * next two are drawn. Drawing someone takes long enough to make a glide stutter, so that waits
+ * until the row stands still. The second one below is there for those who swipe on before that.
  */
 export function PeopleRow({
   ref,
@@ -58,21 +59,23 @@ export function PeopleRow({
   ) => ReactNode
   end: ReactNode
 }) {
-  const [row, setRow] = useState(() => ({
-    people,
-    first: 0,
-    front:
-      start === null
-        ? people.length
-        : Math.max(
-            0,
-            people.findIndex(({ id }) => id === start),
-          ),
-  }))
+  const [row, setRow] = useState(() => {
+    const at = people.findIndex(({ id }) => id === start)
+    const front = start === null ? people.length : Math.max(0, at)
+    return {
+      people,
+      first: 0,
+      /** Where the row stands, or where it glides to. */
+      front,
+      /** Where it stood last. What is drawn follows this one. */
+      stood: front,
+    }
+  })
   if (row.people !== people) {
-    setRow({ ...row, people, first: firstSlot(row.people, people, row.first, row.front) })
+    const first = firstSlot(row.people, people, row.first, row.front)
+    setRow({ people, first, front: row.front, stood: row.front })
   }
-  const { first, front } = row
+  const { first, stood } = row
   const count = people.length
 
   const places = useMemo(
@@ -93,12 +96,13 @@ export function PeopleRow({
     }),
     [count, first, height, endHeight],
   )
-  const onPlace = useCallback((slot: number) => setRow((now) => ({ ...now, front: slot })), [])
-  const swipes = useSwipes(front, places, onPlace)
+  const onPlace = useCallback((front: number) => setRow((now) => ({ ...now, front })), [])
+  const onThere = useCallback((stood: number) => setRow((now) => ({ ...now, stood })), [])
+  const swipes = useSwipes(row.front, places, onPlace, { glide: LONG_GLIDE, onThere })
   const { gesture, sideways } = useSwipeGesture(swipes)
   useEffect(() => scheduleOnUI(swipes.keep), [swipes])
 
-  const inFront = people[front - first]?.id ?? null
+  const inFront = people[stood - first]?.id ?? null
   useEffect(() => onFront(inFront), [onFront, inFront])
 
   const shown = useSharedValue(1)
@@ -124,8 +128,9 @@ export function PeopleRow({
   }, [swipes, shown, first])
 
   const slot = (key: string, at: number, content: () => ReactNode) =>
-    Math.abs(at - front) <= 1 && (
-      <Slot key={key} at={at} height={height} offset={swipes.offset} hidden={at !== front}>
+    at >= stood - 1 &&
+    at <= stood + 2 && (
+      <Slot key={key} at={at} height={height} offset={swipes.offset} hidden={at !== stood}>
         {content()}
       </Slot>
     )

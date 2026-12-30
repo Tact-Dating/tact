@@ -341,7 +341,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   or in a chat, gets it later from the phone of whoever sent it. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
-  move the feed by dragging, not with the wheel.
+  move the feed by dragging, not with the wheel. While React puts new views in place, our animations
+  stand still, so nobody new is drawn during a glide: whoever comes next is drawn already, and the one after
+  them follows once the row has stopped.
 - **Location** is optional and only looked at while the feed is open, and for "I'm here" below. The phone works out a square of the map,
   about a kilometer wide (`packages/api/src/square.ts`), and sends only that. The server keeps the last one,
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
