@@ -44,7 +44,8 @@ export const listen = async (
   spoken: ReadonlyArray<Language>,
 ): Promise<ReadonlyArray<Phrase> | null> => {
   const alone = spoken.includes(own) ? own : (spoken[0] ?? own)
-  if (spoken.every((each) => SPEECH_PACK_OF[each] === undefined)) return ears.writeAlone(alone)
+  // Nothing to find out and nothing to load.
+  if (spoken.length === 1 && SPEECH_PACK_OF[alone] === undefined) return ears.writeAlone(alone)
   let language: Language | null = alone
   try {
     language = await ears.findLanguage(spoken)

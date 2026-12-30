@@ -43,12 +43,6 @@ describe("a voice message", () => {
     assert.deepStrictEqual(asked, ["find en,pl", "alone en"])
   })
 
-  it("loads nothing for someone who speaks none of our languages", async () => {
-    const { asked, ears } = phone(null)
-    await listen(ears, "de", ["en", "de"])
-    assert.deepStrictEqual(asked, ["alone de"])
-  })
-
   it("has no words when nobody speaks", async () => {
     const { asked, ears } = phone(null)
     assert.deepStrictEqual(await listen(ears, "uk", ["uk"]), [])
@@ -61,10 +55,16 @@ describe("a voice message", () => {
     assert.deepStrictEqual(asked, ["find uk,ru", "alone uk"])
   })
 
-  it("is left to the phone in the profile's language, not in the app's", async () => {
+  it("loads nothing for someone with one language that the phone does itself", async () => {
     const { asked, ears } = phone(null)
     await listen(ears, "en", ["de"])
     assert.deepStrictEqual(asked, ["alone de"])
+  })
+
+  it("finds out which one it is among languages that the phone does itself", async () => {
+    const { asked, ears } = phone("de")
+    await listen(ears, "en", ["en", "de"])
+    assert.deepStrictEqual(asked, ["find en,de", "alone de"])
   })
 
   it("is in a language of the profile, also when the app has another", () => {
