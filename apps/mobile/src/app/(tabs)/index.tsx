@@ -75,7 +75,7 @@ import { useLinger } from "../../useLinger.ts"
 const APPEAR = 400
 
 /** Until the next person has taken the place of someone who was blocked, in milliseconds. */
-const GO_ON = 500
+const GO_ON = 650
 
 /** How much of the last person stays above the end of the feed. */
 const LAST_PART = 0.43
@@ -193,7 +193,7 @@ function People({ checked }: { checked: boolean }) {
   useEffect(() => {
     const at = people?.findIndex(({ id }) => id === front) ?? -1
     if (at === -1) return
-    loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
+    loadAhead(people?.slice(at + 3, at + 6).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
   }, [people, front])
   const fades = useReducedMotion()
   const failed = people === null && AsyncResult.isFailure(result) && !result.waiting
