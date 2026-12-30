@@ -303,13 +303,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
   membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
 - **Speech to text** happens on the phone. Never send sound anywhere for this. `writeDown` (`apps/mobile/src/speech`)
-  uses Apple's recognizers, which need iOS 26. It gives back short phrases with their times, and null when the phone
-  can't do it. `writeDownVoice`, for voice messages, uses [TinyASR](https://github.com/dkaraush/tinyasr) for Polish,
-  Ukrainian and Russian, also on Android and older iPhones. See "Writing down speech".
+  uses [TinyASR](https://github.com/dkaraush/tinyasr) in all six languages, for voice messages and captions, and gives
+  back short phrases with their times. See "Writing down speech".
 - **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
 - **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
-  asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
-  understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
+  asked about them when adding a video: the phone writes them down after it is on the profile, in the language
+  that is spoken, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming, photos and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile. That is for a face. With the camera on the back, the same button
@@ -891,15 +890,17 @@ the names it finds together with a map, and nobody may keep them.
 
 ### Writing down speech
 
-TinyASR comes from Telegram, under the Apache License 2.0. A voice message goes through these steps on the phone:
+TinyASR comes from Telegram, under the Apache License 2.0. A voice message or a profile video goes through these steps
+on the phone:
 
 1. A small model finds which language of the profile it is, and only those count. Without any that we can write down,
    the app's language counts. With six seconds of speech or more it also notices when it is clearly another language,
    and then there are no words.
-2. For Polish, Ukrainian and Russian the phone loads a pack of about 32 MB, once, from our server (`speechRoute`). It
-   lies in the cache, so the phone may delete it, and then it is loaded again. The first message gets its words later.
+2. The phone loads a pack of about 32 MB for the language, once, from our server (`speechRoute`). It lies in the
+   cache, so the phone may delete it, and then it is loaded again. The first message gets its words later.
    Quiet recordings are made louder first, only for this, and short ones without words are tried again.
-3. Other languages, and all of them while the files can't be loaded, go to Apple's recognizers where there are some.
+3. Only while the files can't be loaded, Apple's recognizers do it, on iPhones with iOS 26. `bestHeard` then picks the
+   language that fits, or nothing.
 
 - **The files** are in the bucket `speech`. The workflow "Speech" puts them there. Start it by hand on GitHub after the
   first deploy, and when `SPEECH_VERSION` or the packs in `packages/api/src/speech.ts` change. Without them, nothing
@@ -908,7 +909,8 @@ TinyASR comes from Telegram, under the Apache License 2.0. A voice message goes 
   `build-tinyasr.sh` there makes it again for a newer version. `ios/tinyasr/heard.c` is ours and the same on both phones.
 - **Another language:** add its pack to `packages/api/src/speech.ts` and its sum to `scripts/speech/files.sha256`.
 - **How good it is:** with 100 recordings of people reading in each language, squeezed like our voice messages, 7% of the
-  words were wrong. With six other voices behind, it was 24 to 45%.
+  words were wrong, and with 54 to 60 in English, German and Spanish 6 to 8%. With six other voices behind, it was 24 to
+  45%.
 
 ### What costs money
 

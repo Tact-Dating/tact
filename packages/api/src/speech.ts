@@ -7,17 +7,17 @@ import type { Language } from "./language.ts"
 export const SPEECH_VERSION = "c2e03f2"
 
 /** Each about 32 MB, so a phone loads one only when somebody speaks its language. */
-export const SPEECH_PACKS = ["pl-cs-sk", "en-ru-uk"] as const
+export const SPEECH_PACKS = ["pl-cs-sk", "en-ru-uk", "en-es-it-pt", "fr-de"] as const
 export type SpeechPack = (typeof SPEECH_PACKS)[number]
 
-/**
- * Apple's own newer recognizer does better in English, German and Spanish, but has none of these.
- * The packs for those three exist too, for phones without it: "en-es-it-pt" and "fr-de".
- */
-export const SPEECH_PACK_OF: { readonly [L in Language]?: SpeechPack } = {
+/** English is in two of them. This one is also there for people who speak Ukrainian or Russian. */
+export const SPEECH_PACK_OF: { readonly [L in Language]: SpeechPack } = {
   pl: "pl-cs-sk",
+  en: "en-ru-uk",
   uk: "en-ru-uk",
   ru: "en-ru-uk",
+  de: "fr-de",
+  es: "en-es-it-pt",
 }
 
 /** Small ones that every phone needs: one finds the language, the other one hears where somebody speaks. */

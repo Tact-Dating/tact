@@ -5,7 +5,7 @@ import { oncePer, oneByOne } from "../src/speech/oncePer.ts"
 import { textOf } from "../src/speech/phrases.ts"
 
 /** A phone that notes what it was asked for. */
-const phone = (finds: Language | null | "offline") => {
+const phone = (finds: Language | null | "offline", hasPacks = true) => {
   const asked: string[] = []
   const ears: Ears = {
     findLanguage: async (languages) => {
@@ -15,56 +15,54 @@ const phone = (finds: Language | null | "offline") => {
     },
     writeWith: async (pack, language) => {
       asked.push(`${pack} ${language}`)
+      if (!hasPacks) throw new Error("No connection")
       return '[{"text":"Cześć!","start":0.5,"end":0.9},{"text":"Co","start":1,"end":1.2},{"text":"słychać?","start":1.2,"end":1.8}]'
     },
-    writeAlone: async (language) => {
-      asked.push(`alone ${language}`)
-      return null
+    writeAlone: async (languages) => {
+      asked.push(`alone ${languages}`)
+      return []
     },
   }
   return { asked, ears }
 }
 
-describe("a voice message", () => {
+describe("a recording", () => {
   it("is written down in the language that is spoken", async () => {
     const { asked, ears } = phone("pl")
-    const phrases = await listen(ears, "en", ["en", "pl"])
+    const phrases = await listen(ears, ["en", "pl"])
     assert.deepStrictEqual(asked, ["find en,pl", "pl-cs-sk pl"])
     assert.deepStrictEqual(phrases, [
       { text: "Cześć!", from: 0.5, to: 0.9 },
       { text: "Co słychać?", from: 1, to: 1.8 },
     ])
-    assert.strictEqual(textOf(phrases ?? []), "Cześć! Co słychać?")
+    assert.strictEqual(textOf(phrases), "Cześć! Co słychać?")
   })
 
-  it("is left to the phone in a language that the phone is better at", async () => {
-    const { asked, ears } = phone("en")
-    await listen(ears, "pl", ["en", "pl"])
-    assert.deepStrictEqual(asked, ["find en,pl", "alone en"])
+  it("is written down with TinyASR in each of our languages", async () => {
+    for (const [language, pack] of [
+      ["en", "en-ru-uk"],
+      ["de", "fr-de"],
+      ["es", "en-es-it-pt"],
+    ] as const) {
+      const { asked, ears } = phone(language)
+      await listen(ears, [language])
+      assert.deepStrictEqual(asked, [`find ${language}`, `${pack} ${language}`])
+    }
   })
 
   it("has no words when nobody speaks", async () => {
     const { asked, ears } = phone(null)
-    assert.deepStrictEqual(await listen(ears, "uk", ["uk"]), [])
+    assert.deepStrictEqual(await listen(ears, ["uk"]), [])
     assert.deepStrictEqual(asked, ["find uk"])
   })
 
   it("is left to the phone when our files can't be loaded", async () => {
-    const { asked, ears } = phone("offline")
-    await listen(ears, "uk", ["uk", "ru"])
-    assert.deepStrictEqual(asked, ["find uk,ru", "alone uk"])
-  })
-
-  it("loads nothing for someone with one language that the phone does itself", async () => {
-    const { asked, ears } = phone(null)
-    await listen(ears, "en", ["de"])
-    assert.deepStrictEqual(asked, ["alone de"])
-  })
-
-  it("finds out which one it is among languages that the phone does itself", async () => {
-    const { asked, ears } = phone("de")
-    await listen(ears, "en", ["en", "de"])
-    assert.deepStrictEqual(asked, ["find en,de", "alone de"])
+    const nothing = phone("offline")
+    await listen(nothing.ears, ["uk", "ru"])
+    assert.deepStrictEqual(nothing.asked, ["find uk,ru", "alone uk,ru"])
+    const noPack = phone("ru", false)
+    await listen(noPack.ears, ["uk", "ru"])
+    assert.deepStrictEqual(noPack.asked, ["find uk,ru", "en-ru-uk ru", "alone ru"])
   })
 
   it("is in a language of the profile, also when the app has another", () => {
