@@ -33,10 +33,11 @@ import { testProof } from "./testProof.ts"
 
 /**
  * Fills a server without real people, so that the feed can be tried alone. They
- * like everyone they see, so whoever likes them back gets a match.
+ * like everyone they see but each other, so whoever likes them back gets a match.
  *
  * Run it again when they are gone: after three days without the app, nobody is
- * shown. `pnpm test-people <address of the server>`, or none for the local one.
+ * shown. For the test server, .github/workflows/test-people.yml does that every day.
+ * `pnpm test-people <address of the server>`, or none for the local one.
  *
  * A folder after the address has photos to use in place of our test pictures: up to
  * three for each person, "ola-1.jpg" and so on, and their blurs in "blurs.json".
@@ -255,7 +256,7 @@ const add = Effect.fnUntraced(function* (person: TestPerson, at: number) {
   if (isLocal && person.badges) yield* client.EarnBadges({ badges: person.badges })
   yield* client.SetSquare({ square: squareOf(...person.place) })
   yield* client.SetSeenBy({ seenBy: person.seenBy ?? "everyone" })
-  return [{ name: person.name, client, token }]
+  return [{ id: me.id, name: person.name, client, token }]
 })
 
 /** Writes first in a chat where nobody has said anything, so there is something new to see. */
@@ -283,14 +284,16 @@ const greet = (id: ChatId, token: string) =>
   )
 
 const main = Effect.gen(function* () {
-  const all = yield* Effect.forEach(people, add)
-  for (const { name, client, token } of all.flat()) {
+  const all = (yield* Effect.forEach(people, add)).flat()
+  const isTest = new Set(all.map(({ id }) => id))
+  for (const { name, client, token } of all) {
     const feed = yield* client.GetFeed()
-    for (const { id } of feed.people) {
+    const others = feed.people.filter(({ id }) => !isTest.has(id))
+    for (const { id } of others) {
       yield* client.Like({ id }).pipe(Effect.catchIf((e) => e instanceof LikeRefused, Effect.die))
     }
     for (const { id } of yield* client.ListChats()) yield* greet(id, token)
-    yield* Console.log(`${name} is there and likes ${feed.people.length} people`)
+    yield* Console.log(`${name} is there and likes ${others.length} people`)
   }
 }).pipe(Effect.scoped)
 

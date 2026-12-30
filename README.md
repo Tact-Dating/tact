@@ -676,7 +676,9 @@ one that a moderator closed.
 Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people. With it the server
 also takes a face check without a code, from apps built before 28 December 2026 and from `pnpm test-people`.
 
-`pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
+`pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers. The workflow
+"Keep the test people around" runs it every day, so that they stay in the feed and like whoever is new. It has no photos
+of faces, so after emptying the server, run it by hand with the folder first.
 
 Cloudflare's AI decides about new photos and videos there, and what it isn't sure about waits for a moderator. With
 `TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through.
