@@ -1298,16 +1298,21 @@ describe("a goodbye", () => {
     Effect.gen(function* () {
       const { room, directory, sentTo, inboxes, sql, storedTables } = yield* startChat
       yield* room.handle(marek.id, say("Hi"))
+      yield* room.arrived(ania.id, 1)
+      yield* room.handle(ania.id, { _tag: "Read", seq: 1 })
       yield* room.handle(ania.id, keep(true))
       yield* room.handle(marek.id, keep(true))
       yield* TestClock.adjust("40 days")
+      yield* Ref.set(sentTo, [])
       yield* room.handle(ania.id, goodbye)
 
       assert.deepStrictEqual(yield* Ref.get(sentTo), [
         [marek.id, said],
         [ania.id, { _tag: "Ended" }],
       ])
-      assert.strictEqual((yield* sql`SELECT 1 FROM messages`).length, 0)
+      for (const table of ["messages", "reads", "arrivals"]) {
+        assert.lengthOf(yield* sql`SELECT 1 FROM ${sql(table)}`, 0)
+      }
       assert.isUndefined(inboxes.get(ania.id))
       assert.deepInclude(inboxes.get(marek.id), { saidGoodbye: true, unread: 0, yourTurn: false })
       assert.deepStrictEqual(yield* directory.listFor(ania.id), [])

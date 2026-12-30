@@ -1294,6 +1294,7 @@ export class ChatRoom extends Context.Service<
                 yield* sql`DELETE FROM reviews`
                 yield* sql`DELETE FROM keeps`
                 yield* sql`DELETE FROM reads`
+                yield* sql`DELETE FROM arrivals`
                 yield* dates.callOff(
                   chat.people.map(({ id }) => id).filter((id) => id !== userId),
                   chat.now,
