@@ -23,7 +23,7 @@ import { savedAtom } from "./saved.ts"
 import { sendChatFile } from "./sendChatFile.ts"
 import { isOnScreen, shown } from "./shown.ts"
 import type { emptyThread } from "./thread.ts"
-import { forgetFiles } from "./unsentFiles.ts"
+import { forgetFiles, holdFile } from "./unsentFiles.ts"
 
 /** How much of a file in a chat is sent, from 0 to 1. */
 export const sentAtom = Atom.family((_: MessageId) => Atom.make(0))
@@ -104,6 +104,7 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
         const said = textOf(heard).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said
       },
+      holdFile: ({ uri }) => holdFile(uri),
       forgetFile: ({ uri }) => forgetFiles([uri]),
       onLost: noticeTrouble,
       onLateRefusal: (reason) => {

@@ -906,6 +906,8 @@ on the phone:
 3. Only while the files can't be loaded, Apple's recognizers do it, on iPhones with iOS 26. `bestHeard` then picks the
    language that fits, or nothing.
 
+- **The recording** has to stay on the phone until its words are written down, and by then the message is in the chat, so
+  that nothing else needs the file. `holdFile` (`apps/mobile/src/chat/unsentFiles.ts`) keeps it for that long.
 - **The files** are in the bucket `speech`. The workflow "Speech" puts them there. Start it by hand on GitHub after the
   first deploy, and when `SPEECH_VERSION` or the packs in `packages/api/src/speech.ts` change. Without them, nothing
   breaks: phones go on with step 3.
