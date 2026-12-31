@@ -1121,9 +1121,29 @@ export const en = {
     /** `day` is a long weekday or the text above. */
     at: (day: string, time: string) => `${day}, ${time}`,
     parts: { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" },
-    ideas: { coffee: "Coffee", records: "Records", walk: "A walk", dessert: "Dessert" },
+    ideas: {
+      coffee: "Coffee",
+      records: "Records",
+      walk: "A walk",
+      dessert: "Dessert",
+      movie: "Movie",
+      dinner: "Dinner",
+      museum: "Museum",
+      bowling: "Bowling",
+      concert: "Concert",
+    },
     /** The same, as they stand in "askTitleFor". */
-    forIdeas: { coffee: "coffee", records: "records", walk: "a walk", dessert: "dessert" },
+    forIdeas: {
+      coffee: "coffee",
+      records: "records",
+      walk: "a\u00a0walk",
+      dessert: "dessert",
+      movie: "a\u00a0movie",
+      dinner: "dinner",
+      museum: "a\u00a0museum",
+      bowling: "bowling",
+      concert: "a\u00a0concert",
+    },
     /** Starts with one of `onWeekdays`. */
     askTitle: (on: string, time: string) => `${on} at ${time}?`,
     askTitleFor: (on: string, time: string, idea: string) => `${on} at ${time}, ${idea}?`,

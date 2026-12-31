@@ -26,3 +26,16 @@ export const knownOr = <S extends Names>(names: S, otherwise: S["literals"][numb
       }),
     ),
   )
+
+/** The same where there can be none, and one that is not known counts as none. */
+export const knownOrNull = <S extends Names>(names: S) =>
+  Schema.NullOr(Schema.String).pipe(
+    Schema.decodeTo(
+      Schema.NullOr(names),
+      SchemaTransformation.transform({
+        decode: (name: string | null) =>
+          name !== null && names.literals.includes(name) ? name : null,
+        encode: (name: string | null) => name,
+      }),
+    ),
+  )
