@@ -395,7 +395,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
-  on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
+  on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. The paper around the
+  button grows with the voice (`Pulse.tsx`). The camera gives no loudness, so for round videos it only breathes. In a browser,
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
 - **Playing a round video** (`CircleBubble.tsx`): small, it moves without sound. A tap makes it large and plays it with
   sound, the next one pauses it, and a finger on the ring goes back or forward. It gets small again at its end, when

@@ -1,7 +1,7 @@
 import { CLIP_SECONDS, LoudnessBars } from "@tact/api"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { BARS, barsOf, longest, loudnessOf, slideOf } from "../src/chat/recording.ts"
+import { BARS, barsOf, longest, loudNow, loudnessOf, slideOf } from "../src/chat/recording.ts"
 
 describe("recording in a chat", () => {
   it("is cancelled by sliding left and goes on alone after sliding up", () => {
@@ -41,5 +41,11 @@ describe("recording in a chat", () => {
   it("stops a little before the server would refuse it", () => {
     expect(longest("voice")).toBeLessThan(CLIP_SECONDS.voice.max)
     expect(longest("circle")).toBeLessThan(CLIP_SECONDS.circle.max)
+  })
+
+  it("pulses with the last two levels", () => {
+    expect(loudNow([])).toBe(0)
+    expect(loudNow([0.4])).toBe(0.2)
+    expect(loudNow([1, 0.25, 0.75])).toBe(0.5)
   })
 })

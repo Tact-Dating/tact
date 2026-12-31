@@ -19,7 +19,8 @@ import { Bars } from "./Bars.tsx"
 import { clipSources } from "./ClipSource.tsx"
 import { ContactSheet } from "./ContactSheet.tsx"
 import type { Contact } from "./contact.ts"
-import { slideOf, type Way } from "./recording.ts"
+import { Pulse } from "./Pulse.tsx"
+import { loudNow, slideOf, type Way } from "./recording.ts"
 import type { RecorderState, Recording } from "./useRecorder.ts"
 
 /** A finger that stays this long on the button records. Shorter is a tap. In milliseconds. */
@@ -322,7 +323,7 @@ function RecordingBar({
 
 /**
  * Hold to record and let go to send. Sliding away cancels it or lets the finger go, and the button
- * goes with the finger.
+ * goes with the finger. The paper around it grows with the voice.
  * A tap changes between voice messages and round videos.
  */
 function RecordButton({
@@ -421,6 +422,15 @@ function RecordButton({
   return (
     <View>
       {held && <SlideUp y={y} />}
+      {recording !== null && !off && (
+        <Pulse
+          level={recording.kind === "voice" ? loudNow(recording.levels) : null}
+          runs={recording.after === null}
+          x={x}
+          y={y}
+          size={size}
+        />
+      )}
       <Animated.View
         accessible
         accessibilityRole="button"

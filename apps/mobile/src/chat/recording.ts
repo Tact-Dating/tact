@@ -39,6 +39,10 @@ const LOUD = -8
 export const loudnessOf = (decibels: number) =>
   Math.min(1, Math.max(0, (decibels - QUIET) / (LOUD - QUIET)))
 
+/** How loud it is now. Two levels together, or it would flicker. */
+export const loudNow = (levels: ReadonlyArray<number>) =>
+  ((levels.at(-1) ?? 0) + (levels.at(-2) ?? 0)) / 2
+
 /** As many as fit next to the play button. */
 export const BARS = 22
 
