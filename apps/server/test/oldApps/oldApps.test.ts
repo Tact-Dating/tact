@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { APP_LEVEL, ChatPhoto, OLDEST_LEVEL, onlyKnown } from "@tact/api"
+import { APP_LEVEL, ChatPhoto, DateIdea, knownOrNull, OLDEST_LEVEL, onlyKnown } from "@tact/api"
 import { Schema } from "effect"
 import { expect, it } from "vitest"
 import { type Calls, callsNow, problems } from "./calls.ts"
@@ -88,6 +88,13 @@ it("fits itself, and names that old apps leave out don't count", () => {
 
 it("reads names that it doesn't know", () => {
   expect(Schema.decodeUnknownSync(onlyKnown(Literals(["a", "b"])))(["b", "new"])).toEqual(["b"])
+  const idea = Schema.decodeUnknownSync(knownOrNull(DateIdea))
+  expect(["movie", "records", "a flight to the moon", null].map((name) => idea(name))).toEqual([
+    "movie",
+    "records",
+    null,
+    null,
+  ])
   const photo = { state: "new", width: 1, height: 1, path: "/", blur: null }
   expect(Schema.decodeUnknownSync(ChatPhoto)(photo).state).toBe("checking")
 })

@@ -5,7 +5,7 @@ import { ideaScenes } from "./stickers.ts"
 
 type Plan = Pick<ChatDate, "idea" | "place">
 
-/** Without one of the four ideas, their own words are the title. */
+/** Without one of the ideas, their own words are the title. */
 export const titleOf = ({ idea, place }: Plan, { dates }: Texts) =>
   idea === null ? place || dates.justMeet : dates.ideas[idea]
 

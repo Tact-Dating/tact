@@ -1,7 +1,14 @@
-import { type ChatDate, DateId, DateIdea, MAX_DATE_TIMES, openTimes } from "@tact/api"
+import {
+  type ChatDate,
+  DATE_IDEAS,
+  DateId,
+  type DateIdea,
+  MAX_DATE_TIMES,
+  openTimes,
+} from "@tact/api"
 import * as Crypto from "expo-crypto"
-import { type ReactNode, useEffect, useState } from "react"
-import { Pressable, ScrollView, View, type ViewStyle } from "react-native"
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react"
+import { Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native"
 import type { DateCommand } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
 import { PlaceRow } from "../places/PlaceRow.tsx"
@@ -25,6 +32,9 @@ import {
   TIMES,
 } from "./days.ts"
 import { ideaStickers, partStickers } from "./stickers.ts"
+
+/** Of a sheet. Rows that scroll go over it to the edge of the screen. */
+const SIDE = 24
 
 type Ask = Extract<DateCommand, { _tag: "AskForDate" }>
 
@@ -171,8 +181,8 @@ export function AskDateSheet({
         accessibilityRole="radiogroup"
         accessibilityLabel={texts.dates.whichDay}
         showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -24, flexGrow: 0 }}
-        contentContainerStyle={{ gap: 6, paddingHorizontal: 24 }}
+        style={{ marginHorizontal: -SIDE, flexGrow: 0 }}
+        contentContainerStyle={{ gap: 6, paddingHorizontal: SIDE }}
       >
         {days.map((each) => (
           <Tile
@@ -306,6 +316,10 @@ const Times = ({
   </View>
 )
 
+const IDEA_GAP = 6
+/** So many fit next to each other. The part of one shows that there are more. */
+const IDEAS_SHOWN = 4.35
+
 /** What to do on a date. It can be left out. */
 function Ideas({
   picked,
@@ -315,9 +329,32 @@ function Ideas({
   onPick: (idea: DateIdea | null) => void
 }) {
   const texts = useTexts()
+  const { width } = useWindowDimensions()
+  const row = useRef<ComponentRef<typeof ScrollView>>(null)
+  // One that isn't offered anymore stays as long as the sheet is open.
+  const [ideas] = useState(() =>
+    picked === null || DATE_IDEAS.some((each) => each === picked)
+      ? DATE_IDEAS
+      : [picked, ...DATE_IDEAS],
+  )
+  const [first] = useState(() => (picked === null ? 0 : ideas.indexOf(picked)))
+  const tile = Math.min(78, (width - SIDE) / IDEAS_SHOWN - IDEA_GAP)
   return (
-    <Four label={texts.dates.whichIdea}>
-      {DateIdea.literals.map((each) => (
+    <ScrollView
+      ref={row}
+      horizontal
+      accessibilityRole="radiogroup"
+      accessibilityLabel={texts.dates.whichIdea}
+      showsHorizontalScrollIndicator={false}
+      // The picked one can stand further to the right.
+      onLayout={() =>
+        first > 3 &&
+        row.current?.scrollTo({ x: (first - 1.5) * (tile + IDEA_GAP), animated: false })
+      }
+      style={{ marginHorizontal: -SIDE, flexGrow: 0 }}
+      contentContainerStyle={{ gap: IDEA_GAP, paddingHorizontal: SIDE }}
+    >
+      {ideas.map((each) => (
         <Tile
           key={each}
           picked={each === picked}
@@ -325,9 +362,10 @@ function Ideas({
           // A second tap takes it off again.
           onPress={() => onPick(each === picked ? null : each)}
           sticker={ideaStickers[each]}
+          style={{ width: tile, flexGrow: 0, flexBasis: "auto" }}
         />
       ))}
-    </Four>
+    </ScrollView>
   )
 }
 

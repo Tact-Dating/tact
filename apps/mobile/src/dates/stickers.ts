@@ -16,6 +16,11 @@ export const ideaStickers = {
   records: "records",
   walk: "walk",
   dessert: "dessert",
+  movie: "popcorn",
+  dinner: "dinner",
+  museum: "museum",
+  bowling: "bowling",
+  concert: "concert",
 } as const satisfies Record<DateIdea, StickerName>
 
 /** On top of the card in the chat. */
@@ -24,4 +29,9 @@ export const ideaScenes = {
   records: "night",
   walk: "park",
   dessert: "lantern",
+  movie: "night",
+  dinner: "lantern",
+  museum: "sunrise",
+  bowling: "night",
+  concert: "night",
 } as const satisfies Record<DateIdea, SceneName>

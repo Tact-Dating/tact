@@ -43,6 +43,11 @@ export const ideas: Record<DateIdea, string> = {
   records: "Listening to records",
   walk: "A walk",
   dessert: "Dessert",
+  movie: "Movie",
+  dinner: "Dinner",
+  museum: "Museum",
+  bowling: "Bowling",
+  concert: "Concert",
 }
 
 export const dateStates: Record<CopiedDate["state"], string> = {
