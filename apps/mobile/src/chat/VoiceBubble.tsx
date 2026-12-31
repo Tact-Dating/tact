@@ -10,7 +10,7 @@ import { clock } from "../video/cut.ts"
 import { Bars } from "./Bars.tsx"
 import { bubble, InCorner } from "./Bubble.tsx"
 import { ClipWords } from "./ClipWords.tsx"
-import { stampRoom } from "./Receipt.tsx"
+import { RECEIPT_ROOM } from "./Receipt.tsx"
 import type { Mark } from "./thread.ts"
 
 /** A voice message. Only one plays at a time, so the chat knows which. */
@@ -20,7 +20,7 @@ export function VoiceBubble({
   bars,
   words,
   mine,
-  sentAt,
+  sent = true,
   mark,
   playing,
   onPlay,
@@ -30,8 +30,7 @@ export function VoiceBubble({
   bars: string
   words: string | null
   mine: boolean
-  /** Null until the server has it. */
-  sentAt: number | null
+  sent?: boolean
   /** How far an own one got. Null while it is on its way. */
   mark?: Mark | null
   playing: boolean
@@ -43,7 +42,7 @@ export function VoiceBubble({
   const label = mine ? texts.clips.yours.voice : texts.clips.theirs.voice
   return (
     <On surface={mine ? "pine" : "mint"}>
-      <View style={[bubble(mine), { width: 270, gap: 8, opacity: sentAt === null ? 0.55 : 1 }]}>
+      <View style={[bubble(mine), { width: 270, gap: 8, opacity: sent ? 1 : 0.55 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
             accessibilityRole="button"
@@ -61,26 +60,20 @@ export function VoiceBubble({
           >
             {playing ? <Pause /> : <Play />}
           </Pressable>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", height: 24 }}>
-              <Bars
-                levels={[...bars].map((digit) => Number(digit) / 9)}
-                color={mine ? colors.white : colors.pine}
-                heard={at > 0 ? at / seconds : 1}
-              />
-            </View>
-            <Text look="small" style={{ fontVariant: ["tabular-nums"] }}>
-              {clock(at > 0 ? at : seconds)}
-            </Text>
-          </View>
+          <Bars
+            levels={[...bars].map((digit) => Number(digit) / 9)}
+            color={mine ? colors.white : colors.pine}
+            heard={at > 0 ? at / seconds : 1}
+          />
+          <Text look="small" style={{ fontVariant: ["tabular-nums"] }}>
+            {clock(at > 0 ? at : seconds)}
+          </Text>
         </View>
-        {words !== null && <ClipWords words={words} room={stampRoom(mark !== undefined)} />}
-        {/* Without words it stands next to the length. */}
-        <InCorner
-          at={sentAt}
-          {...(mark !== undefined && { mark })}
-          {...(words === null && { bottom: 14 })}
-        />
+        {words !== null && (
+          <ClipWords words={words} {...(mark !== undefined && { room: RECEIPT_ROOM })} />
+        )}
+        {/* Without words it stands under the time. */}
+        {mark !== undefined && <InCorner mark={mark} {...(words === null && { bottom: 8 })} />}
         {playing && (
           <Sound
             uri={uri}

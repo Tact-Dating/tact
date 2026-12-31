@@ -1,5 +1,5 @@
 import type { Message } from "@tact/api"
-import { weekdayOf } from "../dates/days.ts"
+import { timeText, weekdayOf } from "../dates/days.ts"
 import { dayText } from "../texts/dayText.ts"
 import type { Texts } from "../texts/languages.ts"
 import type { Thread } from "./thread.ts"
@@ -16,26 +16,41 @@ export const sentDay = (at: number, now: number, texts: Texts) => {
   return at >= midnight(now, 6) ? weekdayOf(at, texts) : dayText(at, texts)
 }
 
+/** After so long without a message, the time says that the chat went on later. In milliseconds. */
+const PAUSE = 3 * 60 * 60 * 1000
+
+/** Something new begins in a chat: a day, or just more messages after a pause. */
+export interface Break {
+  readonly at: number
+  readonly isNewDay: boolean
+}
+
+/** Like "Yesterday, 19:43", or only "19:43" when the day is the same. */
+export const breakText = ({ at, isNewDay }: Break, now: number, texts: Texts) =>
+  isNewDay ? texts.dates.at(sentDay(at, now, texts), timeText(at)) : timeText(at)
+
 /**
- * The messages that stand under the name of their day, with a time on it. Most chats are over
- * within a day, so nothing says that all of it is from today.
+ * The messages that have a time above them. Most chats are over within a day, so nothing says
+ * that a chat began today.
  */
-export const newDays = (
+export const breaksIn = (
   { messages, pending, older }: Pick<Thread, "messages" | "pending" | "older">,
   now: number,
-): ReadonlyMap<string, number> => {
-  const days = new Map<string, number>()
+): ReadonlyMap<string, Break> => {
+  const breaks = new Map<string, Break>()
   let before: number | null = null
   const all: ReadonlyArray<Pick<Message, "id" | "sentAt">> = [
     ...messages,
-    // The server will say when, but it won't be another day.
+    // The server will say when, but it won't be much later.
     ...pending.map(({ id }) => ({ id, sentAt: now })),
   ]
-  for (const { id, sentAt } of all) {
-    const day = midnight(sentAt)
-    const isNew: boolean = before === null ? older === "none" && day < midnight(now) : day > before
-    if (isNew) days.set(id, sentAt)
-    before = Math.max(day, before ?? day)
+  for (const { id, sentAt: at } of all) {
+    const isNewDay: boolean =
+      before === null
+        ? older === "none" && midnight(at) < midnight(now)
+        : midnight(at) > midnight(before)
+    if (isNewDay || (before !== null && at - before >= PAUSE)) breaks.set(id, { at, isNewDay })
+    before = Math.max(at, before ?? at)
   }
-  return days
+  return breaks
 }
