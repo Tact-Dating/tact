@@ -1351,6 +1351,8 @@ export const en = {
   /** Voice messages and round videos in a chat. */
   /** For people who can't see the ticks of a message. */
   receipts: { sent: "Sent", arrived: "Delivered", read: "Read" },
+  /** Above the first message of a day. */
+  sentDay: { today: "Today", yesterday: "Yesterday" },
   clips: {
     record: { voice: "Record a voice message", circle: "Film a round video" },
     changeTo: { voice: "Change to voice messages", circle: "Change to round videos" },

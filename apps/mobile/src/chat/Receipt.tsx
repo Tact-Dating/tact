@@ -1,7 +1,9 @@
-import { View } from "react-native"
+import { type StyleProp, View, type ViewStyle } from "react-native"
 import Animated from "react-native-reanimated"
 import Svg, { Path } from "react-native-svg"
+import { timeText } from "../dates/days.ts"
 import { useTexts } from "../texts/useTexts.ts"
+import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import type { Mark } from "./thread.ts"
 
@@ -15,8 +17,34 @@ const SECOND = "M7.500 6.500l3.500 3.500l7.500 -8"
 /** So that a new tick doesn't jump into the chat. */
 const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
 
-/** Takes the end of the last line, so that no word gets under the ticks. */
-export const RECEIPT_ROOM = ` ${"\u00a0".repeat(6)}`
+/** Takes the end of the last line, so that no word gets under the time and the ticks. */
+export const stampRoom = (mine: boolean) => ` ${"\u00a0".repeat(mine ? 15 : 9)}`
+
+/** When a message was sent, and with `mark` how far it got. */
+export function Stamp({
+  at,
+  mark,
+  style,
+}: {
+  /** Null until the server has it. */
+  at: number | null
+  /** Only for own messages. Null while there is nothing to say. */
+  mark?: Mark | null
+  style?: StyleProp<ViewStyle>
+}) {
+  return (
+    <View
+      style={[{ flexDirection: "row", alignItems: "center", gap: 4, pointerEvents: "none" }, style]}
+    >
+      <Animated.View style={[GENTLY, { opacity: at === null ? 0 : 1 }]}>
+        <Text color="soft" style={{ fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"] }}>
+          {at === null ? "" : timeText(at)}
+        </Text>
+      </Animated.View>
+      {mark !== undefined && <Receipt mark={mark} />}
+    </View>
+  )
+}
 
 /**
  * One tick: the server has the message. Two: the other person's phone knows about it. Two yellow
