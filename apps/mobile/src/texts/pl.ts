@@ -1197,6 +1197,7 @@ export const pl: Texts = {
   },
   /** For people who can't see the ticks of a message. */
   receipts: { sent: "Wysłano", arrived: "Dostarczono", read: "Przeczytano" },
+  sentDay: { today: "Dzisiaj", yesterday: "Wczoraj" },
   clips: {
     record: { voice: "Nagraj wiadomość głosową", circle: "Nagraj okrągłe wideo" },
     changeTo: { voice: "Zmień na wiadomości głosowe", circle: "Zmień na okrągłe wideo" },

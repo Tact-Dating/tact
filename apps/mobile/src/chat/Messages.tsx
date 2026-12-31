@@ -12,6 +12,7 @@ import { useAway } from "../offline/useReach.ts"
 import { SERVER_URL } from "../server.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { useShapes } from "../ui/shapes.ts"
+import { Text } from "../ui/Text.tsx"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
 import { useNow } from "../useNow.ts"
 import { wordListsAtom } from "../wordLists.ts"
@@ -28,6 +29,7 @@ import { asksForMoney } from "./money.ts"
 import { NotSent } from "./NotSent.tsx"
 import { PhotoBubble } from "./PhotoBubble.tsx"
 import { waitsAbout } from "./said.ts"
+import { newDays, sentDay } from "./sentDay.ts"
 import { TheirWords } from "./TheirWords.tsx"
 import {
   type FileTrouble,
@@ -77,6 +79,7 @@ export function Messages({
   beginning: ReactElement | undefined
 } & Hearing) {
   const shown = useShownName()
+  const texts = useTexts()
   const list = useRef<FlatList<Listed>>(null)
   /** How far it is scrolled up from the newest message. */
   const scrolled = useRef(0)
@@ -116,6 +119,7 @@ export function Messages({
     ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
+  const days = newDays(thread, now)
   const date = thread.status?.date ?? null
   // It comes with the messages around it.
   if (isShown(date, now) && isLoadedAt(date, thread)) {
@@ -145,6 +149,20 @@ export function Messages({
     },
     [frame, hasLine],
   )
+  const dayOf = ({ id }: Listed) => {
+    const at = days.get(id)
+    if (at === undefined) return null
+    return (
+      <Text
+        look="small"
+        color="soft"
+        accessibilityRole="header"
+        style={{ alignSelf: "center", marginTop: 8, marginBottom: 12 }}
+      >
+        {sentDay(at, now, texts)}
+      </Text>
+    )
+  }
   const rowOf = (item: Listed) => {
     if ("date" in item) {
       return (
@@ -173,14 +191,19 @@ export function Messages({
     if (item.clip === null) {
       if (mine) {
         return (
-          <Bubble mine mark={mark}>
+          <Bubble mine at={item.sentAt} mark={mark}>
             {item.text}
           </Bubble>
         )
       }
       return (
         <View>
-          <TheirWords text={item.text} isOpen={opened.has(item.id)} onOpen={() => setAsked(item)} />
+          <TheirWords
+            text={item.text}
+            at={item.sentAt}
+            isOpen={opened.has(item.id)}
+            onOpen={() => setAsked(item)}
+          />
           {warnsAbout === item.id && (
             <MoneyNote
               name={name}
@@ -192,7 +215,16 @@ export function Messages({
       )
     }
     const uri = `${SERVER_URL}${item.clip.path}`
-    return <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} {...(mine && { mark })} />
+    return (
+      <VoiceBubble
+        {...item.clip}
+        {...shared}
+        uri={uri}
+        mine={mine}
+        sentAt={item.sentAt}
+        {...(mine && { mark })}
+      />
+    )
   }
   return (
     <View ref={frame} collapsable={false} style={{ flex: 1 }}>
@@ -223,7 +255,7 @@ export function Messages({
         onContentSizeChange={look}
         onLayout={look}
         data={newestFirst}
-        extraData={[visible, hearing.playing, opened, warnsAbout, thread.receipts]}
+        extraData={[visible, hearing.playing, opened, warnsAbout, thread.receipts, days]}
         keyExtractor={(message) => message.id}
         onEndReached={() => live && Effect.runFork(live.loadOlder)}
         onEndReachedThreshold={1.5}
@@ -248,6 +280,7 @@ export function Messages({
         }}
         renderItem={({ item }) => (
           <Arriving isNew={isNew(item.id)} fades={fades}>
+            {dayOf(item)}
             {rowOf(item)}
           </Arriving>
         )}
@@ -290,6 +323,7 @@ function Picture({
 }: { message: Sent; mine: boolean; mark: Mark | null } & Shared) {
   const part = useAtomValue(sentAtom(message.id))
   const trouble = message.isPending ? message.trouble : null
+  const sentAt = message.isPending ? null : message.sentAt
   const sent = !message.isPending ? 1 : trouble === null ? part : null
   const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   const file = message.isPending ? message.file : null
@@ -304,6 +338,7 @@ function Picture({
           photo={photo}
           file={file?.kind === "photo" ? file : null}
           sent={sent}
+          sentAt={sentAt}
           mark={mark}
           mine={mine}
         />
@@ -312,12 +347,20 @@ function Picture({
           {...clip}
           {...shared}
           uri={`${SERVER_URL}${clip.path}`}
+          sentAt={sentAt}
           mark={mark}
           mine={mine}
         />
       ) : (
         file !== null && (
-          <CircleBubble {...file} {...shared} blur={ownBlur} sent={sent} mine={mine} />
+          <CircleBubble
+            {...file}
+            {...shared}
+            blur={ownBlur}
+            sent={sent}
+            sentAt={null}
+            mine={mine}
+          />
         )
       )}
       {isStuck && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
@@ -335,14 +378,14 @@ function Pending({
   const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   if (file?.kind !== "voice") {
     return (
-      <Bubble mine sent={false} mark={null}>
+      <Bubble mine at={null} mark={null}>
         {text}
       </Bubble>
     )
   }
   return (
     <View>
-      <VoiceBubble {...file} {...shared} mine sent={false} mark={null} words={null} />
+      <VoiceBubble {...file} {...shared} mine sentAt={null} mark={null} words={null} />
       {isStuck && <Trouble id={id} file={file} trouble={trouble} live={live} />}
     </View>
   )

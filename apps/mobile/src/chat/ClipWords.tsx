@@ -12,7 +12,7 @@ const fold = (words: string) => {
 }
 
 /** What was said in a voice message. `room` stays free at the end of it. */
-export function ClipWords({ words, room = "" }: { words: string; room?: string }) {
+export function ClipWords({ words, room }: { words: string; room: string }) {
   const texts = useTexts()
   const [open, setOpen] = useState(false)
   const isLong = words.length > FOLDED * 1.2

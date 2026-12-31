@@ -386,6 +386,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   where `Read` follows at once. Only whoever wrote a message learns this, and only up to which one (`receipts`),
   never when. Read is not heard: a voice message counts as read when it was on the screen. A photo that waits for a
   moderator, or was refused, has no ticks.
+- **Times** stand on every message (`Stamp` in `Receipt.tsx`): when the server got it, on the clock of the phone that
+  shows it. Where a new day starts, its name stands above the message (`sentDay.ts`). A chat that is all from today
+  has none.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
   it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
   chat, and phones hold the picture only in memory. A photo loads with a key that only the two people get.
