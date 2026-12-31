@@ -9,12 +9,11 @@ import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { CloseCorner } from "../ui/icons.tsx"
 import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
-import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { useReducedMotion } from "../ui/useReducedMotion.ts"
-import { Bubble } from "./Bubble.tsx"
-import { Stamp } from "./Receipt.tsx"
+import { bubble } from "./Bubble.tsx"
+import { Receipt } from "./Receipt.tsx"
 import type { LocalPhoto, Mark } from "./thread.ts"
 
 /** So nothing about a photo changes from one moment to the next. */
@@ -67,7 +66,6 @@ export function PhotoBubble({
   photo,
   file,
   sent = 1,
-  sentAt,
   mark = null,
   mine,
 }: {
@@ -78,8 +76,6 @@ export function PhotoBubble({
   file: LocalPhoto | null
   /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
   sent?: number | null
-  /** When it was sent. Null until the server has it. */
-  sentAt: number | null
   /** How far an own one got. */
   mark?: Mark | null
   mine: boolean
@@ -96,9 +92,9 @@ export function PhotoBubble({
   if (size === null) return null
   if (photo?.state === "checking" || photo?.state === "refused") {
     return (
-      <Bubble mine={mine} at={sentAt}>
-        {texts.chatPhoto[photo.state]}
-      </Bubble>
+      <View style={bubble(mine)}>
+        <Text color={mine ? colors.white : colors.ink}>{texts.chatPhoto[photo.state]}</Text>
+      </View>
     )
   }
   const hidden = photo?.state === "blurred" && !revealed
@@ -128,7 +124,7 @@ export function PhotoBubble({
               <EdgeLine radius={0} thickness={5} color={colors.butter} done={sent ?? 0} />
             </Animated.View>
           )}
-          {sentAt !== null && (
+          {mark !== null && (
             <Appear
               style={{
                 position: "absolute",
@@ -142,9 +138,7 @@ export function PhotoBubble({
                 pointerEvents: "none",
               }}
             >
-              <On surface="pine">
-                <Stamp at={sentAt} {...(mark !== null && { mark })} />
-              </On>
+              <Receipt mark={mark} />
             </Appear>
           )}
           {hidden && (

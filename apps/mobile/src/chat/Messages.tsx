@@ -3,6 +3,8 @@ import { type ChatDate, linksIn, type Message, type MessageId } from "@tact/api"
 import { Effect } from "effect"
 import { type ComponentRef, type ReactElement, useCallback, useMemo, useRef, useState } from "react"
 import { FlatList, type FlatListProps, View } from "react-native"
+import { GestureDetector } from "react-native-gesture-handler"
+import type { SharedValue } from "react-native-reanimated"
 import { type DateActions, DateCard } from "../dates/DateCard.tsx"
 import { DateLine, LINE_ROOM } from "../dates/DateLine.tsx"
 import { isLoadedAt, isOpen, isShown, placeOf } from "../dates/place.ts"
@@ -29,8 +31,9 @@ import { asksForMoney } from "./money.ts"
 import { NotSent } from "./NotSent.tsx"
 import { PhotoBubble } from "./PhotoBubble.tsx"
 import { waitsAbout } from "./said.ts"
-import { newDays, sentDay } from "./sentDay.ts"
+import { breaksIn, breakText } from "./sentDay.ts"
 import { TheirWords } from "./TheirWords.tsx"
+import { Timed, usePull } from "./Timed.tsx"
 import {
   type FileTrouble,
   type LocalFile,
@@ -119,7 +122,8 @@ export function Messages({
     ...thread.pending.map((message) => ({ ...message, isPending: true as const })).reverse(),
     ...thread.messages.map((message) => ({ ...message, isPending: false as const })).reverse(),
   ]
-  const days = newDays(thread, now)
+  const breaks = breaksIn(thread, now)
+  const { gesture, pulled } = usePull()
   const date = thread.status?.date ?? null
   // It comes with the messages around it.
   if (isShown(date, now) && isLoadedAt(date, thread)) {
@@ -149,9 +153,9 @@ export function Messages({
     },
     [frame, hasLine],
   )
-  const dayOf = ({ id }: Listed) => {
-    const at = days.get(id)
-    if (at === undefined) return null
+  const breakOf = ({ id }: Listed) => {
+    const found = breaks.get(id)
+    if (found === undefined) return null
     return (
       <Text
         look="small"
@@ -159,7 +163,7 @@ export function Messages({
         accessibilityRole="header"
         style={{ alignSelf: "center", marginTop: 8, marginBottom: 12 }}
       >
-        {sentDay(at, now, texts)}
+        {breakText(found, now, texts)}
       </Text>
     )
   }
@@ -184,26 +188,32 @@ export function Messages({
     }
     const mine = item.isPending || item.from === thread.me
     const mark = item.isPending || !mine ? null : markOf(item, thread.receipts)
+    const timed = { at: item.isPending ? null : item.sentAt, mine, pulled }
     if (isPicture(item)) {
-      return <Picture message={item} mine={mine} mark={mark} live={live} {...shared} />
+      return (
+        <Picture message={item} mine={mine} mark={mark} live={live} pulled={pulled} {...shared} />
+      )
     }
     if (item.isPending) return <Pending message={item} live={live} {...shared} />
     if (item.clip === null) {
       if (mine) {
         return (
-          <Bubble mine at={item.sentAt} mark={mark}>
-            {item.text}
-          </Bubble>
+          <Timed {...timed}>
+            <Bubble mine mark={mark}>
+              {item.text}
+            </Bubble>
+          </Timed>
         )
       }
       return (
         <View>
-          <TheirWords
-            text={item.text}
-            at={item.sentAt}
-            isOpen={opened.has(item.id)}
-            onOpen={() => setAsked(item)}
-          />
+          <Timed {...timed}>
+            <TheirWords
+              text={item.text}
+              isOpen={opened.has(item.id)}
+              onOpen={() => setAsked(item)}
+            />
+          </Timed>
           {warnsAbout === item.id && (
             <MoneyNote
               name={name}
@@ -216,14 +226,9 @@ export function Messages({
     }
     const uri = `${SERVER_URL}${item.clip.path}`
     return (
-      <VoiceBubble
-        {...item.clip}
-        {...shared}
-        uri={uri}
-        mine={mine}
-        sentAt={item.sentAt}
-        {...(mine && { mark })}
-      />
+      <Timed {...timed}>
+        <VoiceBubble {...item.clip} {...shared} uri={uri} mine={mine} {...(mine && { mark })} />
+      </Timed>
     )
   }
   return (
@@ -244,47 +249,52 @@ export function Messages({
         />
       )}
       {hasLine && <DateLine date={date} me={me} name={name} onOpen={dates.onOpen} />}
-      <FlatList
-        ref={list}
-        inverted
-        onScroll={({ nativeEvent }) => {
-          scrolled.current = nativeEvent.contentOffset.y
-          look()
-        }}
-        scrollEventThrottle={16}
-        onContentSizeChange={look}
-        onLayout={look}
-        data={newestFirst}
-        extraData={[visible, hearing.playing, opened, warnsAbout, thread.receipts, days]}
-        keyExtractor={(message) => message.id}
-        onEndReached={() => live && Effect.runFork(live.loadOlder)}
-        onEndReachedThreshold={1.5}
-        ListHeaderComponent={
-          isLost ? (
-            <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
-          ) : undefined
-        }
-        ListFooterComponent={
-          getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
-        }
-        // While there are few messages, the beginning stands in the middle of the room above
-        // them, so each new one pushes it up a little.
-        ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
-        onViewableItemsChanged={onViewableItemsChanged}
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          // The upper end, because the list stands on its head.
-          paddingBottom: hasLine ? LINE_ROOM : 2,
-        }}
-        renderItem={({ item }) => (
-          <Arriving isNew={isNew(item.id)} fades={fades}>
-            {dayOf(item)}
-            {rowOf(item)}
-          </Arriving>
-        )}
-      />
+      {/* In a browser it still scrolls. */}
+      <GestureDetector gesture={gesture} touchAction="pan-y">
+        <View collapsable={false} style={{ flex: 1 }}>
+          <FlatList
+            ref={list}
+            inverted
+            onScroll={({ nativeEvent }) => {
+              scrolled.current = nativeEvent.contentOffset.y
+              look()
+            }}
+            scrollEventThrottle={16}
+            onContentSizeChange={look}
+            onLayout={look}
+            data={newestFirst}
+            extraData={[visible, hearing.playing, opened, warnsAbout, thread.receipts, breaks]}
+            keyExtractor={(message) => message.id}
+            onEndReached={() => live && Effect.runFork(live.loadOlder)}
+            onEndReachedThreshold={1.5}
+            ListHeaderComponent={
+              isLost ? (
+                <WaitsNote style={{ alignSelf: "flex-end", marginTop: 6, marginRight: 4 }} />
+              ) : undefined
+            }
+            ListFooterComponent={
+              getsOlder ? <OlderShapes /> : thread.older === "none" ? beginning : undefined
+            }
+            // While there are few messages, the beginning stands in the middle of the room above
+            // them, so each new one pushes it up a little.
+            ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "center" }}
+            onViewableItemsChanged={onViewableItemsChanged}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              // The upper end, because the list stands on its head.
+              paddingBottom: hasLine ? LINE_ROOM : 2,
+            }}
+            renderItem={({ item }) => (
+              <Arriving isNew={isNew(item.id)} fades={fades}>
+                {breakOf(item)}
+                {rowOf(item)}
+              </Arriving>
+            )}
+          />
+        </View>
+      </GestureDetector>
     </View>
   )
 }
@@ -319,8 +329,14 @@ function Picture({
   mark,
   live,
   connected,
+  pulled,
   ...shared
-}: { message: Sent; mine: boolean; mark: Mark | null } & Shared) {
+}: {
+  message: Sent
+  mine: boolean
+  mark: Mark | null
+  pulled: SharedValue<number>
+} & Shared) {
   const part = useAtomValue(sentAtom(message.id))
   const trouble = message.isPending ? message.trouble : null
   const sentAt = message.isPending ? null : message.sentAt
@@ -332,37 +348,30 @@ function Picture({
   const clip = message.isPending ? null : message.clip
   return (
     <View>
-      {photo !== null || file?.kind === "photo" ? (
-        <PhotoBubble
-          id={message.id}
-          photo={photo}
-          file={file?.kind === "photo" ? file : null}
-          sent={sent}
-          sentAt={sentAt}
-          mark={mark}
-          mine={mine}
-        />
-      ) : clip !== null ? (
-        <CircleBubble
-          {...clip}
-          {...shared}
-          uri={`${SERVER_URL}${clip.path}`}
-          sentAt={sentAt}
-          mark={mark}
-          mine={mine}
-        />
-      ) : (
-        file !== null && (
-          <CircleBubble
-            {...file}
-            {...shared}
-            blur={ownBlur}
+      <Timed at={sentAt} mine={mine} pulled={pulled}>
+        {photo !== null || file?.kind === "photo" ? (
+          <PhotoBubble
+            id={message.id}
+            photo={photo}
+            file={file?.kind === "photo" ? file : null}
             sent={sent}
-            sentAt={null}
+            mark={mark}
             mine={mine}
           />
-        )
-      )}
+        ) : clip !== null ? (
+          <CircleBubble
+            {...clip}
+            {...shared}
+            uri={`${SERVER_URL}${clip.path}`}
+            mark={mark}
+            mine={mine}
+          />
+        ) : (
+          file !== null && (
+            <CircleBubble {...file} {...shared} blur={ownBlur} sent={sent} mine={mine} />
+          )
+        )}
+      </Timed>
       {isStuck && <Trouble id={message.id} file={file} trouble={trouble} live={live} />}
     </View>
   )
@@ -378,14 +387,14 @@ function Pending({
   const isStuck = trouble !== null && (connected || trouble !== "unreachable")
   if (file?.kind !== "voice") {
     return (
-      <Bubble mine at={null} mark={null}>
+      <Bubble mine sent={false} mark={null}>
         {text}
       </Bubble>
     )
   }
   return (
     <View>
-      <VoiceBubble {...file} {...shared} mine sentAt={null} mark={null} words={null} />
+      <VoiceBubble {...file} {...shared} mine sent={false} mark={null} words={null} />
       {isStuck && <Trouble id={id} file={file} trouble={trouble} live={live} />}
     </View>
   )

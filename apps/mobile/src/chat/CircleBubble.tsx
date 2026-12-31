@@ -30,7 +30,7 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { isOnRing, partAt, slideTo } from "./circle.ts"
-import { Stamp } from "./Receipt.tsx"
+import { Receipt } from "./Receipt.tsx"
 import { Ring } from "./Ring.tsx"
 import type { Mark } from "./thread.ts"
 
@@ -44,18 +44,6 @@ const LINE = 4
 const GROWS = { duration: 260, easing: Easing.out(Easing.cubic) }
 /** Farther than this, a finger is not just pressing any more. */
 const PRESS = 6
-/** On the video, for its length and for when it was sent. */
-const PILL = {
-  position: "absolute",
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 4,
-  height: 26,
-  paddingHorizontal: 10,
-  borderRadius: 13,
-  backgroundColor: colors.label,
-  pointerEvents: "none",
-} as const
 /** After a jump, a player still tells for a moment where it was before. In milliseconds. */
 const SETTLES = 300
 
@@ -70,7 +58,6 @@ export function CircleBubble({
   state = "shown",
   mine,
   sent = 1,
-  sentAt,
   mark = null,
   blur,
   visible,
@@ -85,8 +72,6 @@ export function CircleBubble({
   mine: boolean
   /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
   sent?: number | null
-  /** When it was sent. Null until the server has it. */
-  sentAt: number | null
   /** How far an own one got. */
   mark?: Mark | null
   /** Shown until its first picture is there. */
@@ -253,21 +238,28 @@ export function CircleBubble({
               </View>
             </Appear>
           )}
-          <View style={[PILL, open ? { bottom: 34 } : { left: 0, bottom: 0 }]}>
+          <View
+            style={{
+              position: "absolute",
+              bottom: open ? 34 : 14,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              height: 26,
+              paddingHorizontal: 10,
+              borderRadius: 13,
+              backgroundColor: colors.label,
+              pointerEvents: "none",
+            }}
+          >
             <On surface="pine">
               {!open && <SoundOff size={16} />}
               <Text look="small" style={{ fontVariant: ["tabular-nums"] }}>
                 {clock(open ? (held ?? done) * seconds : seconds)}
               </Text>
+              {mark !== null && <Receipt mark={mark} />}
             </On>
           </View>
-          {sentAt !== null && (
-            <Appear style={[PILL, { right: 0, bottom: 0 }]}>
-              <On surface="pine">
-                <Stamp at={sentAt} {...(mark !== null && { mark })} />
-              </On>
-            </Appear>
-          )}
         </Pressable>
       </GestureDetector>
     </Animated.View>

@@ -10,22 +10,17 @@ import { Bubble, bubble } from "./Bubble.tsx"
 /** What the other person wrote. With a link in it, it is hidden until it is asked for. */
 export function TheirWords({
   text,
-  at,
   isOpen,
   onOpen,
 }: {
   text: string
-  /** When it was sent. */
-  at: number
   /** They were told about the links, and wanted to see it. */
   isOpen: boolean
   onOpen: () => void
 }) {
   const texts = useTexts().links
   const pieces = useMemo(() => withLinks(text), [text])
-  if (pieces.every((piece) => typeof piece === "string")) {
-    return <Bubble at={at}>{text}</Bubble>
-  }
+  if (pieces.every((piece) => typeof piece === "string")) return <Bubble>{text}</Bubble>
   if (!isOpen) {
     return (
       <Pressable
@@ -47,7 +42,7 @@ export function TheirWords({
     )
   }
   return (
-    <Bubble at={at}>
+    <Bubble>
       {pieces.map((piece, at) =>
         typeof piece === "string" ? (
           piece
