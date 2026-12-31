@@ -3,11 +3,32 @@ import { CLIP_SECONDS } from "@tact/api"
 /** How far a finger goes from the button, in points. */
 const CANCEL_AT = 90
 const FREE_AT = 70
+/** Before that, nobody knows yet which way it goes. */
+const CHOOSES_AT = 8
 
-/** What sliding the finger away from the button asks for. */
-export const pullOf = (dx: number, dy: number): "cancel" | "free" | null => {
-  if (-dy >= FREE_AT && -dy > -dx) return "free"
-  return -dx >= CANCEL_AT ? "cancel" : null
+export type Way = "left" | "up"
+
+export interface Slide {
+  readonly way: Way | null
+  /** Where the button is then, seen from its place. */
+  readonly x: number
+  readonly y: number
+  /** What sliding that far asks for. */
+  readonly asks: "cancel" | "free" | null
+}
+
+/**
+ * The button goes with the finger, but only straight to the left or straight up, where something
+ * happens. It keeps to `before`, its way so far, until the finger has clearly gone the other way.
+ */
+export const slideOf = (dx: number, dy: number, before: Way | null): Slide => {
+  const x = Math.min(0, dx)
+  const y = Math.min(0, dy)
+  if (Math.max(-x, -y) < CHOOSES_AT) return { way: null, x, y, asks: null }
+  const goesUp = before === null ? -y > -x : before === "up" ? -x < 2 * -y : -y > 2 * -x
+  return goesUp
+    ? { way: "up", x: 0, y, asks: -y >= FREE_AT ? "free" : null }
+    : { way: "left", x, y: 0, asks: -x >= CANCEL_AT ? "cancel" : null }
 }
 
 /** In decibels: what sounds like silence in a room, and like someone close to the phone. */

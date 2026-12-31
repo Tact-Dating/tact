@@ -1,16 +1,10 @@
 import { type ClipKind, MAX_MESSAGE_LENGTH } from "@tact/api"
-import {
-  type ComponentRef,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { type ComponentRef, type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { Linking, PanResponder, Platform, Pressable, TextInput, View } from "react-native"
 import Animated, {
   Easing,
+  interpolateColor,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -25,7 +19,7 @@ import { Bars } from "./Bars.tsx"
 import { clipSources } from "./ClipSource.tsx"
 import { ContactSheet } from "./ContactSheet.tsx"
 import type { Contact } from "./contact.ts"
-import { pullOf } from "./recording.ts"
+import { slideOf, type Way } from "./recording.ts"
 import type { RecorderState, Recording } from "./useRecorder.ts"
 
 /** A finger that stays this long on the button records. Shorter is a tap. In milliseconds. */
@@ -34,6 +28,9 @@ const HOLD_FOR = 180
 const SOFT = surfaces.white.soft
 /** For a button that can't be pressed right now. */
 const OFF = surfaces.white.off
+
+/** How the button grows, and how it gets back to its place. */
+const SETTLES = { duration: 160, easing: Easing.out(Easing.cubic) }
 
 const round = {
   width: 48,
@@ -76,6 +73,8 @@ export function Composer({
   const text = draft.trim()
   const canSend = text !== "" && !blocked
   const { recording, note } = recorder
+  /** How far the record button is from its place, to the left. */
+  const x = useSharedValue(0)
   const send = () => {
     setContact(null)
     if (!canSend) return
@@ -161,7 +160,7 @@ export function Composer({
             />
           </Appear>
         ) : (
-          <RecordingBar recording={recording} onCancel={recorder.cancel} />
+          <RecordingBar recording={recording} x={x} onCancel={recorder.cancel} />
         )}
         {draft === "" ? (
           <RecordButton
@@ -170,6 +169,7 @@ export function Composer({
             disabled={blocked}
             recorder={recorder}
             used={used}
+            x={x}
           />
         ) : (
           <Pressable
@@ -238,9 +238,19 @@ function Note({ text, onPress }: { text: string; onPress: (() => void) | undefin
 }
 
 /** Stands in place of the text field. */
-function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel: () => void }) {
+function RecordingBar({
+  recording,
+  x,
+  onCancel,
+}: {
+  recording: Recording
+  x: SharedValue<number>
+  onCancel: () => void
+}) {
   const texts = useTexts()
   const { free, seconds, levels, kind } = recording
+  // Gone before the button lies over it.
+  const leaves = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 + x.get() / 40) }))
   const time = (
     <Text look="label" color={colors.white} style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>
       {clock(seconds)}
@@ -298,14 +308,11 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
             {dot}
             {time}
             {kind === "voice" && <Bars levels={levels.slice(-9)} color={colors.white} />}
-            <Text
-              look="label"
-              color={colors.white}
-              numberOfLines={1}
-              style={{ fontSize: 15, marginLeft: "auto", flexShrink: 0 }}
-            >
-              {`‹ ${texts.clips.slide}`}
-            </Text>
+            <Animated.View style={[{ marginLeft: "auto", flexShrink: 0 }, leaves]}>
+              <Text look="label" color={colors.white} numberOfLines={1} style={{ fontSize: 15 }}>
+                {`‹ ${texts.clips.slide}`}
+              </Text>
+            </Animated.View>
           </>
         )}
       </View>
@@ -314,7 +321,8 @@ function RecordingBar({ recording, onCancel }: { recording: Recording; onCancel:
 }
 
 /**
- * Hold to record and let go to send. Sliding away cancels it or lets the finger go.
+ * Hold to record and let go to send. Sliding away cancels it or lets the finger go, and the button
+ * goes with the finger.
  * A tap changes between voice messages and round videos.
  */
 function RecordButton({
@@ -323,6 +331,7 @@ function RecordButton({
   disabled,
   recorder,
   used,
+  x,
 }: {
   kind: ClipKind
   onKind: (kind: ClipKind) => void
@@ -330,6 +339,7 @@ function RecordButton({
   recorder: RecorderState
   /** Whether a change of the button can be seen. */
   used: boolean
+  x: SharedValue<number>
 }) {
   const texts = useTexts()
   const { recording } = recorder
@@ -337,23 +347,31 @@ function RecordButton({
   const held = recording !== null && !free
   const other = kind === "voice" ? "circle" : "voice"
   const size = useSharedValue(1)
+  const y = useSharedValue(0)
   useEffect(() => {
-    size.set(withTiming(held ? 1.25 : 1, { duration: 160, easing: Easing.out(Easing.cubic) }))
-  }, [held, size])
-  const sized = useAnimatedStyle(() => ({ transform: [{ scale: size.get() }] }))
+    size.set(withTiming(held ? 1.25 : 1, SETTLES))
+    if (held) return
+    x.set(withTiming(0, SETTLES))
+    y.set(withTiming(0, SETTLES))
+  }, [held, size, x, y])
+  const placed = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: size.get() }],
+  }))
   const change = () => {
     onKind(other)
     recorder.hint()
   }
 
   // The finger can move on before the screen is drawn again, so it reads the newest.
-  const now = useRef({ kind, recorder, change, disabled, free })
+  const now = useRef({ kind, recorder, change, disabled, free, held })
   useEffect(() => {
-    now.current = { kind, recorder, change, disabled, free }
+    now.current = { kind, recorder, change, disabled, free, held }
   })
-  const finger = useRef<{ timer?: ReturnType<typeof setTimeout>; doing: "tap" | "hold" | null }>({
-    doing: null,
-  })
+  const finger = useRef<{
+    timer?: ReturnType<typeof setTimeout>
+    doing: "tap" | "hold" | null
+    way: Way | null
+  }>({ doing: null, way: null })
   useEffect(() => () => clearTimeout(finger.current.timer), [])
 
   const pan = useMemo(() => {
@@ -368,6 +386,7 @@ function RecordButton({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         finger.current.doing = "tap"
+        finger.current.way = null
         if (now.current.free) return
         finger.current.timer = setTimeout(() => {
           finger.current.doing = "hold"
@@ -375,11 +394,14 @@ function RecordButton({
         }, HOLD_FOR)
       },
       onPanResponderMove: (_, { dx, dy }) => {
-        if (finger.current.doing !== "hold") return
-        const pull = pullOf(dx, dy)
-        if (pull === null) return
+        if (finger.current.doing !== "hold" || !now.current.held) return
+        const slide = slideOf(dx, dy, finger.current.way)
+        finger.current.way = slide.way
+        x.set(slide.x)
+        y.set(slide.y)
+        if (slide.asks === null) return
         finger.current.doing = null
-        if (pull === "free") now.current.recorder.setFree()
+        if (slide.asks === "free") now.current.recorder.setFree()
         else now.current.recorder.cancel()
       },
       onPanResponderRelease: () => {
@@ -392,13 +414,13 @@ function RecordButton({
         if (letGo() === "hold") now.current.recorder.setFree()
       },
     })
-  }, [])
+  }, [x, y])
 
   const off = disabled
   const ink = off ? colors.ink : colors.white
   return (
     <View>
-      {held && <SlideUp />}
+      {held && <SlideUp y={y} />}
       <Animated.View
         accessible
         accessibilityRole="button"
@@ -415,7 +437,7 @@ function RecordButton({
           else if (free) recorder.send()
           else recorder.begin(kind, true)
         }}
-        style={[round, { backgroundColor: off ? OFF : colors.pine }, sized]}
+        style={[round, { backgroundColor: off ? OFF : colors.pine }, placed]}
         {...pan.panHandlers}
       >
         <Appear
@@ -437,23 +459,19 @@ function RecordButton({
   )
 }
 
-/** Shows where the finger can go to be free. */
-const SlideUp = (): ReactNode => (
-  <Appear
-    y={16}
-    style={{
-      position: "absolute",
-      right: 1,
-      bottom: 66,
-      width: 46,
-      paddingVertical: 12,
-      gap: 10,
-      alignItems: "center",
-      borderRadius: 23,
-      backgroundColor: colors.mint,
-      pointerEvents: "none",
-    }}
-  >
-    <Lock />
-  </Appear>
-)
+/** Shows where the finger can go to be free. It lights up when the button is almost there. */
+function SlideUp({ y }: { y: SharedValue<number> }) {
+  const lit = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(y.get(), [-50, -36], [colors.butter, colors.mint]),
+  }))
+  return (
+    <Appear
+      y={16}
+      style={{ position: "absolute", right: 1, bottom: 108, width: 46, pointerEvents: "none" }}
+    >
+      <Animated.View style={[{ paddingVertical: 12, alignItems: "center", borderRadius: 23 }, lit]}>
+        <Lock />
+      </Animated.View>
+    </Appear>
+  )
+}

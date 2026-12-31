@@ -1,16 +1,24 @@
 import { CLIP_SECONDS, LoudnessBars } from "@tact/api"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { BARS, barsOf, longest, loudnessOf, pullOf } from "../src/chat/recording.ts"
+import { BARS, barsOf, longest, loudnessOf, slideOf } from "../src/chat/recording.ts"
 
 describe("recording in a chat", () => {
   it("is cancelled by sliding left and goes on alone after sliding up", () => {
-    expect(pullOf(-20, -20)).toBeNull()
-    expect(pullOf(-100, -10)).toBe("cancel")
-    expect(pullOf(-10, -80)).toBe("free")
-    expect(pullOf(-100, -80)).toBe("cancel")
+    expect(slideOf(-60, -10, null)).toEqual({ way: "left", x: -60, y: 0, asks: null })
+    expect(slideOf(-100, -10, "left").asks).toBe("cancel")
+    expect(slideOf(-10, -60, null)).toEqual({ way: "up", x: 0, y: -60, asks: null })
+    expect(slideOf(-10, -80, "up").asks).toBe("free")
     // Away from the text there is nothing to do.
-    expect(pullOf(100, 100)).toBeNull()
+    expect(slideOf(100, 100, null)).toEqual({ way: null, x: 0, y: 0, asks: null })
+  })
+
+  it("keeps the button on its way until the finger clearly goes the other one", () => {
+    expect(slideOf(-40, -50, "left")).toEqual({ way: "left", x: -40, y: 0, asks: null })
+    expect(slideOf(-30, -75, "left")).toEqual({ way: "up", x: 0, y: -75, asks: "free" })
+    expect(slideOf(-50, -40, "up")).toEqual({ way: "up", x: 0, y: -40, asks: null })
+    expect(slideOf(-95, -40, "up")).toEqual({ way: "left", x: -95, y: 0, asks: "cancel" })
+    expect(slideOf(-3, -5, "up").way).toBeNull()
   })
 
   it("turns loudness into bars that the server takes", () => {
