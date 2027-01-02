@@ -20,7 +20,6 @@ import { KeepChats } from "../chat/KeepChats.tsx"
 import { copyAtom, useCopy } from "../chat/saved.ts"
 import { forgetPictures as forgetCompared } from "../compare/files.ts"
 import { KnowScreen } from "../errors/KnowScreen.tsx"
-import { Probe } from "../errors/Probe.tsx"
 import { Invitations } from "../invites/Invitations.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { KeepOutbox } from "../offline/KeepOutbox.tsx"
@@ -72,7 +71,6 @@ function Screens() {
   return (
     <>
       <KnowScreen place={shown} />
-      <Probe />
       <Slides order={ORDER} at={shown}>
         {updateNeeded ? (
           <UpdateNeeded />
