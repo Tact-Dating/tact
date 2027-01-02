@@ -1,0 +1,299 @@
+/** What stands in [BRACKETS] is still to be filled in before a release. */
+export const privacy = {
+  pl: `# Polityka prywatności Tact
+
+Wersja 1, obowiązuje od [DATA].
+
+Ta polityka dotyczy aplikacji Tact i jej strony internetowej.
+
+## W skrócie
+
+- Test twarzy działa na Twoim telefonie. Nie dostajemy obrazu z aparatu, tylko informację, czy się udało.
+- To, kogo chcesz poznać, może ujawniać Twoją orientację seksualną. Używamy tej informacji tylko za Twoją zgodą, a zdanie możesz zmienić w ustawieniach.
+- Czaty znikają u obu osób po 24 godzinach, chyba że oboje je zachowacie albo umówicie się na randkę. Przez kolejne 90 dni przechowujemy zablokowaną kopię, razem ze zdjęciami i filmami, żeby móc sprawdzić zgłoszenia. Jeśli usuniesz konto, przez 90 dni przechowujemy też zablokowaną kopię Twojego profilu i loginu.
+- Inni widzą przybliżoną odległość, nigdy Twoje miejsce na mapie. Tylko jeśli na randce dotkniesz „Jestem na miejscu” albo pozwolisz, żeby telefon zrobił to za Ciebie, druga osoba dowie się, że już tam jesteś.
+- Zdjęcia i filmy sprawdza automatyczny system. Niejasnymi przypadkami, zgłoszeniami i odwołaniami zajmują się ludzie.
+- Nie pokazujemy reklam, nie sprzedajemy Twoich danych i nie trenujemy na nich AI.
+
+## 1. Kto odpowiada za Twoje dane
+
+Administratorem Twoich danych jest [IMIĘ I NAZWISKO], przedsiębiorca wpisany do Centralnej Ewidencji i Informacji o Działalności Gospodarczej (CEIDG), [ADRES]. W sprawach dotyczących danych pisz na [contact@makedir.site](mailto:contact@makedir.site).
+
+## 2. Dane wrażliwe i Twoja zgoda
+
+Twoja płeć i to, kogo chcesz poznać, razem mogą ujawniać Twoją orientację seksualną. To, co Cię pociąga, oraz to, co piszesz lub pokazujesz, może też mówić coś o Twoim życiu seksualnym, zdrowiu, przekonaniach lub pochodzeniu. Prawo UE szczególnie chroni takie dane, dlatego zanim je podasz, prosimy o osobną, wyraźną zgodę:
+
+> Zgadzam się, aby Tact używał informacji o mojej płci, o tym, kogo chcę poznać, oraz wrażliwych informacji, które z własnej woli podam w profilu i na czacie. Tact używa ich, aby dopasowywać mnie do innych osób, pokazywać im mój profil, dostarczać moje wiadomości i dbać o bezpieczeństwo w aplikacji. Po zakończeniu czatu Tact przechowuje przez 90 dni zablokowaną kopię, razem ze zdjęciami i filmami, żeby można było sprawdzić zgłoszenia. Wszystko to może ujawniać moją orientację seksualną lub życie seksualne. Mogę wycofać tę zgodę w ustawieniach w każdej chwili.
+
+Nie musisz się zgadzać, ale bez tych danych Tact nie może dopasowywać osób, więc bez zgody nie da się z niego korzystać.
+
+**Aby wycofać zgodę**, otwórz Ustawienia, „Twoja zgoda”, i dotknij „Wycofaj moją zgodę”. Twój profil zostanie ukryty, a przeglądanie profili i czaty od razu się zatrzymają. Czaty wstrzymujemy dla obu osób, ale ich 24 godziny płyną dalej. Jeśli w ciągu 30 dni zgodzisz się ponownie, Twoje odpowiedzi nadal tam będą. Jeśli nie, usuniemy te odpowiedzi, a Ty możesz je później podać jeszcze raz. Możesz też usunąć całe konto. Jeśli wycofasz zgodę, ale zachowasz konto, zablokowane kopie Twoich zakończonych czatów usuniemy w ciągu 30 dni, chyba że któraś jest potrzebna w sprawie zgłoszenia. To, co zrobiliśmy przed wycofaniem zgody, pozostaje zgodne z prawem.
+
+## 3. Test twarzy
+
+Podczas sprawdzenia prosimy Cię, żeby przed aparatem poruszyć głową, uśmiechnąć się lub mrugnąć. Obraz analizuje sam telefon, za pomocą oprogramowania Google ML Kit w naszej aplikacji. Obraz nie jest zapisywany i nie opuszcza telefonu. Nie tworzymy wzorca twarzy i nie porównujemy Twojej twarzy z niczyją inną.
+
+**My dostajemy** tylko informację, czy sprawdzenie się udało i kiedy, oraz jednorazowy podpisany kod, który pokazuje, że odpowiedź pochodzi z naszej aplikacji. Telefon prosi też Apple lub Google o potwierdzenie, że aplikacja jest oryginalna.
+
+**Google dostaje** dane techniczne o działaniu ML Kit: model i system telefonu, nazwę i wersję naszej aplikacji, losowy numer tej instalacji, szybkość działania, ustawienia takie jak rozmiar obrazu, informacje o tym, co robiło oprogramowanie, i kody błędów. Google podaje, że używa ich do diagnostyki i statystyk użycia. Nie dostaje obrazu ani wyniku. Podstawą jest nasz prawnie uzasadniony interes: niezawodny test twarzy. Więcej: [ML Kit na Androidzie](https://developers.google.com/ml-kit/android-data-disclosure), [ML Kit na iPhonie](https://developers.google.com/ml-kit/ios-data-disclosure).
+
+Możesz odłożyć sprawdzenie na później. Do tego czasu możesz obejrzeć kilka profili, ale nikt nie widzi Twojego, a Ty nie możesz nikogo polubić ani z nikim rozmawiać. Jeśli pojawią się wątpliwości co do Twojego konta, na przykład po zgłoszeniu, moderator może poprosić Cię o ponowne sprawdzenie. Do tego czasu Twój profil jest ukryty. Zapisujemy, kiedy o nie poprosiliśmy i kiedy się udało, ale nadal nie dostajemy obrazu Twojej twarzy.
+
+## 4. Czego używamy, po co i jak długo
+
+„Konto” oznacza: do czasu, gdy usuniesz konto (dłużej zostaje tylko to, co podajemy w wierszach o zablokowanych kopiach, zgłoszeniach, odrzuconych zdjęciach i zaszyfrowanych loginach), nawet jeśli długo z niego nie korzystasz. Jeśli zaczniesz zakładać konto, ale nie skończysz, usuniemy wszystko, co zostało podane, gdy minie 30 dni bez otwarcia aplikacji. Tego samego loginu możesz wtedy od razu użyć ponownie. Jeśli to my je zamkniemy, nikt już nie widzi Twojego profilu, ale przechowujemy dane do końca sześciu miesięcy na odwołanie albo przez 30 dni od odrzucenia odwołania.
+
+| Dane | Po co | Podstawa prawna (RODO) | Jak długo |
+| --- | --- | --- | --- |
+| Logowanie: numer telefonu, który każdy potwierdza kodem z SMS-a, oraz numer konta z Google lub Apple, jeśli logujesz się w ten sposób. Inne osoby w Tact nigdy ich nie widzą. Z adresu e-mail zachowujemy tylko częściowo ukrytą postać oraz postać zaszyfrowaną, do porównywania | Żeby Cię zalogować, chronić konto, pilnować zasady jednego konta na osobę i nie wpuszczać osób z zamkniętym kontem | Umowa, art. 6 ust. 1 lit. b; nasz prawnie uzasadniony interes: jedno konto na osobę i bezpieczeństwo, art. 6 ust. 1 lit. f | Konto |
+| Data urodzenia. Inni widzą tylko wiek oraz znak zodiaku, jeśli zechcesz go pokazać. Znak zdradza w przybliżeniu miesiąc urodzenia | Żeby wpuszczać tylko dorosłych, filtrować według wieku i ustalić znak zodiaku, jeśli chcesz go pokazać | Umowa; nasz prawnie uzasadniony interes: niedopuszczanie małoletnich, art. 6 ust. 1 lit. f | Konto |
+| Płeć, kogo chcesz poznać, co Cię pociąga | Żeby dopasowywać osoby i pokazywać profil | Umowa i Twoja wyraźna zgoda, art. 6 ust. 1 lit. b i art. 9 ust. 2 lit. a | Konto albo 30 dni po wycofaniu zgody |
+| Imię, zdjęcia, film, zdanie o Tobie, języki, wzrost, stosunek do alkoholu i inne informacje w profilu | Żeby pokazywać profil | Umowa; wyraźna zgoda, jeśli coś jest daną wrażliwą | Dopóki ich nie usuniesz albo konto. Odrzucone zdjęcie lub film: sześć miesięcy od ostatniego odrzucenia. Jeśli poprosisz o ponowne sprawdzenie, zostaje do naszej odpowiedzi, a kolejne odrzucenie rozpoczyna sześć miesięcy od nowa |
+| Polubienia, dopasowania, osoby, które Ci pokazaliśmy, wysłane diamenty, filtry, zablokowane osoby, ostatnia aktywność | Żeby działały profile i czaty oraz blokady | Umowa | Polubienia: 30 dni albo do końca czatu między wami, jeśli skończy się wcześniej. Dopasowania: tak długo, jak czat, a potem jeszcze dzień, jeśli minął jego czas, albo tydzień, jeśli skończył się inaczej, na przykład pożegnaniem. 30 dni, jeśli czat się nie otworzył. Pokazane osoby: 30 dni. Reszta: konto |
+| Czaty: wiadomości, zdjęcia, filmy, wiadomości głosowe i ich tekst oraz to, do której wiadomości każde z was je dostało i przeczytało | Żeby je dostarczać | Umowa; wyraźna zgoda, jeśli coś jest daną wrażliwą | 24 godziny albo dłużej, jeśli oboje zachowacie czat lub umówicie się na randkę. Krócej, jeśli jedna z osób zakończy czat lub usunie konto. Po pożegnaniu jego treść z imieniem i zdjęciem zostaje na liście drugiej osoby, dopóki go nie otworzy, najwyżej 24 godziny. Potem zostaje tylko zablokowana kopia opisana niżej. Zdjęcie lub film, które odrzuci moderator, usuwamy od razu, chyba że musimy zachować kopię dla policji |
+| Zablokowana kopia zakończonego czatu: wiadomości z godziną i autorem, zdjęcia, filmy, wiadomości głosowe i ich tekst oraz dzień, pora i miejsce randek. Nie ma w niej zdjęć i filmów, które odrzucił moderator lub które widziała tylko osoba wysyłająca, ani tego, jak było na randce | Żeby sprawdzać zgłoszenia wysłane po zakończeniu czatu | Nasz prawnie uzasadniony interes: bezpieczeństwo, art. 6 ust. 1 lit. f. Dane wrażliwe: Twoja zgoda. Po jej wycofaniu lub usunięciu konta: roszczenia prawne, art. 9 ust. 2 lit. f | 90 dni od zakończenia czatu. Tak samo, gdy jedna z osób usunie konto. Jeśli wycofasz zgodę, ale zachowasz konto, najwyżej 30 dni od tej chwili. Dłużej, jeśli wymaga tego zgłoszenie, spór lub organ publiczny. Z czatu, który oboje zachowaliście, tylko wiadomości z jego ostatnich 90 dni |
+| Zablokowana kopia profilu z usuniętego konta: imię, wiek, zdanie o Tobie, zdjęcia i film w postaci, jaką mogli widzieć inni, oraz używane loginy: numer telefonu oraz, jeśli logujesz się przez Google lub Apple, numer konta stamtąd z częściowo ukrytym adresem e-mail. Nie ma w niej tego, co Cię pociąga, kogo chcesz poznać, testu twarzy ani lokalizacji | Żeby sprawdzać zgłoszenia wysłane po odejściu danej osoby, wiedzieć, kogo dotyczą, i nie wpuszczać z powrotem osób z zamkniętym kontem | Nasz prawnie uzasadniony interes: bezpieczeństwo, art. 6 ust. 1 lit. f. Jeśli coś jest daną wrażliwą: roszczenia prawne, art. 9 ust. 2 lit. f | 90 dni od usunięcia konta albo od wycofania zgody, jeśli nastąpiło wcześniej. Dłużej, jeśli wymaga tego zgłoszenie, spór lub organ publiczny. Nie ma kopii, jeśli zakładanie konta nie zostało ukończone |
+| Po zakończeniu czatu: z kim był, imię używane przez tę osobę, kiedy się skończył, czy to ona się pożegnała i czy wiadomość z diamentem została bez odpowiedzi. To, co zostało napisane, jest tylko w zablokowanej kopii | Żebyście nadal mogli zgłosić siebie nawzajem i żeby nikt nie omijał pożegnania ani braku odpowiedzi, wysyłając diament | Nasz prawnie uzasadniony interes: bezpieczeństwo | Tak długo, jak zablokowana kopia |
+| Randki umówione w aplikacji (dzień, pora, pomysł, miejsce). Jeśli wybierzesz miejsce na mapie, także jego punkt oraz to, czy każde z was dotarło („Jestem na miejscu”). To wszystko widzicie oboje. Druga osoba nie widzi dokładnej godziny Twojego dotarcia na miejsce ani Twojej prywatnej odpowiedzi, jak było. Druga osoba poznaje tę odpowiedź tylko wtedy, gdy randka podobała się wam obojgu | Żeby czat trwał dłużej, żeby łatwiej było się spotkać i żeby zapytać o randkę | Umowa; wyraźna zgoda, jeśli coś jest daną wrażliwą | Punkt na mapie i „Jestem na miejscu”: do 24 godzin po randce albo do jej odwołania. Reszta kończy się razem z czatem. Zablokowana kopia i kopia do zgłoszenia zawierają dzień, porę i nazwę miejsca, ale nie punkt, „Jestem na miejscu” ani odpowiedzi |
+| Odznaki, które ludzie wybierają dla siebie nawzajem po udanej randce. Zapisujemy, kto co wybrał, ale nikomu nie pokazujemy pojedynczych wyborów. Odznaka pojawia się, gdy wybiorą ją trzy różne osoby | Żeby pokazywać odznaki w profilach i liczyć każdą osobę tylko raz | Umowa; wyraźna zgoda, jeśli coś jest daną wrażliwą | Tak długo, jak konto, którego dotyczy odznaka. Gdy osoba, która ją wybrała, usunie konto, wybór zostaje bez powiązania z nią |
+| Lokalizacja z telefonu, tylko jeśli na to pozwolisz i tylko przy otwartej aplikacji, z jednym wyjątkiem dla randek, opisanym niżej. Telefon wyznacza kwadrat na mapie o boku około kilometra i wysyła nam tylko jego. Nie zachowujemy historii. Gdy na randce dotkniesz „Jestem na miejscu”, telefon sam jeden raz porówna Twoją dokładną lokalizację z miejscem i powie nam o tym tylko wtedy, gdy tam jesteś. Jeśli się na to zgodzisz, może to robić także bez dotknięcia: jeśli otworzysz Tact w czasie od dwóch godzin przed randką do 90 minut po jej rozpoczęciu, telefon sprawdza dalej, także gdy jest zablokowany lub używasz innej aplikacji, dopóki nie dotrzesz na miejsce lub ten czas nie minie, czyli najwyżej przez trzy i pół godziny. O tym, że jesteś na miejscu, informuje nas najwcześniej 30 minut przed randką. Telefon pokazuje, że Tact używa lokalizacji. Sprawdzanie nigdy nie zaczyna się przy zamkniętej aplikacji. My nadal dostajemy tylko informację, że jesteś na miejscu. Możesz to w każdej chwili wyłączyć jednym dotknięciem pod randką na czacie („Wolę klikać bez pomocy”). Twoja zgoda jest zapisana tylko na telefonie, do jej wyłączenia lub wylogowania | Żeby pokazywać przybliżoną odległość i na Twoją prośbę sprawdzić, że jesteś na miejscu | Twoja zgoda, art. 6 ust. 1 lit. a | Do czasu, gdy zastąpi ją nowsza, otworzysz aplikację po wyłączeniu lokalizacji albo minie 30 dni od ostatniego użycia Tact |
+| Wynik testu twarzy, czas i jednorazowy kod oraz to, kiedy moderator poprosił o ponowne sprawdzenie | Żeby wpuszczać tylko osoby, które przeszły sprawdzenie | Nasz prawnie uzasadniony interes: bezpieczna aplikacja | Konto |
+| Diamenty: kupione pakiety, numer zamówienia ze sklepu, cena, saldo | Żeby dać Ci to, co zostało kupione, i obsłużyć zwroty | Umowa; przepisy podatkowe, art. 6 ust. 1 lit. c | Saldo: konto. Zapisy zakupów: 5 lat od końca roku, w którym przypadał termin zapłaty podatku |
+| Zgłoszenia, w tym to, która strona profilu była otwarta w chwili zgłoszenia. Kopia profilu zgłoszonej osoby w postaci, jaką widzieli inni (także to, co ją pociąga, ale nigdy to, kogo chce poznać), oraz kopia czatu. Decyzje moderatorów i odwołania | Żeby rozpatrywać zgłoszenia, także gdy profil lub czat zostanie później zmieniony lub usunięty, uzasadniać decyzje i chronić ludzi | Obowiązki z aktu o usługach cyfrowych, art. 6 ust. 1 lit. c; nasz prawnie uzasadniony interes: bezpieczeństwo. Dane wrażliwe: Twoja zgoda albo roszczenia prawne, art. 9 ust. 2 lit. f | Kopie i otwarta strona: 90 dni od zakończenia sprawy i odwołania albo dłużej, jeśli musimy zachować materiał dla policji. Decyzja: 3 lata |
+| Gdy moderator odrzuci Twoje zdjęcie z profilu lub czatu: krótki wzór jasnych i ciemnych miejsc zdjęcia (256 bitów) z numerem decyzji i czasem. Nie da się z niego odtworzyć zdjęcia i nie używamy go do rozpoznawania twarzy. Nie dotyczy filmów | Żeby rozpoznać to samo zdjęcie, jeśli ktokolwiek doda je ponownie | Nasz prawnie uzasadniony interes: bezpieczeństwo, art. 6 ust. 1 lit. f | 1 rok, także po usunięciu konta. Krócej, jeśli Twoje odwołanie było słuszne |
+| Zaszyfrowany ślad loginu usuniętego konta albo loginu, który został zmieniony lub odłączony | Żeby nikt nie zaczynał od nowa z drugim profilem | Nasz prawnie uzasadniony interes: jedno konto na osobę | 30 dni |
+| Zaszyfrowany ślad loginu konta zamkniętego za łamanie regulaminu oraz loginów zmienionych lub odłączonych w ciągu 30 dni przed zamknięciem. Także wtedy, gdy najpierw usuniesz konto, a my rozstrzygniemy zgłoszenie, dopóki mamy jeszcze login, zaszyfrowany lub przy zablokowanej kopii Twojego profilu | Żeby osoby z zamkniętym kontem nie wracały | Nasz prawnie uzasadniony interes: bezpieczeństwo | 3 lata |
+| Prośby o kody SMS i zapisy techniczne: adres IP, model telefonu, wersja aplikacji, czas, błędy | Żeby wysyłać kody, zapobiegać nadużyciom i naprawiać błędy | Nasz prawnie uzasadniony interes: bezpieczeństwo systemu | 30 dni |
+| Adres telefonu do wysyłania powiadomień | Żeby wysyłać powiadomienia, jeśli na nie pozwolisz | Twoja zgoda | Do ich wyłączenia albo konto |
+| Kiedy zaakceptowano regulamin oraz wyrażono lub wycofano zgodę | Żeby móc to wykazać | Obowiązek prawny; nasz prawnie uzasadniony interes: roszczenia | Konto i 3 lata po nim |
+| To, co do nas piszesz | Żeby Ci odpowiedzieć | Nasz prawnie uzasadniony interes: pomoc użytkownikom; obowiązek prawny przy reklamacjach | 3 lata od zakończenia sprawy |
+
+**Kopie zapasowe.** Gdy usuniemy coś z działającej aplikacji, kopia zapasowa może istnieć jeszcze do 30 dni. Używamy kopii tylko do naprawy aplikacji po awarii.
+
+**Na Twoim telefonie.** Żeby czaty otwierały się szybko i bez połączenia, aplikacja przechowuje na Twoim telefonie zaszyfrowaną kopię: listę czatów z tym, co pokazuje ona o drugiej osobie, do 50 najnowszych wiadomości z każdego czatu otwartego na tym telefonie, to, które z Twoich wiadomości druga osoba dostała i przeczytała, Twoje randki i to, jak je oceniasz, oraz niewysłane jeszcze teksty. Klucz zostaje na tym telefonie, a kopia nie trafia do kopii zapasowych telefonu. Czeka w niej też to, co robisz bez połączenia, na przykład polubienia, blokady, zgłoszenia, pożegnania oraz zmiany w profilu i ustawieniach, dopóki nie dotrze do naszego serwera. Jeśli czat skończył się, zanim Twoja wiadomość została wysłana, imię drugiej osoby zostaje tam przez jeden dzień. W tej kopii nie ma zdjęć, filmów ani nagrań. Te, które nie zostały jeszcze wysłane, czekają w folderze aplikacji, bez dodatkowego szyfrowania z naszej strony, do czasu wysłania lub zakończenia czatu. Telefon przechowuje też wczytane zdjęcia profilowe do czasu wylogowania.
+
+Gdy czat się kończy, jego kopia na telefonie też jest usuwana. Jeśli aplikacja jest wtedy zamknięta lub nie ma połączenia, kopia znika przy następnym otwarciu aplikacji, a gdy czat zakończyła druga osoba, przy następnym połączeniu. Tak samo jest z kopią na telefonie drugiej osoby. Wylogowanie, usunięcie konta lub wycofanie zgody usuwa wszystko z telefonu, na którym to robisz, a z Twoich innych telefonów przy następnym połączeniu aplikacji.
+
+**Dłużej, jeśli musimy.** Zgłoszenia dotyczące danej osoby i nasze decyzje zostają przez czas podany w tabeli, nawet jeśli usunie ona konto. Zachowujemy konkretne dane dłużej, jeśli wymaga tego prawo, organ publiczny lub trwający spór, i tylko w potrzebnym zakresie.
+
+**Poniżej 18 lat.** Jeśli z podanej daty urodzenia wynika, że nie masz 18 lat, nie możesz przejść dalej. Telefon zapamiętuje tylko to, że nie udało się wejść. Nie zachowujemy daty ani nie zakładamy konta.
+
+**Wiadomości głosowe.** Telefon sam zamienia mowę na tekst, jeśli obsługuje dany język. Nie wysyłamy w tym celu nagrania do żadnej innej firmy.
+
+**Co musisz podać.** Prawo nie zobowiązuje Cię do podania nam czegokolwiek. Bez numeru telefonu, daty urodzenia, płci i informacji, kogo chcesz poznać, nie możemy jednak założyć konta. Reszta zależy od Ciebie.
+
+## 5. Automatyczne sprawdzanie i moderatorzy
+
+**Zdjęcia i filmy.** Automatyczny system (AI) sprawdza każde z nich, zanim ktokolwiek je zobaczy. Szuka nagości, czynności seksualnych, przemocy i oznak, że ktoś nie ma 18 lat. W filmach ogląda kilka pojedynczych kadrów, a nie każdą chwilę. Może dopuścić treść, rozmyć ją, odrzucić albo przekazać człowiekowi. Jeśli ktoś na niej może nie mieć 18 lat, zawsze decyduje człowiek. Każde nowe zdjęcie porównujemy też z wzorami zdjęć, które wcześniej odrzucił moderator (punkt 4). Jeśli wygląda jak odrzucone zdjęcie innej osoby, zostaje odrzucone automatycznie. Jeśli wygląda jak Twoje własne, ponownie obowiązuje wcześniejsza odpowiedź. Jeśli pomyliliśmy dwa zdjęcia, napisz do nas. Gdy coś Twojego odrzucił tylko automatyczny system, możesz poprosić, żeby sprawdził to człowiek. Gdy coś z Twojego profilu odrzucił człowiek, możesz raz, w ciągu sześciu miesięcy, napisać nam, dlaczego to pomyłka. Człowiek sprawdzi to wtedy jeszcze raz, a jego odpowiedź jest ostateczna.
+
+**Moderatorzy** widzą niejasne zdjęcia i filmy, zgłoszenia i odwołania. Widzą imię, którego używasz w aplikacji, i to, co jest potrzebne w sprawie, ale nie Twój numer telefonu, e-mail ani konto do logowania. Nie mogą otwierać czatów, których nikt nie zgłosił. Zablokowaną kopię zakończonego czatu lub usuniętego profilu otwieramy tylko w sprawie zgłoszenia lub gdy wymaga tego prawo, z podaniem powodu na piśmie. Jeśli automatyczny system nie ma pewności co do zdjęcia lub filmu z czatu, widzą tylko to zdjęcie lub ten film, bez wiadomości wokół, a druga osoba dostaje je dopiero po ich zgodzie. Jeśli je odrzucą, od razu je usuwamy i podajemy Ci powód, ale nie możemy sprawdzić ich ponownie. Jeśli kogoś zgłosisz, tylko moderatorzy dowiedzą się, którą stronę profilu masz wtedy otwartą. Druga osoba nigdy nie dowie się tego od nas ani tego, kto ją zgłosił. Każde otwarcie sprawy jest zapisywane.
+
+**O zamknięciu konta** na stałe zawsze decyduje człowiek albo potwierdza taką decyzję.
+
+**Kolejność profili** ustalamy automatycznie: pokazujemy osoby, które pasują do odpowiedzi i filtrów obu stron, najpierw kilka, które dołączyły w ostatnich 7 dniach, potem te, które już Cię polubiły, następnie te, których jeszcze nie było w Twoich propozycjach, w losowej kolejności, a na końcu pominięte wcześniej. Nie ma to dla Ciebie skutków prawnych.
+
+## 6. Kto dostaje Twoje dane
+
+**Inne osoby w Tact** widzą Twoje zdjęcia, film, wiek, przybliżoną odległość, to, czy jesteś online, i informacje, które wpiszesz w profilu. Imię widzą tylko na czacie. Autor wiadomości widzi tam też, czy dotarła ona na Twój telefon i czy pojawiła się na Twoim ekranie. Nie mówimy mu, kiedy to było, a Ty nie możesz tego wyłączyć. Nigdy nie widzą Twojego loginu, daty urodzenia ani dokładnej lokalizacji. Jeśli na randce dotkniesz „Jestem na miejscu” albo pozwolisz, żeby telefon zrobił to za Ciebie, ta osoba zobaczy, że tam jesteś. W ustawieniach, w części „Kto Cię widzi”, wybierasz jedną z trzech opcji: wszyscy, którzy pasują do Twoich odpowiedzi; te same osoby, ale bez Twoich zdjęć i filmu, dopóki nie polubicie się nawzajem lub ktoś nie odpowie na diament; albo nikt nowy. Przy opcji „nikt nowy” nie pokazujemy Twojego profilu nikomu nowemu, ale otwarte czaty trwają dalej.
+
+**Firmy, które pomagają nam prowadzić Tact.** Mogą używać danych tylko na nasze polecenie, chyba że piszemy inaczej:
+
+| Kto | Do czego |
+| --- | --- |
+| Cloudflare, Inc., USA | Serwery, baza danych, przechowywanie plików, ochrona przed atakami oraz zmniejszanie zdjęć, żebyśmy mogli je porównać (punkt 5). Gdy nasz serwer nie odpowiada, aplikacja pyta też Cloudflare, czy internet w ogóle działa. Cloudflare widzi wtedy tylko Twój adres IP |
+| LINK Mobility Poland sp. z o.o. (SMSAPI), ul. Toszecka 101, Gliwice | SMS-y z kodami. Dostaje Twój numer telefonu i treść SMS-a. Zgodnie z [własną polityką](https://www.smsapi.pl) przechowuje treść do 3 miesięcy, a dane o dostarczeniu do 12 miesięcy |
+| **Cloudflare, Inc., USA (Workers AI)** | Automatyczne sprawdzanie zdjęć oraz pojedynczych kadrów z filmów. Model AI stworzyła firma Google, ale działa on na serwerach Cloudflare. AI nie dostaje razem z obrazami imion ani numerów kont. Cloudflare podaje, że nie przechowuje obrazów po sprawdzeniu i nie trenuje na nich AI |
+| [DOSTAWCA POCZTY, KRAJ] | Nasza korespondencja z Tobą |
+
+**Google i Apple** działają według własnych polityk prywatności, gdy logujesz się przez nie, kupujesz diamenty w ich sklepie, dostajesz powiadomienia lub gdy telefon potwierdza, że aplikacja jest oryginalna. Google dostaje też dane ML Kit opisane w punkcie 3. Nie mówimy im, co jest w Twoim profilu ani na czatach. Płatności przechodzą przez sklep, więc nigdy nie widzimy Twojej karty.
+
+**Organy publiczne** dostają dane, gdy wymaga tego prawo albo gdy zgłaszamy podejrzenie przestępstwa, które zagraża czyjemuś życiu lub bezpieczeństwu, lub treści seksualne z udziałem małoletnich.
+
+**Nowy właściciel.** Jeśli ktoś przejmie Tact, może dostać Twoje dane tylko w tych samych celach. Najpierw Cię o tym poinformujemy.
+
+Mapy: mapa do randek pochodzi z OpenFreeMap (Hyperknot Software Kft., Węgry), która sama decyduje, jak przetwarza dane ([openfreemap.org/privacy](https://openfreemap.org/privacy)). Dostaje Twój adres IP i oglądany fragment mapy, ale nie wie, kim jesteś ani które miejsce wybierasz. Podaje, że jej zwykłe logi nie zawierają adresów IP. Jeśli pozwalasz na lokalizację, mapa otwiera się na środku kwadratu o boku około kilometra, w którym jesteś, a nie w Twoim dokładnym miejscu. Gdy szukasz miejsca, nasz własny serwer dostaje wyszukiwane słowa i taki kwadrat wokół środka mapy. Szuka na własnej liście, nikogo więcej nie pyta i nie zachowuje tego, czego szukasz. Jeśli otworzysz miejsce w Mapach Apple lub Google Maps, ta aplikacja dostanie jego punkt i nazwę. Nie przekazujemy danych reklamodawcom ani firmom handlującym danymi.
+
+## 7. Dane poza UE
+
+Niektóre z tych firm są w USA albo mogą mieć stamtąd dostęp do danych. Automatyczne sprawdzanie zdjęć i filmów może odbywać się na serwerach Cloudflare poza UE. W przypadku firm certyfikowanych, takich jak Cloudflare, opieramy się na [Ramach ochrony danych UE-USA](https://www.dataprivacyframework.gov) (Data Privacy Framework). Gdy nie mają one zastosowania, stosujemy standardowe klauzule umowne Komisji Europejskiej. Możesz poprosić nas o ich kopię.
+
+## 8. Bezpieczeństwo
+
+Połączenia są szyfrowane, a dostęp do danych mają tylko osoby, które go potrzebują. Czaty nie są szyfrowane od końca do końca, bo sprawdzamy zdjęcia i rozpatrujemy zgłoszenia. Nasze serwery technicznie mogą je odczytać, ale robimy to tylko w sytuacjach opisanych w tej polityce. Zablokowane kopie zakończonych czatów i usuniętych profili szyfrujemy osobnym kluczem i przechowujemy oddzielnie od danych w użyciu. Nikt nie może ich przeszukiwać.
+
+Aplikacja próbuje blokować zrzuty ekranu, ale ktoś zawsze może sfotografować ekran. Udostępniaj tylko to, z czym czujesz się dobrze.
+
+## 9. Twoje prawa
+
+Możesz:
+
+- **zobaczyć** swoje dane i dostać ich kopię,
+- **poprawić** je, w większości samodzielnie w aplikacji,
+- **usunąć** je, na przykład usuwając konto w ustawieniach,
+- **przenieść** je, w pliku, który odczyta inna usługa,
+- **sprzeciwić się**, gdy opieramy się na prawnie uzasadnionym interesie, na przykład przy zablokowanych kopiach zakończonych czatów i usuniętych profili. Wtedy przestajemy, chyba że mamy ważny, nadrzędny powód,
+- **ograniczyć** to, co z nimi robimy, na czas wyjaśniania sprawy,
+- **wycofać zgodę** w każdej chwili: na dane wrażliwe w ustawieniach aplikacji, na lokalizację i powiadomienia w ustawieniach telefonu,
+- **poprosić człowieka**, żeby ponownie sprawdził automatyczną decyzję, która Cię dotyczy.
+
+Napisz na [contact@makedir.site](mailto:contact@makedir.site). To nic nie kosztuje, a odpowiadamy w ciągu miesiąca. Przy skomplikowanej prośbie możemy potrzebować jeszcze do dwóch miesięcy i wtedy wyjaśnimy dlaczego. Możemy poprosić o potwierdzenie loginu, którego używasz, żeby nikt inny nie dostał Twoich danych.
+
+Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych, ul. Stanisława Moniuszki 1A, 00-014 Warszawa, [uodo.gov.pl](https://uodo.gov.pl), albo do organu w kraju UE, w którym mieszkasz.
+
+## 10. Strona internetowa
+
+Nasza strona nie używa reklamowych ani śledzących plików cookie. Serwer zapisuje wizyty na najwyżej 30 dni (adres IP, czas, strona, przeglądarka), żeby strona była bezpieczna.
+
+## 11. Zmiany
+
+Gdy zmieniamy tę politykę, zmieniamy datę na górze. O ważnych zmianach informujemy w aplikacji, zanim zaczną obowiązywać. Jeśli będziemy chcieli użyć danych wrażliwych w nowy sposób, ponownie poprosimy o zgodę.
+`,
+  en: `# Tact privacy policy
+
+Version 1, in force from [DATE].
+
+This policy covers the Tact app and its website.
+
+## In short
+
+- The face check runs on your phone. We never receive the camera picture, only whether you passed.
+- Who you want to meet can reveal your sexual orientation. We use it only if you agree, and you can change your mind in the settings.
+- Chats disappear for you both after 24 hours, unless you both keep them or agree on a date. We keep a locked copy, with photos and videos, for 90 more days, so that we can check reports. If you delete your account, we keep a locked copy of your profile and login for 90 days too.
+- Other people see a rough distance, never your place on a map. Only if you tap “I’m here” on a date, or let your phone do it for you, does the other person learn that you have arrived.
+- An automated system checks photos and videos. People look at unclear cases, reports and appeals.
+- We don’t show ads, sell your data or train AI on it.
+
+## 1. Who is responsible
+
+The controller of your data is [NAME], a sole trader entered in the Polish business register (CEIDG), [ADDRESS]. For anything about your data, write to [contact@makedir.site](mailto:contact@makedir.site).
+
+## 2. Sensitive data and your consent
+
+Your sex and who you want to meet, taken together, can reveal your sexual orientation. What attracts you, and things you write or show, can also say something about your sex life, health, beliefs or origin. EU law gives this kind of data special protection, so we ask for your separate, explicit consent before you give it:
+
+> I agree that Tact uses my sex, who I want to meet, and anything sensitive I choose to share in my profile and chats. Tact uses it to match me with people, show them my profile, deliver my messages and keep the app safe. After a chat ends, Tact keeps a locked copy, with its photos and videos, for 90 days, so that reports can be checked. All this can reveal my sexual orientation or sex life. I can withdraw this consent in Settings at any time.
+
+You don’t have to agree, but Tact can’t match people without this data, so you can’t use it without agreeing.
+
+**To withdraw**, open Settings, “Your consent”, and tap “Withdraw my consent”. Your profile is hidden, and the feed and chats stop at once. Chats pause for both people, but their 24 hours keep running. If you agree again within 30 days, your answers are still there. If not, we delete these answers, and you can give them again later. You can also delete your whole account. If you withdraw your consent and keep the account, locked copies of your ended chats go within 30 days, unless one of them is needed for a report. What we did before you withdrew stays lawful.
+
+## 3. The face check
+
+The check asks you to move your head, smile or blink in front of the camera. Your phone looks at the picture itself, using Google’s ML Kit software inside our app. The picture is not saved and does not leave your phone. We don’t make a face template and don’t compare your face with anyone’s.
+
+**We receive** only whether you passed, when, and a one-time signed code that shows the answer came from our app. Your phone also asks Apple or Google to confirm that the app is genuine.
+
+**Google receives** technical data about how ML Kit works: your phone’s model and system, our app’s name and version, a random number for this installation, speed, settings such as image size, what the software did, and error codes. Google says it uses this for diagnostics and usage statistics. It does not receive the picture or your result. We rely on our legitimate interest in a face check that works reliably. More: [ML Kit on Android](https://developers.google.com/ml-kit/android-data-disclosure), [ML Kit on iPhone](https://developers.google.com/ml-kit/ios-data-disclosure).
+
+You can postpone the check. Until you pass it, you can look at a few profiles, but nobody sees yours and you can’t like or chat. If there is doubt about your account, for example after a report, a moderator can ask you for a new check. Your profile is hidden until you pass. We keep when we asked and when you passed, and still no picture of your face.
+
+## 4. What we use, why and for how long
+
+“Account” means until you delete your account (only what the rows about locked copies, reports, refused photos and scrambled logins say stays longer), even if you don’t use it for a long time. If you start to sign up but don’t finish, we delete everything you entered once you haven’t opened the app for 30 days, and you can use the same login again at once. If we close it, nobody sees your profile anymore, but we keep the data until the six months for an appeal are over, or until 30 days after we turn your appeal down.
+
+| Data | Why | Legal basis (GDPR) | How long |
+| --- | --- | --- | --- |
+| Sign-in: your phone number, which everyone confirms with a code by text, and your account number from Google or Apple if you sign in with them. Other members never see these. Of your email address we keep only a partly hidden form and a scrambled one for comparing | To let you in, protect your account, keep one person to one account and keep banned people out | Contract, Art. 6(1)(b); our legitimate interest in one account per person and in safety, Art. 6(1)(f) | Account |
+| Date of birth. Others see only your age, and your zodiac sign if you choose to show it. The sign tells them roughly which month you were born in | To allow only adults, for the age filter, and to work out your zodiac sign if you want to show it | Contract; our legitimate interest in keeping minors out, Art. 6(1)(f) | Account |
+| Sex, who you want to meet, what attracts you | To match you with people and show your profile | Contract and your explicit consent, Art. 6(1)(b) and 9(2)(a) | Account, or 30 days after you withdraw consent |
+| Name, photos, video, line about you, languages, height, drinking and other profile details | To show your profile | Contract; explicit consent if something is sensitive | Until you remove it, or account. A refused photo or video: six months after we last refused it. If you ask for another look, it stays until we answer, and a new refusal starts the six months again |
+| Likes, matches, whom we showed you, diamonds sent, filters, blocked people, when you were last active | To run the feed and chats, and respect blocks | Contract | Likes: 30 days, or until the chat between you ends if that is sooner. Matches: as long as the chat, then a day if its time ran out, or a week if it ended another way, such as with a goodbye. 30 days if no chat opened. Whom we showed you: 30 days. The rest: account |
+| Chats: messages, photos, videos, voice messages and their text, and up to which message each of you has received and read | To deliver them | Contract; explicit consent if something is sensitive | 24 hours, or longer if you both keep the chat or agree on a date. Sooner if either person ends it or deletes their account. After a goodbye, the goodbye line with the name and photo stays in the other person’s list until they open it, for 24 hours at most. Then only the locked copy described below is left. A photo or video that a moderator refuses is deleted at once, unless we must keep a copy for the police |
+| Locked copy of an ended chat: messages with their times and who wrote them, photos, videos, voice messages and their text, and the day, time and place of dates. Not in it: photos and videos that a moderator refused or that only the sender ever saw, and how a date went | To check reports made after a chat has ended | Our legitimate interest in safety, Art. 6(1)(f). For sensitive data: your consent. After you withdraw it or delete your account: legal claims, Art. 9(2)(f) | 90 days after the chat ends. This is the same if one of you deletes the account. If you withdraw your consent and keep the account, 30 days from then at most. Longer if a report, a dispute or an authority requires it. Of a chat you both kept, only the messages from its last 90 days |
+| Locked copy of the profile of a deleted account: name, age, line about you, photos and video as others could see them, and the logins you used: your phone number, and your account number from Google or Apple with the partly hidden email address if you signed in with them. Not in it: what attracts you, who you want to meet, the face check and location | To check reports made after someone has left, to know whom they are about, and to stop banned people from coming back | Our legitimate interest in safety, Art. 6(1)(f). If something in it is sensitive: legal claims, Art. 9(2)(f) | 90 days after you delete the account, or after you withdrew your consent if you did that first. Longer if a report, a dispute or an authority requires it. No copy if you never finished signing up |
+| After a chat ends: whom you had it with, the name they used, when it ended, whether they said goodbye and whether a note sent with a diamond stayed unanswered. What was said is only in the locked copy | So that you can still report each other, and so that nobody gets around a goodbye or an unanswered note by sending a diamond | Our legitimate interest in safety | As long as the locked copy |
+| Dates agreed in the app (day, time, idea, place). If you pick the place on a map, also its point there, and whether each of you has arrived (“I’m here”). You both see all this. Not shown to the other person: when exactly you arrived, and your private answer about how it went. The other person learns your answer only if you both liked the date | To keep the chat open, help you find each other and ask you about the date | Contract; explicit consent if something is sensitive | The point on the map and “I’m here”: until 24 hours after the date, or until it is called off. The rest ends with the chat. The locked copy and a copy made for a report keep the day, time and name of the place, but not the point, “I’m here” or the answers |
+| Badges people pick for each other after a date they liked. We store who picked what, but show nobody a single pick. A badge appears once three different people have picked it | To show badges on profiles, and count each person once | Contract; explicit consent if something is sensitive | As long as the account the badge is about. If the person who picked it leaves, the pick stays without a link to them |
+| Location from your phone, only if you allow it and only while the app is open, with one exception for dates, below. Your phone works out a map square about a kilometre wide and sends us only that. We keep no history. When you tap “I’m here” on a date, your phone compares your exact location with the place once, by itself, and tells us only if you are there. If you say yes to that, it can also do this without a tap: if you open Tact between two hours before the date and 90 minutes after its start, your phone keeps checking, also when it is locked or you use another app, until you have arrived or that time is over, so for three and a half hours at most. It tells us that you have arrived no earlier than 30 minutes before the date. Your phone shows that Tact is using the location. It never starts while Tact is closed. We still get only the yes. You can stop it at any time with one tap under the date in the chat (“I’ll tap it myself”). Your yes is kept only on your phone, until you stop it or sign out | To show rough distances, and to check that you have arrived when you ask for it | Your consent, Art. 6(1)(a) | Until a newer one replaces it, you open the app after turning location off, or you haven’t used Tact for 30 days |
+| Face check result, time and one-time code, and when a moderator asked for a new check | To let in only people who passed | Our legitimate interest in a safe app | Account |
+| Diamonds: packs bought, store order number, price, balance | To give you what you bought, and handle refunds | Contract; tax law, Art. 6(1)(c) | Balance: account. Purchase records: 5 years from the end of the year in which the tax was due |
+| Reports, including which page of the profile was open when someone reported it. A copy of the reported person’s profile as others saw it (also what attracts them, but never who they want to meet) and of the chat. Moderator decisions and appeals | To handle reports, also when the profile or chat is changed or deleted afterwards, to explain decisions and to keep people safe | Duties under the EU Digital Services Act, Art. 6(1)(c); our legitimate interest in safety. For sensitive data: your consent, or legal claims, Art. 9(2)(f) | Copies and the page: 90 days after the case and any appeal end, or longer if we must keep the material for the police. Decision: 3 years |
+| When a moderator refuses a photo of yours, on your profile or in a chat: a short pattern of where the photo is light and dark (256 bits), with the number of the decision and the time. The photo can’t be made from it, and we don’t use it to recognise faces. Videos get none | To recognise the same photo if anyone uploads it again | Our legitimate interest in safety, Art. 6(1)(f) | 1 year, also if you delete your account. Sooner if your appeal was right |
+| Scrambled record of the login of a deleted account, or of a login you changed or disconnected | To stop people from starting again with a second profile | Our legitimate interest in one account per person | 30 days |
+| Scrambled record of the login of an account closed for breaking the terms, and of logins changed or disconnected in the 30 days before. Also if you delete the account first and we decide about a report while we still have the login, scrambled or with the locked copy of your profile | To stop banned people from coming back | Our legitimate interest in safety | 3 years |
+| Phone code requests and technical records: internet address, phone model, app version, time, errors | To send codes, stop abuse and fix problems | Our legitimate interest in security | 30 days |
+| Notification address of your phone | To send notifications, if you allow them | Your consent | Until you turn them off, or account |
+| When you accepted the terms and gave or withdrew consent | To prove it | Legal duty; our legitimate interest in legal claims | Account and 3 years after |
+| What you write to us | To answer you | Our legitimate interest in helping you; legal duty for complaints | 3 years after the matter ends |
+
+**Backups.** After we delete something from the live app, a backup copy can remain for up to 30 days. We use backups only to repair the app after a failure.
+
+**On your phone.** So that chats open quickly and without a connection, the app keeps an encrypted copy on your phone: your list of chats with what it shows about the other person, up to 50 of the newest messages of each chat you opened there, how far the other person has received and read yours, your dates and how they went for you, and texts you haven’t sent yet. The key stays on that phone, and the copy is not part of the phone’s backups. What you do without a connection, such as likes, blocks, reports, goodbyes or changes to your profile and settings, waits in it too, until our server has it. If a chat ended before your message got out, the other person’s name stays there for a day. Photos, videos and recordings are not in this copy. Those you haven’t sent yet wait in the app’s own folder, without extra encryption from us, until they are sent or the chat is over. The phone also keeps profile photos it has loaded until you sign out.
+
+When a chat ends, its copy on the phone is deleted too. If the app is closed or has no connection at that moment, the copy goes when the app is next opened, or next has a connection if the other person ended the chat. The same is true of the copy on the other person’s phone. Signing out, deleting your account or withdrawing your consent deletes everything on the phone you do it on, and on your other phones the next time the app there connects.
+
+**Longer, if we must.** Reports about someone and our decisions stay for the time in the table, even if that person deletes their account. We keep specific data longer if a law, an authority or an open legal dispute requires it, and only what is needed.
+
+**Under 18.** If you enter a date of birth under 18, you can’t continue. Your phone remembers only that you were turned away. We don’t keep the date or open an account.
+
+**Voice messages.** Your phone turns speech into text itself, where it supports the language. The recording is not sent to another company for this.
+
+**What you must give us.** The law doesn’t oblige you to give us anything. Without a phone number, a date of birth, your sex and who you want to meet, we can’t open an account. Everything else is up to you.
+
+## 5. Automated checks and moderators
+
+**Photos and videos.** An automated system (AI) checks each one before anyone sees it, looking for nudity, sexual acts, violence and signs of someone under 18. In videos it looks at several still pictures, not every moment. It can approve, blur, refuse or pass it to a person. If someone in it may be under 18, a person always decides. We also compare each new photo with the patterns of photos that a moderator refused before (section 4). If it looks like somebody else’s refused photo, it is refused automatically. If it looks like your own, the earlier answer counts again. If we mixed up two photos, write to us. When only the automated system refused something of yours, you can ask a person to look. When a person refused something on your profile, you can tell us once, within six months, why that is wrong. A person then looks again, and that answer is final.
+
+**Moderators** see unclear photos and videos, reports and appeals. They see the name you use in the app and what the case needs, but not your phone number, email or sign-in account. They can’t open chats that nobody reported. A locked copy of an ended chat or a deleted profile is opened only for a report or when the law requires it, with a written reason. If the automated system is unsure about a photo or video from a chat, they see only that photo or video, without the messages around it, and the other person gets it only if they approve it. If they refuse it, we delete it at once and tell you why, but we can’t look at it again. If you report someone, only moderators learn which page you had open. The other person never learns that from us, or who reported them. Each time a case is opened, it is recorded.
+
+**Closing an account** for good is always decided or confirmed by a person.
+
+**The feed** is put in order automatically: people who fit both sides’ answers and filters, first a few who joined in the last 7 days, then those who already like you, then people you haven’t seen yet, in random order, and last those you passed before. This has no legal effect on you.
+
+## 6. Who gets your data
+
+**Other people in Tact** see your photos, video, age, rough distance, whether you are online, and the profile details you fill in. They see your name only in a chat. There, the person who wrote a message also sees whether it has reached your phone and whether it was on your screen. We don’t tell them when, and you can’t turn this off. They never see your login, date of birth or exact location. If you tap “I’m here” on a date, or let your phone do it for you, that person sees that you are at the place. In the settings, under “Who sees you”, you choose between everyone who matches your answers, the same people but without your photos and video until you match or someone replies to a diamond, and nobody new. With “nobody new”, you are in no one’s feed, but your open chats go on.
+
+**Companies that help us run Tact.** They may use the data only on our instructions, unless we say otherwise:
+
+| Who | What for |
+| --- | --- |
+| Cloudflare, Inc., USA | Servers, database, file storage, protection from attacks, and making photos small so that we can compare them (section 5). When our server doesn’t answer, the app also asks Cloudflare whether the internet works at all. Cloudflare then sees only your internet address |
+| LINK Mobility Poland sp. z o.o. (SMSAPI), ul. Toszecka 101, Gliwice, Poland | Text messages with codes. It gets your phone number and the message. By [its own policy](https://www.smsapi.pl), it keeps messages for up to 3 months and delivery records for up to 12 months |
+| **Cloudflare, Inc., USA (Workers AI)** | Automated checks of photos, and of still pictures taken from videos. The AI model was made by Google, but Cloudflare runs it on its own servers. The AI gets no names or account numbers with the pictures. Cloudflare says it doesn’t keep them after the check or train AI on them |
+| [EMAIL PROVIDER, COUNTRY] | Our email with you |
+
+**Google and Apple** act under their own privacy policies when you sign in with them, buy diamonds in their store, get notifications, or when your phone confirms the app is genuine. Google also receives the ML Kit data described in section 3. We don’t tell them what is in your profile or chats. Payments go through the store, so we never see your card.
+
+**Authorities** get data when the law requires it, or when we report a suspected crime that threatens someone’s life or safety, or sexual content involving minors.
+
+**A new owner.** If someone takes over Tact, your data can go to them only for the same purposes. We tell you first.
+
+Maps: the map for dates comes from OpenFreeMap (Hyperknot Software Kft., Hungary), which decides itself how it handles data ([openfreemap.org/privacy](https://openfreemap.org/privacy)). It gets your internet address and the part of the map you look at, but not who you are or which place you choose. It says that its normal logs hold no internet addresses. If you allow location, the map opens in the middle of the map square you are in, about a kilometre wide, not at your exact place. When you search for a place, our own server gets the words and such a square around the middle of the map. It looks in its own list, asks nobody else and doesn’t keep what you searched for. If you open the place in Apple Maps or Google Maps, that app gets the point and its name. We don’t give data to advertisers or data brokers.
+
+## 7. Data outside the EU
+
+Some of these companies are in the USA or can reach data from there. The automated check of photos and videos can run on Cloudflare’s servers outside the EU. We rely on the [EU-US Data Privacy Framework](https://www.dataprivacyframework.gov) for companies certified under it, such as Cloudflare. Where that doesn’t apply, we use the European Commission’s standard contractual clauses. You can ask us for a copy.
+
+## 8. Security
+
+Connections are encrypted, and only people who need access have it. Chats are not end-to-end encrypted, because we check photos and handle reports. Our servers can technically read them, but we don’t, except as this policy says. Locked copies of ended chats and deleted profiles are encrypted with a key of their own and stored apart from everything in use. Nobody can search them.
+
+The app tries to block screenshots, but someone can always photograph a screen. Share only what you would be comfortable with.
+
+## 9. Your rights
+
+You can:
+
+- **see** your data and get a copy,
+- **correct** it, mostly in the app itself,
+- **delete** it, for example by deleting your account in the settings,
+- **take it with you**, in a file another service can read,
+- **object** when we rely on a legitimate interest, for example for the locked copies of ended chats and deleted profiles. We then stop unless we have a compelling reason,
+- **limit** what we do with it while a question is being settled,
+- **withdraw a consent** at any time: sensitive data in the app’s settings, location and notifications in your phone’s settings,
+- **ask a person** to look again at an automated decision about you.
+
+Write to [contact@makedir.site](mailto:contact@makedir.site). It’s free, and we answer within one month. If a request is complicated, we may need up to two more months and will tell you why. We may ask you to confirm the login you use, so that nobody else gets your data.
+
+You can also complain to the Polish data protection authority: Prezes Urzędu Ochrony Danych Osobowych, ul. Stanisława Moniuszki 1A, 00-014 Warszawa, [uodo.gov.pl](https://uodo.gov.pl), or to the authority where you live in the EU.
+
+## 10. Website
+
+Our website uses no advertising or tracking cookies. Our server records visits for up to 30 days (internet address, time, page, browser) to keep the site safe.
+
+## 11. Changes
+
+When we change this policy, we update the date at the top. We tell you in the app about important changes before they start. If we want to use sensitive data in a new way, we ask for your consent again.
+`,
+}

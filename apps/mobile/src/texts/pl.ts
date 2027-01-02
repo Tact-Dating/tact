@@ -224,7 +224,7 @@ export const pl: Texts = {
     title: "Jedna osoba, jedno\u00a0konto",
     text: "Trudniej zniknąć i wrócić jako ktoś nowy.",
     terms:
-      "Nikt w Tact nie widzi twojego e-maila ani numeru. Przechodząc dalej, akceptujesz nasz Regulamin i Politykę prywatności.",
+      "Nikt w Tact nie widzi twojego e-maila ani numeru. Przechodząc dalej, akceptujesz nasz [Regulamin](terms) i [Politykę prywatności](privacy).",
     with: (provider) => `Kontynuuj z ${providerNames[provider]}`,
     withPhone: "Użyj numeru telefonu",
   },
@@ -1255,6 +1255,12 @@ export const pl: Texts = {
       gone: "Ten czat się skończył.",
       unreachable: "Nie wysłano.",
     },
+  },
+  legal: {
+    terms: "Regulamin",
+    privacy: "Polityka prywatności",
+    save: "Zapisz lub wyślij",
+    onlyPolishAndEnglish: "Ten tekst jest po polsku i po angielsku.",
   },
   settings: {
     title: "Ustawienia",

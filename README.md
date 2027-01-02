@@ -964,6 +964,9 @@ Decide for each before a release whether it is on. All but the last one can be t
   can't be used again after the account is deleted.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
+- Fill in what stands in [BRACKETS] in `apps/mobile/src/legal`, in both languages: who runs Tact, the date the texts start
+  and who carries the email. The Polish and the English text say the same, so change them together. When a change
+  matters to people, raise `TERMS_VERSION`. Both texts name the oldest phones the app runs on.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
   the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
   on the day of a date, blocking and reporting.

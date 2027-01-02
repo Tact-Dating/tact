@@ -2,10 +2,12 @@ import type { LoginProof, Provider } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
 import { askProvider, providers } from "../account/askProvider.ts"
+import { isLegalText, type LegalText } from "../legal/Legal.tsx"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { SecondButton } from "../ui/Button.tsx"
 import { LoginIcon } from "../ui/icons.tsx"
+import { Linked } from "../ui/Linked.tsx"
 import { Screen } from "../ui/Screen.tsx"
 import { Problem, Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
@@ -15,10 +17,12 @@ export function SignIn({
   onBack,
   onProof,
   onPhone,
+  onRead,
 }: {
   onBack: () => void
   onProof: (proof: LoginProof) => Promise<string | null>
   onPhone: () => void
+  onRead: (which: LegalText) => void
 }) {
   const texts = useTexts()
   const { waiting, problem, ask } = useAsk()
@@ -61,9 +65,13 @@ export function SignIn({
             onPress={onPhone}
           />
         </View>
-        <Text look="small" color="soft" style={{ textAlign: "center", marginTop: 16 }}>
-          {texts.signIn.terms}
-        </Text>
+        <Linked
+          look="small"
+          color="soft"
+          text={texts.signIn.terms}
+          onLink={(link) => isLegalText(link) && onRead(link)}
+          style={{ textAlign: "center", marginTop: 16 }}
+        />
       </View>
     </Screen>
   )
