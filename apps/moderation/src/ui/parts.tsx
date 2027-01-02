@@ -96,7 +96,7 @@ export const Face = ({
   )
 }
 
-/** One line of a list that leads somewhere. */
+/** One line of a list. With an address, it leads somewhere. */
 export const Line = ({
   href,
   title,
@@ -106,36 +106,44 @@ export const Line = ({
   current = false,
   className,
 }: {
-  href: string
+  href: string | undefined
   title: string
   sub?: string | undefined
   left?: ReactNode
   danger?: boolean
   current?: boolean
   className?: string
-}) => (
-  <a
-    href={href}
-    aria-current={current ? "true" : undefined}
-    className={cn(
-      "flex min-h-[66px] items-center gap-3.5 border-t border-line py-2 text-ink transition-colors first:border-t-0",
-      className,
-    )}
-  >
-    {left}
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span
-        className={cn("font-serif text-[21px] leading-[1.15] break-words", danger && "text-brick")}
-      >
-        {title}
+}) => {
+  const look = cn(
+    "flex min-h-[66px] items-center gap-3.5 border-t border-line py-2 text-ink transition-colors first:border-t-0",
+    className,
+  )
+  const words = (
+    <>
+      {left}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span
+          className={cn(
+            "font-serif text-[21px] leading-[1.15] break-words",
+            danger && "text-brick",
+          )}
+        >
+          {title}
+        </span>
+        {sub !== undefined && (
+          <span className="text-sm leading-snug break-words text-soft">{sub}</span>
+        )}
       </span>
-      {sub !== undefined && (
-        <span className="text-sm leading-snug break-words text-soft">{sub}</span>
-      )}
-    </span>
-    <Icon name="go" size={20} />
-  </a>
-)
+    </>
+  )
+  if (href === undefined) return <div className={look}>{words}</div>
+  return (
+    <a href={href} aria-current={current ? "true" : undefined} className={look}>
+      {words}
+      <Icon name="go" size={20} />
+    </a>
+  )
+}
 
 export const Lines = ({ className, ...props }: ComponentProps<"nav">) => (
   <nav className={cn("flex flex-col", className)} {...props} />

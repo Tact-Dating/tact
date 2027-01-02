@@ -44,6 +44,7 @@ import { TactChat, USER_ID_HEADER } from "./chat/TactChat.ts"
 import { TactInbox } from "./chat/TactInbox.ts"
 import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
+import { makeDeleteForGood } from "./deleteForGood.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { APPLE_NEWS_PATH, appleNews } from "./diamonds/storeNews.ts"
@@ -94,7 +95,7 @@ export const TactHandlers = TactRpcs.toLayer(
     const profiles = yield* Profiles
     const photos = yield* Photos
     const photoMatches = yield* PhotoMatches
-    const profileCopies = yield* ProfileCopies
+    const deleteForGood = yield* makeDeleteForGood
     const feeds = yield* Feeds
     const likes = yield* Likes
     const invites = yield* Invites
@@ -221,16 +222,7 @@ export const TactHandlers = TactRpcs.toLayer(
         Effect.flatMap(CurrentAccount, ({ me }) =>
           Effect.tap(accounts.agreeAgain(me, consent), () => chatsOf.lookAgain(me.id)),
         ),
-      DeleteAccount: () =>
-        Effect.flatMap(CurrentAccount, ({ me }) =>
-          profileCopies
-            .keep(me.id)
-            .pipe(
-              Effect.andThen(accounts.deleteAccount(me.id)),
-              Effect.andThen(photos.deleteFiles(me.id)),
-              Effect.andThen(chatsOf.leave(me.id)),
-            ),
-        ),
+      DeleteAccount: () => Effect.flatMap(CurrentAccount, ({ me }) => deleteForGood(me.id)),
 
       ListLogins: () => Effect.flatMap(caller, ({ userId }) => logins.list(userId)),
       SendOwnCode: ({ language }, { headers }) =>

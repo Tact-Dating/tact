@@ -13,6 +13,8 @@ it("finds the way back from its own addresses", () => {
     { at: "todo" },
     { at: "find" },
     { at: "errors" },
+    { at: "delete" },
+    { at: "delete", step: "code" },
     { at: "kept" },
     { at: "kept", id: person },
     { at: "scores", id: person },

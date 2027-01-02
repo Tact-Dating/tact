@@ -19,6 +19,8 @@ const depthOf = (place: Place) => {
     case "ai":
     case "errors":
       return 2
+    case "delete":
+      return place.step === undefined ? 1 : 2
     case "scores":
       return place.id === undefined ? 2 : 3
     case "kept":
