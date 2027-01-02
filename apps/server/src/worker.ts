@@ -28,13 +28,7 @@ import { cloudflareImages } from "./profiles/cloudflareImages.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { TakenDown } from "./profiles/TakenDown.ts"
-import {
-  copyKeysConfig,
-  feedScoreConfig,
-  missedDatesConfig,
-  pushConfig,
-  releaseConfig,
-} from "./releaseConfig.ts"
+import { copyKeysConfig, feedScoreConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
 import {
   carryOutDecisions,
   cleanUpEveryHour,
@@ -78,7 +72,7 @@ export default Cloudflare.Worker(
       audience: accessAudience,
     })
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
-    const missedDates = MissedDates.layer({ isOn: yield* missedDatesConfig })
+    const missedDates = MissedDates.layer()
     const scores = Scores.layer(yield* feedScoreConfig)
     const { copies, chatsOf, database, fetch, photoFiles, placeFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
@@ -162,7 +156,7 @@ export default Cloudflare.Worker(
             CHAT_LIFETIME,
             yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
-            MissedDates.layer({ isOn: yield* missedDatesConfig }),
+            MissedDates.layer(),
             Scores.layer(yield* feedScoreConfig),
           )
         }),

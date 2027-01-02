@@ -69,8 +69,6 @@ const PAUSE_OF = { warning: null, day: PAUSES.second, week: PAUSES.later } as co
 export class MissedDates extends Context.Service<
   MissedDates,
   {
-    /** Without it nothing new is noted, and nobody is asked. */
-    readonly isOn: boolean
     /** Twice, it is noted once. Never for the made-up people of the demo account. */
     readonly note: (missed: SaidMissed) => Effect.Effect<void>
     /** They came after all. */
@@ -90,16 +88,13 @@ export class MissedDates extends Context.Service<
     readonly cleanUp: Effect.Effect<void>
   }
 >()("@tact/server/MissedDates") {
-  static readonly layer = (options: {
-    readonly isOn: boolean
-    readonly askedAfter?: Duration.Duration
-  }) =>
+  static readonly layer = (askedAfter: Duration.Duration = MISSED_ASKED_AFTER) =>
     Layer.effect(
       MissedDates,
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const writeDown = writeDownWith(sql)
-        const ASKED_AFTER = Duration.toMillis(options.askedAfter ?? MISSED_ASKED_AFTER)
+        const ASKED_AFTER = Duration.toMillis(askedAfter)
 
         /**
          * Whether a moderator has to decide. Also when it counts and what follows was never stored,
@@ -152,7 +147,6 @@ export class MissedDates extends Context.Service<
           date: DateId,
           said: MissedAnswer,
         ) {
-          if (!options.isOn) return
           const now = yield* Clock.currentTimeMillis
           const mine = sql`date_id = ${date} AND about_id = ${me}`
           const [row] = yield* rowsOf(sql`${mine} AND starts_at <= ${now - ASKED_AFTER}`)
@@ -198,7 +192,6 @@ export class MissedDates extends Context.Service<
         })
 
         return MissedDates.of({
-          isOn: options.isOn,
           note: (missed) =>
             sql`
               INSERT INTO missed_dates
@@ -214,7 +207,6 @@ export class MissedDates extends Context.Service<
               Effect.orDie,
             ),
           questionsFor: Effect.fn("MissedDates.questionsFor")(function* (me) {
-            if (!options.isOn) return []
             const now = yield* Clock.currentTimeMillis
             // Longer ago than a month it couldn't count any more.
             return yield* sql`

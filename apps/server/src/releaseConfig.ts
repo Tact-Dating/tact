@@ -68,12 +68,6 @@ export const copyKeysConfig = Config.Redacted("TACT_CHAT_COPY_KEYS").pipe(
 )
 
 /**
- * What both read. When it is on, whoever misses a date is asked about it, warned, and then can't
- * write for a while. See "Missed dates" in the README for what has to be done before.
- */
-export const missedDatesConfig = Config.Boolean("TACT_MISSED_DATES").pipe(Config.withDefault(false))
-
-/**
  * What both read. When it is on, chats note who answers, and a hidden score changes the order of
  * the feed. "yes" counts only people who agreed to that. "trial" counts everyone, for a test server.
  * See "The hidden score" in the README for what has to be done before.

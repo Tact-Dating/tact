@@ -85,7 +85,7 @@ export const ChatDate = Schema.Struct({
   hereBy: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /**
    * Only this person has come so far. If the other one doesn't come until then, they can say
-   * so. Null when both or nobody came, once it is said, and where missed dates don't count.
+   * so. Null when both or nobody came, and once it is said.
    */
   waiting: Schema.NullOr(Schema.Struct({ by: UserId, until: Schema.Int })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(null)),

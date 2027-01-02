@@ -252,7 +252,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
               takeBack: (date: DateId) => Effect.sync(() => void missed.delete(date)),
             })),
           ).pipe(
-            Layer.provide(MissedDates.layer({ isOn: true })),
+            Layer.provide(MissedDates.layer()),
             Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
           ),
           Layer.succeed(ChatDirectory, {
@@ -1247,9 +1247,7 @@ describe("an inbox", () => {
             Scores.layer({ isOn: false, sinceConsent: 1 }).pipe(
               Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
             ),
-            MissedDates.layer({ isOn: false }).pipe(
-              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-            ),
+            MissedDates.layer().pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
             ChatCopies.layer([]).pipe(
               Layer.provide([
                 Layer.succeed(CopyFiles, copyFilesInMemory().service),

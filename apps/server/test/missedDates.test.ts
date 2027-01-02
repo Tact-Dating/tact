@@ -5,7 +5,6 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newDecisionId } from "../src/region.ts"
-import { MissedDates } from "../src/safety/MissedDates.ts"
 import { startFeed } from "./startFeed.ts"
 
 const DAY = Duration.toMillis("1 day")
@@ -304,27 +303,13 @@ describe("a missed date", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("is nothing for the demo account, and while it is switched off", () =>
+  it.effect("is nothing for the demo account", () =>
     Effect.gen(function* () {
-      const { ania, count, marek, ola, sql, waitsInVain } = yield* start
+      const { ania, count, marek, sql, waitsInVain } = yield* start
       yield* sql`UPDATE profiles SET demo = 1 WHERE user_id = ${ania.id}`
       yield* waitsInVain(ania.id)
       yield* waitsInVain(marek.id, ania.id)
       assert.strictEqual(yield* count("missed_dates"), 0)
-
-      const date = yield* waitsInVain(ola.id)
-      yield* TestClock.adjust("1 day")
-      const off = Context.get(
-        yield* Layer.build(
-          MissedDates.layer({ isOn: false }).pipe(
-            Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-          ),
-        ),
-        MissedDates,
-      )
-      assert.deepStrictEqual(yield* off.questionsFor(marek.id), [])
-      yield* off.answer(marek.id, date, "missed")
-      assert.strictEqual(yield* count("decisions"), 0)
     }).pipe(Effect.scoped),
   )
 })

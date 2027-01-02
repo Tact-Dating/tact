@@ -142,7 +142,7 @@ export const startAccounts = (
               ourApps: { ids: ["ours"], development: false },
               proofNeeded,
             }),
-            MissedDates.layer({ isOn: true }),
+            MissedDates.layer(),
             Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),

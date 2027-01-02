@@ -374,7 +374,7 @@ export class ChatRoom extends Context.Service<
         const copies = yield* ChatCopies
         const missedDates = yield* MissedDates
         const scores = yield* Scores
-        const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES, missedDates.isOn)
+        const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
         // Asking about the other chats takes a moment. Without this, a message or
         // a "keep" could overtake the message before it.
