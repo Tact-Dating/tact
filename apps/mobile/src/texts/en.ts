@@ -1583,7 +1583,7 @@ export const en = {
   /** Instead of the app, until someone has answered to the new words of the consent. */
   newConsent: {
     title: "We changed what you agreed to",
-    text: "New: after a chat ends, we keep a locked copy for 90 days, so that reports can be checked. If you don't agree, your profile is hidden until you do.",
+    text: "New: what you're hoping for, what attracts you, whether you answer in chats and whether you come to dates help choose whom you see first and who sees you first. If you don't agree, your profile is hidden until you do.",
     agree: "I agree",
     decline: "I don't agree",
   },

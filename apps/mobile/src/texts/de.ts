@@ -1445,7 +1445,7 @@ export const de: Texts = {
   },
   newConsent: {
     title: "Wir haben die Einwilligung geändert",
-    text: "Neu: Wenn ein Chat endet, bewahren wir 90 Tage lang eine gesperrte Kopie auf, damit Meldungen geprüft werden können. Ohne deine Einwilligung bleibt dein Profil verborgen.",
+    text: "Neu: Was du suchst, was dich anzieht, ob du in Chats antwortest und ob du zu Dates kommst, bestimmt mit, wen du zuerst siehst und wer dich zuerst sieht. Ohne deine Einwilligung bleibt dein Profil verborgen.",
     agree: "Ich willige ein",
     decline: "Ich willige nicht ein",
   },

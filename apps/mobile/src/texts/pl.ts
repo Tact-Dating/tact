@@ -1432,7 +1432,7 @@ export const pl: Texts = {
   },
   newConsent: {
     title: "Zmieniliśmy treść zgody",
-    text: "Nowość: po zakończeniu czatu przechowujemy przez 90 dni zablokowaną kopię, żeby można było sprawdzić zgłoszenia. Bez tej zgody twój profil będzie ukryty.",
+    text: "Nowość: to, czego szukasz, co cię pociąga, czy odpowiadasz na czatach i czy przychodzisz na randki, wpływa na to, kogo widzisz najpierw i kto najpierw widzi ciebie. Bez tej zgody twój profil będzie ukryty.",
     agree: "Zgadzam się",
     decline: "Nie zgadzam się",
   },
