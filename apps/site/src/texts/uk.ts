@@ -68,6 +68,8 @@ export const uk: Texts = {
   who: "З ким хочеш познайомитися?",
   whoText: "Tact ще немає в App Store та Google Play. Починаємо з Варшави.",
   adults: "Tact для дорослих, від 18 років.",
+  privacy: "Політика приватності",
+  deleteAccount: "Як видалити акаунт",
 
   invited: "Тебе запрошують до Tact",
   invitedText:

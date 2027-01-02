@@ -4,8 +4,10 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { APP_INVITATION, SITE_ADDRESS } from "@tact/api"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { blocksOf } from "../../mobile/src/legal/read.ts"
 import { build } from "../src/build.ts"
 import { html } from "../src/html.ts"
+import { LEGAL, LEGAL_LANGUAGES, LEGAL_PAGES } from "../src/legal.ts"
 import { folderOf, INVITATION } from "../src/page.ts"
 import { languages } from "../src/texts/all.ts"
 
@@ -41,6 +43,26 @@ describe.each([...languages.keys()])("the page in %s", (language) => {
       const page = await readFile(join(out, name), "utf8")
       expect(page).not.toMatch(/https?:|\sstyle=|<style|undefined|\[object/)
     }
+  })
+})
+
+describe.each(LEGAL_PAGES)("the page %s", (at) => {
+  it.each(LEGAL_LANGUAGES)("is there in %s, with links that lead somewhere", async (language) => {
+    const name = join(folderOf(language), at, "index.html")
+    const page = await readFile(join(out, name), "utf8")
+    expect(page).not.toMatch(/\sstyle=|<style|<script|undefined|\[object|\*\*/)
+    expect(page).not.toMatch(/src="(?:https?:)?\/\//)
+    expect(page).toContain("mailto:contact@makedir.site")
+    for (const link of addresses(page)) {
+      if (/^(https:\/\/|mailto:)/.test(link)) continue
+      const path = join(out, dirname(name), link)
+      expect(existsSync(link.endsWith("/") ? join(path, "index.html") : path), link).toBe(true)
+    }
+  })
+
+  it("has the same parts in both languages", () => {
+    const kinds = (text: string) => blocksOf(text).map(({ kind }) => kind)
+    expect(kinds(LEGAL[at].pl)).toEqual(kinds(LEGAL[at].en))
   })
 })
 

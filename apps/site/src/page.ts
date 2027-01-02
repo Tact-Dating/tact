@@ -12,6 +12,13 @@ import {
   shield,
 } from "./drawings.ts"
 import { type Html, html } from "./html.ts"
+import {
+  LEGAL_LANGUAGES,
+  type LegalLanguage,
+  type LegalPage,
+  legalLanguageOf,
+  legalText,
+} from "./legal.ts"
 import { FIRST, languages } from "./texts/all.ts"
 import type { Texts } from "./texts/en.ts"
 
@@ -96,20 +103,35 @@ const step = (title: string, text: string, screen: Html) => html`
 /** Leads from the folder of a page to the first one. */
 const upFrom = (folder: string) => "../".repeat(folder.split("/").length - 1)
 
-/** Everything over the first words. `at` is where a page is in the folder of its language. */
-const header = (language: string, texts: Texts, at: string, draw: Draw) => {
+/** The name and the languages. `at` is where a page is in the folder of its language. */
+const header = (
+  language: string,
+  texts: Texts,
+  at: string,
+  draw: Draw,
+  offered: ReadonlyArray<string> = [...languages.keys()],
+) => {
   const up = upFrom(folderOf(language) + at)
   return html`
-  ${draw("warsaw")}
   <header>
     <a href="${`${up}${folderOf(language)}` || "./"}">${draw("tact", "Tact")}</a>
     <nav aria-label="${texts.languages}">
-      ${[...languages].map(
-        ([other, { language: name }]) =>
-          html`<a href="${`${up}${folderOf(other)}${at}` || "./"}" lang="${other}" hreflang="${other}" aria-label="${name}"${language === other ? html` aria-current="page"` : html``}>${other.toUpperCase()}</a>`,
-      )}
+      ${[...languages]
+        .filter(([other]) => offered.includes(other))
+        .map(
+          ([other, { language: name }]) =>
+            html`<a href="${`${up}${folderOf(other)}${at}` || "./"}" lang="${other}" hreflang="${other}" aria-label="${name}"${language === other ? html` aria-current="page"` : html``}>${other.toUpperCase()}</a>`,
+        )}
     </nav>
   </header>`
+}
+
+const footer = (language: string, texts: Texts, up: string) => {
+  const legal = `${up}${folderOf(legalLanguageOf(language))}`
+  return html`<footer>
+  <p>${texts.adults}</p>
+  <p><a href="${`${legal}privacy/`}">${texts.privacy}</a><a href="${`${legal}delete-account/`}">${texts.deleteAccount}</a></p>
+</footer>`
 }
 
 /** The folder of the page behind invitations, in the one of each language. */
@@ -145,6 +167,7 @@ export const invitationPage = (language: string, texts: Texts, made: Made) => {
 </head>
 <body>
 <div class="first invitation">
+  ${draw("warsaw")}
   ${header(language, texts, INVITATION, draw)}
   <section>
     <h1>${texts.invited}</h1>
@@ -166,7 +189,7 @@ export const invitationPage = (language: string, texts: Texts, made: Made) => {
     ${made.stores ? html`` : html`<div class="soon torn"><p>${texts.soon}</p><p>${texts.askAgain}</p></div>`}
   </section>
 </div>
-<footer>${texts.adults}</footer>
+${footer(language, texts, up)}
 </body>
 </html>
 `.text
@@ -199,6 +222,7 @@ ${[...languages.keys()].map((other) => html`<link rel="alternate" hreflang="${ot
 </head>
 <body>
 <div class="first">
+  ${draw("warsaw")}
   ${header(language, texts, "", draw)}
   <section>
     <h1>${texts.title} <br>${texts.title2}</h1>
@@ -243,7 +267,33 @@ ${[...languages.keys()].map((other) => html`<link rel="alternate" hreflang="${ot
   <p>${texts.whoText}</p>
 </section>
 </main>
-<footer>${texts.adults}</footer>
+${footer(language, texts, up)}
+</body>
+</html>
+`.text
+}
+
+/** A text that the stores link to: the privacy policy, or how to delete an account. */
+export const legalPage = (at: LegalPage, language: LegalLanguage, texts: Texts, made: Made) => {
+  const up = upFrom(folderOf(language) + at)
+  const draw: Draw = (name, alt = "") => html`<img src="${up}${made.drawings[name]}" alt="${alt}">`
+  const { title, content } = legalText(at, language)
+  return html`<!doctype html>
+<html lang="${language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="theme-color" content="#FBF6EA">
+<link rel="icon" type="image/png" href="${up}${made.icon}">
+<link rel="stylesheet" href="${up}${made.styles}">
+</head>
+<body class="legal">
+${header(language, texts, at, draw, LEGAL_LANGUAGES)}
+<main>
+${content}
+</main>
+${footer(language, texts, up)}
 </body>
 </html>
 `.text

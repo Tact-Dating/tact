@@ -684,6 +684,9 @@ its own folder, like `/en/`. Every deploy of the test server puts it online too,
 - **Invitations** lead to `/i/` in each language, the only pages with a script (`src/invitation.js`). Once the app is
   in the stores, build with `TACT_APP_STORE` and `TACT_GOOGLE_PLAY`, or the page says that it comes and to
   ask for a new link then, because a code ends after 30 days.
+- **Privacy policy and deleting an account:** `/privacy/` and `/delete-account/`, and the same under `/en/`. The stores
+  link to them, so these addresses stay. The policy is the app's own text from `apps/mobile/src/legal`. How to delete
+  an account is in `src/deleting.ts`: when the policy changes what stays and for how long, change it there too.
 - **Address:** it is a free one from Cloudflare so far, and search engines are asked to leave that out. For our own,
   change `SITE_ADDRESS`, and keep the old address working, because apps and messages have it.
 

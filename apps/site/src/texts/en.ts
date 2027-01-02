@@ -66,6 +66,9 @@ export type Texts = Readonly<{
   who: string
   whoText: string
   adults: string
+  /** Links to two pages that exist in Polish and English only. */
+  privacy: string
+  deleteAccount: string
 
   /** The page behind an invitation. */
   invited: string
@@ -152,6 +155,8 @@ export const en: Texts = {
   who: "Who would you like to get to know?",
   whoText: "Tact isn't in the App Store or on Google Play yet. When it is, Warsaw goes first.",
   adults: "Tact is for adults, 18 and over.",
+  privacy: "Privacy policy",
+  deleteAccount: "Delete your account",
 
   invited: "You're invited to Tact",
   invitedText:
