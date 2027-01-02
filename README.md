@@ -487,7 +487,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
     moderator, but only if the app has warned them before it (`warned`). Then the three count no more.
   - Writing and agreed dates go on. Both people of a chat see until when, and the other one never learns why.
     Every chat asks the database when somebody opens it, and before each new date.
-  - While they wait for an answer to an appeal, they can plan dates.
+  - While they wait for an answer to an appeal, they can plan dates. Which dates counted is forgotten 6 months after it
+    was read, or after the answer to an appeal. The decision itself stays as long as the others.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People
