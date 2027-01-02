@@ -33,6 +33,7 @@ const chat = (changes: Partial<ChatDate>, more: Partial<Thread> = {}): Thread =>
     keptBy: [],
     paused: false,
     datesGoOn: false,
+    noDates: [],
     waitsFor: null,
     date: { ...date, ...changes },
   },

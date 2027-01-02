@@ -37,7 +37,15 @@ const thread = (endsAt: number | null): Thread =>
       _tag: "Opened",
       me,
       peer,
-      status: { endsAt, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: null },
+      status: {
+        endsAt,
+        keptBy: [],
+        paused: false,
+        datesGoOn: false,
+        noDates: [],
+        waitsFor: null,
+        date: null,
+      },
       messages: [
         {
           id: MessageId.make(uuid(5)),

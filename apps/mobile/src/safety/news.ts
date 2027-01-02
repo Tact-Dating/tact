@@ -8,6 +8,7 @@ export type NewsItem =
         | "warningStays"
         | "missedWarning"
         | "missedPause"
+        | "noDates"
         | "checkStays"
         | "wrong"
         | "photo"
@@ -29,6 +30,7 @@ const kindOf = ({ measure, appeal }: Decision): Decided | null => {
   // A closed account has its own screens, and so has the new face check.
   if (measure === "closed") return null
   if (measure === "noMessages") return "missedPause"
+  if (measure === "noDates") return "noDates"
   if (measure === "missedDate") return appeal === "rejected" ? "warningStays" : "missedWarning"
   if (appeal === "rejected") return measure === "warning" ? "warningStays" : "checkStays"
   return measure === "warning" ? "warning" : null

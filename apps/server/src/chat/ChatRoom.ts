@@ -7,7 +7,7 @@ import {
   ChatId,
   type ChatNews,
   ChatPhoto,
-  type ChatStatus,
+  ChatStatus,
   CLIPS_A_DAY,
   ClipKind,
   chatClipPath,
@@ -32,6 +32,7 @@ import { ScoreKind, Scores } from "../feed/Scores.ts"
 import { IGNORED_AFTER } from "../feed/score.ts"
 import type { DateNews } from "../notifications/dateNews.ts"
 import { Badges } from "../profiles/Badges.ts"
+import { LateCancels } from "../safety/LateCancels.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies, COPIES_STAY, KeptMessage } from "./ChatCopies.ts"
 import { ChatDirectory, type NewChat } from "./ChatDirectory.ts"
@@ -201,6 +202,7 @@ type MessageRow = typeof MessageRow.Type
 
 const decodeChats = Schema.decodeUnknownEffect(Schema.Array(ChatRow))
 const decodeMessages = Schema.decodeUnknownEffect(Schema.Array(MessageRow))
+const decodeNoDates = Schema.decodeUnknownEffect(ChatStatus.fields.noDates)
 const decodeKeeps = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ person: UserId })))
 
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: MessageId })))
@@ -373,6 +375,7 @@ export class ChatRoom extends Context.Service<
         const badges = yield* Badges
         const copies = yield* ChatCopies
         const missedDates = yield* MissedDates
+        const lateCancels = yield* LateCancels
         const scores = yield* Scores
         const dates = makeDates(sql, options.dateTimes ?? DATE_TIMES)
         const LIFETIME_MS = Duration.toMillis(options.lifetime)
@@ -418,6 +421,9 @@ export class ChatRoom extends Context.Service<
             stopped_at INTEGER, would_end_at INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS quiet (
             one INTEGER PRIMARY KEY CHECK (one = 1), quiet_until INTEGER NOT NULL)`
+          // Who can't plan new dates, as the database said it last.
+          yield* sql`CREATE TABLE IF NOT EXISTS no_dates (
+            person TEXT PRIMARY KEY, until INTEGER NOT NULL)`
           yield* sql`CREATE TABLE IF NOT EXISTS note (
             note_from TEXT PRIMARY KEY, answered INTEGER NOT NULL DEFAULT 0)`
           // What each inbox and the chat list heard last, to tell them only what changed.
@@ -520,6 +526,25 @@ export class ChatRoom extends Context.Service<
           return goodbyeIn(chat, leftWaiting(date, userId, chat.left_at))
         })
 
+        const noDates = sql`SELECT person AS "by", until FROM no_dates ORDER BY person`.pipe(
+          Effect.flatMap(decodeNoDates),
+        )
+        /** Asks the database who can't plan new dates. Says whether that has changed. */
+        const learnNoDates = Effect.fnUntraced(function* ({ people }: ChatRow) {
+          const now = yield* directory.noDatesFor(people)
+          const before = yield* noDates
+          if (JSON.stringify(now) === JSON.stringify(before)) return false
+          yield* sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`DELETE FROM no_dates`
+              for (const { by, until } of now) {
+                yield* sql`INSERT INTO no_dates (person, until) VALUES (${by}, ${until})`
+              }
+            }),
+          )
+          return true
+        }, Effect.orDie)
+
         const statusOf = (chat: ChatRow) =>
           Effect.gen(function* () {
             return {
@@ -529,6 +554,7 @@ export class ChatRoom extends Context.Service<
               datesGoOn: chat.quiet_until !== null,
               waitsFor: waitsFor(chat),
               date: (yield* dates.current)?.date ?? null,
+              noDates: yield* noDates,
             } satisfies ChatStatus
           }).pipe(Effect.orDie)
         const announce = (chat: ChatRow, only?: UserId) =>
@@ -666,7 +692,8 @@ export class ChatRoom extends Context.Service<
           const stops = standing === "stopped" || quietUntil !== null
           const endsAt = yield* stops ? stopTime(chat) : startTime(chat)
           const paused = standing !== "open"
-          const isSame = paused === chat.paused && quietUntil === chat.quiet_until
+          const learned = yield* learnNoDates(chat)
+          const isSame = paused === chat.paused && quietUntil === chat.quiet_until && !learned
           if (isSame && endsAt === chat.ends_at) return
           yield* sql
             .withTransaction(
@@ -1107,6 +1134,22 @@ export class ChatRoom extends Context.Service<
           if (!canAdd({ ...chat, paused: chat.paused && !goesOn }, userId)) {
             return yield* announce(chat)
           }
+          const isNew =
+            command._tag === "AskForDate" || (command._tag === "AnswerDate" && command.yes)
+          if (isNew) {
+            // This chat may not have heard yet what happened in another one.
+            yield* learnNoDates(chat)
+            if ((yield* Effect.orDie(noDates)).some(({ until }) => until > now)) {
+              if (command._tag === "AskForDate") {
+                // The status says more, but apps from before it know only these reasons.
+                yield* host.broadcast(
+                  { _tag: "DateRefused", id: command.id, reason: "taken" },
+                  userId,
+                )
+              }
+              return yield* announce(chat)
+            }
+          }
           /**
            * A chat that both keep has no end, whatever happens to a date. While the time stands
            * still, it is what they get back later.
@@ -1128,6 +1171,7 @@ export class ChatRoom extends Context.Service<
               case "CancelDate":
                 if (other !== undefined && command.id === (yield* dates.current)?.date.id) {
                   yield* dates.callOff([other.id], now)
+                  yield* dates.noteLateCancel(userId, other.id, command, now)
                 }
                 // Enough time for another day, also when the first 24 hours are long over.
                 if (yield* dates.cancel(userId, command.id, now)) yield* endAt(now + LIFETIME_MS)
@@ -1270,8 +1314,9 @@ export class ChatRoom extends Context.Service<
          */
         const sayGoodbye = Effect.fn("ChatRoom.sayGoodbye")(function* (
           userId: UserId,
-          line: GoodbyeLine,
+          command: Extract<ChatCommand, { _tag: "Goodbye" }>,
         ) {
+          const { line } = command
           const chat = yield* chatFor(userId)
           // Both left at the same moment. This one learns it from the other's line.
           const goodbye = goodbyeIn(chat)
@@ -1297,6 +1342,9 @@ export class ChatRoom extends Context.Service<
                   chat.people.map(({ id }) => id).filter((id) => id !== userId),
                   chat.now,
                 )
+                for (const { id } of chat.people) {
+                  if (id !== userId) yield* dates.noteLateCancel(userId, id, command, chat.now)
+                }
                 // Whoever waits for them right now can still say that they didn't come.
                 const date = (yield* dates.current)?.date ?? null
                 const isLeft = chat.people.some(
@@ -1426,6 +1474,11 @@ export class ChatRoom extends Context.Service<
           if (chat.answered) {
             yield* tellIfNew(CHAT_LIST_ANSWER, true, () => directory.answer(chat.id))
           }
+          for (const cancel of yield* dates.lateCancels) {
+            const begins = yield* lateCancels.note(cancel)
+            yield* dates.forgetLateCancel(cancel.date)
+            if (begins && leftBy === null && (yield* learnNoDates(chat))) yield* announce(chat)
+          }
           const missed = yield* dates.missed
           if (missed !== undefined) {
             const { cameAfterAll, ...said } = missed
@@ -1526,7 +1579,7 @@ export class ChatRoom extends Context.Service<
                 case "Read":
                   return read(userId, command.seq)
                 case "Goodbye":
-                  return sayGoodbye(userId, command.line)
+                  return sayGoodbye(userId, command)
                 case "GoodbyeSeen":
                   return forgetGoodbye(userId)
                 case "PickBadges":

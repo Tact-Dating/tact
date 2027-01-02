@@ -157,6 +157,13 @@ export const ChatStatus = Schema.Struct({
   /** After a note with a diamond only this person can write, until they have answered. */
   waitsFor: Schema.NullOr(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   date: Schema.NullOr(ChatDate).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /**
+   * Who of the two can't plan new dates, and until when. It can be over by now. Meanwhile nobody can
+   * ask for one or say yes here.
+   */
+  noDates: Schema.Array(Schema.Struct({ by: UserId, until: Schema.Int })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
 })
 export type ChatStatus = typeof ChatStatus.Type
 
@@ -194,6 +201,14 @@ export type ChatSummary = typeof ChatSummary.Type
 export const GoodbyeLine = Schema.Literals(["noMatch", "metSomeone", "badTime"])
 export type GoodbyeLine = typeof GoodbyeLine.Type
 
+/** With what cancels an agreed date. It matters only shortly before the date. */
+const aboutCancelling = {
+  /** They don't feel safe. Then it never counts, and the other person isn't told. */
+  notSafe: Schema.optionalKey(Schema.Boolean),
+  /** The app has said that they can't plan new dates for a while after this one. */
+  warned: Schema.optionalKey(Schema.Boolean),
+}
+
 /** What the phone sends over a chat's WebSocket. */
 export const ChatCommand = Schema.Union([
   Schema.TaggedStruct("Send", { id: MessageId, text: MessageText }),
@@ -210,7 +225,7 @@ export const ChatCommand = Schema.Union([
   /** Asks for the messages before this one. Only this phone gets the answer. */
   Schema.TaggedStruct("Older", { before: Schema.Int }),
   /** Deletes the chat for both people. The other one still gets to see the line. */
-  Schema.TaggedStruct("Goodbye", { line: GoodbyeLine }),
+  Schema.TaggedStruct("Goodbye", { line: GoodbyeLine, ...aboutCancelling }),
   /** The other person's goodbye was on the screen, so nothing is left to keep. */
   Schema.TaggedStruct("GoodbyeSeen", {}),
   /** Asks the other person out, or changes what this person asked before. */
@@ -228,7 +243,7 @@ export const ChatCommand = Schema.Union([
     startsAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   }),
   /** Takes back a question, or cancels what both agreed on. */
-  Schema.TaggedStruct("CancelDate", { id: DateId }),
+  Schema.TaggedStruct("CancelDate", { id: DateId, ...aboutCancelling }),
   /** "I'll be there", on the day. */
   Schema.TaggedStruct("ConfirmDate", { id: DateId }),
   /**

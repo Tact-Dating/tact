@@ -25,6 +25,7 @@ import { Pushes } from "../notifications/Pushes.ts"
 import type { PushService } from "../notifications/PushService.ts"
 import { Badges } from "../profiles/Badges.ts"
 import { REGION } from "../region.ts"
+import { LateCancels } from "../safety/LateCancels.ts"
 import type { MissedDates } from "../safety/MissedDates.ts"
 import { ChatCopies } from "./ChatCopies.ts"
 import { ChatDirectory, type ChatStep, type NewChat } from "./ChatDirectory.ts"
@@ -106,6 +107,7 @@ export const tactChat = (
         scores,
         ChatCopies.layer(copyKeys).pipe(Layer.provide(CopyFiles.layer(copyBucket))),
         Badges.layer,
+        LateCancels.layer,
         Pushes.layer.pipe(Layer.provide(pushService)),
       ).pipe(Layer.provide(D1.D1Layer(d1)))
       const people = (yield* TactPerson).jurisdiction(REGION)

@@ -3,7 +3,7 @@ import { MissedAnswer, PAUSES } from "@tact/api"
 import { Duration } from "effect"
 import { View } from "react-native"
 import { untilText } from "../chat/timeLeft.ts"
-import { onDay, timeText } from "../dates/days.ts"
+import { onDay, shortWhen, timeText } from "../dates/days.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { BottomLink, MainButton, SecondButton } from "../ui/Button.tsx"
 import { Screen } from "../ui/Screen.tsx"
@@ -120,6 +120,42 @@ export function MissedPause({
           </Text>
         )}
       </View>
+    </Screen>
+  )
+}
+
+/** They cancelled too many dates shortly before. It has begun already, unless an appeal came between. */
+export function NoDates({
+  decision: { pause, appeal, cancelled },
+  onNext,
+  onAppeal,
+}: {
+  decision: Decision
+  onNext: () => void
+  onAppeal: () => void
+}) {
+  const texts = useTexts()
+  const now = useNow()
+  if (pause === null) return null
+  const words = texts.missed.noDates
+  const lines =
+    appeal === "rejected"
+      ? [texts.safetyNews.warningStays.text, words.stays]
+      : [
+          words.text,
+          words.which(
+            cancelled.map((at) => shortWhen(at, texts).replaceAll(" ", "\u00a0")).join("; "),
+          ),
+          words.stays,
+          ...(appeal === "possible" ? [words.ifYouAsk] : []),
+        ]
+  return (
+    <Screen surface="night" scene="night" topHeight={260}>
+      <Words
+        title={words.title(untilText(pause.until ?? now + pause.left, now, texts))}
+        lines={lines}
+      />
+      <Read canAppeal={appeal === "possible"} onNext={onNext} onAppeal={onAppeal} />
     </Screen>
   )
 }

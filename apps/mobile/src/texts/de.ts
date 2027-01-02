@@ -773,6 +773,7 @@ export const de: Texts = {
       under18: "Jünger als 18 sein",
       other: "Ein anderer Verstoß gegen die Regeln",
       missedDate: "Ein verpasstes Date",
+      cancelled: "Immer wieder Dates absagen",
     },
     about: "Worum es ging",
     note: "Von der Moderation",
@@ -839,7 +840,7 @@ export const de: Texts = {
     warning: {
       title: "Lass bitte niemanden warten",
       text: (on) => `${on} hast du dein Date verpasst. Das ist eine Verwarnung.`,
-      cancel: "Wenn du nicht kannst, sag vor dem Beginn ab. Das zählt nie.",
+      cancel: "Wenn du nicht kannst, sag vor dem Beginn ab. Dann gilt das Date nicht als verpasst.",
       next: "Wenn du innerhalb von 14 Tagen noch ein Date verpasst, kannst du 24 Stunden lang niemandem schreiben.",
       automatic:
         "Diese Verwarnung wurde automatisch verschickt. Wenn du sie prüfen lässt, sieht ein Mensch sie an.",
@@ -853,6 +854,22 @@ export const de: Texts = {
       chats:
         "Deine Chats verlieren keine Zeit, und du kannst Dates weiter bestätigen oder absagen.",
       ifYouAsk: "Wenn du darum bittest, kannst du schreiben, bis wir geantwortet haben.",
+    },
+    cancelling: {
+      warning:
+        "Es wäre dein drittes Date in 14 Tagen, das du weniger als einen Tag vorher absagst. Danach kannst du eine Woche lang keine neuen planen.",
+      cancelIt: "Absagen",
+      notSafe: "Ich fühle mich nicht sicher",
+    },
+    noDates: {
+      title: (until) => `Keine neuen Dates bis ${until}`,
+      text: "Du hast in 14 Tagen drei Dates abgesagt, jedes weniger als einen Tag vorher.",
+      which: (dates) => `Diese Dates: ${dates}.`,
+      stays: "Du kannst weiter allen schreiben, und schon vereinbarte Dates bleiben.",
+      ifYouAsk:
+        "Das ist automatisch passiert. Wenn du darum bittest, sieht es sich ein Mensch an, und bis wir geantwortet haben, kannst du Dates planen.",
+      theirTitle: (name) => `Noch keine neuen Dates mit ${name}`,
+      theirText: (name, until) => `${name} plant bis ${until} keine. Ihr könnt weiter schreiben.`,
     },
     writeAgain: (until) => `Du kannst bis ${until} nicht schreiben.`,
   },

@@ -133,6 +133,8 @@ export const Me = Schema.Struct({
   decision: Schema.NullOr(Decision).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** After missed dates they can't write to anyone before this. Null for everyone else. */
   quietUntil: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** How many dates they cancelled shortly before that still count. See cancels.ts. */
+  lateCancels: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
 })
 export type Me = typeof Me.Type
 

@@ -11,6 +11,7 @@ import {
   type DateRefusal,
   dateQuestion,
   isAhead,
+  isLateToCancel,
   OPEN_AFTER_DATE,
   openTimes,
   Spot,
@@ -85,6 +86,18 @@ const decodeMissed = Schema.decodeUnknownEffect(
       saidAt: Schema.Int,
       leftAt: Schema.NullOr(Schema.Int),
       cameAfterAll: Schema.BooleanFromBit,
+    }),
+  ),
+)
+const decodeLateCancels = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      date: DateId,
+      by: UserId,
+      other: UserId,
+      startsAt: Schema.Int,
+      cancelledAt: Schema.Int,
+      warned: Schema.BooleanFromBit,
     }),
   ),
 )
@@ -169,6 +182,10 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
       date TEXT PRIMARY KEY, about TEXT NOT NULL, said_by TEXT NOT NULL,
       starts_at INTEGER NOT NULL, place TEXT NOT NULL, here_at INTEGER NOT NULL,
       said_at INTEGER NOT NULL, left_at INTEGER, came_after_all INTEGER NOT NULL DEFAULT 0)`
+    // Cancelled shortly before. Stays after a goodbye, until the database has it.
+    yield* sql`CREATE TABLE IF NOT EXISTS date_late_cancels (
+      date TEXT PRIMARY KEY, person TEXT NOT NULL, other TEXT NOT NULL, starts_at INTEGER NOT NULL,
+      cancelled_at INTEGER NOT NULL, warned INTEGER NOT NULL)`
     // Gone as soon as its time has come.
     yield* sql`CREATE TABLE IF NOT EXISTS date_reminders (
       date TEXT PRIMARY KEY, at INTEGER NOT NULL)`
@@ -361,6 +378,24 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     for (const person of people) yield* tellPhone(person, "cancelled", date.startsAt)
   })
 
+  /**
+   * Before this person cancels, or leaves the chat instead. Notes it if that is shortly before an
+   * agreed date, but never when they don't feel safe.
+   */
+  const noteLateCancel = Effect.fnUntraced(function* (
+    by: UserId,
+    other: UserId,
+    { notSafe, warned }: Pick<Command<"CancelDate">, "notSafe" | "warned">,
+    now: number,
+  ) {
+    const date = (yield* current)?.date ?? null
+    if (notSafe || !isLateToCancel(date, now)) return
+    yield* sql`
+      INSERT INTO date_late_cancels (date, person, other, starts_at, cancelled_at, warned)
+      VALUES (${date.id}, ${by}, ${other}, ${date.startsAt}, ${now}, ${warned ? 1 : 0})
+      ON CONFLICT DO NOTHING`
+  })
+
   /** Once the time for it has come. Whoever has said that they will be there needs none. */
   const remind = Effect.fnUntraced(function* (
     people: ReadonlyArray<UserId>,
@@ -544,6 +579,12 @@ export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
     newsFor,
     nextMoment,
     callOff,
+    noteLateCancel,
+    lateCancels: sql`
+      SELECT date, person AS "by", other, starts_at AS startsAt, cancelled_at AS cancelledAt, warned
+      FROM date_late_cancels`.pipe(Effect.flatMap(decodeLateCancels)),
+    /** The database has it. */
+    forgetLateCancel: (id: DateId) => sql`DELETE FROM date_late_cancels WHERE date = ${id}`,
     remind,
     nextReminder: Effect.map(
       sql`SELECT date, at FROM date_reminders ORDER BY at LIMIT 1`.pipe(

@@ -772,6 +772,7 @@ export const pl: Texts = {
       under18: "Wiek poniżej 18 lat",
       other: "Inne naruszenie zasad",
       missedDate: "Opuszczona randka",
+      cancelled: "Ciągłe odwoływanie randek",
     },
     about: "Czego to dotyczy",
     note: "Od moderacji",
@@ -836,7 +837,7 @@ export const pl: Texts = {
       title: "Nie każ innym czekać",
       text: (on) => `${on} nie było cię na randce. To jest ostrzeżenie.`,
       cancel:
-        "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie. To nigdy się nie liczy.",
+        "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie. Wtedy nie jest opuszczona.",
       next: "Kolejna opuszczona randka w ciągu 14 dni oznacza, że przez 24 godziny nie możesz do nikogo pisać.",
       automatic:
         "To ostrzeżenie zostało wysłane automatycznie. Jeśli poprosisz, sprawdzi je człowiek.",
@@ -849,6 +850,22 @@ export const pl: Texts = {
         "Więcej niż dwie opuszczone randki w ciągu 14 dni. Sprawdził to człowiek z naszego zespołu.",
       chats: "Twoje czaty nie tracą czasu, a randki nadal możesz potwierdzać i odwoływać.",
       ifYouAsk: "Jeśli poprosisz, możesz pisać, dopóki nie odpowiemy.",
+    },
+    cancelling: {
+      warning:
+        "To będzie trzecia randka w ciągu 14 dni, którą odwołujesz mniej niż dobę przed czasem. Potem przez tydzień nie umówisz się na nowe.",
+      cancelIt: "Odwołaj",
+      notSafe: "Nie czuję się bezpiecznie",
+    },
+    noDates: {
+      title: (until) => `Bez nowych randek do ${until}`,
+      text: "Trzy randki odwołane w ciągu 14 dni, każda mniej niż dobę przed czasem.",
+      which: (dates) => `Te randki: ${dates}.`,
+      stays: "Nadal możesz pisać do wszystkich, a umówione już randki zostają.",
+      ifYouAsk:
+        "Stało się to automatycznie. Jeśli poprosisz, sprawdzi to człowiek, a dopóki nie odpowiemy, możesz umawiać się na randki.",
+      theirTitle: (name) => `${name}: na razie bez nowych randek`,
+      theirText: (name, until) => `${name} nie planuje randek do ${until}. Nadal możecie pisać.`,
     },
     writeAgain: (until) => `Nie możesz pisać do ${until}.`,
   },

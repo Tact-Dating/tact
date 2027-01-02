@@ -1,3 +1,4 @@
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import {
   type ChatId,
   canSayHere,
@@ -11,15 +12,20 @@ import {
 import { Effect } from "effect"
 import { type ReactNode, useEffect, useState } from "react"
 import { PickBadges } from "../badges/PickBadges.tsx"
+import { ChatNotice } from "../chat/ChatNotice.tsx"
 import type { DateCommand, LiveChat } from "../chat/liveChat.ts"
 import type { Thread } from "../chat/thread.ts"
+import { untilText } from "../chat/timeLeft.ts"
 import { PlaceView } from "../places/PlaceView.tsx"
+import { safetyNewsAtom } from "../safety/newsAtoms.ts"
+import { askWhoIAmAtom, sessionAtom } from "../session.ts"
 import { useShownName, useTexts } from "../texts/useTexts.ts"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { useNow } from "../useNow.ts"
 import { AskDateSheet, type Draft } from "./AskDateSheet.tsx"
 import { agreedDay } from "./agreed.ts"
 import { BothHere } from "./BothHere.tsx"
+import { type Cancels, cancelsNow } from "./cancels.ts"
 import { type DateActions, DateCard } from "./DateCard.tsx"
 import { DateDetails } from "./DateDetails.tsx"
 import { DateNotice } from "./DateNotice.tsx"
@@ -64,6 +70,8 @@ export const useChatDates = ({
   readonly openDate: () => void
   /** They agreed on one, and it has not begun. */
   readonly ahead: boolean
+  /** What a goodbye would do to it. */
+  readonly cancels: Cancels
   /** Goes above the field. */
   readonly notice: ReactNode
   /** Sheets and questions that lie over the chat. */
@@ -82,6 +90,27 @@ export const useChatDates = ({
       : dateQuestion(date, me, outcome, now)
   const isAlone = date !== null && me !== null && canSayMissed(date, me, now)
   const asks = isAlone ? "alone" : question === "answer" ? null : question
+
+  const lateCancels = useAtomValue(sessionAtom)?.me.lateCancels ?? 0
+  const cancels = cancelsNow(date, lateCancels, now)
+  const isLate = cancels !== "fine"
+  const askWhoIAm = useAtomSet(askWhoIAmAtom)
+  // They can have cancelled in another chat, and have to be warned before the last one that is fine.
+  useEffect(() => {
+    if (isLate && connected) askWhoIAm((times) => times + 1)
+  }, [isLate, connected, askWhoIAm])
+
+  const resting = status?.noDates.filter(({ until }) => until > now) ?? []
+  /** One of the two can't plan new dates. Of both, this person. */
+  const rest = resting.find(({ by }) => by === me) ?? resting[0]
+  const [cancelledHere, setCancelledHere] = useState(false)
+  const refreshNews = useAtomRefresh(safetyNewsAtom)
+  const begins = cancelledHere && rest !== undefined && rest.by === me
+  useEffect(() => {
+    if (begins) refreshNews()
+  }, [begins, refreshNews])
+  /** They wanted to plan one meanwhile. */
+  const [wanted, setWanted] = useState(false)
 
   const isAsked = date?.state === "asked" && date.startsAt > now
   /** Their question, which waits for an answer. */
@@ -124,6 +153,10 @@ export const useChatDates = ({
     setDay(null)
     setOpen("nothing")
   }
+  const plan = () => {
+    setWanted(true)
+    setOpen("ask")
+  }
   const tell = (command: DateCommand) => live && Effect.runFork(live.aboutDate(command))
 
   const said = saying !== null && saying === date?.id && outcome !== null
@@ -132,23 +165,29 @@ export const useChatDates = ({
     if (!said) return
     setSaying(null)
     if (outcome === "liked") return setOpen("badges")
-    setOpen(outcome === "moved" || outcome === "iCouldNot" ? "ask" : "nothing")
+    if (outcome === "moved" || outcome === "iCouldNot") {
+      setWanted(true)
+      return setOpen("ask")
+    }
+    setOpen("nothing")
     if (outcome === "notForMe") onGoodbye()
   }, [said, outcome, onGoodbye])
 
   const actions: DateActions = {
-    onAnswer: (startsAt) =>
-      date && tell({ _tag: "AnswerDate", id: date.id, yes: startsAt !== null, startsAt }),
+    onAnswer: (startsAt) => {
+      if (startsAt !== null && rest !== undefined) return setWanted(true)
+      if (date) tell({ _tag: "AnswerDate", id: date.id, yes: startsAt !== null, startsAt })
+    },
     onSuggest: status?.paused
       ? null
       : () => {
           setCard(false)
-          setOpen("ask")
+          plan()
         },
     onTakeBack: () => date && tell({ _tag: "CancelDate", id: date.id }),
     onAsk: () => {
       setCard(false)
-      setOpen("ask")
+      plan()
     },
     onDetails: () => {
       setCard(false)
@@ -171,6 +210,8 @@ export const useChatDates = ({
         />
       )
     if (open === "ask") {
+      // The note over the field says why.
+      if (rest !== undefined) return null
       return (
         <AskDateSheet
           thread={thread}
@@ -213,9 +254,14 @@ export const useChatDates = ({
           actions.onTakeBack()
           close()
         }}
-        onCancel={(another) => {
-          tell({ _tag: "CancelDate", id: date.id })
-          setOpen(another ? "ask" : "nothing")
+        cancels={cancels}
+        onCancel={({ another = false, ...how }) => {
+          tell({ _tag: "CancelDate", id: date.id, ...how })
+          setCancelledHere(true)
+          if (another) return plan()
+          close()
+          // There they can leave, block and report.
+          if (how.notSafe) onWrong()
         }}
         onMap={actions.onMap}
         onClose={close}
@@ -297,6 +343,19 @@ export const useChatDates = ({
         />
       )
     }
+    const notThis = agreed === null || agreed.getTime() === notThen || saidNotYet(id, agreed)
+    const nudges = !notThis || (!notYet && wantsNudge(thread))
+    if (rest !== undefined && (wanted || nudges)) {
+      const until = untilText(rest.until, now, texts)
+      const { noDates } = texts.missed
+      const isMine = rest.by === me
+      return (
+        <ChatNotice
+          title={isMine ? noDates.title(until) : noDates.theirTitle(name)}
+          text={isMine ? noDates.stays : noDates.theirText(name, until)}
+        />
+      )
+    }
     if (agreed !== null && agreed.getTime() !== notThen && !saidNotYet(id, agreed)) {
       return (
         <DateNotice
@@ -305,7 +364,7 @@ export const useChatDates = ({
           action={texts.dates.yesSetUp}
           onAction={() => {
             setDay(agreed)
-            setOpen("ask")
+            plan()
           }}
           onLater={() => {
             sayNotYet(id, agreed)
@@ -322,7 +381,7 @@ export const useChatDates = ({
       <DateNotice
         title={texts.dates.want(name)}
         action={texts.addMenu.date}
-        onAction={() => setOpen("ask")}
+        onAction={plan}
         onLater={() => {
           sayNotYet(id)
           setNotYet(true)
@@ -334,8 +393,9 @@ export const useChatDates = ({
   const ahead = isAhead(date, now)
   return {
     actions,
-    openDate: () => setOpen(ahead || theirs !== null ? "details" : "ask"),
+    openDate: () => (ahead || theirs !== null ? setOpen("details") : plan()),
     ahead,
+    cancels,
     notice: notice(),
     over: (
       <>

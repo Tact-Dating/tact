@@ -14,6 +14,7 @@ const decision = (
   note: "",
   decidedAt: 0,
   automatic: false,
+  cancelled: [],
   missedAt: null,
   pause: null,
 })
@@ -37,8 +38,9 @@ it("says how an appeal ended", () => {
       decision("1", "warning", "rejected"),
       decision("2", "faceCheck", "rejected"),
       decision("3", "closed", "reversed"),
+      decision("4", "noDates", "rejected"),
     ]),
-    ["warningStays", "checkStays", "wrong", "answer"],
+    ["warningStays", "checkStays", "wrong", "noDates", "answer"],
   )
 })
 

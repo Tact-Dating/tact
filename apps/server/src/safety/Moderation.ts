@@ -44,7 +44,9 @@ import {
 } from "../profiles/Photos.ts"
 import { FINGERPRINTS_STAY, TakenDown } from "../profiles/TakenDown.ts"
 import { type More, moreIf, runAll } from "../runAll.ts"
+import { CancelledDates, inOrder } from "./decisionRow.ts"
 import { KnownPeople } from "./KnownPeople.ts"
+import { LateCancels } from "./LateCancels.ts"
 import { MissedDates } from "./MissedDates.ts"
 import { openAgainWith } from "./openAgain.ts"
 import { Reports } from "./Reports.ts"
@@ -141,6 +143,7 @@ const DecisionRow = Schema.Struct({
   canAppeal: Schema.BooleanFromBit,
   isRemembered: Schema.BooleanFromBit,
   pause_left: Schema.NullOr(Schema.Int),
+  cancelled: CancelledDates,
 })
 const decodeDecisions = Schema.decodeUnknownEffect(Schema.Array(DecisionRow))
 const decodeSince = Schema.decodeUnknownEffect(
@@ -165,6 +168,7 @@ const pastDecisionOf = (row: typeof DecisionRow.Type): PastDecision => ({
   decidedBy: row.decided_by,
   canAppeal: row.canAppeal,
   isRemembered: row.isRemembered,
+  cancelled: inOrder(row.cancelled),
   appeal:
     row.appealed_at === null || row.appeal_reason === null
       ? null
@@ -253,6 +257,7 @@ export class Moderation extends Context.Service<
       const files = yield* PhotoFiles
       const reports = yield* Reports
       const missedDates = yield* MissedDates
+      const lateCancels = yield* LateCancels
       const people = yield* KnownPeople
       const takenDown = yield* TakenDown
 
@@ -759,6 +764,7 @@ export class Moderation extends Context.Service<
             deleteCopies,
             deleteClosedAccounts,
             missedDates.cleanUp,
+            lateCancels.cleanUp,
             sql`
               DELETE FROM decisions WHERE COALESCE(answered_at, decided_at) <= ${old}
                 AND id NOT IN (SELECT closed_by FROM profiles WHERE closed_by IS NOT NULL)`,

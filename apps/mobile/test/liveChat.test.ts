@@ -48,7 +48,15 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   _tag: "Opened",
   me: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
   peer: { id: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"), name: "Marek" },
-  status: { endsAt: 1000, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: null },
+  status: {
+    endsAt: 1000,
+    keptBy: [],
+    paused: false,
+    datesGoOn: false,
+    noDates: [],
+    waitsFor: null,
+    date: null,
+  },
   messages: [],
   hasOlder: false,
   outcome: null,
@@ -195,6 +203,7 @@ it.effect("holds a message back while the chat is paused", () =>
       keptBy: [],
       paused: true,
       datesGoOn: false,
+      noDates: [],
       waitsFor: null,
       date: null,
     }
@@ -254,10 +263,10 @@ it.effect("says goodbye again after the connection drops, until the chat is over
     const first = yield* open
     first.close(1006)
     yield* settle
-    yield* live.leave("badTime")
+    yield* live.leave({ line: "badTime", warned: true })
     yield* TestClock.adjust("1 second")
     const second = yield* open
-    assert.deepStrictEqual(second.commands, [{ _tag: "Goodbye", line: "badTime" }])
+    assert.deepStrictEqual(second.commands, [{ _tag: "Goodbye", line: "badTime", warned: true }])
     second.deliver({ _tag: "Ended" })
     yield* settle
     assert.deepInclude(yield* SubscriptionRef.get(live.thread), {
@@ -295,6 +304,7 @@ it.effect("sends nothing after a note until the other person answered", () =>
       keptBy: [],
       paused: false,
       datesGoOn: false,
+      noDates: [],
       date: null,
       waitsFor: UserId.make("eu_user_a0000000-0000-4000-8000-000000000002"),
     }

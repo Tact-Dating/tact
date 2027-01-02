@@ -8,7 +8,13 @@ import { problemOf } from "../account/problems.ts"
 import { TactApi } from "../api.ts"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
-import { MissedPause, MissedQuestion, MissedWarning, StayedSafe } from "../safety/MissedNews.tsx"
+import {
+  MissedPause,
+  MissedQuestion,
+  MissedWarning,
+  NoDates,
+  StayedSafe,
+} from "../safety/MissedNews.tsx"
 import { itemsOf, type NewsItem } from "../safety/news.ts"
 import { NEWS_KEY, readNewsAtom, safetyNewsAtom, useMarkRead } from "../safety/newsAtoms.ts"
 import { Rules } from "../safety/Rules.tsx"
@@ -105,6 +111,7 @@ function News() {
         <AppealForm
           id={item.decision.id}
           {...(item.decision.rule === "missedDate" && { reasons: ["revenge", "other"] })}
+          {...(item.decision.rule === "cancelled" && { reasons: ["other"] })}
           onClose={() => setStep("news")}
           onSent={() => {
             // A pause stops until somebody has looked at it again.
@@ -163,6 +170,8 @@ function Item({
     return <MissedWarning decision={item.decision} onNext={onNext} onAppeal={onAppeal} />
   if (item.kind === "missedPause")
     return <MissedPause decision={item.decision} onNext={onNext} onAppeal={onAppeal} />
+  if (item.kind === "noDates")
+    return <NoDates decision={item.decision} onNext={onNext} onAppeal={onAppeal} />
   if (item.kind === "answer") {
     const { name, acted } = item.answer
     return (

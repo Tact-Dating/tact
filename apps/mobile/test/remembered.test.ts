@@ -42,6 +42,7 @@ const opened = (...seqs: Array<number>) =>
       keptBy: [],
       paused: false,
       datesGoOn: false,
+      noDates: [],
       waitsFor: null,
       date: null,
     },

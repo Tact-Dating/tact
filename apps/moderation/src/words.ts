@@ -19,7 +19,11 @@ export const reasons: Record<ReportReason, string> = {
   other: "Something else",
 }
 
-export const rules: Record<DecisionRule, string> = { ...reasons, missedDate: "Missed a date" }
+export const rules: Record<DecisionRule, string> = {
+  ...reasons,
+  missedDate: "Missed a date",
+  cancelled: "Cancelled dates again and again",
+}
 
 export const measures: Record<Measure, string> = {
   warning: "Warning",
@@ -29,6 +33,7 @@ export const measures: Record<Measure, string> = {
   closed: "Account closed",
   missedDate: "Warning for a missed date",
   noMessages: "No messages for a while",
+  noDates: "No new dates for a week",
 }
 
 export const appealReasons: Record<AppealReason, string> = {

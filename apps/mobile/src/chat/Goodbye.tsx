@@ -1,6 +1,8 @@
 import { type ChatDate, GoodbyeLine } from "@tact/api"
 import { useState } from "react"
 import { View } from "react-native"
+import { CancelWarning } from "../dates/CancelWarning.tsx"
+import type { Cancels } from "../dates/cancels.ts"
 import { LeftWaiting } from "../dates/Missed.tsx"
 import { QuestionScreen } from "../dates/QuestionScreen.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -9,15 +11,19 @@ import { Screen } from "../ui/Screen.tsx"
 import { On } from "../ui/surface.tsx"
 import { Text } from "../ui/Text.tsx"
 import { Bubble } from "./Bubble.tsx"
+import type { Goodbye as GoodbyeWords } from "./liveChat.ts"
 
 /** Leaving with one line, so that nobody is left waiting. */
 export function SayGoodbye({
   name,
+  cancels,
   onSend,
   onClose,
 }: {
   name: string
-  onSend: (line: GoodbyeLine) => void
+  /** What it does to an agreed date. */
+  cancels: Cancels
+  onSend: (goodbye: GoodbyeWords) => void
   onClose: () => void
 }) {
   const texts = useTexts()
@@ -43,9 +49,19 @@ export function SayGoodbye({
             />
           ))}
         </View>
+        {cancels === "oneTooMany" && <CancelWarning style={{ marginTop: 20 }} />}
       </View>
       <View style={{ gap: 8 }}>
-        <MainButton label={texts.goodbye.send} onPress={() => onSend(picked)} />
+        <MainButton
+          label={texts.goodbye.send}
+          onPress={() => onSend({ line: picked, warned: cancels === "oneTooMany" })}
+        />
+        {cancels !== "fine" && (
+          <BottomLink
+            label={texts.missed.cancelling.notSafe}
+            onPress={() => onSend({ line: picked, notSafe: true })}
+          />
+        )}
         <BottomLink label={texts.goodbye.back} onPress={onClose} />
       </View>
     </QuestionScreen>
