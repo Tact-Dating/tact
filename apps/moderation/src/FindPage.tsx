@@ -75,7 +75,13 @@ export function FindPage() {
           <People all={found} />
         </section>
       )}
-      <Lines aria-label="Old chats">
+      <Lines aria-label="More">
+        <Line
+          href={addressOf({ at: "delete" })}
+          title="Delete an account"
+          sub="When someone asks for it by email"
+          left={<Tile icon="mail" />}
+        />
         <Line
           href={addressOf({ at: "kept" })}
           title="Look at old chats"

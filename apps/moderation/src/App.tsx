@@ -5,6 +5,7 @@ import { AiPage } from "./AiPage.tsx"
 import { addressOf, type Place, usePlace } from "./address.ts"
 import { type Desk, isKeptOut, queueAtom, SIGN_OUT } from "./api.ts"
 import { AboutPage } from "./CasePage.tsx"
+import { DeletePage } from "./DeletePage.tsx"
 import { DonePage } from "./DonePage.tsx"
 import { ErrorsPage } from "./ErrorsPage.tsx"
 import { FindPage } from "./FindPage.tsx"
@@ -125,6 +126,8 @@ function Content({ place, desk, isFresh }: { place: Place; desk: Desk; isFresh: 
       return <ErrorsPage />
     case "scores":
       return <ScoresPage whose={place.id} />
+    case "delete":
+      return <DeletePage step={place.step} />
     case "held":
       return <HeldPage desk={desk} />
     case "kept":
@@ -154,7 +157,7 @@ const tabs = [
 
 /** Which of the main places a page belongs to. */
 const tabOf = ({ at }: Place) => {
-  if (at === "find" || at === "kept" || at === "held") return "find"
+  if (at === "find" || at === "kept" || at === "held" || at === "delete") return "find"
   if (at === "settings" || at === "errors" || at === "ai" || at === "compare" || at === "scores")
     return "settings"
   return at === "done" ? "done" : "todo"
