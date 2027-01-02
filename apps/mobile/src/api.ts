@@ -7,9 +7,9 @@ import {
   UPDATE_NEEDED,
   type UserId,
 } from "@tact/api"
-import { Effect, Fiber, Layer } from "effect"
+import { Effect, Fiber, Layer, Option } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { Atom, AtomRpc } from "effect/reactivity"
+import { AsyncResult, Atom, AtomRpc } from "effect/reactivity"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { makeAhead } from "./ahead.ts"
 import { invitedChange, profileChange } from "./offline/actions.ts"
@@ -113,6 +113,10 @@ export const profileAhead = makeAhead(
   profileChange,
 )
 export const profileAtom = profileAhead.shown
+/** The same without its loading. Undefined until it is known. */
+export const myProfileAtom = Atom.map(profileAtom, (result) =>
+  Option.getOrUndefined(AsyncResult.value(result)),
+)
 
 export const DIAMONDS_KEY = "diamonds"
 

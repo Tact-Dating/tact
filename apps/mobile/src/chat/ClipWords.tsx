@@ -11,14 +11,17 @@ const fold = (words: string) => {
   return `${start.slice(0, Math.max(start.lastIndexOf(" "), FOLDED / 2)).trimEnd()}…`
 }
 
-/** What was said in a voice message. */
-export function ClipWords({ words }: { words: string }) {
+/** What was said in a voice message. `room` stays free at the end of it. */
+export function ClipWords({ words, room = "" }: { words: string; room?: string }) {
   const texts = useTexts()
   const [open, setOpen] = useState(false)
   const isLong = words.length > FOLDED * 1.2
   return (
     <>
-      <Text>{isLong && !open ? fold(words) : words}</Text>
+      <Text>
+        {isLong && !open ? fold(words) : words}
+        {!isLong && room}
+      </Text>
       {isLong && (
         <LinkButton
           label={open ? texts.clips.less : texts.clips.all}

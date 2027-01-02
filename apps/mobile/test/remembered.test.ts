@@ -48,6 +48,7 @@ const opened = (...seqs: Array<number>) =>
     messages: seqs.map(message),
     hasOlder: false,
     outcome: null,
+    receipts: { arrived: 0, read: 0 },
   }) as const
 const open = receive(emptyThread, opened(1, 2), 0)
 const all: Remembered = remember(new Map(), id, open, 0)
@@ -60,6 +61,7 @@ const news = {
   id,
   endsAt: 1000,
   unread: 0,
+  newest: 0,
   isNew: false,
   yourTurn: false,
   saidGoodbye: false,

@@ -390,6 +390,15 @@ export const Shield = ({ color, size = 24 }: { color?: string; size?: number }) 
 export const PhoneIcon = ({ color }: { color?: string }) => (
   <Line d={PHONE} {...(color && { color })} />
 )
+/** Corners around a face, like where the phone looks for one. */
+const AROUND = "M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16"
+type FaceIconProps = { color: string; size?: number }
+export const FaceMatches = (props: FaceIconProps) => (
+  <Line d={`${AROUND}M8.5 12.5L11 15L15.8 9.5`} width={1.9} {...props} />
+)
+export const FaceAsked = (props: FaceIconProps) => (
+  <Line d={`${AROUND}M9.8 10A2.3 2.3 0 1 1 12 12.6V13.4M12 16.2V16.3`} width={1.9} {...props} />
+)
 export const ShieldButton = (props: IconButtonProps) => <IconButton {...props} path={SHIELD} />
 export const Microphone = ({ color }: { color: string }) => (
   <Line

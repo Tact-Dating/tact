@@ -14,6 +14,7 @@ import {
 import { Effect, Layer, Schema, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { TestClock } from "effect/testing"
+import { makeInUse } from "../src/chat/inUse.ts"
 import { connectChat } from "../src/chat/liveChat.ts"
 import { emptyThread, type Thread, write } from "../src/chat/thread.ts"
 
@@ -51,6 +52,7 @@ const opened: Extract<ChatEvent, { _tag: "Opened" }> = {
   messages: [],
   hasOlder: false,
   outcome: null,
+  receipts: { arrived: 0, read: 0 },
 }
 
 const settle = TestClock.adjust(1)
@@ -69,7 +71,10 @@ const startWith = Effect.fnUntraced(function* (begin: Thread) {
     asksPerson: false,
     forgotten: [] as Array<string>,
     words: null as string | null,
+    /** Writing down takes until then. */
+    slowly: null as Promise<void> | null,
   }
+  const inUse = makeInUse((uri) => files.forgotten.push(uri))
   const live = yield* connectChat({
     serverUrl: "ws://server",
     chatId: ChatId.make("eu_chat_0b0e7a52-6c1b-4a53-9d5c-0d2f5f0d1a01"),
@@ -83,8 +88,12 @@ const startWith = Effect.fnUntraced(function* (begin: Thread) {
       files.asksPerson = asksPerson
       return files.answer
     },
-    wordsIn: async () => files.words,
-    forgetFile: ({ uri }) => files.forgotten.push(uri),
+    wordsIn: async ({ uri }) => {
+      if (files.slowly !== null) await files.slowly
+      return files.forgotten.includes(uri) ? null : files.words
+    },
+    holdFile: ({ uri }) => inUse.use(uri),
+    forgetFile: ({ uri }) => inUse.forget(uri),
   }).pipe(Effect.provide(webSockets))
   yield* settle
   const openWith = Effect.fnUntraced(function* (messages: typeof opened.messages) {
@@ -97,7 +106,7 @@ const startWith = Effect.fnUntraced(function* (begin: Thread) {
   })
   const open = openWith([])
   const phase = Effect.map(SubscriptionRef.get(live.thread), (thread) => thread.phase)
-  return { live, sockets, open, openWith, phase, screen, files }
+  return { live, sockets, open, openWith, phase, screen, files, inUse }
 })
 const start = startWith(emptyThread)
 
@@ -423,6 +432,54 @@ it.effect("sends what was said in a voice message once it is written down", () =
     const { messages } = yield* SubscriptionRef.get(live.thread)
     const second = yield* openWith(messages)
     assert.deepStrictEqual(second.commands, [command])
+  }).pipe(Effect.scoped),
+)
+
+it.effect("still has the file for the words when the message is in the chat already", () =>
+  Effect.gen(function* () {
+    const { live, open, files, inUse } = yield* start
+    const socket = yield* open
+    files.words = "See you there"
+    const written = Promise.withResolvers<void>()
+    files.slowly = written.promise
+    yield* Effect.forkChild(live.sendFile(voice))
+    yield* settle
+    const [waiting] = (yield* SubscriptionRef.get(live.thread)).pending
+    if (waiting === undefined) return assert.fail("The voice message is not shown")
+    socket.deliver({
+      _tag: "MessageAdded",
+      message: {
+        id: waiting.id,
+        seq: 1,
+        from: UserId.make("eu_user_a0000000-0000-4000-8000-000000000001"),
+        text: "",
+        photo: null,
+        clip: {
+          blur: null,
+          kind: "voice",
+          state: "shown",
+          seconds: 4,
+          bars: "0384",
+          words: null,
+          path: "/clip",
+        },
+        sentAt: 1,
+      },
+    })
+    yield* settle
+    // As KeepChats does with the files of messages that don't wait any more.
+    inUse.forget(voice.uri)
+    assert.deepStrictEqual(files.forgotten, [])
+
+    written.resolve()
+    yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)))
+    yield* settle
+    assert.deepStrictEqual(socket.commands[0], {
+      _tag: "Words",
+      id: waiting.id,
+      words: "See you there",
+    })
+    assert.deepStrictEqual(files.forgotten, [voice.uri])
   }).pipe(Effect.scoped),
 )
 

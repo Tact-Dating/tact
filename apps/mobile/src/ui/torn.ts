@@ -33,6 +33,16 @@ export const tornEdge = (width: number, height: number, seed: number, depth: num
   return `M${points.join("L")}L${width} ${height}L0 ${height}Z`
 }
 
+/** A round piece of paper with so many teeth, `depth` torn away at most. */
+export const tornRound = (size: number, teeth: number, seed: number, depth: number) => {
+  const points = Array.from({ length: teeth }, (_, at) => {
+    const far = size / 2 - random(seed, at) * depth
+    const angle = ((at + random(seed + 17, at) * 0.5) / teeth) * 2 * Math.PI
+    return `${round(size / 2 + far * Math.cos(angle))} ${round(size / 2 + far * Math.sin(angle))}`
+  })
+  return `M${points.join("L")}Z`
+}
+
 /** Far hills: slow waves with a slightly torn edge. */
 export const hill = (width: number, height: number, top: number, swing: number, from: number) => {
   const points: Array<string> = []

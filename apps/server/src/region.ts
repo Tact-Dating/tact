@@ -22,7 +22,9 @@ export const STACK_NAME = `tact-${REGION}`
 export const STATE_WORKER_NAME = `${STACK_NAME}-state`
 
 /** Ids say which region holds the data, whatever that person's country is, and what they are for. */
-export const newUserId = () => UserId.make(`${REGION}_user_${crypto.randomUUID()}`)
+/** The opposite of `accountToken` in @tact/api. */
+export const userIdWith = (token: string) => UserId.make(`${REGION}_user_${token}`)
+export const newUserId = () => userIdWith(crypto.randomUUID())
 export const newChatId = () => ChatId.make(`${REGION}_chat_${crypto.randomUUID()}`)
 export const newReportId = () => ReportId.make(`${REGION}_report_${crypto.randomUUID()}`)
 export const newDecisionId = () => DecisionId.make(`${REGION}_decision_${crypto.randomUUID()}`)

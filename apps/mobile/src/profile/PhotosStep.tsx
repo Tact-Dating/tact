@@ -1,21 +1,25 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type Caption, MAX_PHOTOS, type Photo, PhotoId } from "@tact/api"
 import * as Crypto from "expo-crypto"
+import type { ImagePickerAsset } from "expo-image-picker"
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn } from "react-native-reanimated"
 import { profileAtom } from "../api.ts"
+import { unmatchedAtom } from "../compare/atoms.ts"
+import { Comparing } from "../compare/Comparing.tsx"
+import { Mark } from "../compare/Mark.tsx"
+import { Note } from "../compare/Note.tsx"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
 import { useAway } from "../offline/useReach.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { tryAgain } from "../tryAgain.ts"
-import { MainButton, SecondButton, SmallButton } from "../ui/Button.tsx"
+import { MainButton, SecondButton } from "../ui/Button.tsx"
 import { EdgeLine } from "../ui/EdgeLine.tsx"
 import { Plus, Shield } from "../ui/icons.tsx"
 import { type Gap, Missing, Shake, useMissing } from "../ui/Missing.tsx"
-import { Frame, Paper } from "../ui/Paper.tsx"
 import { PhotoView } from "../ui/PhotoView.tsx"
 import { BottomSheet } from "../ui/Sheet.tsx"
 import { Text } from "../ui/Text.tsx"
@@ -25,10 +29,15 @@ import { ChangeCaptions } from "../video/ChangeCaptions.tsx"
 import { MakeVideo } from "../video/MakeVideo.tsx"
 import { forgetFile } from "../video/sendVideo.ts"
 import { VideoRow } from "../video/VideoRow.tsx"
-import { pickPhotos, shrink, uploadPhoto } from "./addPhoto.ts"
+import { AppealPhotoSheet } from "./AppealPhotoSheet.tsx"
+import { shrink, uploadPhoto } from "./addPhoto.ts"
+import { CheckLines, GENTLY, useCheck } from "./CheckedPhoto.tsx"
+import { PhotoFrame } from "./PhotoFrame.tsx"
 import { PhotoGrid } from "./PhotoGrid.tsx"
 import { StepScreen } from "./StepScreen.tsx"
 import type { StepProps } from "./steps.ts"
+import { useAwaitCheck } from "./useAwaitCheck.ts"
+import { usePickPhotos } from "./usePickPhotos.ts"
 
 const DecidePhoto: ComponentType<{ id: PhotoId }> | null =
   __DEV__ || process.env.EXPO_PUBLIC_TEST_TOOLS === "yes"
@@ -46,31 +55,33 @@ type Added = {
   readonly sent: number | null
 }
 
-/** So nothing about a photo changes from one moment to the next. */
-const GENTLY = { transitionProperty: "opacity", transitionDuration: 280 } as const
-
 const NOTHING = {}
 
 /** Photos are saved as soon as they are picked, so there is nothing to save at the end. */
 export function PhotosStep({
-  profile: { details, photos, video },
+  profile,
   progress,
   onBack,
   onDone,
   below,
 }: StepProps & { below?: ReactNode }) {
+  const { details, photos, video } = profile
   const texts = useTexts()
   const token = useAtomValue(tokenAtom)
   const refresh = useAtomRefresh(profileAtom)
   const [added, setAdded] = useState<ReadonlyArray<Added>>([])
   const [opened, setOpened] = useState<PhotoId | null>(null)
+  const [appealing, setAppealing] = useState<PhotoId | null>(null)
   const [filming, setFilming] = useState(false)
   const [askingVideo, setAskingVideo] = useState(false)
   const [captioning, setCaptioning] = useState(false)
   const adding = useAsk()
+  const unmatched = useAtomValue(unmatchedAtom)
+  const { pick, getting } = usePickPhotos()
   const away = useAway()
   const { note: needs } = useNeedsInternet()
   const change = usePhotoChanges()
+  useAwaitCheck(profile)
   const allSaved = useAllSaved()
   const tell = useAtomSet(notSavedAtom)
   // Someone can go on to the next step while the other photos are on their way.
@@ -91,7 +102,7 @@ export function PhotosStep({
   const { isReady, gapOf } = useMissing({
     photo: !photos.every(isRefused)
       ? null
-      : pending.length > 0
+      : pending.length > 0 || getting !== "no"
         ? away === null
           ? missing.photoComing
           : texts.offline.needs
@@ -109,9 +120,24 @@ export function PhotosStep({
     change.remove(id)
   }
 
-  const add = () =>
+  // Outside of `adding`, so that the slot can be pressed again while the phone gets the photo.
+  const add = async (instead?: PhotoId) => {
+    adding.forget()
+    const assets = await pick(instead === undefined ? MAX_PHOTOS - photos.length : 1).catch(
+      (error: unknown) => {
+        console.warn(error)
+        return "failed" as const
+      },
+    )
+    if (assets === "failed") return adding.ask(async () => texts.photos.problems.notHandedOver)
+    if (assets !== null && assets.length > 0) await send(assets, instead)
+  }
+
+  const send = (assets: ReadonlyArray<ImagePickerAsset>, instead?: PhotoId) =>
     adding.ask(async () => {
-      const assets = await pickPhotos(MAX_PHOTOS - photos.length)
+      // The old one stays until the new one is there, if there is room for both.
+      const hasRoom = photos.length < MAX_PHOTOS
+      if (instead !== undefined && !hasRoom) remove(instead)
       const chosen = assets.map((asset) => ({ asset, id: PhotoId.make(Crypto.randomUUID()) }))
       setAdded((all) => [
         ...all,
@@ -139,6 +165,7 @@ export function PhotosStep({
           refusal === "unreachable" ? texts.problems.unreachable : texts.photos.problems[refusal]
         forgetAdded(id)
       }
+      if (instead !== undefined && hasRoom && problem === null) remove(instead)
       if (problem !== null && !isHere.current) tell(problem)
       return problem
     })
@@ -153,6 +180,15 @@ export function PhotosStep({
         local={uri}
         sent={photo ? undefined : sent}
         at={over}
+        matches={
+          photo === undefined || progress !== undefined
+            ? null
+            : profile.matches?.photos.includes(photo.id)
+              ? true
+              : unmatched.some(({ id }) => id === photo.id)
+                ? false
+                : null
+        }
         onPress={() => photo && setOpened(photo.id)}
       />
     )
@@ -162,8 +198,9 @@ export function PhotosStep({
       at={at}
       // The first one is where the next photo goes.
       gap={at === photos.length + pending.length ? gap : null}
+      getting={at === photos.length + pending.length ? getting : "no"}
       disabled={adding.waiting || away !== null}
-      onPress={add}
+      onPress={() => void add()}
     />
   )
   const shown = photos.find(({ id }) => id === opened)
@@ -204,27 +241,50 @@ export function PhotosStep({
         onPress={() => (video === null ? setFilming(true) : setAskingVideo(true))}
       />
       {refused && (
-        <Paper surface="butter" seed={12} tilt={-0.5} style={{ marginTop: 18, padding: 20 }}>
-          <Text look="heading">
-            {refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)}
-          </Text>
-          <Text style={{ fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 14 }}>
-            {texts.photos.refusedText}
-          </Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <SmallButton
-              main={false}
-              label={texts.photos.askPerson}
-              onPress={() => change.askPerson(refused.id)}
-              style={{ flex: 1 }}
-            />
-            <SmallButton
-              label={texts.photos.remove}
-              onPress={() => remove(refused.id)}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </Paper>
+        <Note
+          title={
+            refusedAt === -1 ? texts.video.refusedTitle : texts.photos.refusedTitle(refusedAt + 1)
+          }
+          text={
+            refused.afterNo === undefined
+              ? texts.photos.refusedText
+              : refused.afterNo === "appeal"
+                ? texts.photos.saidNo
+                : texts.photos.final
+          }
+          {...(refused.afterNo === undefined
+            ? {
+                first: {
+                  label: texts.photos.askPerson,
+                  onPress: () => change.askPerson(refused.id),
+                },
+              }
+            : refused.afterNo === "appeal" && {
+                first: {
+                  label: texts.photos.appeal.open,
+                  onPress: () => setAppealing(refused.id),
+                },
+              })}
+          second={{ label: texts.photos.remove, onPress: () => remove(refused.id) }}
+        />
+      )}
+      {progress === undefined && refused === undefined && pending.length === 0 && (
+        <Comparing
+          profile={profile}
+          getting={getting !== "no"}
+          onAnother={(id) => {
+            if (getting === "no" && !adding.waiting) void add(id)
+          }}
+        />
+      )}
+      {appealing !== null && refused?.id === appealing && (
+        <AppealPhotoSheet
+          onSend={(note) => {
+            change.appeal(appealing, note)
+            setAppealing(null)
+          }}
+          onClose={() => setAppealing(null)}
+        />
       )}
       {video && askingVideo && (
         <VideoSheet
@@ -269,6 +329,7 @@ const usePhotoChanges = () => {
     caption: async (id: PhotoId, captions: ReadonlyArray<Caption>) =>
       (await send({ _tag: "CaptionVideo", id, captions }))._tag !== "Refused",
     askPerson: (id: PhotoId) => void send({ _tag: "AskAboutPhoto", id }),
+    appeal: (id: PhotoId, note: string) => void send({ _tag: "AppealPhoto", id, note }),
   }
 }
 
@@ -338,21 +399,13 @@ function VideoSheet({
   )
 }
 
-/** Each place has its own, like photos that someone laid on a table. */
-const TILTS = [-2, 2.5, -1.5] as const
-
-const PhotoFrame = ({ at, children }: { at: number; children: ReactNode }) => (
-  <Frame seed={at * 5 + 3} tilt={TILTS[at] ?? 0} style={{ flex: 1 }}>
-    {children}
-  </Frame>
-)
-
 /** A photo, also while it is on its way. It is the same view then, so nothing flashes. */
 function PhotoCell({
   photo,
   local,
   sent,
   at,
+  matches,
   onPress,
 }: {
   /** Null until the server has it. */
@@ -362,23 +415,34 @@ function PhotoCell({
   /** How much of it is sent, while it is on its way. Null before its turn. */
   sent: number | null | undefined
   at: number
+  /** Whether the phone found the own face in it. Null when it didn't compare it. */
+  matches: boolean | null
   onPress: () => void
 }) {
   const texts = useTexts()
   const state = photo?.state ?? "shown"
+  const check = useCheck(photo?.state ?? null, sent)
   const label =
-    photo === null
-      ? null
-      : state !== "shown"
-        ? texts.photos[state]
-        : at === 0
-          ? texts.photos.main
-          : null
-  const covered = state !== "shown" && state !== "blurred"
+    check === "checking"
+      ? texts.photos.checking
+      : photo === null
+        ? null
+        : state !== "shown"
+          ? texts.photos[state]
+          : at === 0
+            ? texts.photos.main
+            : null
+  const mark = matches === null ? null : matches ? texts.compare.matches : texts.compare.unmatched
+  const covered = check === "checking" || (photo !== null && isRefused(photo))
+  // What was there from the beginning doesn't have to come in.
+  const isNew = useRef(false)
+  useEffect(() => {
+    isNew.current = true
+  }, [])
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[texts.photos.one(at + 1), label].filter(Boolean).join(", ")}
+      accessibilityLabel={[texts.photos.one(at + 1), label, mark].filter(Boolean).join(", ")}
       accessibilityState={{ busy: photo === null }}
       disabled={photo === null}
       onPress={onPress}
@@ -395,19 +459,24 @@ function PhotoCell({
             blurring={14}
           />
         </Animated.View>
-        {local !== undefined && <SentLine sent={sent} />}
-        {covered && (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,58,54,0.45)" }]} />
-        )}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            GENTLY,
+            { backgroundColor: "rgba(20,58,54,0.45)", opacity: covered ? 1 : 0 },
+          ]}
+        />
+        <CheckLines check={check} sent={sent} />
         {label !== null && (
           <Animated.View
-            {...(local !== undefined && { entering: FadeIn.duration(280) })}
+            key={label}
+            {...(isNew.current && { entering: FadeIn.duration(280) })}
             style={{
               position: "absolute",
               left: 5,
               bottom: 7,
               // On the small photos it can be as wide as the photo, so longer words fit.
-              maxWidth: "92%",
+              maxWidth: mark === null ? "92%" : "64%",
               paddingVertical: 3,
               paddingHorizontal: 9,
               borderRadius: 10,
@@ -425,46 +494,41 @@ function PhotoCell({
             </Text>
           </Animated.View>
         )}
+        {matches !== null && !covered && (
+          <Animated.View
+            {...(isNew.current && { entering: FadeIn.duration(280) })}
+            style={{ position: "absolute", right: 5, bottom: 6 }}
+          >
+            <Mark matches={matches} size={30} />
+          </Animated.View>
+        )}
       </PhotoFrame>
     </Pressable>
   )
 }
 
-/** As long as what is sent already. It fades away when all of it is there. */
-const SentLine = ({ sent }: { sent: number | null | undefined }) => (
-  <Animated.View
-    style={[
-      StyleSheet.absoluteFill,
-      GENTLY,
-      { pointerEvents: "none", opacity: sent == null ? 0 : 1 },
-    ]}
-  >
-    <EdgeLine
-      radius={0}
-      thickness={5}
-      color={colors.butter}
-      done={sent === undefined ? 1 : (sent ?? 0)}
-    />
-  </Animated.View>
-)
-
 function EmptyCell({
   at,
   gap,
+  getting,
   disabled,
   onPress,
 }: {
   at: number
   /** What is said about it, if it is the one to fill. */
   gap: Gap | null
+  /** Its photo is picked, but the phone hasn't handed it over yet. */
+  getting: "no" | "yes" | "slowly"
   disabled: boolean
   onPress: () => void
 }) {
   const texts = useTexts()
+  const says =
+    getting === "no" ? null : getting === "yes" ? texts.photos.getting : texts.photos.gettingSlowly
   const cell = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={texts.photos.add}
+      accessibilityLabel={[texts.photos.add, says].filter(Boolean).join(", ")}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}
@@ -478,7 +542,25 @@ function EmptyCell({
             backgroundColor: colors.mint,
           }}
         >
-          <Plus />
+          {says !== null ? (
+            <Animated.View
+              entering={FadeIn.duration(280)}
+              style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
+            >
+              <EdgeLine radius={0} thickness={5} color={colors.ink} />
+              <Text
+                look="label"
+                color={colors.ink}
+                numberOfLines={4}
+                adjustsFontSizeToFit
+                style={{ fontSize: 13, lineHeight: 18, textAlign: "center", padding: 12 }}
+              >
+                {says}
+              </Text>
+            </Animated.View>
+          ) : (
+            <Plus />
+          )}
         </View>
       </PhotoFrame>
     </Pressable>

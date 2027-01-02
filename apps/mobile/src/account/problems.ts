@@ -1,5 +1,6 @@
 import { AccountError } from "@tact/api"
 import { Cause, type Exit } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { hoursOrMinutes } from "../chat/timeLeft.ts"
 import type { Texts } from "../texts/languages.ts"
 
@@ -29,3 +30,9 @@ export const problemOf = (exit: Exit.Exit<unknown, unknown>, texts: Texts): stri
   if (failure === null) return null
   return failure === "other" ? texts.problems.unreachable : accountProblem(failure, texts)
 }
+
+/** The same for a call that an atom keeps. Nothing while it is asked again. */
+export const problemIn = (result: AsyncResult.AsyncResult<unknown, unknown>, texts: Texts) =>
+  AsyncResult.isFailure(result) && !result.waiting
+    ? problemOf(AsyncResult.toExit(result), texts)
+    : null

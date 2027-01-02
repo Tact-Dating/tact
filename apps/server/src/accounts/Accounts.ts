@@ -104,7 +104,12 @@ export class Accounts extends Context.Service<
     readonly switchAccount: (me: Me, proof: PhoneProof) => Effect.Effect<SignedIn, AccountError>
     readonly setName: (me: Me, name: string) => Effect.Effect<Me>
     readonly setMatching: (me: Me, matching: Matching) => Effect.Effect<Me>
-    readonly passFaceCheck: (me: Me, result: FaceCheckResult) => Effect.Effect<Me>
+    readonly passFaceCheck: (
+      me: Me,
+      result: FaceCheckResult,
+      /** "AppAttest", or why nobody says that it was our app. */
+      appProof?: string | null,
+    ) => Effect.Effect<Me>
     /** For moderators. Until the person passes again, they are hidden and can't chat. */
     readonly askForFaceCheck: (id: UserId) => Effect.Effect<Me>
     /** For moderators, when asking was wrong. An earlier check counts again. */
@@ -412,13 +417,14 @@ export class Accounts extends Context.Service<
             WHERE user_id = ${me.id}`.pipe(Effect.orDie)
           return yield* read(me.id)
         }),
-        passFaceCheck: Effect.fn("Accounts.passFaceCheck")(function* (me, result) {
+        passFaceCheck: Effect.fn("Accounts.passFaceCheck")(function* (me, result, appProof = null) {
           const now = yield* Clock.currentTimeMillis
           yield* sql`
-            INSERT INTO face_checks (user_id, passed_at, passed_with)
-            VALUES (${me.id}, ${now}, ${result._tag})
+            INSERT INTO face_checks (user_id, passed_at, passed_with, app_proof)
+            VALUES (${me.id}, ${now}, ${result._tag}, ${appProof})
             ON CONFLICT (user_id) DO UPDATE SET passed_at = excluded.passed_at,
-              passed_with = excluded.passed_with, asked_again_at = NULL`.pipe(Effect.orDie)
+              passed_with = excluded.passed_with, app_proof = excluded.app_proof,
+              asked_again_at = NULL`.pipe(Effect.orDie)
           return yield* read(me.id)
         }),
         askForFaceCheck: Effect.fn("Accounts.askForFaceCheck")(function* (id) {

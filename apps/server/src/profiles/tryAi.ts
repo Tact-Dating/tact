@@ -7,11 +7,13 @@ import { cleanJpeg } from "./jpeg.ts"
 import { cleanMp4 } from "./mp4.ts"
 import { PhotoCheck } from "./PhotoCheck.ts"
 import { isLongerThan } from "./photoRoutes.ts"
+import { TakenDown } from "./TakenDown.ts"
 
 export const TRY_AI_PATH = "/test/photo-check"
 
 /**
- * Says what the AI thinks of a photo or video, or why it failed. Nothing is stored. Only on a
+ * Says what the AI thinks of a photo or video, or why it failed, and what the fingerprint of a
+ * photo would be. Nothing is stored. Only on a
  * test server, and only for someone who is signed in.
  */
 export const tryAi = (isVideo: boolean) =>
@@ -34,8 +36,10 @@ export const tryAi = (isVideo: boolean) =>
           ? ai.look(jpeg.bytes)
           : null
     if (answer === null) return HttpServerResponse.empty({ status: 422 })
+    const { fingerprint } = yield* TakenDown
+    const made = jpeg === null ? null : yield* fingerprint(jpeg.bytes)
     return yield* answer.pipe(
-      Effect.flatMap((answer) => HttpServerResponse.json(answer)),
+      Effect.flatMap((answer) => HttpServerResponse.json({ ...answer, fingerprint: made })),
       Effect.catchCause((cause) =>
         Effect.succeed(HttpServerResponse.text(Cause.pretty(cause), { status: 502 })),
       ),

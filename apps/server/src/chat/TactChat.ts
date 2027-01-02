@@ -63,6 +63,7 @@ export class TactChat extends Cloudflare.DurableObject<
     readonly end: () => Effect.Effect<void>
     /** Closes the connections of one person. A phone that is still signed in connects again. */
     readonly disconnect: (userId: UserId) => Effect.Effect<void>
+    readonly arrived: (userId: UserId, seq: number) => Effect.Effect<void>
     readonly copyFor: (userId: UserId) => Effect.Effect<ChatCopy>
     /** Says why the photo was not added, or null when it was. */
     readonly addPhoto: (
@@ -231,6 +232,7 @@ export const tactChat = (
                   .pipe(Effect.ignoreCause)
               }
             }).pipe(Effect.provideContext(runtime)),
+          arrived: room.arrived,
           copyFor: room.copyFor,
           openPhoto: room.openPhoto,
           decideFile: room.decideFile,

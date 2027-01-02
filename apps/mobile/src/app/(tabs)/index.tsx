@@ -56,6 +56,7 @@ import { useLeaving } from "../../safety/useLeaving.ts"
 import { useNoticeClosed } from "../../safety/useNoticeClosed.ts"
 import { useOpenReport } from "../../safety/useOpenReport.ts"
 import { askWhoIAmAtom, sessionAtom } from "../../session.ts"
+import { useDiamonds } from "../../shop/useDiamonds.ts"
 import { useTexts } from "../../texts/useTexts.ts"
 import { LinkButton, MainButton } from "../../ui/Button.tsx"
 import { Clock } from "../../ui/Clock.tsx"
@@ -74,7 +75,7 @@ import { useLinger } from "../../useLinger.ts"
 const APPEAR = 400
 
 /** Until the next person has taken the place of someone who was blocked, in milliseconds. */
-const GO_ON = 500
+const GO_ON = 650
 
 /** How much of the last person stays above the end of the feed. */
 const LAST_PART = 0.43
@@ -96,7 +97,7 @@ function People({ checked }: { checked: boolean }) {
   const profile = useAtomValue(profileAtom)
   const send = useSendBehind()
   const sendNote = useAtomSet(TactApi.mutation("SendNote"), { mode: "promiseExit" })
-  const diamonds = useAtomValue(diamondsAtom)
+  const { balance, canBuy, hasSome } = useDiamonds()
   const refreshDiamonds = useAtomRefresh(diamondsAtom)
   const setStarted = useAtomSet(startedChatsAtom)
   const saveFilters = useAtomSet(TactApi.mutation("SetFilters"), { mode: "promiseExit" })
@@ -192,7 +193,7 @@ function People({ checked }: { checked: boolean }) {
   useEffect(() => {
     const at = people?.findIndex(({ id }) => id === front) ?? -1
     if (at === -1) return
-    loadAhead(people?.slice(at + 2, at + 5).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
+    loadAhead(people?.slice(at + 3, at + 6).flatMap(({ photos }) => photos.slice(0, 1)) ?? [])
   }, [people, front])
   const fades = useReducedMotion()
   const failed = people === null && AsyncResult.isFailure(result) && !result.waiting
@@ -280,9 +281,11 @@ function People({ checked }: { checked: boolean }) {
         ? texts.missed.writeAgain(untilText(quietUntil, now, texts))
         : texts.diamonds.notPossible
     }
-    // The button turns into the one that buys diamonds.
-    if (error.reason === "noDiamonds") refreshDiamonds()
-    else showMissing(error.reason)
+    if (error.reason === "noDiamonds") {
+      // The button turns into the one that buys diamonds, where there are any to buy.
+      refreshDiamonds()
+      if (!canBuy) setWritingTo(null)
+    } else showMissing(error.reason)
     return null
   }
 
@@ -381,7 +384,7 @@ function People({ checked }: { checked: boolean }) {
                 active={!covered && person.id === front}
                 {...moves}
                 onLike={pressLike}
-                onDiamond={pressDiamond}
+                {...((canBuy || hasSome) && { onDiamond: pressDiamond })}
                 onFilters={openFilters}
                 onSafety={openSafety}
                 note={
@@ -448,10 +451,10 @@ function People({ checked }: { checked: boolean }) {
       {focused && writingTo !== null && note !== undefined && (
         <NoteSheet
           text={note.text}
-          isOut={AsyncResult.isSuccess(diamonds) && diamonds.value.balance === 0}
+          isOut={balance === 0}
           onText={(text) => setNotes(new Map(notes).set(writingTo.id, { ...note, text }))}
           onSend={() => onSendNote(writingTo, note)}
-          onBuy={() => router.push("/diamonds")}
+          onBuy={() => (canBuy ? router.push("/diamonds") : setWritingTo(null))}
           onClose={() => setWritingTo(null)}
         />
       )}

@@ -1,13 +1,28 @@
 import { Duration, Effect, Schema } from "effect"
 import { UserId } from "./ids.ts"
+import { knownOrNull } from "./known.ts"
 import { Spot } from "./places.ts"
 
 /** Made by the phone, so that asking twice after a lost connection asks once. */
 export const DateId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("DateId"))
 export type DateId = typeof DateId.Type
 
-export const DateIdea = Schema.Literals(["coffee", "records", "walk", "dessert"])
+export const DateIdea = Schema.Literals([
+  "coffee",
+  "movie",
+  "walk",
+  "dessert",
+  "dinner",
+  "museum",
+  "bowling",
+  "concert",
+  // Nobody can pick it anymore, but dates from before have it.
+  "records",
+])
 export type DateIdea = typeof DateIdea.Type
+
+/** In the order in which they are offered. */
+export const DATE_IDEAS = DateIdea.literals.filter((idea) => idea !== "records")
 
 export const MAX_PLACE_LENGTH = 80
 
@@ -31,7 +46,8 @@ export const DatePlan = Schema.Struct({
   times: Schema.Array(Schema.Int)
     .check(Schema.isMaxLength(MAX_DATE_TIMES))
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
-  idea: Schema.NullOr(DateIdea),
+  /** Without one, the place says what it is about. An app also leaves out one that it is too old for. */
+  idea: knownOrNull(DateIdea),
   /** A place or an idea of their own. Empty when they left it out. */
   place: Schema.String.check(
     Schema.isMaxLength(MAX_PLACE_LENGTH),
@@ -69,7 +85,7 @@ export const ChatDate = Schema.Struct({
   hereBy: Schema.Array(UserId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /**
    * Only this person has come so far. If the other one doesn't come until then, they can say
-   * so. Null when both or nobody came, once it is said, and where missed dates don't count.
+   * so. Null when both or nobody came, and once it is said.
    */
   waiting: Schema.NullOr(Schema.Struct({ by: UserId, until: Schema.Int })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(null)),

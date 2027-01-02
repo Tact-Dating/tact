@@ -1,15 +1,20 @@
+import { useAtomSet } from "@effect/atom-react"
 import type { FaceCheckResult } from "@tact/api"
 import { isRunningInExpoGo } from "expo"
 import type { ComponentType } from "react"
-import { useCallback, useEffect, useState } from "react"
-import { Linking, Platform } from "react-native"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Linking, Platform, View } from "react-native"
+import type { Photo } from "react-native-vision-camera"
+import { TactApi } from "../api.ts"
+import { useNeedsInternet } from "../offline/Notes.tsx"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
+import { Problem } from "../ui/Text.tsx"
 import { useBack } from "../useBack.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import type { CameraTrouble, FaceSourceProps } from "./FaceCamera.tsx"
 import { FaceDrawing } from "./FaceDrawing.tsx"
-import { begin, type Check, isInPlace, type Look, pickMoves, see, wait } from "./moves.ts"
+import { begin, type Check, isInPlace, type Look, see, wait } from "./moves.ts"
 import { ScanLayout } from "./ScanLayout.tsx"
 
 // Browsers and Expo Go don't have the camera part. Loading it there would crash.
@@ -25,9 +30,12 @@ const TestFace: ComponentType<{ check: Check | null; onLook: (look: Look) => voi
  */
 export function Scan({
   onPassed,
+  onPicture,
   onBack,
 }: {
   onPassed: (result: FaceCheckResult) => void
+  /** Gets a picture before each move, while they look straight ahead. */
+  onPicture?: (picture: Photo) => void
   onBack: () => void
 }) {
   const texts = useTexts()
@@ -36,6 +44,10 @@ export function Scan({
   // Stays on for another try.
   const [light, setLight] = useState(false)
   useBack(onBack)
+  const askForMoves = useAtomSet(TactApi.mutation("StartFaceCheck"), { mode: "promiseExit" })
+  const code = useRef<string | undefined>(undefined)
+  const [starting, setStarting] = useState<"no" | "waiting" | "failed">("no")
+  const internet = useNeedsInternet()
 
   const running = check !== null && check.step !== "passed" && check.step !== "failed"
   const [inPlace, setInPlace] = useState(false)
@@ -68,10 +80,18 @@ export function Scan({
 
   const passed = check?.step === "passed"
   useEffect(() => {
-    if (passed) onPassed({ _tag: "OnPhone" })
+    if (passed && code.current !== undefined) onPassed({ _tag: "OnPhone", code: code.current })
   }, [passed, onPassed])
 
-  const start = () => setCheck(begin(pickMoves(), Date.now()))
+  const start = async () => {
+    setStarting("waiting")
+    const exit = await askForMoves({ payload: undefined })
+    if (exit._tag === "Failure") return setStarting("failed")
+    setStarting("no")
+    code.current = exit.value.code
+    setCheck(begin(exit.value.moves, Date.now()))
+  }
+  const shot = check?.step === "moving" && check.ready ? check.done : null
   const move = check?.step === "moving" ? check.moves[check.done] : undefined
 
   if (trouble !== null) {
@@ -142,12 +162,24 @@ export function Scan({
       footer={
         <>
           {TestFace && <TestFace check={check} onLook={onLook} />}
-          {check === null && <MainButton label={texts.face.ready} onPress={start} />}
+          {check === null && (
+            <View style={{ gap: 14 }}>
+              {internet.note ?? (
+                <Problem text={starting === "failed" ? texts.common.unreachable : null} />
+              )}
+              <MainButton
+                label={texts.face.ready}
+                waiting={starting === "waiting" && texts.face.saving}
+                disabled={internet.blocked}
+                onPress={() => void start()}
+              />
+            </View>
+          )}
         </>
       }
     >
       {FaceCamera ? (
-        <FaceCamera onLook={onLook} onTrouble={setTrouble} />
+        <FaceCamera onLook={onLook} onTrouble={setTrouble} shot={shot} onPicture={onPicture} />
       ) : (
         <FaceDrawing move={move} />
       )}

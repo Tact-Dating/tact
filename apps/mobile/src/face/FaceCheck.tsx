@@ -1,9 +1,15 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { Decision, FaceCheckResult, Me, FaceCheck as Standing } from "@tact/api"
+import {
+  type Decision,
+  FaceCheckExpired,
+  type FaceCheckResult,
+  type Me,
+  type FaceCheck as Standing,
+} from "@tact/api"
+import { Cause, Exit } from "effect"
 import { type ReactNode, useCallback, useState } from "react"
 import { View } from "react-native"
 import { TactApi } from "../api.ts"
-import { useNeedsInternet } from "../offline/Notes.tsx"
 import { AppealForm } from "../safety/AppealForm.tsx"
 import { DecisionFacts } from "../safety/DecisionFacts.tsx"
 import { useTexts } from "../texts/useTexts.ts"
@@ -13,15 +19,18 @@ import { Screen } from "../ui/Screen.tsx"
 import { Slides } from "../ui/Slides.tsx"
 import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
+import { attest } from "./attest.ts"
 import { FaceDrawing } from "./FaceDrawing.tsx"
 import { FaceWindow, RING } from "./FaceWindow.tsx"
+import { proveApp } from "./proveApp.ts"
 import { Scan } from "./Scan.tsx"
 import { ScanLayout } from "./ScanLayout.tsx"
+import { TryAgain } from "./TryAgain.tsx"
 
 const ORDER = ["intro", "appeal", "check"] as const
 
 type Step =
-  | { readonly at: "intro" | "appeal" | "scan" }
+  | { readonly at: "intro" | "appeal" | "scan" | "expired" }
   | { readonly at: "saving" | "notSaved"; readonly result: FaceCheckResult }
   | { readonly at: "done"; readonly me: Me }
 
@@ -45,14 +54,24 @@ export function FaceCheck({
   const pass = useAtomSet(TactApi.mutation("PassFaceCheck"), { mode: "promiseExit" })
 
   const save = useCallback(
-    async (result: FaceCheckResult) => {
-      setStep({ at: "saving", result })
+    async (passed: FaceCheckResult) => {
+      setStep({ at: "saving", result: passed })
+      // Kept for another try, because Apple signs a code only once for each key.
+      const result =
+        passed.code === undefined || passed.proof?._tag === "AppAttest"
+          ? passed
+          : { ...passed, proof: await proveApp(passed.code, attest) }
       const exit = await pass({ payload: { result } })
-      setStep(exit._tag === "Success" ? { at: "done", me: exit.value } : { at: "notSaved", result })
+      if (Exit.isSuccess(exit)) return setStep({ at: "done", me: exit.value })
+      // Trying again with the same code would never work.
+      setStep(
+        Cause.squash(exit.cause) instanceof FaceCheckExpired
+          ? { at: "expired" }
+          : { at: "notSaved", result },
+      )
     },
     [pass],
   )
-  const internet = useNeedsInternet()
   const goBack = useCallback(() => setStep({ at: "intro" }), [])
 
   return (
@@ -83,26 +102,22 @@ export function FaceCheck({
             {...{
               saving: { title: texts.face.saving, hint: " " },
               notSaved: texts.face.notSaved,
+              expired: texts.face.expired,
               done: texts.face.done,
             }[step.at]}
-            done={RING}
+            done={step.at === "expired" ? 0 : RING}
             passed={step.at === "done"}
             footer={
               step.at === "done" ? (
                 <MainButton label={texts.common.continue} onPress={() => onDone(step.me)} />
+              ) : step.at === "expired" ? (
+                <MainButton label={texts.common.tryAgain} onPress={() => setStep({ at: "scan" })} />
               ) : step.at === "notSaved" ? (
-                <View style={{ gap: 14 }}>
-                  {internet.note}
-                  <MainButton
-                    label={texts.common.tryAgain}
-                    disabled={internet.blocked}
-                    onPress={() => void save(step.result)}
-                  />
-                </View>
+                <TryAgain onPress={() => void save(step.result)} />
               ) : undefined
             }
           >
-            <FaceDrawing move="smile" />
+            {step.at === "expired" ? <FaceDrawing sad /> : <FaceDrawing move="smile" />}
           </ScanLayout>
         )}
       </Slides>

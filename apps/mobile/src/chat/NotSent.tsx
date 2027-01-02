@@ -16,7 +16,7 @@ export function NotSent({
   onDrop,
 }: {
   trouble: FileTrouble
-  problems: Record<FileTrouble, string>
+  problems: Record<Exclude<FileTrouble, "final">, string>
   onRetry: () => void
   onAskPerson: () => void
   onDrop: () => void
@@ -30,7 +30,7 @@ export function NotSent({
         accessibilityLiveRegion="polite"
         style={{ alignSelf: "flex-end", textAlign: "right", maxWidth: "78%", marginTop: 6 }}
       >
-        {problems[trouble]}
+        {trouble === "final" ? texts.chatPhoto.final : problems[trouble]}
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
         <LinkButton label={texts.chatPhoto.drop} onPress={onDrop} />

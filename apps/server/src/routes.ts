@@ -16,6 +16,7 @@ import {
   type PhotoId,
   PROVIDER_RETURN_PATH,
   type SignedIn,
+  signedFor,
   TactRpcs,
   UPDATE_NEEDED,
   type UserId,
@@ -27,6 +28,7 @@ import { type Headers, HttpServerRequest, HttpServerResponse } from "effect/http
 import { RpcServer } from "effect/rpc"
 import { Accounts, checkedPersonOf, personOf } from "./accounts/Accounts.ts"
 import { AuthDatabase } from "./accounts/Auth.ts"
+import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { Logins } from "./accounts/Logins.ts"
 import { PhoneCodes } from "./accounts/PhoneCodes.ts"
 import { providerReturn } from "./accounts/providerReturn.ts"
@@ -43,6 +45,7 @@ import { TactPerson } from "./chat/TactPerson.ts"
 import { Database } from "./Database.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { APPLE_NEWS_PATH, appleNews } from "./diamonds/storeNews.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
@@ -51,6 +54,7 @@ import { Notifications } from "./notifications/Notifications.ts"
 import { PlaceBucket } from "./places/PlaceBucket.ts"
 import { PlaceService, Places } from "./places/Places.ts"
 import { PhotoFiles } from "./profiles/PhotoFiles.ts"
+import { PhotoMatches } from "./profiles/PhotoMatches.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { Profiles } from "./profiles/Profiles.ts"
@@ -61,10 +65,13 @@ import { bearerToken } from "./Sessions.ts"
 import { Blocks } from "./safety/Blocks.ts"
 import { Decisions } from "./safety/Decisions.ts"
 import { keptFileRoute } from "./safety/keptFileRoute.ts"
+import { LaterDecisions } from "./safety/LaterDecisions.ts"
 import { MissedDates } from "./safety/MissedDates.ts"
 import { ModerationHandlers } from "./safety/moderationHandlers.ts"
-import { type Moderator, moderatorsLayer } from "./safety/moderators.ts"
+import { type ModeratorOf, moderatorsLayer } from "./safety/moderators.ts"
 import { Reports } from "./safety/Reports.ts"
+import { SpeechBucket } from "./speech/SpeechBucket.ts"
+import { speechRoute } from "./speech/speechRoute.ts"
 
 const isChatId = Schema.is(ChatId)
 
@@ -77,12 +84,14 @@ const caller = Effect.map(CurrentAccount, ({ me, sessionId }) => ({ userId: me.i
 export const TactHandlers = TactRpcs.toLayer(
   Effect.gen(function* () {
     const accounts = yield* Accounts
+    const faceChecks = yield* FaceChecks
     const logins = yield* Logins
     const codes = yield* PhoneCodes
     const directory = yield* ChatDirectory
     const chatsOf = yield* ChatsOf
     const profiles = yield* Profiles
     const photos = yield* Photos
+    const photoMatches = yield* PhotoMatches
     const profileCopies = yield* ProfileCopies
     const feeds = yield* Feeds
     const likes = yield* Likes
@@ -173,9 +182,10 @@ export const TactHandlers = TactRpcs.toLayer(
             hasWithdrawn(me) ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),
+      StartFaceCheck: () => Effect.flatMap(CurrentAccount, ({ me }) => faceChecks.start(me)),
       PassFaceCheck: ({ result }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.tap(accounts.passFaceCheck(me, result), () =>
+          Effect.tap(faceChecks.finish(me, result), () =>
             me.faceCheck.state === "neededAgain" ? chatsOf.lookAgain(me.id) : Effect.void,
           ),
         ),
@@ -199,7 +209,11 @@ export const TactHandlers = TactRpcs.toLayer(
 
       WithdrawConsent: () =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
-          Effect.tap(accounts.withdrawConsent(me), () => chatsOf.lookAgain(me.id)),
+          // Nobody sees their photos any more, so the comparison has no purpose either.
+          photoMatches.stop(me.id).pipe(
+            Effect.andThen(accounts.withdrawConsent(me)),
+            Effect.tap(() => chatsOf.lookAgain(me.id)),
+          ),
         ),
       AgreeAgain: ({ consent }) =>
         Effect.flatMap(CurrentAccount, ({ me }) =>
@@ -258,6 +272,31 @@ export const TactHandlers = TactRpcs.toLayer(
           Effect.andThen(photos.blur(me.id, id, blur), profiles.mine(me.id)),
         ),
       AskAboutPhoto: withPhoto(photos.askPerson),
+      AppealPhoto: ({ id, note }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photos.appeal(me.id, id, note), profiles.mine(me.id)),
+        ),
+      AgreeToComparing: ({ consent }) =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photoMatches.agree(me.id, consent), profiles.mine(me.id)),
+        ),
+      StopComparing: () =>
+        Effect.flatMap(CurrentUser, (me) =>
+          Effect.andThen(photoMatches.stop(me.id), profiles.mine(me.id)),
+        ),
+      SavePhotoMatches: ({ matches }) =>
+        Effect.gen(function* () {
+          const me = yield* accounts.look((yield* CurrentUser).id)
+          const known = (yield* photoMatches.mine(me.id))?.photos ?? []
+          yield* faceChecks.useCode(me, matches, signedFor(matches)).pipe(
+            Effect.flatMap((appProof) => photoMatches.add(me.id, matches.photos, appProof)),
+            // The first answer may have got lost on its way to the phone.
+            Effect.catch((expired) =>
+              matches.photos.every((id) => known.includes(id)) ? Effect.void : Effect.fail(expired),
+            ),
+          )
+          return yield* profiles.mine(me.id)
+        }),
       FinishProfile: () =>
         Effect.flatMap(CurrentUser, (me) =>
           Effect.andThen(profiles.finish(me.id), accounts.look(me.id)),
@@ -269,6 +308,9 @@ export const TactHandlers = TactRpcs.toLayer(
           yield* feeds.wasHere(me.id)
           return yield* summariesFor(yield* directory.listFor(me.id))
         }),
+
+      MessagesArrived: ({ chats }) =>
+        Effect.flatMap(CurrentUser, (me) => chatsOf.arrived(me.id, chats)),
 
       GetPerson: ({ id }) =>
         Effect.gen(function* () {
@@ -382,8 +424,8 @@ const liveChat = Effect.fn("liveChat")(function* (
 const moderation = Effect.flatten(RpcServer.toHttpEffect(ModerationRpcs))
 
 /** What they need, and who may make them. */
-export const moderationLayer = (moderators: ReadonlyArray<Moderator>) =>
-  Layer.merge(ModerationHandlers, moderatorsLayer(moderators))
+export const moderationLayer = (moderatorOf: ModeratorOf) =>
+  Layer.merge(ModerationHandlers, moderatorsLayer(moderatorOf))
 
 /** Everything both servers share. They differ in settings, calls and chat length. */
 export const makeFetch = (options: {
@@ -400,6 +442,7 @@ export const makeFetch = (options: {
     const inboxes = yield* TactInbox
     const files = yield* Cloudflare.R2.ReadWriteBucket(yield* Files)
     const placeBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* PlaceBucket)
+    const speechBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* SpeechBucket)
     const copyBucket = yield* Cloudflare.R2.ReadWriteBucket(yield* CopyBucket)
     const d1 = yield* Cloudflare.D1.QueryDatabase(Database)
     const database = Layer.merge(D1.D1Layer(d1), Layer.effect(AuthDatabase, d1.raw))
@@ -436,6 +479,7 @@ export const makeFetch = (options: {
         if (pathname === PROVIDER_RETURN_PATH && request.method === "POST") {
           return yield* providerReturn(options.isReturnUrl)
         }
+        if (pathname === APPLE_NEWS_PATH && request.method === "POST") return yield* appleNews
         if (pathname === TRY_AI_PATH && request.method === "PUT") {
           return yield* tryAi(url.searchParams.get("kind") === "video")
         }
@@ -447,6 +491,8 @@ export const makeFetch = (options: {
           isChatId(id) ? chats.jurisdiction(REGION).getByName(id) : undefined,
         )
         if (chatFile !== undefined) return yield* chatFile
+        const speech = speechRoute(request.method, url, speechBucket)
+        if (speech !== undefined) return yield* speech
         if (pathname === INBOX_PATH) return yield* liveInbox(inboxes)
         const chatId = /^\/chats\/([^/]+)\/live$/.exec(pathname)?.[1]
         if (isChatId(chatId)) return yield* liveChat(chats, chatId)
@@ -468,7 +514,9 @@ export const makeFetch = (options: {
       end: (id) => here.getByName(id).end(),
       lookAgain: (id) => here.getByName(id).lookAgain(),
       disconnect: (id, who) => here.getByName(id).disconnect(who),
+      profileChanged: (who) => inboxes.jurisdiction(REGION).getByName(who).profileChanged(),
       disconnectInbox: (who) => inboxes.jurisdiction(REGION).getByName(who).disconnect(),
+      arrived: (id, who, seq) => here.getByName(id).arrived(who, seq),
       copyFor: (id, reader) => here.getByName(id).copyFor(reader),
       openPhoto: (id, photo, key) => here.getByName(id).openPhoto(photo, key),
       decideFile: (id, file, state) => here.getByName(id).decideFile(file, state),
@@ -491,6 +539,18 @@ export const makeFetch = (options: {
 
 /** Says whether that works. A GitHub workflow asks, see .github/workflows/watch.yml. */
 const CLEAN_UP_PATH = "/health/clean-up"
+
+/**
+ * Moderators can take back a decision for a few minutes. This does those that are over that. The
+ * page does it too, but nobody has it open all day.
+ */
+export const carryOutDecisions = <E, R>(services: Layer.Layer<LaterDecisions, E, R>) =>
+  Cloudflare.Workers.cron("* * * * *", () =>
+    Effect.flatMap(LaterDecisions, (later) => later.carryOut).pipe(
+      Effect.provide(services),
+      Effect.tapCause((cause) => Effect.logError("Decisions were not carried out", cause)),
+    ),
+  )
 
 /** Every hour. Not on the full hour, when everyone's jobs run. */
 export const CLEAN_UP_AT = "17 * * * *"

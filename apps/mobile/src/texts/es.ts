@@ -1,7 +1,7 @@
 import type { LoginKind } from "@tact/api"
 import type { Texts } from "./en.ts"
 import { inside, ofEach } from "./ofEach.ts"
-import { oneOrMore } from "./plural.ts"
+import { oneOrMore, oneToThree } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const login = (kind: LoginKind) => (kind === "phone" ? "tu número" : providerNames[kind])
@@ -53,7 +53,7 @@ export const es: Texts = {
     some: "Elige al menos una opción para continuar.",
     consent: "Marca esta casilla para continuar.",
     born: "Elige el día, el mes y el año.",
-    number: "Un número polaco tiene nueve cifras después de +48.",
+    number: "Revisa el número. Tiene que ser un móvil, con el prefijo del país, por ejemplo +48.",
     code: "Escribe las seis cifras.",
     invite: "Un código tiene seis letras y números. Míralo otra vez.",
   },
@@ -225,7 +225,7 @@ export const es: Texts = {
     title: "Una persona, una\u00a0cuenta",
     text: "Así es más difícil desaparecer y volver como otra persona.",
     terms:
-      "En Tact nadie ve tu correo ni tu número. Al continuar aceptas nuestros Términos del servicio y la Política de privacidad.",
+      "En Tact nadie ve tu correo ni tu número. Al continuar aceptas nuestros [Términos del servicio](terms) y la [Política de privacidad](privacy).",
     with: (provider) => `Continuar con ${providerNames[provider]}`,
     withPhone: "Usar mi número",
   },
@@ -240,7 +240,8 @@ export const es: Texts = {
     openOther: "Abrir la otra cuenta",
     notNow: "Ahora no podemos enviar SMS. Prueba más tarde.",
     label: "Número de teléfono",
-    onlyPolish: "De momento solo enviamos SMS a números polacos, los que empiezan por +48.",
+    otherCountry:
+      "Solo enviamos SMS a números de la UE, el Reino Unido, los Balcanes, Ucrania, Bielorrusia y Rusia.",
     send: "Enviar código",
   },
   code: {
@@ -277,6 +278,8 @@ export const es: Texts = {
     add: "Añadir una foto",
     one: (n) => `Foto ${n}`,
     main: "Principal",
+    getting: "Cargando",
+    gettingSlowly: "Aún cargando. Toca para elegir otra",
     checking: "Revisando",
     blurred: "Borrosa",
     refused: "No aceptada",
@@ -284,11 +287,22 @@ export const es: Texts = {
     refusedTitle: (n) => `La foto ${n} no puede ir en tu perfil`,
     refusedText: "Parece que muestra sexo o desnudez. No mostramos ninguna de las dos cosas.",
     askPerson: "Preguntar a una persona",
+    saidNo:
+      "Una persona lo ha mirado y dice que no puede estar en Tact. Si es un error, puedes decirnos por qué una vez.",
+    final: "Una persona lo ha mirado y la respuesta es definitiva. Puedes añadir otra cosa.",
+    appeal: {
+      open: "Decir por qué",
+      title: "¿Por qué está bien?",
+      text: "Una persona lo mirará otra vez y leerá esto. Esa respuesta será definitiva.",
+      note: "Con tus palabras",
+    },
     makeMain: "Poner como principal",
     remove: "Quitar",
     keep: "Dejarla como está",
     note: "Revisamos las fotos y los vídeos antes de que nadie los vea. Sin sexo ni desnudez.",
     problems: {
+      notHandedOver:
+        "Tu móvil no ha podido darnos esta foto. Si está en iCloud, comprueba tu conexión o elige otra.",
       unreadable: "No podemos abrir este archivo. Prueba con otra foto.",
       tooSmall: "Esta foto es demasiado pequeña para verse bien. Prueba con otra.",
       noRoom: "Ya no hay sitio. Quita antes alguna foto.",
@@ -527,7 +541,9 @@ export const es: Texts = {
     pack: (n) => `${n} ${oneOrMore(n, "diamante", "diamantes")}`,
     buy: "Comprar",
     testPrices: "Precios de prueba. No se cobra nada.",
-    closed: "Todavía no se pueden comprar diamantes.",
+    pending: "El pago aún no ha terminado. Los diamantes llegarán solos después.",
+    onTheWay: "Tus diamantes están en camino. Llegarán en cuanto Tact recupere la conexión.",
+    notBought: "La compra en la tienda no ha funcionado. Inténtalo otra vez.",
   },
   match: {
     title: (name) => `${name} y tú os\u00a0gustáis`,
@@ -656,8 +672,8 @@ export const es: Texts = {
     about: "Mensajes de la app",
     first: "Cómo empiezan, siguen y terminan los chats",
     welcome: "Te damos la bienvenida a Tact.",
-    howChats:
-      "Un chat se abre cuando os gustáis o cuando envías un diamante. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.",
+    howChats: (diamonds) =>
+      `Un chat se abre cuando os gustáis${diamonds ? " o cuando envías un diamante" : ""}. Tenéis un día para saludaros. El chat se queda si acordáis una cita o si ambas partes lo conserváis. Cuando termina, ya no podéis verlo. Guardamos durante 90 días una copia bloqueada, con sus fotos y vídeos, por si alguien denuncia un problema o la ley lo exige.`,
     howGoodbye:
       "¿Has cambiado de idea sobre alguien? Envía una despedida corta para que nadie se quede esperando. Al cabo de un tiempo podéis volver a veros, y solo se abre un chat nuevo si os enviáis un corazón mutuamente. ¿No quieres volver a ver a alguien? Bloquea a esa persona.",
     howReport:
@@ -853,12 +869,17 @@ export const es: Texts = {
       title: "Nos hemos equivocado",
       text: "Lo hemos revisado todo otra vez y no estamos de acuerdo con la primera decisión. Lo sentimos. No contará en tu historial.",
       back: "Tu perfil ha vuelto.",
+      photoBack: "Tu foto o tu vídeo se vuelve a ver.",
       action: "Volver a Tact",
     },
     photo: {
       title: "Hemos quitado una foto o tu vídeo",
       text: "Moderación ha decidido que no puede estar en Tact. Puedes pedir otra revisión en tus fotos.",
       action: "Ver mis fotos",
+    },
+    photoStays: {
+      title: "No puede estar en Tact",
+      text: "Una persona ha vuelto a mirar tu foto o tu vídeo y está de acuerdo con la primera decisión. Esta respuesta es definitiva.",
     },
     chatPhoto: {
       title: "Hemos quitado algo de un chat",
@@ -954,6 +975,7 @@ export const es: Texts = {
     checking: "Estamos revisando esta foto",
     refused: "Esta foto no puede estar en Tact",
     drop: "Borrar",
+    final: "Una persona ya rechazó esta foto antes. Esa respuesta es definitiva.",
     problems: {
       unreadable: "Esta foto no ha salido bien. Haz otra.",
       tooSmall: "Esta foto no ha salido bien. Haz otra.",
@@ -979,8 +1001,28 @@ export const es: Texts = {
     day: (weekday, day) => `${weekday} ${day}`,
     at: (day, time) => `${day}, ${time}`,
     parts: { morning: "Mañana", noon: "Mediodía", evening: "Tarde", night: "Noche" },
-    ideas: { coffee: "Café", records: "Vinilos", walk: "Un paseo", dessert: "Postre" },
-    forIdeas: { coffee: "un café", records: "vinilos", walk: "un paseo", dessert: "postre" },
+    ideas: {
+      coffee: "Café",
+      records: "Vinilos",
+      walk: "Un paseo",
+      dessert: "Postre",
+      movie: "Cine",
+      dinner: "Cena",
+      museum: "Museo",
+      bowling: "Bolos",
+      concert: "Concierto",
+    },
+    forIdeas: {
+      coffee: "un\u00a0café",
+      records: "vinilos",
+      walk: "un\u00a0paseo",
+      dessert: "postre",
+      movie: "cine",
+      dinner: "una\u00a0cena",
+      museum: "un\u00a0museo",
+      bowling: "bolos",
+      concert: "un\u00a0concierto",
+    },
     askTitle: (on, time) => `¿${on} a las ${time}?`,
     askTitleFor: (on, time, idea) => `¿${on} a las ${time}, ${idea}?`,
     shortAt: (day, time) => `${day} a las ${time}`,
@@ -1167,6 +1209,9 @@ export const es: Texts = {
     yourDate: "Vuestra cita",
     cancel: "Ahora no",
   },
+  /** For people who can't see the ticks of a message. */
+  receipts: { sent: "Enviado", arrived: "Entregado", read: "Leído" },
+  sentDay: { today: "Hoy", yesterday: "Ayer" },
   clips: {
     record: { voice: "Grabar un mensaje de voz", circle: "Grabar un vídeo redondo" },
     changeTo: { voice: "Cambiar a mensajes de voz", circle: "Cambiar a vídeos redondos" },
@@ -1203,6 +1248,12 @@ export const es: Texts = {
       gone: "Este chat ha terminado.",
       unreachable: "No enviada.",
     },
+  },
+  legal: {
+    terms: "Términos del servicio",
+    privacy: "Política de privacidad",
+    save: "Guardar o compartir",
+    onlyPolishAndEnglish: "Este texto está en polaco y en inglés.",
   },
   settings: {
     title: "Ajustes",
@@ -1269,6 +1320,7 @@ export const es: Texts = {
       title: "Conseguido",
       hint: "Pero no hemos podido guardarlo. No hace falta repetir la prueba.",
     },
+    expired: { title: "Ha tardado demasiado", hint: "Haz la prueba otra vez, por favor." },
     done: { title: "Listo", hint: "Has superado la prueba facial." },
     setting: "Prueba facial",
     startShort: "Empezar",
@@ -1282,6 +1334,73 @@ export const es: Texts = {
     },
     scanStayed: "El escaneo no salió de tu teléfono",
     onlyResult: "El escaneo se queda en tu teléfono. Solo sabemos si la has superado.",
+  },
+  compare: {
+    offer: {
+      first: {
+        title: "Demuestra que eres tú",
+        text: "Tu teléfono puede comparar tus fotos con tu cara. Si coinciden, los demás ven una pequeña marca en tu perfil. Tú decides.",
+        more: "Saber más",
+      },
+      /** For a photo that came after the last comparison. */
+      new: {
+        title: "¿Comparar también la foto nueva?",
+        text: "Tu teléfono comprueba si sales tú, como en las demás.",
+        more: "Comparar",
+      },
+      later: "Ahora no",
+    },
+    title: "¿Comparar tus fotos con tu cara?",
+    agree: "Acepto",
+    decline: "No, gracias",
+    next: "Después, una breve mirada a la cámara, como en la prueba facial.",
+    working: "Un momento",
+    which: {
+      title: "¿Cuál eres tú?",
+      text: (photo) => `Hay varias caras en la foto ${photo}. Solo miramos la cara que toques.`,
+      face: (face) => `Soy yo: cara ${face}`,
+      skip: "Saltar esta foto",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Tus fotos no se han cargado",
+        hint: "Comprueba tu conexión y prueba otra vez.",
+      },
+      notSeen: {
+        title: "No te veíamos bien",
+        hint: "Busca algo de luz y mira a la cámara una vez más.",
+      },
+      notSaved: { title: "Casi listo", hint: "No hemos podido guardar qué fotos coinciden." },
+      expired: { title: "Ha tardado demasiado", hint: "Mira a la cámara una vez más." },
+    },
+    result: {
+      nothing: "Esta vez no hay coincidencias",
+      seen: "Los demás ven una pequeña marca",
+      noFace: (photo) => `Tu teléfono no ve ninguna cara en la foto ${photo}`,
+      noMatch: (photo) => `Tu teléfono no encontró coincidencia en la foto ${photo}`,
+      tip: "Una foto que muestra tu cara ayuda a que confíen en tu perfil. Tu teléfono puede equivocarse, y puedes dejar la foto como está.",
+      keep: "Dejarla",
+      another: "Elegir otra",
+    },
+    matches: "La misma cara",
+    unmatched: "No coincide",
+    mark: {
+      title: (count) =>
+        oneToThree(count, "Una foto coincide", "Dos fotos coinciden", "Tres fotos coinciden"),
+      text: (count) =>
+        `${oneToThree(count, "Una foto de este perfil muestra", "Dos fotos de este perfil muestran", "Tres fotos de este perfil muestran")} la misma cara que en la prueba facial. Las comparó el teléfono de esa persona.`,
+      care: "Un teléfono puede equivocarse, así que ten cuidado igualmente cuando os veáis. Y si alguien no tiene marca, no significa nada: cada persona decide si compara sus fotos.",
+    },
+    setting: {
+      title: "Tus fotos y tu cara",
+      none: "Sin comparar",
+      nothing: "Ahora mismo no coincide ninguna foto, así que los demás no ven ninguna marca.",
+      comparedOn: (day, count) =>
+        `Comparadas en tu teléfono: ${day}. ${oneToThree(count, "Una foto coincide", "Dos fotos coinciden", "Tres fotos coinciden")}, así que los demás ven una pequeña marca.`,
+      lost: "Si cambias una foto, se pierde su coincidencia. Compara otra vez para recuperarla.",
+      start: "Comparar mis fotos",
+      stop: "Parar y quitar la marca",
+    },
   },
   consent: {
     title: "Tu consentimiento",

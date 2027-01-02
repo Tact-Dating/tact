@@ -1,12 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { ChatId, MessageId, PhotoId, type UserId } from "@tact/api"
-import { Context, Effect, Exit, Layer, Redacted, Ref } from "effect"
+import { Context, Effect, Exit, Layer, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { personOf } from "../src/accounts/Accounts.ts"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { newDecisionId } from "../src/region.ts"
-import { readModerators } from "../src/safety/moderators.ts"
 import { phoneOf, reasonOf } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
 import { testJpeg } from "./testJpeg.ts"
@@ -263,11 +262,11 @@ describe("a closed account", () => {
       assert.include(yield* seenIn(other.id), ania.id)
       const id = yield* decide("closed")
       // With a diamond, because the feed of the phone may still show her.
-      yield* all.purse.buy(other.id, { _tag: "StandIn", id: "one", pack: "diamonds5" })
+      yield* all.purse.buy(other.id, { _tag: "StandIn", id: "one", pack: "diamonds7" })
       const note = { id: MessageId.make(crypto.randomUUID()), text: "Hi" }
       const refused = yield* Effect.flip(all.likes.sendNote(other, ania.id, note))
       assert.strictEqual(refused.reason, "notPossible")
-      assert.strictEqual((yield* all.purse.look(other.id)).balance, 5)
+      assert.strictEqual((yield* all.purse.look(other.id)).balance, 7)
       assert.notInclude(yield* seenIn(other.id), ania.id)
       assert.strictEqual(yield* directory.standingOf([ania, other]), "gone")
       const phone = phoneOf(2)
@@ -444,27 +443,138 @@ describe("copies of reported content", () => {
 })
 
 describe("a photo that waits", () => {
-  it.effect("is decided by a person, who has to give a reason for refusing it", () =>
+  /** The check refused a photo of Marek, and Ola agreed. */
+  const takeDown = Effect.gen(function* () {
+    const all = yield* start
+    const { marek, moderation, photos, verdict } = all
+    const id = PhotoId.make(crypto.randomUUID())
+    const jpeg = testJpeg(1300)
+    yield* Ref.set(verdict, "refused")
+    yield* photos.add(marek.id, id, jpeg)
+    yield* photos.askPerson(marek.id, id)
+    const decision = { id, decision: newDecisionId(), rule: "sexual", note: "" } as const
+    const own = (which: PhotoId = id) =>
+      Effect.map(photos.listFor(marek.id, "owner"), (mine) => {
+        const { state, afterNo } = mine.find((each) => each.id === which) ?? {}
+        return [state, afterNo]
+      })
+    assert.deepInclude((yield* moderation.queue).photos[0], { id, appeal: null })
+    yield* moderation.decidePhoto("Ola", { ...decision, state: "refused" })
+    return { ...all, decision, id, jpeg, own }
+  })
+
+  it.effect("is decided by a person, and after one appeal the answer is final", () =>
     Effect.gen(function* () {
-      const { decisions, load, marek, moderation, photos, verdict } = yield* start
-      const id = PhotoId.make(crypto.randomUUID())
-      yield* Ref.set(verdict, "refused")
-      yield* photos.add(marek.id, id, testJpeg())
-      assert.lengthOf((yield* moderation.queue).photos, 0)
+      const { decision, decisions, id, load, marek, moderation, own, photos, profilesChanged } =
+        yield* takeDown
+      const news = Effect.map(decisions.newsFor(marek.id), (all) =>
+        all.decisions.map(({ measure, rule, appeal }) => [measure, rule, appeal]),
+      )
+      assert.deepStrictEqual(yield* news, [["photo", "sexual", "possible"]])
+      assert.deepStrictEqual(yield* own(), ["refused", "appeal"])
+
+      // The first question was answered.
       yield* photos.askPerson(marek.id, id)
-      assert.deepInclude((yield* moderation.queue).photos[0], { id, refusedBy: null })
-      const { about, file } = yield* moderation.openPhoto("Ola", id)
+      assert.lengthOf((yield* moderation.queue).photos, 0)
+
+      yield* photos.appeal(marek.id, id, " It is a statue ")
+      yield* photos.appeal(marek.id, id, "Again")
+      assert.deepStrictEqual(yield* own(), ["asked", undefined])
+      const queue = yield* moderation.queue
+      const appeal = { refusedBy: "Ola", note: "It is a statue" }
+      assert.deepStrictEqual(
+        queue.photos.map((each) => each.appeal),
+        [appeal],
+      )
+      assert.lengthOf(queue.appeals, 0)
+      const { about, file } = yield* moderation.openPhoto("Ewa", id)
       assert.strictEqual(about, marek.id)
       assert.isNotNull(yield* load(file.path))
-      const decision = { id, decision: newDecisionId(), rule: "sexual", note: "" } as const
-      yield* moderation.decidePhoto("Ola", { ...decision, state: "refused" })
-      const news = yield* decisions.newsFor(marek.id)
-      assert.deepInclude(news.decisions[0], { measure: "photo", rule: "sexual" })
+
+      const last = { ...decision, decision: newDecisionId(), rule: "other", state: "refused" }
+      yield* moderation.decidePhoto("Ewa", { ...last, rule: "other", state: "refused" })
+      assert.deepStrictEqual(yield* news, [["photo", "other", "rejected"]])
+      assert.deepStrictEqual(yield* own(), ["refused", "nothing"])
       yield* photos.askPerson(marek.id, id)
-      assert.deepInclude((yield* moderation.queue).photos[0], { id, refusedBy: "Ola" })
+      yield* photos.appeal(marek.id, id, "Please")
+      assert.deepStrictEqual(yield* own(), ["refused", "nothing"])
+      assert.lengthOf((yield* moderation.queue).photos, 0)
+      assert.deepStrictEqual(profilesChanged, [marek.id, marek.id])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is back after an appeal that was right, and not remembered", () =>
+    Effect.gen(function* () {
+      const { count, decision, decisions, id, jpeg, marek, moderation, own, photos, verdict } =
+        yield* takeDown
+      // The same one again, while the first answer still counts.
+      const copy = PhotoId.make(crypto.randomUUID())
+      yield* photos.add(marek.id, copy, jpeg)
+      yield* photos.appeal(marek.id, id, "It is a statue")
       yield* moderation.decidePhoto("Ewa", { ...decision, state: "blurred" })
-      const states = (yield* photos.listFor(marek.id, "others")).map((photo) => photo.state)
-      assert.deepStrictEqual(states, ["shown", "blurred"])
+      assert.deepStrictEqual(yield* own(), ["blurred", undefined])
+      assert.deepStrictEqual(yield* own(copy), ["blurred", undefined])
+      const news = (yield* decisions.newsFor(marek.id)).decisions
+      assert.deepStrictEqual(
+        news.map(({ appeal }) => appeal),
+        ["reversed"],
+      )
+      assert.strictEqual(yield* count("fingerprints"), 0)
+      yield* photos.remove(marek.id, id)
+      yield* Ref.set(verdict, "shown")
+      const again = yield* photos.add(marek.id, PhotoId.make(crypto.randomUUID()), jpeg)
+      assert.strictEqual(again.state, "shown")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is recognized when it is uploaded again, also by somebody else", () =>
+    Effect.gen(function* () {
+      const { ania, cleanUp, count, id, jpeg, marek, own, photos, verdict } = yield* takeDown
+      yield* photos.remove(marek.id, id)
+      yield* Ref.set(verdict, "shown")
+      const again = PhotoId.make(crypto.randomUUID())
+      // The answer from before still counts, and so does the one appeal.
+      assert.strictEqual((yield* photos.add(marek.id, again, jpeg)).afterNo, "appeal")
+      assert.deepStrictEqual(yield* own(again), ["refused", "appeal"])
+      yield* photos.askPerson(marek.id, again)
+      assert.deepStrictEqual(yield* own(again), ["refused", "appeal"])
+
+      // For somebody else no person has looked yet, so they can ask.
+      const theirs = PhotoId.make(crypto.randomUUID())
+      const added = yield* photos.add(ania.id, theirs, jpeg)
+      assert.strictEqual(added.state, "refused")
+      assert.isUndefined(added.afterNo)
+      yield* photos.askPerson(ania.id, theirs)
+      const states = (yield* photos.listFor(ania.id, "owner")).map(({ state }) => state)
+      assert.include(states, "asked")
+
+      const other = yield* photos.add(ania.id, PhotoId.make(crypto.randomUUID()), testJpeg(1400))
+      assert.strictEqual(other.state, "shown")
+
+      yield* TestClock.adjust("366 days")
+      yield* cleanUp.run
+      assert.strictEqual(yield* count("fingerprints"), 0)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("is forgotten when a moderator says so", () =>
+    Effect.gen(function* () {
+      const { count, decision, did, id, jpeg, marek, moderation, photos, verdict } = yield* takeDown
+      const remembered = Effect.map(moderation.openCase("Ewa", marek.id), ({ decisions }) =>
+        decisions.map(({ isRemembered }) => isRemembered),
+      )
+      assert.deepStrictEqual(yield* remembered, [true])
+      yield* moderation.forgetPhoto("Ewa", decision.decision)
+      assert.strictEqual((yield* did)[0], "forgotPhoto")
+      assert.strictEqual(yield* count("fingerprints"), 0)
+      assert.deepStrictEqual(yield* remembered, [false])
+      const twice = moderation.forgetPhoto("Ewa", decision.decision)
+      assert.strictEqual((yield* Effect.flip(twice))._tag, "NothingToDecide")
+
+      yield* photos.remove(marek.id, id)
+      yield* Ref.set(verdict, "shown")
+      const again = yield* photos.add(marek.id, PhotoId.make(crypto.randomUUID()), jpeg)
+      assert.strictEqual(again.state, "shown")
     }).pipe(Effect.scoped),
   )
 
@@ -474,6 +584,24 @@ describe("a photo that waits", () => {
       const [photo] = yield* photos.listFor(marek.id as UserId, "owner")
       const refused = yield* Effect.flip(moderation.openPhoto("Ola", photo?.id as PhotoId))
       assert.strictEqual(refused._tag, "NothingToDecide")
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can be looked at again when only the AI has decided about it", () =>
+    Effect.gen(function* () {
+      const { decisions, marek, moderation, photos, profilesChanged, sql } = yield* start
+      const [photo] = yield* photos.listFor(marek.id, "owner")
+      const id = photo?.id as PhotoId
+      yield* sql`INSERT INTO ai_opinions (photo_id, is_video, said, verdict, asked_at)
+        VALUES (${id}, 0, 'ADULT FINE', 'shown', 0)`
+      const decision = { id, decision: newDecisionId(), rule: "sexual", note: "" } as const
+      yield* moderation.decidePhoto("Ola", { ...decision, state: "shown" })
+      assert.lengthOf((yield* decisions.newsFor(marek.id)).decisions, 0)
+      assert.deepStrictEqual(profilesChanged, [])
+      yield* moderation.decidePhoto("Ola", { ...decision, state: "refused" })
+      assert.deepStrictEqual(profilesChanged, [marek.id])
+      assert.strictEqual((yield* photos.listFor(marek.id, "owner"))[0]?.state, "refused")
+      assert.lengthOf((yield* decisions.newsFor(marek.id)).decisions, 1)
     }).pipe(Effect.scoped),
   )
 })
@@ -507,7 +635,7 @@ describe("a photo from a chat that waits", () => {
     Effect.gen(function* () {
       const { ania, chatsDown, decidedInChat, decision, decisions, did, endsAt, id, path, ...all } =
         yield* sendPhoto
-      const { moderation } = all
+      const { count, moderation } = all
       const queued = (yield* moderation.queue).photos
       assert.lengthOf(queued, 1)
       assert.deepInclude(queued[0], { id: decision.id, isVideo: false, chat: { endsAt } })
@@ -520,7 +648,9 @@ describe("a photo from a chat that waits", () => {
       assert.isTrue(Exit.isFailure(yield* Effect.exit(refuse)))
       assert.lengthOf((yield* moderation.queue).photos, 1)
       yield* Ref.set(chatsDown, false)
+      assert.strictEqual(yield* count("fingerprints"), 0)
       yield* refuse
+      assert.strictEqual(yield* count("fingerprints"), 1)
       assert.deepStrictEqual(decidedInChat, [[CHAT, id, "refused"]])
       assert.lengthOf((yield* moderation.queue).photos, 0)
       const news = yield* decisions.newsFor(ania.id)
@@ -553,24 +683,5 @@ describe("a photo from a chat that waits", () => {
       assert.isTrue([...pictures.keys()].some((key) => key.includes(id)))
       assert.strictEqual(yield* count("chat_files"), 0)
     }).pipe(Effect.scoped),
-  )
-})
-
-describe("the keys of moderators", () => {
-  it.effect("are names with long keys, and a mistake doesn't repeat the key", () =>
-    Effect.gen(function* () {
-      const key = "k".repeat(32)
-      assert.deepStrictEqual(yield* readModerators(Redacted.make("")), [])
-      assert.deepStrictEqual(yield* readModerators(Redacted.make(` Ola:${key}, Ewa: ${key} `)), [
-        { name: "Ola", key },
-        { name: "Ewa", key },
-      ])
-      for (const wrong of [key, "Ola:secret", `Ola:${key}:x`]) {
-        const { message } = yield* Effect.flip(readModerators(Redacted.make(wrong)))
-        assert.include(message, "Entry 1")
-        assert.notInclude(message, "secret")
-        assert.notInclude(message, key)
-      }
-    }),
   )
 })

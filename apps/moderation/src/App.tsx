@@ -1,93 +1,179 @@
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
-import { addressOf, usePlace } from "./address.ts"
-import { isWrongKey, keyAtom, queueAtom } from "./api.ts"
-import { CasePage } from "./CasePage.tsx"
+import { useEffect } from "react"
+import { AiPage } from "./AiPage.tsx"
+import { addressOf, type Place, usePlace } from "./address.ts"
+import { type Desk, isKeptOut, queueAtom, SIGN_OUT } from "./api.ts"
+import { AboutPage } from "./CasePage.tsx"
+import { DonePage } from "./DonePage.tsx"
+import { FindPage } from "./FindPage.tsx"
+import { HeldPage } from "./HeldPage.tsx"
 import { KeptPage } from "./KeptPage.tsx"
-import { LogPage } from "./LogPage.tsx"
-import { PhotoPage } from "./PhotoPage.tsx"
-import { QueuePage } from "./QueuePage.tsx"
+import { Loaded } from "./Loaded.tsx"
+import { LockedPage } from "./LockedPage.tsx"
+import { DecidedPage } from "./Next.tsx"
+import { PhotosDone, PhotosToCompare, WaitingPhotos } from "./PhotoPage.tsx"
+import { questionsOf } from "./questions.ts"
 import { ScoresPage } from "./ScoresPage.tsx"
+import { SettingsPage } from "./SettingsPage.tsx"
+import { QuestionList, TodoPage } from "./TodoPage.tsx"
 import { Button } from "./ui/button.tsx"
-import { Card, Input, Problem } from "./ui/parts.tsx"
+import { cn } from "./ui/cn.ts"
+import { Icon } from "./ui/icons.tsx"
+import { DarkPage, Text, Title } from "./ui/parts.tsx"
+import { useNow } from "./useNow.ts"
+
+/** Shown to whoever got past Cloudflare Access, or found it missing. */
+const KeptOut = () => (
+  <DarkPage ground="pine">
+    <Title className="mt-24 text-[42px]">Tact moderation</Title>
+    <Text className="text-[17px] text-white">
+      This page is only for our moderators, and this account isn’t one of them.
+    </Text>
+    <Button asChild variant="butter" className="mt-4 self-start">
+      <a href={SIGN_OUT}>Use another account</a>
+    </Button>
+  </DarkPage>
+)
+
+const LOOK_AGAIN = 60_000
 
 export function App() {
-  const key = useAtomValue(keyAtom)
-  return key === null ? <SignIn wrong={false} /> : <Inside />
-}
-
-function SignIn({ wrong }: { wrong: boolean }) {
-  const [, setKey] = useAtom(keyAtom)
-  const [typed, setTyped] = useState("")
+  const result = useAtomValue(queueAtom)
+  const refresh = useAtomRefresh(queueAtom)
+  useEffect(() => {
+    const look = () => {
+      if (!document.hidden) refresh()
+    }
+    const timer = setInterval(look, LOOK_AGAIN)
+    document.addEventListener("visibilitychange", look)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", look)
+    }
+  }, [refresh])
+  if (AsyncResult.isFailure(result) && isKeptOut(result.cause)) return <KeptOut />
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-6">
-      <Card>
-        <h1 className="text-xl font-semibold">Tact moderation</h1>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (typed.trim() !== "") setKey(typed.trim())
-          }}
-        >
-          <label htmlFor="key" className="text-sm text-muted-foreground">
-            Your private key
-          </label>
-          <Input
-            id="key"
-            type="password"
-            autoComplete="off"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-          <Problem text={wrong ? "This key doesn't work." : null} />
-          <Button type="submit">Sign in</Button>
-        </form>
-      </Card>
-    </main>
+    <Loaded result={result} onRetry={refresh}>
+      {(desk) => <Shell desk={desk} isFresh={!result.waiting} />}
+    </Loaded>
   )
 }
 
-function Inside() {
-  const [, setKey] = useAtom(keyAtom)
+function Shell({ desk, isFresh }: { desk: Desk; isFresh: boolean }) {
   const place = usePlace()
-  const result = useAtomValue(queueAtom)
-  if (AsyncResult.isFailure(result) && isWrongKey(result.cause)) return <SignIn wrong />
-  const name = AsyncResult.isSuccess(result) ? result.value.moderator : ""
-  const hasScores = AsyncResult.isSuccess(result) && result.value.hasScores
+  const address = addressOf(place)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page begins at its top
+  useEffect(() => {
+    // Newer browsers answer with a promise, and an effect must not pass that on.
+    scrollTo(0, 0)
+  }, [address])
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
-        <h1 className="mr-4 text-lg font-semibold">Tact moderation</h1>
-        <nav className="flex gap-1">
-          <Tab at="queue" now={place.at === "queue"} label="Waiting" />
-          <Tab at="kept" now={place.at === "kept"} label="Kept copies" />
-          <Tab at="log" now={place.at === "log"} label="Log" />
-          {hasScores && <Tab at="scores" now={place.at === "scores"} label="Scores" />}
-        </nav>
-        <span className="ml-auto text-sm text-muted-foreground">{name}</span>
-        <Button variant="outline" size="small" onClick={() => setKey(null)}>
-          Sign out
-        </Button>
-      </header>
-      <main>
-        {place.at === "queue" && <QueuePage />}
-        {place.at === "kept" && <KeptPage key={place.id} who={place.id ?? ""} />}
-        {place.at === "log" && <LogPage />}
-        {place.at === "scores" && <ScoresPage whose={place.id} />}
-        {place.at === "case" && <CasePage key={place.id} id={place.id} />}
-        {place.at === "photo" && <PhotoPage key={place.id} id={place.id} />}
+    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[340px_minmax(0,1fr)]">
+      <aside className="hidden bg-mint [view-transition-name:side] lg:block">
+        <div className="sticky top-0 flex h-dvh flex-col gap-4 overflow-y-auto px-4 py-5">
+          <nav aria-label="Main" className="flex">
+            {[...tabs, ["settings", "Settings"] as const].map(([at, label]) => (
+              <a
+                key={at}
+                href={addressOf({ at })}
+                aria-current={tabOf(place) === at ? "page" : undefined}
+                className="flex min-h-11 items-center px-2.5 text-[15px] font-semibold decoration-[3px] underline-offset-[6px] aria-[current]:underline"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="px-2.5">
+            <SideList desk={desk} current={address} />
+          </div>
+        </div>
+      </aside>
+      <main className="min-w-0">
+        <Content place={place} desk={desk} isFresh={isFresh} />
       </main>
+      {(place.at === "todo" || place.at === "find" || place.at === "done") && (
+        <Tabs current={place.at} />
+      )}
     </div>
   )
 }
 
-type TabPlace = "queue" | "kept" | "log" | "scores"
-const Tab = ({ at, now, label }: { at: TabPlace; now: boolean; label: string }) => (
-  <Button asChild size="small" variant="ghost" className={now ? "bg-muted" : ""}>
-    <a href={addressOf({ at })} aria-current={now ? "page" : undefined}>
-      {label}
-    </a>
-  </Button>
+const SideList = ({ desk, current }: { desk: Desk; current: string }) => {
+  const questions = questionsOf(desk, useNow())
+  return questions.length === 0 ? (
+    <Text>Nothing to do</Text>
+  ) : (
+    <QuestionList questions={questions} people={desk.people} current={current} />
+  )
+}
+
+function Content({ place, desk, isFresh }: { place: Place; desk: Desk; isFresh: boolean }) {
+  switch (place.at) {
+    case "todo":
+      return <TodoPage desk={desk} />
+    case "find":
+      return <FindPage />
+    case "done":
+      return <DonePage desk={desk} />
+    case "settings":
+      return <SettingsPage desk={desk} />
+    case "ai":
+      return <AiPage />
+    case "scores":
+      return <ScoresPage whose={place.id} />
+    case "held":
+      return <HeldPage desk={desk} />
+    case "kept":
+      return <KeptPage key={place.id} id={place.id} desk={desk} />
+    case "photos":
+      return <PhotosDone desk={desk} />
+    case "photo":
+      return <WaitingPhotos key={place.id} place={place} desk={desk} />
+    case "compare":
+      return <PhotosToCompare key={place.id} place={place} />
+    case "locked":
+      return <LockedPage id={place.id} desk={desk} />
+    case "decided":
+      return <DecidedPage id={place.id} desk={desk} isFresh={isFresh} />
+    case "case":
+    case "missed":
+    case "appeal":
+      return <AboutPage key={place.id} place={place} desk={desk} />
+  }
+}
+
+const tabs = [
+  ["todo", "To do"],
+  ["find", "Find"],
+  ["done", "Done"],
+] as const
+
+/** Which of the main places a page belongs to. */
+const tabOf = ({ at }: Place) => {
+  if (at === "find" || at === "kept" || at === "held") return "find"
+  if (at === "settings" || at === "ai" || at === "compare" || at === "scores") return "settings"
+  return at === "done" ? "done" : "todo"
+}
+
+const Tabs = ({ current }: { current: "todo" | "find" | "done" }) => (
+  <nav
+    aria-label="Main"
+    className="tabs fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+  >
+    {tabs.map(([at, label]) => (
+      <a
+        key={at}
+        href={addressOf({ at })}
+        aria-current={at === current ? "page" : undefined}
+        className={cn(
+          "flex min-h-18 flex-col items-center justify-center gap-1 border-t-[3px] border-transparent text-sm",
+          at === current ? "border-pine font-semibold" : "text-soft",
+        )}
+      >
+        <Icon name={at} />
+        {label}
+      </a>
+    ))}
+  </nav>
 )

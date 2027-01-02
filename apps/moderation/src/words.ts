@@ -8,7 +8,7 @@ import type {
   ReportReason,
   Taste,
 } from "@tact/api"
-import type { CopiedDate, LogEntry, WhyKept } from "@tact/api/moderation"
+import type { CopiedDate, WhyKept } from "@tact/api/moderation"
 
 export const reasons: Record<ReportReason, string> = {
   threats: "Threats or insults",
@@ -43,6 +43,11 @@ export const ideas: Record<DateIdea, string> = {
   records: "Listening to records",
   walk: "A walk",
   dessert: "Dessert",
+  movie: "Movie",
+  dinner: "Dinner",
+  museum: "Museum",
+  bowling: "Bowling",
+  concert: "Concert",
 }
 
 export const dateStates: Record<CopiedDate["state"], string> = {
@@ -97,56 +102,47 @@ export const drinks: Record<Drinking, string> = {
   often: "Drinks often",
 }
 
-export const deeds: Record<LogEntry["did"], string> = {
-  openedCase: "Opened a case",
-  openedPhoto: "Opened a photo or video",
-  decidedCase: "Decided a case",
-  decidedPhoto: "Decided about a photo or video",
-  decidedAppeal: "Answered an appeal",
-  decidedMissed: "Decided about a missed date",
-  searchedDecisions: "Looked up whom an appeal by email is from",
-  wroteDownAppeal: "Wrote down an appeal by email",
-  lockedMaterial: "Locked material for the police",
-  searchedCopies: "Looked for kept copies",
-  openedChat: "Opened an ended chat",
-  heldChat: "Put an ended chat on hold",
-  releasedChat: "Ended the hold of a chat",
-  openedProfile: "Opened a deleted profile",
-  heldProfile: "Put a deleted profile on hold",
-  releasedProfile: "Ended the hold of a deleted profile",
-}
-
 export const whys: Record<WhyKept, string> = {
   report: "A report",
   order: "A written order from a court or prosecutor",
   danger: "Someone's life is in danger",
 }
 
-const outcomes: Record<string, string> = {
-  nothing: "Nothing was wrong",
-  warning: measures.warning,
-  faceCheck: measures.faceCheck,
-  closed: measures.closed,
-  day: "No messages for 24 hours",
-  week: "No messages for 7 days",
-  shown: "Shown",
-  blurred: "Shown blurred",
-  refused: "Refused",
-  reversed: "Taken back",
-  rejected: "Stays as it was",
-}
-
-/** What the log says after a deed. A reason starts with one of `whys`. */
-export const outcomeOf = (outcome: string) => {
-  const [, why, because] = /^(report|order|danger): (.*)$/s.exec(outcome) ?? []
-  if (why === "report" || why === "order" || why === "danger") return `${whys[why]}. ${because}`
-  return outcomes[outcome] ?? outcome
-}
-
 const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" })
 const timeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" })
 export const dayOf = (time: number) => dayFormat.format(time)
 export const timeOf = (time: number) => timeFormat.format(time)
+
+const clockFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" })
+const weekdayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long" })
+const longDayFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+})
+const shortDayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" })
+export const shortDay = (time: number) => shortDayFormat.format(time)
+/** Like "15:39" for today, "26 Dec, 15:39" for this year, and with the year before that. */
+export const shortTime = (time: number, now: number) => {
+  if (startOfDay(time) === startOfDay(now)) return clockTime(time)
+  const isThisYear = new Date(time).getFullYear() === new Date(now).getFullYear()
+  return `${isThisYear ? shortDay(time) : dayOf(time)}, ${clockTime(time)}`
+}
+
+export const clockTime = (time: number) => clockFormat.format(time)
+/** Like "Wednesday", for a day less than a week away. */
+export const untilDay = (time: number) => weekdayFormat.format(time)
+export const longDay = (time: number) => longDayFormat.format(time)
+
+const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
+
+/** Like "Today", "Yesterday" or "Monday 28 December". */
+export const dayName = (time: number, now: number) => {
+  const today = startOfDay(now)
+  if (time >= today) return "Today"
+  // A bit less than a day before today is yesterday, also when the clocks change.
+  return time >= startOfDay(today - 1) ? "Yesterday" : longDay(time)
+}
 
 const HOUR = 60 * 60 * 1000
 

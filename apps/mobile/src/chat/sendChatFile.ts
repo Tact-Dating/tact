@@ -1,6 +1,5 @@
 import {
   type ChatId,
-  type ChatPhotoRefusal,
   ChatPhotoRefused,
   chatClipUploadPath,
   chatPhotoUploadPath,
@@ -11,7 +10,7 @@ import {
 import { Schema } from "effect"
 import { blurOf, blurOfVideo, ifSoon } from "../ui/blurOf.ts"
 import { type OnSent, sendFile } from "../video/sendVideo.ts"
-import type { LocalFile } from "./thread.ts"
+import type { FileTrouble, LocalFile } from "./thread.ts"
 
 const decodeRefused = Schema.decodeUnknownSync(Schema.fromJsonString(ChatPhotoRefused))
 
@@ -44,9 +43,12 @@ const send = async (
 /** Says why it was not sent, or null when it was. Throws when the server can't be reached. */
 export const sendChatFile = async (
   ...file: Parameters<typeof send>
-): Promise<ChatPhotoRefusal | null> => {
+): Promise<FileTrouble | null> => {
   const { status, body } = await send(...file)
-  if (status === 422) return decodeRefused(body).reason
+  if (status === 422) {
+    const { reason, final } = decodeRefused(body)
+    return final ? "final" : reason
+  }
   if (status !== 204) throw new Error(`The server answered ${status}`)
   return null
 }

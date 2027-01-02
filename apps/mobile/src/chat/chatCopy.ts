@@ -8,7 +8,9 @@ import {
   DateOutcome,
   Message,
   MessageId,
+  NO_RECEIPTS,
   Person,
+  Receipts,
   UserId,
 } from "@tact/api"
 import { Option, Schema } from "effect"
@@ -48,6 +50,7 @@ export const ChatCopy = Schema.Struct({
       messages: Schema.Array(Message),
       hasOlder: Schema.Boolean,
       outcome: Schema.NullOr(DateOutcome),
+      receipts: Schema.optionalKey(Receipts),
       /** Written, but not with the server yet. Of a file this is only where it is. */
       unsent: Schema.Array(
         Schema.Struct({
@@ -139,7 +142,7 @@ export const copyOf = (
     threads: [...remembered.keys()].flatMap((id) => {
       const thread = startOf(remembered, id, inbox, now)
       if (thread === emptyThread || isOver(id)) return []
-      const { me, peer, status, messages, older, outcome, pending, said, phase } = thread
+      const { me, peer, status, messages, older, outcome, receipts, pending, said, phase } = thread
       return {
         id,
         me,
@@ -148,6 +151,7 @@ export const copyOf = (
         messages,
         hasOlder: older !== "none",
         outcome,
+        receipts,
         unsent: pending.flatMap((message) => unsentOf(message, pathOf)),
         said: said.map(({ command }) => command),
         ...(phase === "ended" && { missed: true }),
@@ -170,6 +174,7 @@ export const chatsIn = (
       {
         ...emptyThread,
         ...thread,
+        receipts: thread.receipts ?? NO_RECEIPTS,
         phase: missed ? "ended" : "connecting",
         fromBefore: !missed,
         older: hasOlder ? "more" : "none",

@@ -1,10 +1,11 @@
-import { Schema, Struct } from "effect"
+import { Effect, Schema, Struct } from "effect"
 import { Sex, WantsToMeet } from "./account.ts"
 import { Badge } from "./badges.ts"
 import { hidesContact } from "./contact.ts"
 import { insults } from "./insults.ts"
 import { onlyKnown } from "./known.ts"
 import { Photo } from "./photo.ts"
+import { PhotoMatches } from "./photoMatches.ts"
 import { Sign } from "./sign.ts"
 import { Video } from "./video.ts"
 import type { WordLists } from "./wordLists.ts"
@@ -155,5 +156,7 @@ export const MyProfile = Schema.Struct({
   sign: Sign,
   /** All that they have, also the hidden ones. */
   badges: onlyKnown(Badge),
+  /** Null only from a server that is older than comparing photos with the face check. */
+  matches: Schema.NullOr(PhotoMatches).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type MyProfile = typeof MyProfile.Type

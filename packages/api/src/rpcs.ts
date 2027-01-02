@@ -19,7 +19,7 @@ import { Blur } from "./blur.ts"
 import { ChatSummary, MessageId, MessageText } from "./chat.ts"
 import { DateId } from "./dates.ts"
 import { Diamonds, NoteRefused, Purchase, PurchaseRefused } from "./diamonds.ts"
-import { FaceCheckResult } from "./faceCheck.ts"
+import { FaceCheckExpired, FaceCheckResult, FaceCheckStart } from "./faceCheck.ts"
 import { Feed, FeedPerson, Filters, Liked, LikeRefused, SeenBy } from "./feed.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
 import { Invite, InviteCode, OpenedInvite } from "./invites.ts"
@@ -28,6 +28,7 @@ import { MissedAnswer } from "./missed.ts"
 import { Notify, PushAddress } from "./notifications.ts"
 import { PhoneNumber } from "./phone.ts"
 import { MAX_PHOTOS, PhotoId } from "./photo.ts"
+import { ComparingConsent, NewPhotoMatches } from "./photoMatches.ts"
 import { FoundPlace, PlaceSearch } from "./places.ts"
 import { MyProfile, ProfileChange, ProfileUnfinished } from "./profile.ts"
 import {
@@ -35,6 +36,7 @@ import {
   AppealReason,
   BlockedPerson,
   EndedChat,
+  PhotoAppeal,
   ReportedPage,
   ReportNote,
   ReportReason,
@@ -80,8 +82,14 @@ class AccountRpcs extends RpcGroup.make(
   }),
   Rpc.make("SetName", { payload: { name: ProfileName }, success: Me }),
   Rpc.make("SetMatching", { payload: { matching: Matching }, success: Me }),
+  /** Begins a try of the face check, and ends the one before. */
+  Rpc.make("StartFaceCheck", { success: FaceCheckStart }),
   /** Works at any time after signing in, and again when a moderator asks for it. */
-  Rpc.make("PassFaceCheck", { payload: { result: FaceCheckResult }, success: Me }),
+  Rpc.make("PassFaceCheck", {
+    payload: { result: FaceCheckResult },
+    success: Me,
+    error: FaceCheckExpired,
+  }),
   /**
    * Remembers whose link they joined with. Only the first code counts, and only until the
    * profile is finished. It doesn't say whether there is such a code.
@@ -160,12 +168,41 @@ class ProfileRpcs extends RpcGroup.make(
   Rpc.make("BlurPhoto", { payload: { id: PhotoId, blur: Blur }, success: MyProfile }),
   /** Asks for a person to look at a photo that was refused. */
   Rpc.make("AskAboutPhoto", { payload: { id: PhotoId }, success: MyProfile }),
+  /** Asks for the last look at one that a person refused. It does nothing a second time. */
+  Rpc.make("AppealPhoto", {
+    payload: { id: PhotoId, note: PhotoAppeal },
+    success: MyProfile,
+  }),
+  /** Only after this may their phone compare their photos with their face. */
+  Rpc.make("AgreeToComparing", { payload: { consent: ComparingConsent }, success: MyProfile }),
+  /** Takes that back and forgets the matches. */
+  Rpc.make("StopComparing", { success: MyProfile }),
   /** After the last step. From then on others can see them. */
   Rpc.make("FinishProfile", { success: Me, error: ProfileUnfinished }),
 ).middleware(Authentication) {}
 
+class ComparingRpcs extends RpcGroup.make(
+  /** Begun with StartFaceCheck. Others then see how many photos match. */
+  Rpc.make("SavePhotoMatches", {
+    payload: { matches: NewPhotoMatches },
+    success: MyProfile,
+    error: FaceCheckExpired,
+  }),
+).middleware(CheckedAuthentication) {}
+
+/** In so many chats. */
+export const ARRIVED_AT_ONCE = 100
+
 class ChatRpcs extends RpcGroup.make(
   Rpc.make("ListChats", { success: Schema.Array(ChatSummary) }),
+  /** This phone knows about the messages up to these, although their chats are not open. */
+  Rpc.make("MessagesArrived", {
+    payload: {
+      chats: Schema.Array(Schema.Struct({ id: ChatId, seq: Schema.Int })).check(
+        Schema.isMaxLength(ARRIVED_AT_ONCE),
+      ),
+    },
+  }),
 ).middleware(Authentication) {}
 
 class PersonRpcs extends RpcGroup.make(
@@ -278,6 +315,7 @@ class SafetyRpcs extends RpcGroup.make(
 /** Calls the app makes to the server. Live chat runs over a WebSocket, see chat.ts. */
 export class TactRpcs extends SignInRpcs.merge(AccountRpcs)
   .merge(ProfileRpcs)
+  .merge(ComparingRpcs)
   .merge(ChatRpcs)
   .merge(PersonRpcs)
   .merge(FeedRpcs)

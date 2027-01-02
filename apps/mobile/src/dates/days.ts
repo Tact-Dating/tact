@@ -41,6 +41,9 @@ export const partOf = (at: number): DayPart => {
 
 const weekday = (names: ReadonlyArray<string>, at: number) => names[new Date(at).getDay()] ?? ""
 
+/** Like "Saturday". */
+export const weekdayOf = (at: number, { dates }: Texts) => weekday(dates.weekdays, at)
+
 export const shortDay = (at: number, { dates }: Texts) =>
   dates.day(weekday(dates.shortWeekdays, at), new Date(at).getDate())
 

@@ -30,7 +30,9 @@ import { Text } from "../ui/Text.tsx"
 import { colors } from "../ui/theme.ts"
 import { clock } from "../video/cut.ts"
 import { isOnRing, partAt, slideTo } from "./circle.ts"
+import { Receipt } from "./Receipt.tsx"
 import { Ring } from "./Ring.tsx"
+import type { Mark } from "./thread.ts"
 
 const SMALL = 200
 /** As large as the screen allows, with the ring around it. */
@@ -56,6 +58,7 @@ export function CircleBubble({
   state = "shown",
   mine,
   sent = 1,
+  mark = null,
   blur,
   visible,
   playing,
@@ -69,6 +72,8 @@ export function CircleBubble({
   mine: boolean
   /** How much of an own one is sent, from 0 to 1. Null when it stopped. */
   sent?: number | null
+  /** How far an own one got. */
+  mark?: Mark | null
   /** Shown until its first picture is there. */
   blur: string | null
   /** Nothing is loaded for one that is scrolled away. */
@@ -121,7 +126,11 @@ export function CircleBubble({
   }))
   const slide = useSlide(open, large, setHeld)
 
-  const label = `${mine ? texts.clips.yours.circle : texts.clips.theirs.circle}, ${clock(seconds)}`
+  const label = [
+    mine ? texts.clips.yours.circle : texts.clips.theirs.circle,
+    clock(seconds),
+    ...(mark === null ? [] : [texts.receipts[mark]]),
+  ].join(", ")
   const side = mine ? "flex-end" : "flex-start"
 
   if (state === "checking" || state === "refused") {
@@ -248,6 +257,7 @@ export function CircleBubble({
               <Text look="small" style={{ fontVariant: ["tabular-nums"] }}>
                 {clock(open ? (held ?? done) * seconds : seconds)}
               </Text>
+              {mark !== null && <Receipt mark={mark} />}
             </On>
           </View>
         </Pressable>

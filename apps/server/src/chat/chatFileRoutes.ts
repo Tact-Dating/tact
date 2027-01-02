@@ -18,6 +18,7 @@ import { cleanMp4 } from "../profiles/mp4.ts"
 import { orUnsure, PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { readParts, SHORTEST_SIDE } from "../profiles/Photos.ts"
 import { blurIn, isLongerThan, sendParts } from "../profiles/photoRoutes.ts"
+import { TakenDown } from "../profiles/TakenDown.ts"
 import { bearerToken } from "../Sessions.ts"
 import { CLIP_PART, type NewChatClip, type NewChatPhoto } from "./ChatRoom.ts"
 
@@ -56,7 +57,7 @@ export const NO_COPIES = {
 /** Reads what someone sends, and answers with why `add` did not take it. */
 const upload = Effect.fn("addChatFile")(function* <E, R>(
   most: number,
-  add: (me: UserId, file: Uint8Array) => Effect.Effect<ChatPhotoRefusal | null, E, R>,
+  add: (me: UserId, file: Uint8Array) => Effect.Effect<ChatPhotoRefusal | "takenDown" | null, E, R>,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
   const accounts = yield* Accounts
@@ -66,7 +67,7 @@ const upload = Effect.fn("addChatFile")(function* <E, R>(
   const refusal = yield* add(me.id, new Uint8Array(yield* request.arrayBuffer))
   if (refusal === null) return HttpServerResponse.empty({ status: 204 })
   return yield* HttpServerResponse.schemaJson(ChatPhotoRefused)(
-    { reason: refusal },
+    refusal === "takenDown" ? { reason: "refused", final: true } : { reason: refusal },
     { status: 422 },
   )
 })
@@ -83,7 +84,10 @@ const addPhoto = Effect.fnUntraced(function* <E, R>(
   if (jpeg === null) return "unreadable"
   const { bytes, width, height } = jpeg
   if (Math.min(width, height) < SHORTEST_SIDE) return "tooSmall"
-  const state = asksPerson ? "checking" : yield* orUnsure((yield* PhotoCheck).look(bytes))
+  const known = yield* (yield* TakenDown).find(me, bytes)
+  if (known !== null && known.own !== null) return "takenDown"
+  if (known !== null && !asksPerson) return "refused"
+  const state = asksPerson ? "checking" : yield* orUnsure((yield* PhotoCheck).look(id, bytes))
   if (state === "refused") return "refused"
   return yield* chat.addPhoto(me, { id, jpeg: bytes, width, height, state, blur })
 })
@@ -102,7 +106,7 @@ const addClip = Effect.fnUntraced(function* <E, R>(
   if (clean === null) return "unreadable"
   const { bytes, seconds } = clean
   // Nothing listens to voice messages. The rules are about what can be seen.
-  const look = Effect.flatMap(PhotoCheck, (check) => orUnsure(check.watch(bytes, seconds)))
+  const look = Effect.flatMap(PhotoCheck, (check) => orUnsure(check.watch(id, bytes, seconds)))
   const state = kind === "voice" ? "shown" : asksPerson ? "checking" : yield* look
   if (state === "refused") return "refused"
   return yield* chat.addClip(me, { id, kind, state, seconds, bars, bytes, blur })

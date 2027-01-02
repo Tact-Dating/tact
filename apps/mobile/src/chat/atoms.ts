@@ -5,12 +5,13 @@ import { AsyncResult, Atom } from "effect/reactivity"
 import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { useEffect } from "react"
-import { AppState } from "react-native"
+import { profileAtom } from "../api.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { notSavedAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
 import { tokenAtom } from "../session.ts"
+import { spokenBy } from "../speech/listen.ts"
 import { textOf } from "../speech/phrases.ts"
 import { writeDown } from "../speech/writeDown.ts"
 import { textsOf } from "../texts/languages.ts"
@@ -20,8 +21,9 @@ import { type Remembered, remember, startOf } from "./remembered.ts"
 import { withSaid } from "./said.ts"
 import { savedAtom } from "./saved.ts"
 import { sendChatFile } from "./sendChatFile.ts"
+import { isOnScreen, shown } from "./shown.ts"
 import type { emptyThread } from "./thread.ts"
-import { forgetFiles } from "./unsentFiles.ts"
+import { forgetFiles, holdFile } from "./unsentFiles.ts"
 
 /** How much of a file in a chat is sent, from 0 to 1. */
 export const sentAtom = Atom.family((_: MessageId) => Atom.make(0))
@@ -46,9 +48,6 @@ export const openedLinksAtom = Atom.keepAlive(
 
 /** Messages that seem to ask for money, and are fine. Only until the app is closed. */
 export const fineAtom = Atom.keepAlive(Atom.make<ReadonlySet<MessageId>>(new Set<MessageId>()))
-
-/** The chats on the screen. Another one can be connected only to send what was written. */
-const shown = new Set<ChatId>()
 
 /** Lets what arrives in this chat count as read while its screen is there. */
 export const useShown = (id: ChatId, live: LiveChat | null) => {
@@ -85,7 +84,7 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
       token,
       start: get.once(startAtom(chatId)),
       newId: Crypto.randomUUID,
-      isVisible: () => shown.has(chatId) && AppState.currentState === "active",
+      isVisible: () => isOnScreen(chatId),
       uploadFile: (id, file, asksPerson) =>
         uploadOnce(id, () =>
           sendChatFile(chatId, id, { ...file, asksPerson }, token, (sent) =>
@@ -93,9 +92,19 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
           ),
         ),
       wordsIn: async ({ uri }) => {
-        const said = textOf((await writeDown(uri, languageNow())) ?? []).slice(0, MAX_CLIP_WORDS)
+        // No screen may have asked for the profile yet, and guessing would give wrong words.
+        const onProfile = await Effect.runPromise(
+          get.resultOnce(profileAtom).pipe(
+            Effect.map((profile) => profile?.details.languages ?? []),
+            Effect.timeout("10 seconds"),
+            Effect.catch(() => Effect.succeed([])),
+          ),
+        )
+        const heard = await writeDown(uri, spokenBy(languageNow(), onProfile), token)
+        const said = textOf(heard).slice(0, MAX_CLIP_WORDS)
         return said === "" ? null : said
       },
+      holdFile: ({ uri }) => holdFile(uri),
       forgetFile: ({ uri }) => forgetFiles([uri]),
       onLost: noticeTrouble,
       onLateRefusal: (reason) => {

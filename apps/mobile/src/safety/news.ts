@@ -11,6 +11,7 @@ export type NewsItem =
         | "checkStays"
         | "wrong"
         | "photo"
+        | "photoStays"
         | "chatPhoto"
       readonly id: string
       readonly decision: Decision
@@ -21,8 +22,10 @@ export type NewsItem =
 type Decided = Extract<NewsItem, { readonly decision: Decision }>["kind"]
 
 const kindOf = ({ measure, appeal }: Decision): Decided | null => {
-  if (measure === "photo" || measure === "chatPhoto") return measure
   if (appeal === "reversed") return "wrong"
+  if (measure === "photo" || measure === "chatPhoto") {
+    return appeal === "rejected" ? "photoStays" : measure
+  }
   // A closed account has its own screens, and so has the new face check.
   if (measure === "closed") return null
   if (measure === "noMessages") return "missedPause"
@@ -31,6 +34,10 @@ const kindOf = ({ measure, appeal }: Decision): Decided | null => {
   return measure === "warning" ? "warning" : null
 }
 
+/** The answer to an appeal is news again, also for someone who has read the first decision. */
+export const readKey = ({ id, appeal }: Decision) =>
+  appeal === "rejected" || appeal === "reversed" ? `${id} ${appeal}` : id
+
 /** Refused photos come last, because they lead to another part of the app. */
 export const itemsOf = (
   { decisions, answers, missed }: SafetyNews,
@@ -38,7 +45,7 @@ export const itemsOf = (
 ): ReadonlyArray<NewsItem> => {
   const own = decisions.flatMap((decision): ReadonlyArray<NewsItem> => {
     const kind = kindOf(decision)
-    return kind === null ? [] : [{ kind, id: decision.id, decision }]
+    return kind === null ? [] : [{ kind, id: readKey(decision), decision }]
   })
   return [
     // What they say can lead to a warning, which then comes right after it.

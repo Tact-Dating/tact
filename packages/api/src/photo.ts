@@ -25,10 +25,17 @@ export const PhotoState = Schema.Literals([
   "blurred",
   /** It shows sex or nudity. Only its owner sees it. */
   "refused",
-  /** Refused, and the owner asked for a person to look. */
+  /** Refused, and the owner asked for a person to look, the first or the second time. */
   "asked",
 ])
 export type PhotoState = typeof PhotoState.Type
+
+/**
+ * What the owner can still do about a refused photo or video after a person has said no:
+ * tell why that is wrong, once, or nothing any more.
+ */
+export const AfterNo = Schema.Literals(["appeal", "nothing"])
+export type AfterNo = typeof AfterNo.Type
 
 export const Photo = Schema.Struct({
   id: PhotoId,
@@ -36,6 +43,8 @@ export const Photo = Schema.Struct({
   /** Where to load it from, on our server. It works for a day or two, for anyone who has it. */
   path: Schema.String,
   blur: Schema.NullOr(Blur).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Only for its owner, and only when a person refused it. */
+  afterNo: Schema.optionalKey(knownOr(AfterNo, "nothing")),
 })
 export type Photo = typeof Photo.Type
 

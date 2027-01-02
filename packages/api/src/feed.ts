@@ -70,6 +70,8 @@ export const FeedPerson = Schema.Struct({
   video: Schema.NullOr(Video),
   /** They have photos, but show them and the video only after a match. */
   hidesPhotos: Schema.Boolean,
+  /** So many of the photos show the face from the face check. 0 can also mean "not compared". */
+  matchingPhotos: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   /** False after they said goodbye or left a note without an answer. Then it takes two hearts. */
   takesNotes: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
 })

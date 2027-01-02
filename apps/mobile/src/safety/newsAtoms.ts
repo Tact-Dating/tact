@@ -1,7 +1,8 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { DecisionId, ReportId } from "@tact/api"
+import type { Decision, ReportId } from "@tact/api"
 import { Atom } from "effect/reactivity"
 import { TactApi } from "../api.ts"
+import { readKey } from "./news.ts"
 
 export const NEWS_KEY = "safetyNews"
 
@@ -16,11 +17,12 @@ export const readNewsAtom = Atom.keepAlive(Atom.make<ReadonlySet<string>>(new Se
 export const useMarkRead = () => {
   const setRead = useAtomSet(readNewsAtom)
   const tell = useAtomSet(TactApi.mutation("ReadSafetyNews"))
-  return (payload: {
-    readonly decisions: ReadonlyArray<DecisionId>
+  return (read: {
+    readonly decisions: ReadonlyArray<Decision>
     readonly answers: ReadonlyArray<ReportId>
   }) => {
-    setRead((all) => new Set([...all, ...payload.decisions, ...payload.answers]))
+    setRead((all) => new Set([...all, ...read.decisions.map(readKey), ...read.answers]))
+    const payload = { decisions: read.decisions.map(({ id }) => id), answers: read.answers }
     tell({ payload, reactivityKeys: [NEWS_KEY] })
   }
 }

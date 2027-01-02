@@ -6,6 +6,7 @@ import {
   type MyProfile,
   Notify,
   type Photo,
+  PhotoAppeal,
   PhotoId,
   ProfileChange,
   ProfileName,
@@ -33,6 +34,7 @@ export const Action = Schema.Union([
   Schema.TaggedStruct("OrderPhotos", { ids: Schema.Array(PhotoId) }),
   Schema.TaggedStruct("CaptionVideo", { ...aboutPhoto, captions: Captions }),
   Schema.TaggedStruct("AskAboutPhoto", aboutPhoto),
+  Schema.TaggedStruct("AppealPhoto", { ...aboutPhoto, note: PhotoAppeal }),
   Schema.TaggedStruct("SetSeenBy", { seenBy: SeenBy }),
   Schema.TaggedStruct("SetNotify", { notify: Notify }),
   Schema.TaggedStruct("Like", aboutPerson),
@@ -118,8 +120,9 @@ export const profileChange = (action: Action): ((profile: MyProfile) => MyProfil
     case "SaveProfile":
       return (profile) => ({ ...profile, details: { ...profile.details, ...action.change } })
     case "RemovePhoto":
-      return ({ photos, video, ...rest }) => ({
+      return ({ photos, video, matches, ...rest }) => ({
         ...rest,
+        matches: matches && { ...matches, photos: matches.photos.filter((id) => id !== action.id) },
         photos: photos.filter(({ id }) => id !== action.id),
         video: video?.id === action.id ? null : video,
       })
@@ -132,7 +135,8 @@ export const profileChange = (action: Action): ((profile: MyProfile) => MyProfil
         ...rest,
         video: video?.id === action.id ? { ...video, captions: action.captions } : video,
       })
-    case "AskAboutPhoto": {
+    case "AskAboutPhoto":
+    case "AppealPhoto": {
       const asked = <P extends Photo | Video>(each: P): P =>
         each.id === action.id ? { ...each, state: "asked" } : each
       return ({ photos, video, ...rest }) => ({

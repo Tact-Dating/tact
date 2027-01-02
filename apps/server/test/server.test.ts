@@ -29,6 +29,8 @@ import {
   PROVIDER_RETURN_PATH,
   photoUploadPath,
   REQUESTS_A_MINUTE,
+  SPEECH_VOICES,
+  speechPath,
   UPDATE_NEEDED,
   Video,
   videoUploadPath,
@@ -213,10 +215,10 @@ test(
     const note = { id: MessageId.make(randomUUID()), to: ola.id, text: "which class is it?" }
     const refused = yield* Effect.flip(marek.client.SendNote(note))
     expect(refused).toMatchObject({ _tag: "NoteRefused", reason: "noDiamonds" })
-    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds5" } as const
-    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(5)
+    const purchase = { _tag: "StandIn", id: randomUUID(), pack: "diamonds7" } as const
+    expect((yield* marek.client.BuyDiamonds({ purchase })).balance).toBe(7)
     const { chatId, chat } = yield* marek.client.SendNote(note)
-    expect((yield* marek.client.GetDiamonds()).balance).toBe(4)
+    expect((yield* marek.client.GetDiamonds()).balance).toBe(6)
 
     const listed = Effect.map(marek.client.ListChats(), (chats) =>
       chats.find(({ id }) => id === chatId),
@@ -397,6 +399,11 @@ test(
     yield* Effect.promise(() =>
       expect.poll(() => inbox.events).toEqual([{ _tag: "Inbox", chats: [] }]),
     )
+    // There is no such photo, but his app is told anyway.
+    yield* marek.client.DecideMyPhoto({ id: PhotoId.make(randomUUID()), state: "shown" })
+    yield* Effect.promise(() =>
+      expect.poll(() => inbox.events.at(-1)).toEqual({ _tag: "ProfileChanged" }),
+    )
     const chat = yield* ania.client.StartTestChat({ with: marek.id })
     yield* Effect.promise(async () => {
       const last = () => expect.poll(() => inbox.events.at(-1))
@@ -415,7 +422,10 @@ test(
       await expect
         .poll(() => second.events)
         .toMatchObject([{ _tag: "Inbox", chats: [{ id: chat.id, unread: 1 }] }])
+      await Effect.runPromise(marek.client.MessagesArrived({ chats: [{ id: chat.id, seq: 1 }] }))
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ receipts: { arrived: 1, read: 0 } })
       b.send({ _tag: "Read", seq: 1 })
+      await expect.poll(() => a.events.at(-1)).toMatchObject({ receipts: { arrived: 1, read: 1 } })
       await last().toMatchObject({ chat: { unread: 0, isNew: false } })
 
       a.send({ _tag: "Goodbye", line: "badTime" })
@@ -980,14 +990,30 @@ test(
     expect(middle.status).toBe(206)
     expect((yield* Effect.promise(() => middle.arrayBuffer())).byteLength).toBe(6)
 
+    const id = newDecisionId()
+    const about = marek.id
     yield* moderator.DecideCase({
-      id: newDecisionId(),
-      about: marek.id,
+      id,
+      about,
       reports: reports.map((report) => report.id),
       measure: "closed",
       rule: "sexual",
       note: "",
     })
+    const isWaiting = Effect.map(moderator.GetQueue(), ({ queue }) =>
+      queue.cases.some((each) => each.about === about),
+    )
+    const { decided, people } = yield* moderator.GetQueue()
+    expect(decided).toMatchObject([{ id, about, outcome: "closed" }])
+    expect(people.find((each) => each.id === about)?.name).toBe("Marek")
+    expect(yield* isWaiting).toBe(false)
+    expect((yield* marek.client.GetMe()).decision).toBeNull()
+    yield* moderator.TakeBack({ id })
+    expect(yield* isWaiting).toBe(true)
+
+    // This one doesn't wait.
+    yield* moderator.LockMaterial({ id: newDecisionId(), about })
+    expect((yield* moderator.GetQueue()).queue.locked).toMatchObject([{ about }])
     const closed = yield* marek.client.GetMe()
     expect(closed.decision).toMatchObject({ measure: "closed", appeal: "possible" })
     expect((yield* Effect.flip(marek.client.ListChats()))._tag).toBe("AccountClosed")
@@ -1046,6 +1072,16 @@ test(
     expect((yield* send(testJpeg(), randomUUID(), "made-up")).status).toBe(401)
     expect((yield* send(pictureOf(1_600_000))).status).toBe(413)
     expect((yield* send(testJpeg(), "no-id")).status).toBe(404)
+
+    // Nobody has put the speech files into this bucket. Without an account nobody even learns that.
+    const loadSpeech = (path: string, as: string) =>
+      Effect.promise(async () => {
+        const answer = await fetch(url + path, { headers: { authorization: `Bearer ${as}` } })
+        await answer.arrayBuffer()
+        return answer.status
+      })
+    expect(yield* loadSpeech(speechPath(SPEECH_VOICES), "made-up")).toBe(401)
+    expect(yield* loadSpeech(speechPath(SPEECH_VOICES), token)).toBe(404)
 
     yield* client.SaveProfile({ change: { hereFor: "date", line: "Tea or coffee?" } })
     expect(yield* client.FinishProfile()).toMatchObject({ hasProfile: true })

@@ -18,7 +18,9 @@
     "@tact/api": "workspace:*",
     "alchemy": "2.0.0-beta.88",
     "better-auth": "1.7.31",
-    "effect": "catalog:"
+    "cborg": "7.0.1",
+    "effect": "catalog:",
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@alchemy.run/test": "2.0.0-beta.88",

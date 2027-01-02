@@ -14,6 +14,8 @@ export const ChatNews = Schema.Struct({
   id: ChatId,
   /** What the other person wrote or did about a date, and this person has not seen. */
   unread: Schema.Int,
+  /** The `seq` of the other person's newest message, or 0. The app says that it has arrived. */
+  newest: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   /** They have never opened this chat. */
   isNew: Schema.Boolean,
   /** The other person wrote last, and an answer is possible. */
@@ -38,6 +40,8 @@ export const InboxEvent = Schema.Union([
   Schema.TaggedStruct("Inbox", { chats: Schema.Array(ChatNews) }),
   Schema.TaggedStruct("ChatChanged", { chat: ChatNews }),
   Schema.TaggedStruct("ChatGone", { id: ChatId }),
+  /** Something on the own profile is different, like a photo that a moderator decided about. */
+  Schema.TaggedStruct("ProfileChanged", {}),
 ])
 export type InboxEvent = typeof InboxEvent.Type
 

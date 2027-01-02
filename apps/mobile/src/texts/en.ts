@@ -5,11 +5,12 @@ import type {
   GoodbyeLine,
   LoginKind,
   MissedAnswer,
+  Move,
   Provider,
   ReportReason,
 } from "@tact/api"
-import type { Failure, Move } from "../face/moves.ts"
-import { oneOrMore } from "./plural.ts"
+import type { Failure } from "../face/moves.ts"
+import { oneOrMore, oneToThree } from "./plural.ts"
 import { providerNames } from "./providerNames.ts"
 
 const login = (kind: LoginKind) => (kind === "phone" ? "your phone number" : providerNames[kind])
@@ -41,7 +42,7 @@ export const en = {
     some: "Pick at least one to go on.",
     consent: "Tick this box to go on.",
     born: "Choose the day, month and year.",
-    number: "A Polish number has nine digits after +48.",
+    number: "Check the number. It has to be a mobile one, with its country code, like +48.",
     code: "Type all six digits.",
     invite: "A code has six letters and numbers. Check this one again.",
   },
@@ -239,7 +240,7 @@ export const en = {
     title: "One person, one\u00a0account",
     text: "It's harder to vanish and come back as someone new.",
     terms:
-      "Nobody in Tact sees your email or number. By continuing you agree to our Terms and Privacy policy.",
+      "Nobody in Tact sees your email or number. By continuing you agree to our [Terms](terms) and [Privacy policy](privacy).",
     with: (provider: Provider) => `Continue with ${providerNames[provider]}`,
     withPhone: "Use my phone number",
   },
@@ -257,7 +258,8 @@ export const en = {
     openOther: "Open that account",
     notNow: "We can't send texts right now. Try again later.",
     label: "Phone number",
-    onlyPolish: "For now we can only text Polish numbers, the ones that start with +48.",
+    otherCountry:
+      "We can only text numbers from the EU, the UK, the Balkans, Ukraine, Belarus and Russia.",
     send: "Send code",
   },
   code: {
@@ -296,6 +298,9 @@ export const en = {
     /** For screen readers. */
     one: (n: number) => `Photo ${n}`,
     main: "Main",
+    /** The phone hasn't handed over the picked photo yet. */
+    getting: "Getting it",
+    gettingSlowly: "Still getting it. Tap to pick another",
     checking: "Checking it",
     blurred: "Blurred",
     refused: "Not accepted",
@@ -303,11 +308,23 @@ export const en = {
     refusedTitle: (n: number) => `Photo ${n} can't go on your profile`,
     refusedText: "It looks like it shows sex or nudity. We don't show either.",
     askPerson: "Ask a person",
+    /** After a person said no. */
+    saidNo:
+      "A person looked at it and says it can't be on Tact. If that is wrong, you can tell us why, once.",
+    final: "A person looked at it, and the answer is final. You can add another one instead.",
+    appeal: {
+      open: "Tell us why",
+      title: "Why is it fine?",
+      text: "A person will look once more and read this. That answer is final.",
+      note: "In your own words",
+    },
     makeMain: "Make it the main one",
     remove: "Remove it",
     keep: "Leave it as it is",
     note: "We check photos and videos before anyone sees them. No sex or nudity.",
     problems: {
+      notHandedOver:
+        "Your phone couldn't give us this photo. If it is in iCloud, check your internet, or pick another one.",
       unreadable: "We can't open this one. Try another photo.",
       tooSmall: "This photo is too small to look good. Try another one.",
       noRoom: "Your profile is full. Remove a photo first.",
@@ -610,7 +627,9 @@ export const en = {
     pack: (n: number) => `${n} ${oneOrMore(n, "diamond", "diamonds")}`,
     buy: "Buy",
     testPrices: "Test prices. Nothing is charged.",
-    closed: "You can't buy diamonds yet.",
+    pending: "Your payment isn't through yet. The diamonds come by themselves after that.",
+    onTheWay: "Your diamonds are on the way. They come as soon as Tact gets through.",
+    notBought: "The store didn't take the purchase. Try again.",
   },
   match: {
     title: (name: string) => `You and ${name} like each\u00a0other`,
@@ -752,8 +771,8 @@ export const en = {
     about: "Messages from the app",
     first: "How chats open, stay and end",
     welcome: "Welcome to Tact.",
-    howChats:
-      "A chat opens when you both like each other, or when you send a diamond. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.",
+    howChats: (diamonds: boolean) =>
+      `A chat opens when you both like each other${diamonds ? ", or when you send a diamond" : ""}. You have a day to say hello. Agree on a date, or both keep the chat, and it stays. When it ends, neither of you can see it any more. We keep a locked copy, with its photos and videos, for 90 days, in case someone reports a problem or the law requires it.`,
     howGoodbye:
       "Changed your mind about someone? Send a short goodbye, so nobody is left waiting. You may see each other again after a while, and a new chat opens only if you both send a heart. Never want to see someone again? Block them.",
     howReport:
@@ -963,12 +982,17 @@ export const en = {
       title: "We got it wrong",
       text: "We looked at everything again and disagree with our first decision. We are sorry. This stays off your record.",
       back: "Your profile is back.",
+      photoBack: "Your photo or video can be seen again.",
       action: "Back to Tact",
     },
     photo: {
       title: "We took down a photo or your video",
       text: "A moderator found that it can't be on Tact. You can ask for another look in your photos.",
       action: "See my photos",
+    },
+    photoStays: {
+      title: "It can't be on Tact",
+      text: "A person looked at your photo or video once more and agrees with the first decision. This answer is final.",
     },
     chatPhoto: {
       title: "We took down something from a chat",
@@ -1074,6 +1098,7 @@ export const en = {
     checking: "This photo is being checked",
     refused: "This photo can't be on Tact",
     drop: "Delete",
+    final: "A person has said no to this photo before. That answer is final.",
     problems: {
       unreadable: "This photo didn't work. Take another one.",
       tooSmall: "This photo didn't work. Take another one.",
@@ -1097,9 +1122,29 @@ export const en = {
     /** `day` is a long weekday or the text above. */
     at: (day: string, time: string) => `${day}, ${time}`,
     parts: { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" },
-    ideas: { coffee: "Coffee", records: "Records", walk: "A walk", dessert: "Dessert" },
+    ideas: {
+      coffee: "Coffee",
+      records: "Records",
+      walk: "A walk",
+      dessert: "Dessert",
+      movie: "Movie",
+      dinner: "Dinner",
+      museum: "Museum",
+      bowling: "Bowling",
+      concert: "Concert",
+    },
     /** The same, as they stand in "askTitleFor". */
-    forIdeas: { coffee: "coffee", records: "records", walk: "a walk", dessert: "dessert" },
+    forIdeas: {
+      coffee: "coffee",
+      records: "records",
+      walk: "a\u00a0walk",
+      dessert: "dessert",
+      movie: "a\u00a0movie",
+      dinner: "dinner",
+      museum: "a\u00a0museum",
+      bowling: "bowling",
+      concert: "a\u00a0concert",
+    },
     /** Starts with one of `onWeekdays`. */
     askTitle: (on: string, time: string) => `${on} at ${time}?`,
     askTitleFor: (on: string, time: string, idea: string) => `${on} at ${time}, ${idea}?`,
@@ -1325,6 +1370,10 @@ export const en = {
     cancel: "Not now",
   },
   /** Voice messages and round videos in a chat. */
+  /** For people who can't see the ticks of a message. */
+  receipts: { sent: "Sent", arrived: "Delivered", read: "Read" },
+  /** Above the first message of a day. */
+  sentDay: { today: "Today", yesterday: "Yesterday" },
   clips: {
     record: { voice: "Record a voice message", circle: "Film a round video" },
     changeTo: { voice: "Change to voice messages", circle: "Change to round videos" },
@@ -1355,6 +1404,13 @@ export const en = {
       gone: "This chat is over.",
       unreachable: "Not sent.",
     },
+  },
+  /** The texts themselves are in `src/legal`. Sign-in links to them. */
+  legal: {
+    terms: "Terms",
+    privacy: "Privacy policy",
+    save: "Save or share",
+    onlyPolishAndEnglish: "This text is in Polish and English.",
   },
   settings: {
     title: "Settings",
@@ -1421,6 +1477,7 @@ export const en = {
       title: "You did it",
       hint: "But we couldn't save it. You don't have to repeat the check.",
     },
+    expired: { title: "That took too long", hint: "Please do the check once more." },
     done: { title: "All done", hint: "You passed the face check." },
     /** The line in the settings, about the check. */
     setting: "Face check",
@@ -1433,6 +1490,76 @@ export const en = {
     closed: { title: "This chat is closed for now", hint: "Pass the face check to open it again." },
     scanStayed: "The scan never left your phone",
     onlyResult: "The scan stays on your phone. We only learn if you passed.",
+  },
+  /** Comparing the photos on a profile with the face, on the phone. */
+  compare: {
+    offer: {
+      first: {
+        title: "Show that it's you",
+        text: "Your phone can compare your photos with your face. If they match, people see a small mark on your profile. It's up to you.",
+        more: "Tell me more",
+      },
+      /** For a photo that came after the last comparison. */
+      new: {
+        title: "Compare the new photo too?",
+        text: "Your phone checks whether it shows you, like the others.",
+        more: "Compare",
+      },
+      later: "Not now",
+    },
+    title: "Compare your photos with your face?",
+    agree: "I agree",
+    decline: "No, thanks",
+    next: "Next, a short look into the camera, as in the face check.",
+    working: "One moment",
+    which: {
+      title: "Which one is you?",
+      text: (photo: number) =>
+        `We found several faces in photo ${photo}. We only look at the face you tap.`,
+      face: (face: number) => `This is me: face ${face}`,
+      skip: "Skip this photo",
+    },
+    troubles: {
+      notLoaded: {
+        title: "Your photos didn't load",
+        hint: "Check your internet, then try again.",
+      },
+      notSeen: {
+        title: "We couldn't see you well",
+        hint: "Find some light and look into the camera once more.",
+      },
+      notSaved: { title: "Almost done", hint: "We couldn't save which photos match." },
+      expired: { title: "That took too long", hint: "Please look into the camera once more." },
+    },
+    result: {
+      nothing: "No match this time",
+      seen: "Others see a small mark",
+      noFace: (photo: number) => `Your phone saw no face in photo ${photo}`,
+      noMatch: (photo: number) => `Your phone couldn't match photo ${photo}`,
+      tip: "A photo that shows your face helps people trust your profile. Your phone can be wrong, and you can keep the photo as it is.",
+      keep: "Keep it",
+      another: "Pick another",
+    },
+    /** For screen readers, on the photos. */
+    matches: "Same face",
+    unmatched: "No match",
+    mark: {
+      title: (count: number) =>
+        oneToThree(count, "One photo matches", "Two photos match", "Three photos match"),
+      text: (count: number) =>
+        `${oneToThree(count, "One photo on this profile shows", "Two photos on this profile show", "Three photos on this profile show")} the same face as in the face check. Their phone compared them.`,
+      care: "A phone can be wrong, so still take care when you meet. And if someone has no mark, that means nothing: comparing photos is up to each person.",
+    },
+    setting: {
+      title: "Your photos and your face",
+      none: "Not compared",
+      nothing: "No photo matches at the moment, so others see no mark.",
+      comparedOn: (day: string, count: number) =>
+        `Compared on your phone on ${day}. ${oneToThree(count, "One photo matches", "Two photos match", "Three photos match")}, so others see a small mark.`,
+      lost: "If you change a photo, its match goes. Compare again to get it back.",
+      start: "Compare my photos",
+      stop: "Stop and remove the mark",
+    },
   },
   consent: {
     title: "Your consent",

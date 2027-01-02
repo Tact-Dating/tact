@@ -7,6 +7,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc"
 import { SqlClient } from "effect/sql"
 import { Accounts } from "../accounts/Accounts.ts"
 import { SignInSettings } from "../accounts/Auth.ts"
+import { FaceChecks } from "../accounts/FaceChecks.ts"
 import { accountsLayer } from "../accounts/layer.ts"
 import { TextMessages } from "../accounts/TextMessages.ts"
 import { CleanUp } from "../CleanUp.ts"
@@ -32,12 +33,20 @@ import { profilesLayer } from "../profiles/layer.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { Profiles } from "../profiles/Profiles.ts"
+import { TakenDown } from "../profiles/TakenDown.ts"
 import { newChatId } from "../region.ts"
-import { cleanUpEveryHour, makeFetch, moderationLayer, TactHandlers } from "../routes.ts"
-import { AuthenticationLive } from "../Sessions.ts"
+import {
+  carryOutDecisions,
+  cleanUpEveryHour,
+  makeFetch,
+  moderationLayer,
+  TactHandlers,
+} from "../routes.ts"
+import { AuthenticationLive, bearerToken } from "../Sessions.ts"
 import { safetyLayer } from "../safety/layer.ts"
 import { MissedDates } from "../safety/MissedDates.ts"
 import { isTestToken, testProviderPage } from "./testProvider.ts"
+import { testSqueeze } from "./testSqueeze.ts"
 
 const testSettings = Layer.succeed(SignInSettings, {
   secret: Redacted.make("only-for-development-and-not-secret-at-all"),
@@ -94,12 +103,8 @@ const soon = (after: Duration.Duration): DateTimes => ({
 
 const questionsAfter = Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
 
-/** Missed dates count in development. */
 const missedDatesWith = (askedAfter: Option.Option<Duration.Duration>) =>
-  MissedDates.layer({
-    isOn: true,
-    ...(Option.isSome(askedAfter) && { askedAfter: askedAfter.value }),
-  })
+  MissedDates.layer(Option.getOrUndefined(askedAfter))
 
 /** Copies are on in development. This key protects nothing. */
 const DEV_COPY_KEYS = Redacted.make(`1:${btoa("only-for-development-not-secret!")}`)
@@ -174,7 +179,12 @@ export default Cloudflare.Worker(
             }).pipe(Effect.orDie),
           DecideMyPhoto: ({ id, state }) =>
             Effect.flatMap(CurrentUser, (me) =>
-              Effect.andThen(photos.decide(id, state), profiles.mine(me.id)),
+              photos
+                .decide(id, state)
+                .pipe(
+                  Effect.andThen(told.profileChanged(me.id)),
+                  Effect.andThen(profiles.mine(me.id)),
+                ),
             ),
         }
       }),
@@ -184,7 +194,10 @@ export default Cloudflare.Worker(
       testHandlers,
       TactHandlers,
       CleanUp.layer,
-      moderationLayer([{ name: "Test", key: TEST_MODERATOR_KEY }]),
+      // No Cloudflare Access here. `pnpm moderation` sends the key along.
+      moderationLayer((headers) =>
+        Effect.succeed(bearerToken(headers) === TEST_MODERATOR_KEY ? "Test" : null),
+      ),
       AuthenticationLive,
       RpcSerialization.layerJson,
     ).pipe(
@@ -202,18 +215,26 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          FaceChecks.layer({
+            withoutCode: true,
+            ourApps: { ids: [], development: false },
+            proofNeeded: false,
+          }),
           missedDatesWith(yield* questionsAfter),
-          Scores.layer({ isOn: true, sinceConsent: 1 }),
+          Scores.layer,
           Notifications.layer,
           places.pipe(Layer.provide(testPlaces)),
         ),
       ),
       Layer.provideMerge(accountsLayer),
-      Layer.provide([ChatDirectory.layer, photoFiles, Store.standIn, testSettings, testTexts]),
+      Layer.provideMerge(Store.standIn),
+      Layer.provide([ChatDirectory.layer, photoFiles, testSettings, testTexts]),
       Layer.provideMerge(PhotoCheck.standIn(null)),
+      Layer.provideMerge(TakenDown.layer(testSqueeze)),
       Layer.provide(database),
     )
     yield* cleanUpEveryHour(services)
+    yield* carryOutDecisions(services)
     yield* tellLate(Pushes.layer.pipe(Layer.provide(testPushes), Layer.provide(database)))
     const rpc = Effect.flatten(RpcServer.toHttpEffect(DevRpcs))
     const withTestProvider = Effect.gen(function* () {
@@ -238,7 +259,7 @@ export default Cloudflare.Worker(
             testPushes,
             copyKeys,
             missedDatesWith(after),
-            Scores.layer({ isOn: true, sinceConsent: 1 }),
+            Scores.layer,
             Option.getOrUndefined(Option.map(after, soon)),
           )
         }),

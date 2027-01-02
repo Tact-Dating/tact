@@ -1,8 +1,8 @@
+import type { Move } from "@tact/api"
 import { StyleSheet, View } from "react-native"
 import Svg, { G, Path } from "react-native-svg"
 import { Scene } from "../ui/Scene.tsx"
 import { colors } from "../ui/theme.ts"
-import type { Move } from "./moves.ts"
 
 const SHIFT: Partial<Record<Move, readonly [number, number]>> = {
   left: [-19, 0],

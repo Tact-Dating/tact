@@ -28,7 +28,8 @@ gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces nev
 
 A browser has no map: a drawn one with made-up places stands in for it.
 
-Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
+Development sends no texts and never talks to Google or Apple. Any mobile number from a country in
+`packages/api/src/phone.ts` works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
 the shop cost nothing.
 
@@ -56,8 +57,14 @@ phone, install Android Studio, turn on USB debugging and run `pnpm android`.
 
 ### The moderators' page
 
-With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. The key is
-`the-key-of-the-test-moderator-on-this-computer`. Report someone in the app, and the report waits there.
+With `pnpm server` running, `pnpm moderation` shows it on http://localhost:1338. Nobody signs in on your
+computer. Report someone in the app, and the report waits there.
+
+"To do" asks one question after another, what can't wait first. "Find" is for one person, and for their old chats.
+"Done" is what was decided. On a computer, the number keys give the answers. What each place in the page is called in
+its address is in `apps/moderation/src/address.ts`, and what gets asked, and in which order, in `questions.ts`.
+Which way the pages move is worked out from how deep each lies (`moving.ts`), and how they move is in `style.css`.
+With "Reduce Motion" they only fade.
 
 ### A shorter chat
 
@@ -103,8 +110,11 @@ send, for the limits over all their chats, and `TactInbox` knows what is new.
 While the app is open it has one WebSocket to its inbox, whatever the number of chats. A chat works out
 what each of the two should know (how many messages are unread, whose turn it is) and tells their inbox when
 that has changed. If an inbox can't be reached, the chat's alarm tries again. An inbox holds nothing of what
-was said. The list of chats itself, with names, is in the database.
+was said. The list of chats itself, with names, is in the database. When a moderator has decided about a photo,
+the inbox says `ProfileChanged`, and the app asks for the own profile again.
 
+An iPhone closes its window for photos at once, but can need minutes to hand over the photo, for example from
+iCloud. The app isn't told, so the slot shows that it waits, and can be pressed again (`usePickPhotos`).
 The phone makes a photo smaller and sends it with `PUT /photos/<id>`, outside of RPC. It is loaded from
 an address with a key in it that works for a day or two. Which photos there are is in the database.
 All files are in one R2 bucket that only the server can reach (`apps/server/src/Files.ts`):
@@ -182,7 +192,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and those that nobody but the sender ever saw. A copy goes 90 days after the end (`COPIES_STAY`), also when an
   account is deleted meanwhile, but at most 30 days after one of the two has withdrawn the consent. `hold` keeps it
   for a case. A report about an ended chat takes the messages and files out of the copy. Nobody can look through
-  copies: "Kept copies" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
+  copies: "Look at old chats" on the moderators' page (`apps/server/src/safety/KeptCopies.ts`) finds them only by a phone
   number, an email address or an id, asks why, and writes each search, opening and hold into `moderation_log`. Files
   load when the moderator asks for them, for an hour. Copies of someone whose material is locked are held too, and
   don't open there. Reviewers' demo chats have none.
@@ -205,21 +215,41 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   pictures on to the server. They see chosen names and what a case needs, never logins or who someone wants to
   meet, and only of people with a report, a decision or a waiting photo. Every opening and decision is in
   `moderation_log`. Anything new they can do has to be written there too.
-  The released server takes these calls only from that Worker (`MODERATION_HOST`).
+  The released server takes these calls only from that Worker (`MODERATION_HOST`), and only with a proof from
+  Cloudflare Access that somebody it lets in has signed in (`moderators.ts`). Without either, the page stays closed.
+- **The lock of the moderators' page** (`apps/moderation/src/Lock.tsx`) is for a phone that somebody else holds. The page
+  locks as soon as it is left, and after two minutes without a touch. That ends the sign-in for this page only, so
+  Cloudflare asks for a face or a finger again. Without a connection it stays locked.
+- **Five minutes to undo:** a decision waits in `waiting_decisions` before anyone hears of it, instead of an "Are you
+  sure?". The page shows until when it can be undone. A chat's photo that is refused is deleted at once, so that has no
+  undo. Material with someone under 18 is locked at once too, and stays in "To do" until somebody has written down that
+  the police know.
+- **What a person will read** is shown before it is sent, in their language and in English. The page takes those texts
+  from the app itself (`apps/moderation/src/reads.ts`), so both always say the same.
 - **New photos and videos** go through `PhotoCheck` before anyone else sees them. What it can't tell, or can't
   check because it is broken, stays "checking" and waits on the moderators' page, the oldest first. There they
-  are shown, blurred or refused. A refused one on a profile stays for its owner, who can ask for another look
-  within six months, and is then deleted. A refused one in a chat is deleted at once, and only its message
+  are shown, blurred or refused. A refused one on a profile stays for its owner for six
+  months, and is then deleted. When only the check refused it, they can ask for a person. When a person did, they can
+  say once why that is wrong (`Photos.appeal`). That second answer is final. `photos.decision_id` says which decision
+  refused a photo, and the server tells the app in `afterNo` what its owner can still do. A refused one in a chat is deleted at once, and only its message
   stays. The table `chat_files` lists those from chats, with an address that works only for moderators until they
   decide. A chat takes its rows along when it ends.
+- **Photos that a person took down** are recognized when they are uploaded again, also in a chat or by somebody else
+  (`TakenDown`). For that the table `fingerprints` keeps 256 bits per photo for a year: which waves of light and dark are
+  strong in it. The photo can't be made from them, and they say nothing about faces. Smaller, lighter or compressed copies
+  are recognized, but not mirrored or cropped ones, and not videos. The same person gets the same answer again. For
+  somebody else a match counts like a refusal by the check, so they can still ask for a person. After an appeal that was
+  right, the fingerprint is deleted. A moderator can also delete it by hand, on the page about a person, when we mixed
+  up two photos or the person objects (`Moderation.forgetPhoto`). Cloudflare Images opens the photos, 5,000 a month for free. When it can't, the photo
+  is checked like any other. On your computer only exactly the same file is recognized.
 - **Decisions** are made by a person and say what, about which rule and why. The person reads them in the app and
   can appeal once within six months, also with a closed account. Reporters hear whether we did something.
 - **A closed account** is hidden at once, and its logins can't open another one, scrambled, for three years. It
   is deleted when the time for an appeal is over, or 30 days after we said no. A decision about
   somebody who has deleted the account bans the logins that still rest (`released_logins`) and those with the copy of the profile. If they opened a
   new account in the meantime, that one stays. When a banned login tries to sign in, the app says which rule it was
-  about, and the six months for an appeal by email start. A moderator finds the decision by the login ("An appeal
-  came by email?") and writes the appeal down. Whatever shows someone to
+  about, and the six months for an appeal by email start. A moderator finds the person by the
+  login ("Find") and writes the appeal down there. Whatever shows someone to
   others must leave out `profiles.closed_by`.
 - **A new face check** that a moderator asks for stops the time of the person's chats, for 30 days at most.
   An end that is weeks away can also mean a date, so the app checks that the chat is paused too.
@@ -238,8 +268,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   yet, in a random order. The app tells the server whom someone went
   past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
   who liked them, never says how many people fit the filters, and never says how long someone has been away.
-- **The hidden score** (`apps/server/src/feed/score.ts` has the numbers) is off without `TACT_FEED_SCORE`. With it, the
-  order of each ten is another one: up to three new joiners on top, then, shuffled, up to three who liked that person,
+- **The hidden score** (`apps/server/src/feed/score.ts` has the numbers) changes
+  the order of each ten: up to three new joiners on top, then, shuffled, up to three who liked that person,
   two by chance, and the best ones. The best are 60% how well the two fit and 40% their score. The score never
   hides anyone, and nobody is told about it.
   - It comes from the last 30 days: who answers in chats, who comes to dates, badges, how complete the profile is, and
@@ -251,11 +281,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   - The hourly clean-up works out each score once a day (`apps/server/src/feed/Scores.ts`).
   - Only people who agreed to a consent that says what decides the order (`SCORE_SINCE_CONSENT`) get notes and a score.
     When someone withdraws it, both go within an hour. Without it, they see the feed in the order from before, and what
-    they hope for and what attracts them doesn't change their place for others. `TACT_FEED_SCORE` "trial" is for a test
-    server and is content with any version.
+    they hope for and what attracts them doesn't change their place for others.
   - People can object. Then add a row to `score_objections`. Their score and notes go within an hour, and they get the same
     middle points as everyone without a score.
-  - On a test server, the tab "Scores" on the moderators' page shows everyone's points and who comes next in a feed.
+  - The account for store reviewers keeps the order from before, so that whoever likes them comes first.
+  - On a test server, "Hidden scores" in Settings on the moderators' page shows everyone's points and who comes next in a feed.
 - **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
   opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
   themselves. The sender hears only of a hello, never of how many came. Someone who joined with the link and says no
@@ -273,13 +303,13 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   because the landing page names the key that the app is signed with (`ANDROID_KEY` in `apps/site/src/build.ts`). iPhones
   do that too once `ios.usesAppleSignIn` is set and the deploy has `TACT_APNS_TEAM_ID`, which both need Apple's paid
   membership. Until then they show the page, and its button "Open in Tact" opens the app (`tact://i/CODE`).
-- **Speech to text** happens on the phone. `writeDown` (`apps/mobile/src/speech`) gives back short phrases with
-  their times, and null when the phone can't do it. So far that is every Android phone and every iPhone before
-  iOS 26. Our own small native part is in `apps/mobile/modules/speech`. Never send sound anywhere for this.
+- **Speech to text** happens on the phone. Never send sound anywhere for this. `writeDown` (`apps/mobile/src/speech`)
+  uses [TinyASR](https://github.com/dkaraush/tinyasr) in all six languages, for voice messages and captions, and gives
+  back short phrases with their times. See "Writing down speech".
 - **Recordings always stop at once**, however short. One that is too short to use is thrown away, with a note.
 - **Captions** are saved with the video, not drawn into it, so people can put them right later. Nobody is
-  asked about them when adding a video: the phone writes them down after it is on the profile, in the language it
-  understood best, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
+  asked about them when adding a video: the phone writes them down after it is on the profile, in the language
+  that is spoken, and where it can't, there are none. People can change, add and remove them in Edit profile. The server refuses numbers, links and names of other apps.
 - **Light for the camera** (filming, photos and the face check): `useBrightScreen` and `LightButton`
   (`apps/mobile/src/ui/light.tsx`) make the screen bright and put it back afterwards. The screen around the
   camera has to be `litColors.ground` meanwhile. That is for a face. With the camera on the back, the same button
@@ -311,7 +341,9 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   or in a chat, gets it later from the phone of whoever sent it. Browsers can't make blurs, so photos added there have a plain color.
 - **Swiping in the feed** is our own (`apps/mobile/src/feed/swiping.ts`), not a scroll view. A scroll view keeps
   every finger until it stands still, so a quick swipe to the side right after one up would be lost. Browsers
-  move the feed by dragging, not with the wheel.
+  move the feed by dragging, not with the wheel. While React puts new views in place, our animations
+  stand still, so nobody new is drawn during a glide: whoever comes next is drawn already, and the one after
+  them follows once the row has stopped.
 - **Location** is optional and only looked at while the feed is open, and for "I'm here" below. The phone works out a square of the map,
   about a kilometer wide (`packages/api/src/square.ts`), and sends only that. The server keeps the last one,
   others see whole kilometers, and it is deleted 30 days after someone was last here or as soon as the
@@ -339,20 +371,33 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
   are left while someone writes a note, only on their own profile.
+- **A purchase** in a store carries the id of the account that paid (`accountToken`), and that account gets the
+  diamonds, whoever is signed in. The store keeps the purchase as unfinished until the server has it (`settle` in
+  `apps/mobile/src/shop`), and the app sends unfinished ones again when it opens, comes back or gets through again.
+  Apple also tells the server by itself, and Google is asked about refunds every hour. All of these may come twice, and count once. After a refund the server takes
+  back what is left of the pack, and never more than someone has.
 - **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
   Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
   the latest with the hourly clean-up. There is no refund when nobody replies. Until the other person says
   something, the sender can't send anything else in that chat (`canAdd`), and this has to hold for every new
   kind of message. Photos that someone hides stay hidden from the sender until then too.
-- **Read** means that a message was on the screen of an open app. Only the reader's own inbox learns it. The
-  other person is never told.
+- **Ticks on own messages** (`Receipt.tsx`): one when the server has the message, two when the other person's phone
+  knows about it, two yellow ones when it was on their screen. A phone hears of new messages only while the app is
+  open, so the second tick waits until then. It says so once (`MessagesArrived`), and not for a chat on the screen,
+  where `Read` follows at once. Only whoever wrote a message learns this, and only up to which one (`receipts`),
+  never when. Read is not heard: a voice message counts as read when it was on the screen. A photo that waits for a
+  moderator, or was refused, has no ticks.
+- **Times** are hidden. Pulling the chat to the left shows when the server got each message, for as long as the finger
+  is down (`Timed.tsx`). Between the messages, a new day has its name and the time above it, and three hours without a
+  message have the time alone (`sentDay.ts`). A chat that began today starts without one.
 - **Photos in a chat** come straight from the camera, never from the gallery. The server checks each one before
   it becomes a message, and keeps it in the chat's own Durable Object. So it is deleted together with the
   chat, and phones hold the picture only in memory. A photo loads with a key that only the two people get.
 - **Voice messages and round videos** go the same way as photos in a chat, and are stored there in parts. A round
   video is checked like a profile video. Nothing listens to voice messages. A recording is deleted from the phone
   once the chat shows it. How long, how large and how many a day is in `packages/api/src/chat.ts`. What a finger
-  on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. In a browser,
+  on the button does is in `Composer.tsx`, and what happens to the recording in `useRecorder.ts`. The paper around the
+  button grows with the voice (`Pulse.tsx`). The camera gives no loudness, so for round videos it only breathes. In a browser,
   two small files in `apps/mobile/src/dev` stand in for the microphone and the camera.
 - **Playing a round video** (`CircleBubble.tsx`): small, it moves without sound. A tap makes it large and plays it with
   sound, the next one pauses it, and a finger on the ring goes back or forward. It gets small again at its end, when
@@ -409,8 +454,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and Android looks every 30 seconds. Both phones show that it looks. The answer stays on
   the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
   feature can do without it.
-- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) are off without
-  `TACT_MISSED_DATES`. Then nobody can say it, and nothing follows.
+- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) have
+  consequences. The terms and the privacy policy describe them, so change them together.
   - Someone who said "I'm here" and has waited for 20 minutes can say "They didn't come", until three hours after the
     start. Their phone has to be there still. When the other one leaves with a goodbye after the start, they can say
     it at once. If the other one arrives after all, it is taken back.
@@ -482,8 +527,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
 - **Under 18:** nobody gets an account, and the date is not kept. The phone checks before signing in,
   and the server again after it.
 - **Face check:** it runs on the phone (`apps/mobile/src/face`), and the server only hears that it was
-  passed. No picture, and nothing measured on a face, may be sent or stored. The server believes the
-  phone, so this stops only simple fakes: texts must not promise that everyone is real. Calls that
+  passed. No picture, and nothing measured on a face, may be sent or stored, except for the short time of a comparison
+  that someone agreed to, see "Comparing photos with the face". The server picks the moves and
+  gives each try a code that works once, for an hour (`FaceChecks.ts`). iPhones let Apple sign the code, which shows
+  that our own app ran the check, see "App Attest". Without that proof the server still believes the phone, so this
+  stops only simple fakes: texts must not promise that everyone is real. Calls that
   others notice, like a like or a chat, use `CheckedAuthentication`, which needs a passed check.
 - **What we don't keep:** names, emails and pictures from Google and Apple. An email is stored only as
   "p•••@gmail.com" and in a scrambled form that can be compared.
@@ -560,6 +608,8 @@ what people add, so they stay real pictures and never get a paper look of their 
   Whatever a new piece adds to `ChatCopy` has to follow these rules, and the privacy policy has to say it.
 - **Sending a picture:** it is drawn by the same component before and after, and `local` in `PhotoView` keeps the
   phone's own copy under the one from the server. A new view starts empty, which looks like a flash.
+- **Checking a picture:** a line runs round it until it is decided, and a tick shows that it is through
+  (`apps/mobile/src/profile/CheckedPhoto.tsx`). The screen asks the server again by itself (`useAwaitCheck`).
 - **People without a photo** get the shape in `Nobody`, never a made-up photo.
 
 ## Texts and languages
@@ -633,14 +683,24 @@ is the last digit of the number, four zeros, and what should happen. For +48 100
 An appeal against `700002` waits on the moderators' page, like a real one. `700001` opens the account again, but not
 one that a moderator closed.
 
-Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people.
+Anyone can guess these codes, so `TACT_TEST_NUMBERS` must stay off on a server with real people. With it the server
+also takes a face check without a code, from apps built before 28 December 2026 and from `pnpm test-people`.
 
-`pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers.
+`pnpm test-people <address>` adds the made-up people there too. They use the last five test numbers. The workflow
+"Keep the test people around" runs it every day, so that they stay in the feed and like whoever is new. It has no photos
+of faces, so after emptying the server, run it by hand with the folder first.
 
-Nothing looks at photos there. `TACT_PHOTO_CHECK_STAND_IN` lets every photo and video through, until a moderator
-chooses on their page that the AI or they themselves look first. That choice is only there with the stand-in, and it
-is for everyone. `PUT /test/photo-check` says what the AI thinks of a JPEG, or of an MP4 with `?kind=video`, for
+Cloudflare's AI decides about new photos and videos there, and what it isn't sure about waits for a moderator. With
+`TACT_PHOTO_CHECK_STAND_IN` and without `TACT_PHOTO_CHECK_AI`, everything gets through.
+`PUT /test/photo-check` says what the AI thinks of a JPEG and what its fingerprint is, or of an MP4 with `?kind=video`, for
 anyone who is signed in. It stores nothing. Send only made-up pictures there.
+
+Nobody has to wait for a comparison: the AI decides at once. Under "How good is the AI?" in Settings, moderators can
+look again at what it decided about profiles, without knowing its answer. Where they say something else, their answer
+counts from then on. Photos from chats are left out, because nobody looks at those without a reason. The page counts
+how often the two agree and lists where they don't. The table `ai_opinions` keeps only what both said, for 90 days, and no copy of the picture. Before the AI is
+turned on for real people, look there for what it was too mild about.
+
 `TACT_PURCHASE_STAND_IN` gives diamonds away in the shop, with test prices.
 
 The deploy needs these secrets in the repository's settings, under Secrets and variables, Actions:
@@ -650,7 +710,6 @@ The deploy needs these secrets in the repository's settings, under Secrets and v
 | `CLOUDFLARE_ACCOUNT_ID` | The long id in the address of Cloudflare's dashboard                                                  |
 | `CLOUDFLARE_API_TOKEN`  | May edit Workers Scripts, Workers R2 Storage, Queues, D1 and Secrets Store, and read Account Settings |
 | `TACT_AUTH_SECRET`      | See below                                                                                             |
-| `TACT_MODERATOR_KEYS`   | See below. Without it, the moderators' page lets nobody in                                            |
 | `TACT_PHOTO_CHECK_AI`   | Optional. "yes" lets Cloudflare's AI decide clear cases                                               |
 | `TACT_REVIEWER_LOGIN`   | Optional. See "The account for store reviewers"                                                       |
 
@@ -704,32 +763,75 @@ fine, the next sign-in makes a new one.
   for reviewers there too, and their own login isn't added to it.
 - **In development** the number is +48 101 234 567 and the code 123456.
 
+## App Attest
+
+After a face check the app makes a new key and lets Apple sign it together with the code of the check
+(`apps/mobile/src/face/proveApp.ts`). The server checks Apple's certificates, the code, the key and which app it was
+(`apps/server/src/accounts/appAttest.ts`). It asks nobody for that, and keeps no key. This proves that our app,
+unchanged, ran on a real iPhone. It says nothing about the face.
+
+- `TACT_APP_ATTEST_APPS` holds the SHA-256 of `<team id>.<bundle id>` for each app, with commas between them:
+  `printf %s '<team id>.<bundle id>' | shasum -a 256`. Without any, nobody looks at proofs.
+- `app_proof` in the table `face_checks` says "AppAttest", or why there is no proof. A check without one counts
+  anyway, until `TACT_APP_PROOF_NEEDED` is "yes".
+- With `TACT_TEST_NUMBERS`, apps that come straight from Xcode count too.
+- Apple says that App Attest needs a registered app id. Simulators, browsers and Expo Go don't have it.
+
+## Comparing photos with the face
+
+Whoever wants can have the phone check that their photos show them (`apps/mobile/src/compare`). Others then see a
+small mark on the profile. The terms and the privacy policy describe it, so change them together.
+
+- It runs only after a "yes" to `COMPARING_CONSENT` in `packages/api/src/photoMatches.ts`. A change of its meaning needs
+  a new version. Before that yes, nothing may look at a face in a photo.
+- The first time, the person looks into the camera once more and does the moves of a face check, because nothing is
+  kept from the check at sign-up. Later photos are compared with their photos that match already, loaded from the
+  profile again, so nobody has to look again for each one. Only photos with a single face stand in for the camera. It
+  is asked again when none is left, when they don't show one person, or after stopping it in the settings.
+- Everything about it stands under the own photos in "Edit profile": the offer, the marks, what didn't match. No other
+  screen repeats the photos. The settings only have a way to stop it.
+- `comparison.ts` says what comes next, and `atoms.ts` keeps it for as long as the screen is open, so a new comparison
+  never begins with old photos.
+- `apps/mobile/modules/same-face` cuts the faces out, paints over everyone else and lets Apple's MediaIntelligence sort them by person. That needs iOS 27.
+  Other phones, Android too, don't offer it, but show the marks of others.
+- Pictures and the numbers of a face lie in the phone's cache, in a folder of each comparison. It is deleted right after,
+  when someone leaves, and when the app starts.
+- The server hears only which photos match, together with a code that works once (`PhotoMatches.ts`). It never hears
+  that one didn't, or that someone said no, so keep that out of logs too.
+- A match belongs to one photo and goes with it. Stopping it in the settings deletes all of them.
+- The mark is for people only. The feed's order, the score, limits and moderators must not use it, because saying no may
+  not cost anything. The phone can be wrong, so texts must not promise more than "the same face, says their phone".
+
 ## Before a release
 
 Nothing here is needed for development. The server reads these when it is deployed. Without its value
 a way to sign in is off, and only the secret is required.
 
-| Setting                     | What it is                                                               |
-| --------------------------- | ------------------------------------------------------------------------ |
-| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out   |
-| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                             |
-| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them       |
-| `TACT_MODERATOR_KEYS`       | "name:key" of each moderator, with commas between them                   |
-| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are        |
-| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are |
-| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                  |
-| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                     |
-| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"  |
-| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept    |
-| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                       |
-| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are     |
-| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                  |
-| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                             |
-| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                            |
-| `TACT_APNS_KEY_ID`          | The id of that key                                                       |
-| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                 |
-| `TACT_APNS_TOPIC`           | The app's bundle id                                                      |
-| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                  |
+| Setting                     | What it is                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `TACT_AUTH_SECRET`          | 32 or more random characters. Never change it: that signs everyone out    |
+| `TACT_GOOGLE_CLIENT_ID`     | A "Web application" client from Google Cloud                              |
+| `TACT_APPLE_CLIENT_IDS`     | The app's bundle id and the Services ID, with a comma between them        |
+| `TACT_ACCESS_TEAM`          | The team name in Cloudflare Zero Trust, see below                         |
+| `TACT_ACCESS_AUD`           | The audience tag of the moderators' page there                            |
+| `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
+| `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
+| `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
+| `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept     |
+| `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
+| `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
+| `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
+| `TACT_PLAY_PACKAGE`         | The app's package name. Sells diamonds through Google Play                |
+| `TACT_PLAY_KEY`             | The JSON key of the service account for that, see "Selling diamonds"      |
+| `TACT_APP_ATTEST_APPS`      | Optional. Apps that Apple's proof counts for, see "App Attest"            |
+| `TACT_APP_PROOF_NEEDED`     | Optional. "yes" refuses face checks without it, see "App Attest"          |
+| `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
+| `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
+| `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
+| `TACT_APNS_KEY_ID`          | The id of that key                                                        |
+| `TACT_APNS_TEAM_ID`         | The id of the Apple team                                                  |
+| `TACT_APNS_TOPIC`           | The app's bundle id                                                       |
+| `TACT_FIREBASE_KEY`         | The JSON key of a Firebase service account, for Android                   |
 
 **Old apps.** People keep an app for months, so every later server has to go on talking to it. For each store
 release run `pnpm --filter @tact/server save-level` and commit the file. It keeps what that app says and reads, and
@@ -740,8 +842,27 @@ nothing but a screen that asks for the update. `EXPO_PUBLIC_APP_STORE_ID` is the
 for the button there. The test doesn't see rules that are plain functions, or the paths for photos and clips. Lists
 that will grow, like badges and what attracts people, use `onlyKnown` or `knownOr`, so that old apps leave out what they don't know.
 
-A moderator's key is 32 or more random characters, for example from `openssl rand -hex 32`. The name before it is
-what the log shows. To replace a key or take one away, change the setting and deploy again.
+### Signing in on the moderators' page
+
+Cloudflare Access stands in front of the page's Worker (`tact-eu-moderation-...`) and lets moderators sign in with
+Google. This is set up by hand in Cloudflare's dashboard, so our deploy needs no rights for it. The test server has it.
+For another server:
+
+1. In Zero Trust, pick a team name. Under Integrations, Identity providers, add Google with a "Web application" client
+   from Google Cloud. Its redirect address is `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
+2. Under Access controls, Policies, make one that allows only the addresses of moderators ("Tact moderators").
+3. In Workers & Pages, open the Worker, then Security. Enable access for all traffic, with that policy.
+4. Under Access controls, Applications, open the new one. Allow only Google as login method. In "Additional settings" is
+   its audience tag. Put it into `TACT_ACCESS_AUD`, and the team name into `TACT_ACCESS_TEAM`. Neither is a secret. For
+   the test server both are in `.github/workflows/ci.yml`.
+
+5. Under Access controls, Access settings, allow "Biometrics", but don't apply it to everything by default. In the
+   application, under Login methods, MFA, choose it with "Requires MFA on every access", and a session of 15 minutes.
+6. Switch on the App Launcher for the same policy. Moderators add their phone and computer once at
+   `https://<team>.cloudflareaccess.com/AddMfaDevice`.
+
+That rule in Access is the only list of moderators, so never let it allow everyone. The log shows the address somebody
+signed in with. The addresses are private, so keep them out of this repository. Deleting the application in Access and making a new one changes the audience tag.
 
 The app needs `EXPO_PUBLIC_SERVER_URL`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID` and, for Android,
 `EXPO_PUBLIC_APPLE_SERVICES_ID` when it is built. These are public.
@@ -750,6 +871,49 @@ Notifications are off until the app is built with `EXPO_PUBLIC_NOTIFICATIONS=yes
 mentions them. An iPhone build with it needs the paid developer membership and fails without it. For Android,
 `TACT_GOOGLE_SERVICES_FILE` is the path of the `google-services.json` of a Firebase project. The server needs all
 four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
+
+### Selling diamonds
+
+Diamonds are sold on iPhones by a server with `TACT_APPSTORE_BUNDLE_ID`, and on Android phones by one with
+`TACT_PLAY_PACKAGE` and `TACT_PLAY_KEY`. One works without the other. Everywhere else the app offers none: no shop, no
+button that leads to it, and the diamond next to the heart only for people who have some. The id of the account goes
+with every purchase, so the right person gets the diamonds, and nobody can use a receipt again with a new account.
+
+**Apple.** The server needs no key. Everything about a purchase comes signed, and `appleSignature.ts` checks that.
+
+In App Store Connect, for the same bundle id:
+
+1. Accept the Paid Apps Agreement and fill in the bank and tax forms. Until it is active, the store shows no prices.
+2. Make three consumable purchases with the product ids `diamonds3`, `diamonds7` and `diamonds15`, each with a name in
+   every language, a price and a picture of the shop for the reviewers. The app shows the price that is set there.
+3. Under App Information, enter `https://<server>/stores/apple` for App Store Server Notifications, for production and
+   the sandbox, version 2. Refunds are only heard of there.
+4. Send the three to review together with a version of the app.
+
+TestFlight and Apple's reviewers pay nothing: Apple marks their purchases as "Sandbox", and they count like real ones.
+Whoever tests through TestFlight on the server for real people gets diamonds for free there.
+
+**Google Play.** The phone sends only the name of a purchase, and the server asks Google about it (`playStore.ts`).
+Once the diamonds are there, the server tells Google so. Google gives the money back after three days for a purchase
+that nobody finished, which is also what happens when the account that paid is gone. Every hour the server asks for
+refunds of the last 30 days (`Purse.askForRefunds`), so nothing has to be set up for Google's own notifications. Nobody
+has tried it with a real purchase yet.
+
+In the Play Console, for the app with the same package name:
+
+1. Set up a payments profile, and upload a build that has the store in it, at least for internal testing. Before that,
+   the console lets nobody make products.
+2. Make three one-time products with the ids `diamonds3`, `diamonds7` and `diamonds15`, each with a name in every
+   language and a price for one "Buy" option. Leave "multi-quantity" off, because the server refuses such purchases.
+3. In Google Cloud, switch on the Google Play Android Developer API, and make a service account with a JSON key. Invite
+   its address under Users and permissions in the Play Console, with "View financial data, orders, and cancellation
+   survey responses" and "Manage orders and subscriptions" for this app. The key goes into `TACT_PLAY_KEY`. It may take
+   a day until Google accepts it.
+4. Add testers under License testing. They pay nothing, and what they buy counts like the rest.
+
+Whoever gives money back in the Play Console has to choose "Remove entitlement" too. Without it the server never hears
+of the refund, and the diamonds stay. Google also doesn't say when a refund was taken back, so those diamonds don't
+return by themselves.
 
 ### The map
 
@@ -775,6 +939,32 @@ ones, changes the search over, and deletes the old ones. Dates keep the name and
 Don't use Google's search instead. Customers in the EU [may not show](https://developers.google.com/maps/comms/eea/places)
 the names it finds together with a map, and nobody may keep them.
 
+### Writing down speech
+
+TinyASR comes from Telegram, under the Apache License 2.0. A voice message or a profile video goes through these steps
+on the phone:
+
+1. A small model finds which language of the profile it is, and only those count. Without any that we can write down,
+   the app's language counts. With six seconds of speech or more it also notices when it is clearly another language,
+   and then there are no words.
+2. The phone loads a pack of about 32 MB for the language, once, from our server (`speechRoute`). It lies in the
+   cache, so the phone may delete it, and then it is loaded again. The first message gets its words later.
+   Quiet recordings are made louder first, only for this, and short ones without words are tried again.
+3. Only while the files can't be loaded, Apple's recognizers do it, on iPhones with iOS 26. `bestHeard` then picks the
+   language that fits, or nothing.
+
+- **The recording** has to stay on the phone until its words are written down, and by then the message is in the chat, so
+  that nothing else needs the file. `holdFile` (`apps/mobile/src/chat/unsentFiles.ts`) keeps it for that long.
+- **The files** are in the bucket `speech`. The workflow "Speech" puts them there. Start it by hand on GitHub after the
+  first deploy, and when `SPEECH_VERSION` or the packs in `packages/api/src/speech.ts` change. Without them, nothing
+  breaks: phones go on with step 3.
+- **The library** is in `apps/mobile/modules/speech`, ready made, so nobody needs Rust to build the app.
+  `build-tinyasr.sh` there makes it again for a newer version. `ios/tinyasr/heard.c` is ours and the same on both phones.
+- **Another language:** add its pack to `packages/api/src/speech.ts` and its sum to `scripts/speech/files.sha256`.
+- **How good it is:** with 100 recordings of people reading in each language, squeezed like our voice messages, 7% of the
+  words were wrong, and with 54 to 60 in English, German and Spanish 6 to 8%. With six other voices behind, it was 24 to
+  45%.
+
 ### What costs money
 
 Decide for each before a release whether it is on. All but the last one can be turned off later without a new app.
@@ -789,17 +979,11 @@ Decide for each before a release whether it is on. All but the last one can be t
 ### To do
 
 - Go through "What costs money" and decide what is on.
+- Show the licenses of what the app is made of somewhere in it. TinyASR (Apache 2.0) and others ask for that.
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
-- Put Cloudflare Access in front of the moderators' page (the Worker `tact-eu-moderation-...`), with an account
-  and a second sign-in step for each moderator. A key alone is not enough where real people are.
-- Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
-  dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
-  must name what is stored about missed dates and for how long, and that the first warning comes without a person.
-- Before `TACT_FEED_SCORE` goes on for real people, the privacy policy, the terms, the consent at sign-up and the risk
-  assessment have to say what goes into the score, how long the notes stay, and that people can object. The new words
-  of the consent need the version in `SCORE_SINCE_CONSENT`, and everyone has to be asked again.
+- Try missed dates with two phones at a real place, from "I'm here" to the question the next day.
 - Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both
@@ -807,12 +991,18 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Decide whether `TACT_PHOTO_CHECK_AI` goes on. What it asks the AI is in `apps/server/src/profiles/aiLook.ts`. It
   decides clear cases, and moderators get the rest. When it fails, or the free amount of a day is used up, they get
   everything, just like without it. Cloudflare may run it outside the EU, so the privacy policy has to say so.
-- Write the real purchases, in place of the stand-in in `apps/server/src/diamonds/Store.ts`. The server has to ask
-  Apple or Google whether a purchase is real, and use the store's own number of it as its id, so it counts once.
-  Those numbers must outlive a deleted account, or a receipt could be used again. Prices then come from the
-  store, not from `apps/mobile/src/app/diamonds.tsx`. Until then the shop says that it isn't open yet.
+- Set `TACT_APP_ATTEST_APPS` once the app is signed with the paid developer membership, see "App Attest". For Android,
+  add Play Integrity as another kind of `AppProof`: `@expo/app-integrity` has it too. Only then can
+  `TACT_APP_PROOF_NEEDED` go on, because until then it keeps every Android phone out.
+- Try comparing photos on a real iPhone with several people, some of them alike: Apple doesn't say how often it is
+  wrong, or for whom.
+- Turn on purchases in both stores, see "Selling diamonds", and buy, refund and interrupt one on a real phone of each
+  kind. Neither store was ever tried with a real purchase.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
+- Fill in what stands in [BRACKETS] in `apps/mobile/src/legal`, in both languages: who runs Tact, the date the texts start
+  and who carries the email. The Polish and the English text say the same, so change them together. When a change
+  matters to people, raise `TERMS_VERSION`. Both texts name the oldest phones the app runs on.
 - Give the landing page its address, links to both stores, the terms, the privacy policy and a contact. Until
   the stores have Tact, it says so. Check that the app does everything the page describes, such as "Still on?"
   on the day of a date, blocking and reporting.

@@ -28,6 +28,7 @@ import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { dayInCountry } from "../country.ts"
 import { Badges } from "../profiles/Badges.ts"
+import { PhotoMatches } from "../profiles/PhotoMatches.ts"
 import { Photos } from "../profiles/Photos.ts"
 import { DetailsRow, detailsOf } from "../profiles/Profiles.ts"
 import { type More, runAll } from "../runAll.ts"
@@ -141,6 +142,7 @@ export class Feeds extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const photos = yield* Photos
       const badges = yield* Badges
+      const matches = yield* PhotoMatches
       const scores = yield* Scores
 
       const wasHere = Effect.fn("Feeds.wasHere")(function* (id: UserId) {
@@ -157,7 +159,8 @@ export class Feeds extends Context.Service<
         sql`
           SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east, here_for, tastes, languages,
-            ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
+            -- Store reviewers always find the people who like them first, so that they get a match.
+            demo = 0 AND ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>
@@ -327,6 +330,7 @@ export class Feeds extends Context.Service<
         const theirIds = visible.map((each) => each.user_id)
         const theirPhotos = yield* photos.listForAll(theirIds)
         const theirVideos = yield* photos.videosForAll(theirIds)
+        const theirMatches = yield* matches.countsOf(theirIds)
         const theirBadges = yield* badges.earnedBy(rows.map((each) => each.user_id))
         const here = squareIn(viewer)
         return rows.map((each): FeedPerson => {
@@ -345,6 +349,7 @@ export class Feeds extends Context.Service<
               .slice(0, MAX_BADGES),
             photos: theirPhotos.get(each.user_id) ?? [],
             video: theirVideos.get(each.user_id) ?? null,
+            matchingPhotos: theirMatches.get(each.user_id) ?? 0,
             hidesPhotos: !showsPhotos(each),
             takesNotes: !each.only_by_likes,
           }
@@ -378,7 +383,7 @@ export class Feeds extends Context.Service<
         // Nobody asked at the same time, or the two together would add too many.
         const isAlone = sql`${count.sent} = (
           SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})`
-        if (more > 0 && scores.isOn && viewer.agreed_to_score) {
+        if (more > 0 && viewer.agreed_to_score) {
           // Shuffled, so that nobody's place tells why they are here. Only new joiners come first.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
@@ -457,7 +462,6 @@ export class Feeds extends Context.Service<
       return Feeds.of({
         open,
         explain: Effect.fn("Feeds.explain")(function* (id) {
-          if (!scores.isOn) return []
           const known = yield* sql`SELECT 1 FROM profiles WHERE user_id = ${id}`.pipe(Effect.orDie)
           if (known.length === 0) return []
           const viewer = yield* viewerOf(id)

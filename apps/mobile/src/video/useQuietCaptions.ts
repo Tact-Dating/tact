@@ -1,10 +1,12 @@
 import { RegistryContext, useAtomSet } from "@effect/atom-react"
-import { captionsHideContact, Language, type PhotoId } from "@tact/api"
+import { captionsHideContact, type PhotoId } from "@tact/api"
 import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useContext } from "react"
 import { PROFILE_KEY, profileAtom, TactApi } from "../api.ts"
-import { writeDownAny } from "../speech/writeDown.ts"
+import { tokenAtom } from "../session.ts"
+import { spokenBy } from "../speech/listen.ts"
+import { writeDown } from "../speech/writeDown.ts"
 import { useLanguage } from "../texts/useTexts.ts"
 import { wordListsAtom } from "../wordLists.ts"
 import { cleanCaptions } from "./captions.ts"
@@ -19,8 +21,8 @@ export const useQuietCaptions = (spoken: ReadonlyArray<string>) => {
   const registry = useContext(RegistryContext)
   const save = useAtomSet(TactApi.mutation("CaptionVideo"), { mode: "promiseExit" })
   return async (id: PhotoId, uri: string) => {
-    const languages = Language.literals.filter((each) => each === own || spoken.includes(each))
-    const captions = cleanCaptions(await writeDownAny(uri, languages))
+    const token = registry.get(tokenAtom)
+    const captions = cleanCaptions(await writeDown(uri, spokenBy(own, spoken), token))
     if (captions.length === 0 || captionsHideContact(captions, registry.get(wordListsAtom))) return
     // Meanwhile someone may have typed their own, or taken the video away.
     const video = AsyncResult.getOrElse(registry.get(profileAtom), () => null)?.video

@@ -16,6 +16,7 @@ import { TactApi, updateNeededAtom } from "../api.ts"
 import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepChats } from "../chat/KeepChats.tsx"
 import { copyAtom, useCopy } from "../chat/saved.ts"
+import { forgetPictures as forgetCompared } from "../compare/files.ts"
 import { Invitations } from "../invites/Invitations.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { KeepOutbox } from "../offline/KeepOutbox.tsx"
@@ -42,6 +43,9 @@ const theme = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, background: colors.pine, card: colors.pine },
 }
+
+// In case the app was closed in the middle of a comparison.
+forgetCompared()
 
 const ORDER = ["signUp", "closed", "consent", "app", "update"] as const
 

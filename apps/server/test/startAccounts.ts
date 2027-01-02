@@ -17,6 +17,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { Accounts } from "../src/accounts/Accounts.ts"
 import { AuthDatabase, SignInSettings } from "../src/accounts/Auth.ts"
+import { FaceChecks } from "../src/accounts/FaceChecks.ts"
 import { Logins } from "../src/accounts/Logins.ts"
 import { accountsLayer } from "../src/accounts/layer.ts"
 import { PhoneCodes } from "../src/accounts/PhoneCodes.ts"
@@ -30,23 +31,28 @@ import { CopyFiles } from "../src/chat/CopyFiles.ts"
 import { readCopyKeys } from "../src/chat/copyKeys.ts"
 import { DemoAccount } from "../src/demo/DemoAccount.ts"
 import { isTestToken } from "../src/dev/testProvider.ts"
+import { testSqueeze } from "../src/dev/testSqueeze.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { Scores } from "../src/feed/Scores.ts"
-import { SCORE_SINCE_CONSENT } from "../src/feed/score.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "../src/profiles/PhotoFiles.ts"
+import { PhotoMatches } from "../src/profiles/PhotoMatches.ts"
 import { Photos } from "../src/profiles/Photos.ts"
 import { ProfileCopies } from "../src/profiles/ProfileCopies.ts"
 import { Profiles } from "../src/profiles/Profiles.ts"
+import { TakenDown } from "../src/profiles/TakenDown.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
+import { KnownPeople } from "../src/safety/KnownPeople.ts"
+import { LaterDecisions } from "../src/safety/LaterDecisions.ts"
+import { LockedPeople } from "../src/safety/LockedPeople.ts"
 import { safetyLayer } from "../src/safety/layer.ts"
 import { MissedDates } from "../src/safety/MissedDates.ts"
 import { Moderation } from "../src/safety/Moderation.ts"
@@ -67,7 +73,8 @@ export const startAccounts = (
     clientIds: { google: ["test"], apple: ["test"] },
     isTestToken,
   },
-  withScores = false,
+  store = Store.standIn,
+  proofNeeded = false,
 ) =>
   Effect.gen(function* () {
     // Better Auth looks at the real clock, so the test clock starts there too.
@@ -109,6 +116,7 @@ export const startAccounts = (
     const played = new Map<ChatId, ReadonlyArray<ChatStep>>()
     const toldAbout: Array<ReadonlyArray<UserId | undefined>> = []
     const disconnected: Array<UserId> = []
+    const profilesChanged: Array<UserId> = []
     const decidedInChat: Array<readonly [ChatId, MessageId, string]> = []
     const said = yield* Ref.make<ChatCopy>({ messages: [], dates: [] })
     const copyFiles = copyFilesInMemory()
@@ -127,15 +135,20 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
-            MissedDates.layer({ isOn: true }),
-            Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
+            FaceChecks.layer({
+              withoutCode: false,
+              ourApps: { ids: ["ours"], development: false },
+              proofNeeded,
+            }),
+            MissedDates.layer(),
+            Scores.layer,
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),
         ),
         Layer.provide([
           Layer.succeed(CopyFiles, copyFiles.service),
-          Store.standIn,
+          store,
           Layer.succeed(ChatsOf, {
             open: (chat) =>
               Effect.gen(function* () {
@@ -148,9 +161,11 @@ export const startAccounts = (
             endAll: () => Effect.sync(() => opened.clear()),
             lookAgain: (...who) => Effect.sync(() => void toldAbout.push(who)),
             copyBetween: () => Ref.get(said),
+            arrived: () => Effect.void,
             loadPhoto: () => Effect.succeed(new Uint8Array([1])),
             loadClip: ({ length }) => Effect.succeed(new Uint8Array(length)),
             leave: () => Effect.void,
+            profileChanged: (id) => Effect.sync(() => void profilesChanged.push(id)),
             disconnect: (id) => Effect.sync(() => void disconnected.push(id)),
             endLeftBehind: Effect.undefined,
             decideFile: (...what) =>
@@ -160,6 +175,7 @@ export const startAccounts = (
                   : Effect.sync(() => void decidedInChat.push(what)),
               ),
           }),
+          TakenDown.layer(testSqueeze).pipe(Layer.provide(SqliteClient.layer({ filename }))),
           Layer.succeed(PhotoCheck, {
             // Takes a moment, so that two uploads at once can meet here.
             look: () => Effect.andThen(Effect.yieldNow, Ref.get(verdict)),
@@ -235,6 +251,7 @@ export const startAccounts = (
       kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
+      faceChecks: Context.get(services, FaceChecks),
       feeds: Context.get(services, Feeds),
       lastCode,
       likes: Context.get(services, Likes),
@@ -245,8 +262,12 @@ export const startAccounts = (
       decisions: Context.get(services, Decisions),
       missedDates: Context.get(services, MissedDates),
       moderation: Context.get(services, Moderation),
+      knownPeople: Context.get(services, KnownPeople),
+      later: Context.get(services, LaterDecisions),
+      lockedPeople: Context.get(services, LockedPeople),
       played,
       photos: Context.get(services, Photos),
+      photoMatches: Context.get(services, PhotoMatches),
       purse: Context.get(services, Purse),
       profileCopies: Context.get(services, ProfileCopies),
       profiles: Context.get(services, Profiles),
@@ -255,6 +276,7 @@ export const startAccounts = (
       said,
       decidedInChat,
       disconnected,
+      profilesChanged,
       toldAbout,
       pictures,
       picturesDown,

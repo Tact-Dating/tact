@@ -10,13 +10,13 @@ const note = () => ({ id: MessageId.make(crypto.randomUUID()), text: "which clas
 const reasonOf = <A>(effect: Effect.Effect<A, NoteRefused>) =>
   Effect.map(Effect.flip(effect), ({ reason }) => reason)
 
-/** Marek with five diamonds, and Ania in his feed. */
+/** Marek with seven diamonds, and Ania in his feed. */
 const start = Effect.gen(function* () {
   const all = yield* startFeed
   const { join, marek, purse, seenIn } = all
   const ania = yield* join("woman", ["man"])
   yield* seenIn(marek.id)
-  yield* purse.buy(marek.id, purchase("diamonds5"))
+  yield* purse.buy(marek.id, purchase("diamonds7"))
   const balance = Effect.map(purse.look(marek.id), ({ balance }) => balance)
   return { ...all, ania, balance }
 })
@@ -26,12 +26,16 @@ describe("diamonds", () => {
     Effect.gen(function* () {
       const { accounts, count, join, marek, purse } = yield* startFeed
       const ania = yield* join("woman", ["man"])
-      assert.deepStrictEqual(yield* purse.look(marek.id), { balance: 0, shop: "standIn" })
+      assert.deepStrictEqual(yield* purse.look(marek.id), {
+        balance: 0,
+        shop: "standIn",
+        playStore: false,
+      })
       const bought = purchase("diamonds15")
       yield* purse.buy(marek.id, bought)
       assert.strictEqual((yield* purse.buy(marek.id, bought)).balance, 15)
       assert.strictEqual((yield* purse.buy(ania.id, bought)).balance, 0)
-      assert.strictEqual((yield* purse.buy(marek.id, purchase("diamonds40"))).balance, 55)
+      assert.strictEqual((yield* purse.buy(marek.id, purchase("diamonds7"))).balance, 22)
       yield* accounts.deleteAccount(marek.id)
       assert.strictEqual(yield* count("diamonds"), 0)
     }),
@@ -41,7 +45,7 @@ describe("diamonds", () => {
     Effect.gen(function* () {
       const store = yield* Store
       assert.strictEqual(store.shop, "closed")
-      const { reason } = yield* Effect.flip(store.check(purchase("diamonds5")))
+      const { reason } = yield* Effect.flip(store.check(purchase("diamonds7")))
       assert.strictEqual(reason, "unavailable")
     }).pipe(Effect.provide(Layer.fresh(Store.none))),
   )
@@ -55,7 +59,7 @@ describe("a note", () => {
       const chatId = yield* likes.sendNote(marek, ania.id, hello)
       // The answer got lost, so the phone asks again.
       assert.strictEqual(yield* likes.sendNote(marek, ania.id, hello), chatId)
-      assert.strictEqual(yield* balance, 4)
+      assert.strictEqual(yield* balance, 6)
       assert.deepStrictEqual(
         [...opened.values()],
         [
@@ -69,7 +73,7 @@ describe("a note", () => {
       assert.deepStrictEqual(yield* seenIn(marek.id), [])
       assert.deepStrictEqual(yield* seenIn(ania.id), [])
       assert.strictEqual(yield* reasonOf(likes.sendNote(marek, ania.id, note())), "notPossible")
-      assert.strictEqual(yield* balance, 4)
+      assert.strictEqual(yield* balance, 6)
     }),
   )
 
@@ -93,7 +97,7 @@ describe("a note", () => {
       yield* feeds.setSeenBy(marek.id, "everyone")
       yield* accounts.withdrawConsent(yield* accounts.look(ania.id))
       assert.strictEqual(yield* refusal, "notPossible")
-      assert.strictEqual(yield* balance, 5)
+      assert.strictEqual(yield* balance, 7)
       assert.strictEqual(opened.size, 0)
     }),
   )
@@ -101,7 +105,7 @@ describe("a note", () => {
   it.effect("the last diamond is spent only once, also by many notes at the same time", () =>
     Effect.gen(function* () {
       const { balance, likes, marek, purse, seenIn, women, opened } = yield* start
-      for (const n of [1, 2, 3, 4]) assert.isTrue(yield* purse.pay(marek.id, `before ${n}`))
+      for (const n of [1, 2, 3, 4, 5, 6]) assert.isTrue(yield* purse.pay(marek.id, `before ${n}`))
       yield* women(3)
       const people = yield* seenIn(marek.id)
       const { id, text } = note()
@@ -123,7 +127,7 @@ describe("a note", () => {
     Effect.gen(function* () {
       const { ania, balance, likes, marek, opened, purse, seenIn } = yield* start
       yield* seenIn(ania.id)
-      yield* purse.buy(ania.id, purchase("diamonds5"))
+      yield* purse.buy(ania.id, purchase("diamonds7"))
       yield* Effect.all(
         [
           Effect.exit(likes.sendNote(marek, ania.id, note())),
@@ -132,7 +136,7 @@ describe("a note", () => {
         { concurrency: "unbounded" },
       )
       assert.strictEqual(opened.size, 1)
-      assert.strictEqual((yield* balance) + (yield* purse.look(ania.id)).balance, 9)
+      assert.strictEqual((yield* balance) + (yield* purse.look(ania.id)).balance, 13)
     }),
   )
 
@@ -144,17 +148,17 @@ describe("a note", () => {
       yield* Ref.set(chatsDown, true)
       yield* Effect.exit(likes.sendNote(marek, ania.id, hello))
       yield* purse.cleanUp
-      assert.strictEqual(yield* balance, 4)
+      assert.strictEqual(yield* balance, 6)
       yield* Ref.set(chatsDown, false)
       // Two hearts must not open the chat without the words that were paid for.
       yield* likes.like(ania, marek.id)
       assert.isNull(yield* likes.like(marek, ania.id))
       yield* likes.sendNote(marek, ania.id, hello)
-      assert.strictEqual(yield* balance, 4)
+      assert.strictEqual(yield* balance, 6)
       assert.strictEqual(opened.size, 1)
       yield* TestClock.adjust("2 hours")
       yield* purse.cleanUp
-      assert.strictEqual(yield* balance, 4)
+      assert.strictEqual(yield* balance, 6)
     }),
   )
 
@@ -166,7 +170,7 @@ describe("a note", () => {
       assert.deepStrictEqual(yield* seenIn(marek.id), [])
       yield* TestClock.adjust("1 hour")
       yield* purse.cleanUp
-      assert.strictEqual(yield* balance, 5)
+      assert.strictEqual(yield* balance, 7)
       assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
     }),
   )

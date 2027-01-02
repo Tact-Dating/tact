@@ -9,7 +9,12 @@
     <title>Tact moderation</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Reloading locks the page, sometimes before its script has arrived. This is the way back then. -->
+    <style>
+      @keyframes show { to { opacity: 1; } }
+      .again { opacity: 0; animation: show 0s 1.5s forwards; padding: 24px; font: 17px system-ui; }
+    </style>
+    <div id="root"><p class="again"><a href="/">Open Tact moderation</a></p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

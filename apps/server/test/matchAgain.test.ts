@@ -13,7 +13,7 @@ import { TestClock } from "effect/testing"
 import { ChatDirectory } from "../src/chat/ChatDirectory.ts"
 import { startFeed } from "./startFeed.ts"
 
-const purchase = (): Purchase => ({ _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds5" })
+const purchase = (): Purchase => ({ _tag: "StandIn", id: crypto.randomUUID(), pack: "diamonds7" })
 const DAY = Duration.toMillis(Duration.days(1))
 
 /** Marek and Ania, with the list of chats that the server has. */
@@ -97,7 +97,7 @@ describe("matching again", () => {
       assert.isFalse(yield* takesNotes(marek.id))
       const refused = yield* Effect.flip(likes.sendNote(marek, ania.id, note()))
       assert.strictEqual(refused.reason, "notPossible")
-      assert.strictEqual((yield* purse.look(marek.id)).balance, 5)
+      assert.strictEqual((yield* purse.look(marek.id)).balance, 7)
       // Whoever left may change their mind.
       assert.isTrue(yield* takesNotes(ania.id))
       yield* match
@@ -114,7 +114,7 @@ describe("matching again", () => {
       yield* TestClock.adjust("1 day")
       yield* directory.remove(chat)
       assert.isTrue(yield* meetAfter("1 day"))
-      assert.strictEqual((yield* purse.look(marek.id)).balance, 4)
+      assert.strictEqual((yield* purse.look(marek.id)).balance, 6)
       assert.isFalse(yield* takesNotes(marek.id))
       assert.isTrue(yield* takesNotes(ania.id))
     }),

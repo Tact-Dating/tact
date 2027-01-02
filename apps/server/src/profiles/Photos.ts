@@ -1,7 +1,9 @@
 import {
+  AfterNo,
   APPEAL_WITHIN,
   type Caption,
   Captions,
+  type DecisionId,
   MAX_PHOTO_BYTES,
   MAX_PHOTOS,
   MAX_VIDEO_BYTES,
@@ -24,6 +26,7 @@ import { cleanJpeg } from "./jpeg.ts"
 import { cleanMp4 } from "./mp4.ts"
 import { orUnsure, PhotoCheck, type Verdict } from "./PhotoCheck.ts"
 import { PhotoFiles, VIDEO_PART } from "./PhotoFiles.ts"
+import { TakenDown } from "./TakenDown.ts"
 
 /** Below this, a photo looks bad on every phone. */
 export const SHORTEST_SIDE = 320
@@ -68,14 +71,19 @@ export class PhotoNotAdded extends Data.TaggedError("PhotoNotAdded")<{
   readonly reason: PhotoRefusal
 }> {}
 
-const decodePhotos = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct(Struct.omit(Photo.fields, ["path"]))),
-)
+const PhotoRow = Schema.Struct({
+  ...Struct.omit(Photo.fields, ["path", "afterNo"]),
+  afterNo: Schema.optionalKey(Schema.NullOr(AfterNo)),
+})
+const decodePhotos = Schema.decodeUnknownEffect(Schema.Array(PhotoRow))
 const decodeOwned = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ ...Struct.omit(Photo.fields, ["path"]), user_id: UserId })),
+  Schema.Array(
+    Schema.Struct({ ...Struct.omit(Photo.fields, ["path", "afterNo"]), user_id: UserId }),
+  ),
 )
 const VideoRow = Schema.Struct({
-  ...Struct.omit(Video.fields, ["path", "captions"]),
+  ...Struct.omit(Video.fields, ["path", "captions", "afterNo"]),
+  afterNo: PhotoRow.fields.afterNo,
   captions: Schema.NullOr(Schema.fromJsonString(Captions)),
   user_id: UserId,
   length: Schema.Int,
@@ -156,10 +164,14 @@ export class Photos extends Context.Service<
     readonly makeMain: (owner: UserId, id: PhotoId) => Effect.Effect<void>
     /** Those that are not in the list come after it, in the order they had. */
     readonly order: (owner: UserId, ids: ReadonlyArray<PhotoId>) => Effect.Effect<void>
-    /** Wants a person to look at a refused photo. */
+    /** Wants a person to look at a refused photo. Does nothing when one has. */
     readonly askPerson: (owner: UserId, id: PhotoId) => Effect.Effect<void>
-    /** For the check and for moderators. */
-    readonly decide: (id: PhotoId, state: PhotoState) => Effect.Effect<void>
+    /** Wants a second look after a person has refused it. Does nothing after that one. */
+    readonly appeal: (owner: UserId, id: PhotoId, note: string) => Effect.Effect<void>
+    /** For moderators, with their decision when they refuse it. */
+    readonly decide: (id: PhotoId, state: PhotoState, decision?: DecisionId) => Effect.Effect<void>
+    /** The same after an appeal, for each photo that this decision was about. */
+    readonly decideAgain: (decision: DecisionId, state: PhotoState) => Effect.Effect<void>
     /** Everything on a profile, also what others don't see. The video comes last. */
     readonly filesOf: (owner: UserId) => Effect.Effect<ReadonlyArray<ProfileFile>>
     /** Where a viewer loads a file from. */
@@ -199,6 +211,7 @@ export class Photos extends Context.Service<
       const files = yield* PhotoFiles
       const check = yield* PhotoCheck
       const scrambler = yield* Scrambler
+      const takenDown = yield* TakenDown
 
       const keyOf = (id: PhotoId, viewer: string, until: string) =>
         scrambler.scramble("photo", `${id}:${viewer}:${until}`)
@@ -218,20 +231,37 @@ export class Photos extends Context.Service<
       const withPath = (photo: Omit<Photo, "path">, viewer: Viewer) =>
         Effect.map(pathTo("photos", photo.id, viewer), (path): Photo => ({ ...photo, path }))
       const videoOf = (
-        { user_id: _, length: __, captions, ...video }: typeof VideoRow.Type,
+        { user_id: _, length: __, captions, afterNo, ...video }: typeof VideoRow.Type,
         viewer: Viewer,
       ) =>
         Effect.map(
           pathTo("videos", video.id, viewer),
-          (path): Video => ({ ...video, captions: captions ?? [], path }),
+          (path): Video => ({
+            ...video,
+            ...(afterNo && { afterNo }),
+            captions: captions ?? [],
+            path,
+          }),
         )
+
+      /** Whether they can still appeal, on a row of `photos` that a person refused. */
+      const afterNo = Effect.map(
+        Clock.currentTimeMillis,
+        (now) => sql`CASE WHEN state <> 'refused' OR decision_id IS NULL THEN NULL
+          WHEN EXISTS (SELECT 1 FROM decisions WHERE decisions.id = photos.decision_id
+            AND appealed_at IS NULL AND decided_at > ${now - Duration.toMillis(APPEAL_WITHIN)})
+          THEN 'appeal' ELSE 'nothing' END AS afterNo`,
+      )
 
       const listFor = Effect.fn("Photos.listFor")(function* (owner: UserId, viewer: Viewer) {
         const rows = yield* sql`
-          SELECT id, state, blur FROM photos WHERE user_id = ${owner} AND kind = 'photo'
+          SELECT id, state, blur, ${yield* afterNo} FROM photos
+          WHERE user_id = ${owner} AND kind = 'photo'
             ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
           ORDER BY place`.pipe(Effect.flatMap(decodePhotos), Effect.orDie)
-        return yield* Effect.forEach(rows, (photo) => withPath(photo, viewer))
+        return yield* Effect.forEach(rows, ({ afterNo, ...photo }) =>
+          withPath({ ...photo, ...(afterNo && { afterNo }) }, viewer),
+        )
       })
 
       /** Nobody else sees those of people who withdrew their consent or were closed. */
@@ -262,7 +292,7 @@ export class Photos extends Context.Service<
       // While a new video is on its way, there are two.
       const videoFor = Effect.fn("Photos.videoFor")(function* (owner: UserId, viewer: Viewer) {
         const [row] = yield* sql`
-          SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video'
+          SELECT *, ${yield* afterNo} FROM photos WHERE user_id = ${owner} AND kind = 'video'
             ${viewer === "owner" ? sql`` : sql`AND state IN ('shown', 'blurred')`}
           ORDER BY added_at DESC LIMIT 1`.pipe(Effect.flatMap(decodeVideos), Effect.orDie)
         return row === undefined ? null : yield* videoOf(row, viewer)
@@ -314,8 +344,9 @@ export class Photos extends Context.Service<
 
       const isMine = (owner: UserId, id: PhotoId) => sql`id = ${id} AND user_id = ${owner}`
 
-      const stateIs = (state: PhotoState, now: number) =>
-        sql`state = ${state}, refused_at = ${state === "refused" ? now : null}`
+      const stateIs = (state: PhotoState, now: number, decision: DecisionId | null = null) =>
+        sql`state = ${state}, refused_at = ${state === "refused" ? now : null},
+          decision_id = ${decision}`
 
       const isChecking = (owner: UserId, id: PhotoId) =>
         sql`${isMine(owner, id)} AND state = 'checking'`
@@ -383,12 +414,9 @@ export class Photos extends Context.Service<
         return counted.length > 0
       })
 
-      const stateOf = (owner: UserId, id: PhotoId) =>
-        sql`SELECT id, state, blur FROM photos WHERE ${isMine(owner, id)} AND kind = 'photo'`.pipe(
-          Effect.flatMap(decodePhotos),
-          Effect.map(([photo]) => photo),
-          Effect.orDie,
-        )
+      const photoOf = Effect.fnUntraced(function* (owner: UserId, id: PhotoId) {
+        return (yield* listFor(owner, "owner")).find((photo) => photo.id === id)
+      })
 
       /**
        * Stores a file whose row is there already, and says what the check thinks of it. The
@@ -399,6 +427,8 @@ export class Photos extends Context.Service<
         id: PhotoId,
         store: Effect.Effect<boolean>,
         look: Effect.Effect<Verdict>,
+        /** When a moderator has refused the same one from them before. */
+        decision: DecisionId | null = null,
       ) {
         const isStored = yield* store.pipe(
           Effect.onError(() => removeWhere(owner, isChecking(owner, id))),
@@ -407,7 +437,7 @@ export class Photos extends Context.Service<
         const state = yield* orUnsure(look)
         const now = yield* Clock.currentTimeMillis
         const kept = yield* sql`
-          UPDATE photos SET ${stateIs(state, now)} WHERE ${isChecking(owner, id)}
+          UPDATE photos SET ${stateIs(state, now, decision)} WHERE ${isChecking(owner, id)}
           RETURNING id`.pipe(Effect.orDie)
         if (kept.length === 0) {
           const [decided] = yield* sql`
@@ -447,18 +477,20 @@ export class Photos extends Context.Service<
           SELECT ${id}, ${owner}, COALESCE(MAX(place), 0) + 1, 'checking', ${now}, ${blur}
           FROM photos WHERE user_id = ${owner} AND kind = 'photo' HAVING COUNT(*) < ${MAX_PHOTOS}
           ON CONFLICT (id) DO NOTHING`.pipe(Effect.orDie)
-        const added = yield* stateOf(owner, id)
+        const added = yield* photoOf(owner, id)
         if (added === undefined) return yield* new PhotoNotAdded({ reason: "noRoom" })
         // Sent again after a lost answer. A checked photo can't be swapped for another.
-        if (added.state !== "checking") return yield* withPath(added, "owner")
+        if (added.state !== "checking") return added
 
+        const known = yield* takenDown.find(owner, clean.bytes)
         const state = yield* keep(
           owner,
           id,
           files.put(owner, id, clean.bytes),
-          check.look(clean.bytes),
+          known === null ? check.look(id, clean.bytes) : Effect.succeed("refused"),
+          known?.own,
         )
-        return yield* withPath({ ...added, state }, "owner")
+        return (yield* photoOf(owner, id)) ?? { ...added, state }
       })
 
       const addVideo = Effect.fn("Photos.addVideo")(function* (
@@ -493,7 +525,7 @@ export class Photos extends Context.Service<
           owner,
           id,
           files.putVideo(owner, id, bytes),
-          check.watch(bytes, seconds),
+          check.watch(id, bytes, seconds),
         )
         const others = yield* sql`
           SELECT * FROM photos WHERE user_id = ${owner} AND kind = 'video' AND id <> ${id}
@@ -621,11 +653,38 @@ export class Photos extends Context.Service<
         askPerson: Effect.fn("Photos.askPerson")(function* (owner, id) {
           yield* sql`
             UPDATE photos SET state = 'asked', refused_at = NULL
-            WHERE ${isMine(owner, id)} AND state = 'refused'`.pipe(Effect.orDie)
+            WHERE ${isMine(owner, id)} AND state = 'refused' AND decision_id IS NULL`.pipe(
+            Effect.orDie,
+          )
         }),
-        decide: Effect.fn("Photos.decide")(function* (id, state) {
+        appeal: Effect.fn("Photos.appeal")(function* (owner, id, note) {
           const now = yield* Clock.currentTimeMillis
-          yield* sql`UPDATE photos SET ${stateIs(state, now)} WHERE id = ${id}`.pipe(Effect.orDie)
+          const isOpen = sql`about_id = ${owner} AND appealed_at IS NULL
+            AND decided_at > ${now - Duration.toMillis(APPEAL_WITHIN)}`
+          // The photo first. If the server stops in between, asking again does the rest.
+          yield* sql`
+            UPDATE photos SET state = 'asked', refused_at = NULL
+            WHERE ${isMine(owner, id)} AND state = 'refused'
+              AND decision_id IN (SELECT id FROM decisions WHERE ${isOpen})`.pipe(Effect.orDie)
+          yield* sql`
+            UPDATE decisions SET appealed_at = ${now}, known_at = COALESCE(known_at, ${now}),
+              appeal_reason = 'other', appeal_note = ${note.trim()}
+            WHERE ${isOpen} AND id IN (
+              SELECT decision_id FROM photos WHERE ${isMine(owner, id)} AND state = 'asked')`.pipe(
+            Effect.orDie,
+          )
+        }),
+        decide: Effect.fn("Photos.decide")(function* (id, state, decision) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
+            UPDATE photos SET ${stateIs(state, now, decision)} WHERE id = ${id}`.pipe(Effect.orDie)
+        }),
+        decideAgain: Effect.fn("Photos.decideAgain")(function* (decision, state) {
+          const now = yield* Clock.currentTimeMillis
+          const still = state === "refused" ? decision : null
+          yield* sql`
+            UPDATE photos SET ${stateIs(state, now, still)}
+            WHERE decision_id = ${decision}`.pipe(Effect.orDie)
         }),
         open: Effect.fn("Photos.open")(function* (id, query) {
           const owner = yield* ownerFor(id, query)
