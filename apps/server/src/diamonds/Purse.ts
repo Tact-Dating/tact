@@ -1,4 +1,4 @@
-import { type Diamonds, PACKS, type Purchase, PurchaseRefused, type UserId } from "@tact/api"
+import { type Diamonds, PACKS, type Purchase, PurchaseRefused, UserId } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { type Paid, Store, type StoreNews } from "./Store.ts"
@@ -10,6 +10,10 @@ const decodeBalance = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ balance: Schema.Int })),
 )
 
+const decodeRefunds = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: Schema.String, buyer: Schema.NullOr(UserId) })),
+)
+
 /** Everyone's diamonds. Only this decides how many someone has. */
 export class Purse extends Context.Service<
   Purse,
@@ -18,6 +22,8 @@ export class Purse extends Context.Service<
     readonly buy: (id: UserId, purchase: Purchase) => Effect.Effect<Diamonds, PurchaseRefused>
     /** Does what a store tells by itself. Hearing the same again changes nothing. */
     readonly hear: (news: StoreNews) => Effect.Effect<void>
+    /** Asks Google whose money went back, and takes those diamonds back. */
+    readonly askForRefunds: Effect.Effect<void>
     /** Takes one diamond for a note, once for each `noteId`. False when there is none. */
     readonly pay: (id: UserId, noteId: string) => Effect.Effect<boolean>
     readonly giveBack: (noteId: string) => Effect.Effect<void>
@@ -39,7 +45,7 @@ export class Purse extends Context.Service<
           Effect.flatMap(decodeBalance),
           Effect.orDie,
         )
-        return { balance: row?.balance ?? 0, shop: store.shop }
+        return { balance: row?.balance ?? 0, shop: store.shop, playStore: store.playStore }
       })
 
       /** False when it can't count: the account is gone, or the money went back before. */
@@ -75,6 +81,7 @@ export class Purse extends Context.Service<
           const paid = yield* store.check(purchase)
           const counts = yield* give(paid.buyer ?? id, paid)
           if (!counts) return yield* new PurchaseRefused({ reason: "void" })
+          if (paid.finish !== undefined) yield* paid.finish
           return yield* look(id)
         }),
         hear: Effect.fn("Purse.hear")(function* ({ kind, paid }) {
@@ -86,6 +93,22 @@ export class Purse extends Context.Service<
           }
           yield* give(paid.buyer, paid)
         }),
+        askForRefunds: Effect.gen(function* () {
+          if (store.google === null) return
+          const ids = JSON.stringify(yield* store.google.refunded)
+          const news = yield* sql`
+            SELECT value AS id, (SELECT user_id FROM diamonds WHERE why = 'bought' AND id = value)
+              AS buyer
+            FROM json_each(${ids})
+            WHERE value NOT IN (SELECT id FROM diamonds WHERE why = 'refunded')`.pipe(
+            Effect.flatMap(decodeRefunds),
+          )
+          for (const { id, buyer } of news) {
+            // Also when the purchase never reached us, so that it can't count after this.
+            const payer = buyer ?? (yield* store.google.buyerOf(id))
+            if (payer !== null) yield* takeBack(payer, id)
+          }
+        }).pipe(Effect.orDie, Effect.withSpan("Purse.askForRefunds")),
         pay: Effect.fn("Purse.pay")(function* (id, noteId) {
           const now = yield* Clock.currentTimeMillis
           // One statement, so that two notes at once can't spend the same diamond.

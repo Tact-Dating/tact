@@ -543,7 +543,7 @@ export const es: Texts = {
     testPrices: "Precios de prueba. No se cobra nada.",
     pending: "El pago aún no ha terminado. Los diamantes llegarán solos después.",
     onTheWay: "Tus diamantes están en camino. Llegarán en cuanto Tact recupere la conexión.",
-    notBought: "La compra en el App Store no ha funcionado. Inténtalo otra vez.",
+    notBought: "La compra en la tienda no ha funcionado. Inténtalo otra vez.",
   },
   match: {
     title: (name) => `${name} y tú os\u00a0gustáis`,

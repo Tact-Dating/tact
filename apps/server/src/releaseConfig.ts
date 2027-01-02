@@ -1,7 +1,7 @@
 import { PhoneNumber } from "@tact/api"
 import { Config, Redacted, Schema } from "effect"
 import type { ReviewerLogin } from "./accounts/Auth.ts"
-import { GoogleKey } from "./notifications/PushService.ts"
+import { GoogleKey } from "./passes.ts"
 
 const list = (text: string) =>
   text
@@ -53,6 +53,13 @@ export const releaseConfig = Config.all({
   purchaseStandIn: Config.Boolean("TACT_PURCHASE_STAND_IN").pipe(Config.withDefault(false)),
   /** The app's bundle id. With it, diamonds are sold through Apple, and the stand-in is off. */
   appStoreApp: Config.String("TACT_APPSTORE_BUNDLE_ID").pipe(Config.withDefault("")),
+  /** The same for Google Play. The key is of a service account that may see and change orders. */
+  playStore: Config.option(
+    Config.all({
+      app: Config.String("TACT_PLAY_PACKAGE"),
+      key: Config.schema(Schema.Redacted(Schema.fromJsonString(GoogleKey)), "TACT_PLAY_KEY"),
+    }),
+  ),
   /** Whose App Attest counts, see "App Attest" in the README. Without any, nobody looks at it. */
   ourApps: clientIds("TACT_APP_ATTEST_APPS"),
   /** Refuses face checks without Apple's proof, so Android phones too. */

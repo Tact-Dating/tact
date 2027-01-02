@@ -13,7 +13,9 @@ import { CHAT_LIFETIME } from "./chat/ChatRoom.ts"
 import { readCopyKeys } from "./chat/copyKeys.ts"
 import { tactChat } from "./chat/TactChat.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
+import { appStore } from "./diamonds/appStore.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { playStore } from "./diamonds/playStore.ts"
 import { Store } from "./diamonds/Store.ts"
 import { AppErrors } from "./errors/AppErrors.ts"
 import { Feeds } from "./feed/Feeds.ts"
@@ -66,6 +68,7 @@ export default Cloudflare.Worker(
       photoCheckAi,
       purchaseStandIn,
       appStoreApp,
+      playStore: play,
       accessTeam,
       accessAudience,
       ourApps,
@@ -104,8 +107,18 @@ export default Cloudflare.Worker(
     const squeeze = photoCheckAi ? yield* cloudflareImages : null
     const checkOfRelease = ai === null ? PhotoCheck.none : PhotoCheck.withAi(ai)
     const photoCheck = photoCheckStandIn ? PhotoCheck.standIn(ai) : checkOfRelease
-    const storeWithoutApple = purchaseStandIn ? Store.standIn : Store.none
-    const store = appStoreApp === "" ? storeWithoutApple : Store.appStore(appStoreApp)
+    const sells = appStoreApp !== "" || Option.isSome(play)
+    const storeWithoutSales = purchaseStandIn ? Store.standIn : Store.none
+    const realStores = Layer.effect(
+      Store,
+      Effect.gen(function* () {
+        return Store.selling({
+          appStore: appStoreApp === "" ? null : appStore(appStoreApp),
+          google: Option.isNone(play) ? null : yield* playStore(play.value.app, play.value.key),
+        })
+      }),
+    ).pipe(Layer.provide(FetchHttpClient.layer))
+    const store = sells ? realStores : storeWithoutSales
     const services = Layer.mergeAll(
       TactHandlers,
       CleanUp.layer,

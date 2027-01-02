@@ -74,6 +74,7 @@ export class CleanUp extends Context.Service<
             profileCopies: profileCopies.cleanUp,
             photos: photos.cleanUp,
             diamonds: purse.cleanUp,
+            refunds: purse.askForRefunds,
             feeds: feeds.cleanUp,
             invites: invites.cleanUp,
             scores: scores.cleanUp,

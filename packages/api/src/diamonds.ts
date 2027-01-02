@@ -19,6 +19,10 @@ export const Purchase = Schema.Union([
     /** The record of the purchase, as Apple signed it on the phone. */
     signed: Schema.String.check(Schema.isMaxLength(20_000)),
   }),
+  Schema.TaggedStruct("PlayStore", {
+    /** What Google calls the purchase. The server asks Google about it. */
+    token: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+  }),
 ])
 export type Purchase = typeof Purchase.Type
 
@@ -32,15 +36,17 @@ export class PurchaseRefused extends Schema.TaggedError<PurchaseRefused>()("Purc
 }) {}
 
 /**
- * What the App Store keeps with a purchase to say whose it is: the end of the person's id. So the
+ * What the stores keep with a purchase to say whose it is: the end of the person's id. So the
  * right account gets the diamonds, whoever is signed in when the purchase reaches the server.
  */
 export const accountToken = (id: UserId) => id.slice(id.lastIndexOf("_") + 1)
 
 export const Diamonds = Schema.Struct({
   balance: Schema.Int,
-  /** "standIn" gives diamonds away, for testing. "closed" sells none. */
+  /** What iPhones do. "standIn" gives diamonds away, for testing, on every phone. */
   shop: Schema.Literals(["closed", "standIn", "appStore"]),
+  /** Whether Android phones can buy them in Google Play. */
+  playStore: Schema.Boolean,
 })
 export type Diamonds = typeof Diamonds.Type
 

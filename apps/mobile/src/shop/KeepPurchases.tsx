@@ -2,7 +2,7 @@ import { useCallback, useEffect } from "react"
 import { notice } from "../errors/notice.ts"
 import { useKept, useOnBack } from "../offline/useReach.ts"
 import { useOnReturn } from "../useOnReturn.ts"
-import { appStore } from "./appStore.ts"
+import { phoneStore } from "./phoneStore.ts"
 import { pricesAtom, useSettle } from "./useDiamonds.ts"
 
 /**
@@ -15,14 +15,14 @@ export function KeepPurchases() {
   useKept(pricesAtom)
   const look = useCallback(() => {
     void (async () => {
-      for (const purchase of (await appStore?.unfinished()) ?? []) await settle(purchase)
+      for (const purchase of (await phoneStore?.unfinished()) ?? []) await settle(purchase)
     })().catch((error) => notice("A purchase was not settled", error))
   }, [settle])
   useEffect(look, [look])
   useOnReturn(look)
   useOnBack(look)
   useEffect(() => {
-    const listener = appStore?.addListener("onPurchase", (purchase) => {
+    const listener = phoneStore?.addListener("onPurchase", (purchase) => {
       void settle(purchase).catch((error) => notice("A purchase was not settled", error))
     })
     return () => listener?.remove()

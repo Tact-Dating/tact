@@ -629,7 +629,7 @@ export const en = {
     testPrices: "Test prices. Nothing is charged.",
     pending: "Your payment isn't through yet. The diamonds come by themselves after that.",
     onTheWay: "Your diamonds are on the way. They come as soon as Tact gets through.",
-    notBought: "The App Store didn't take the purchase. Try again.",
+    notBought: "The store didn't take the purchase. Try again.",
   },
   match: {
     title: (name: string) => `You and ${name} like each\u00a0other`,

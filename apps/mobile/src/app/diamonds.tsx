@@ -8,9 +8,8 @@ import { DIAMONDS_KEY, diamondsAtom, TactApi } from "../api.ts"
 import { notice } from "../errors/notice.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { sessionAtom } from "../session.ts"
-import { appStore } from "../shop/appStore.ts"
-import { isOpen } from "../shop/isOpen.ts"
-import { pricesAtom, useSettle } from "../shop/useDiamonds.ts"
+import { phoneStore } from "../shop/phoneStore.ts"
+import { placeToBuy, pricesAtom, useSettle } from "../shop/useDiamonds.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { MainButton } from "../ui/Button.tsx"
 import { DiamondRow } from "../ui/icons.tsx"
@@ -33,7 +32,7 @@ export default function Shop() {
   const router = useRouter()
   const me = useAtomValue(sessionAtom)?.me
   const diamonds = useLoaded(diamondsAtom, { fresh: true })
-  const shop = diamonds.value?.shop
+  const place = diamonds.value && placeToBuy(diamonds.value)
   const loaded = useLoaded(pricesAtom, { fresh: true })
   const prices = loaded.value
   const waits = useShapes(prices === undefined && !loaded.failed)
@@ -45,7 +44,7 @@ export default function Shop() {
   const [{ pack, id }, setPicked] = useState(() => pick("diamonds7"))
   /** It is paid or about to be, so buying again would cost money twice. */
   const [later, setLater] = useState<"pending" | "onTheWay" | null>(null)
-  if (me === undefined || (shop !== undefined && !isOpen(shop, appStore !== null))) {
+  if (me === undefined || place === null) {
     return <Redirect href="/you" />
   }
 
@@ -57,7 +56,7 @@ export default function Shop() {
     return exit._tag === "Failure" ? { problem: texts.problems.unreachable } : "bought"
   }
 
-  const buyFromApple = async (store: NonNullable<typeof appStore>) => {
+  const buyFromStore = async (store: NonNullable<typeof phoneStore>) => {
     const outcome = await store.buy(pack, accountToken(me.id)).catch((error: unknown) => {
       notice("Buying diamonds failed", error)
       return null
@@ -77,7 +76,9 @@ export default function Shop() {
 
   const onBuy = async () => {
     const outcome =
-      shop === "appStore" && appStore !== null ? await buyFromApple(appStore) : await buyFromTests()
+      place === "store" && phoneStore !== null
+        ? await buyFromStore(phoneStore)
+        : await buyFromTests()
     if (outcome !== "bought") return outcome.problem
     if (router.canGoBack()) router.back()
     else router.replace("/you")
@@ -99,7 +100,7 @@ export default function Shop() {
               }}
             />
           )}
-          {(shop === "standIn" || later !== null) && (
+          {(place === "standIn" || later !== null) && (
             <Text
               look="small"
               color="soft"
