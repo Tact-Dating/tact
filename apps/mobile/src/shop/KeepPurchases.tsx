@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react"
+import { notice } from "../errors/notice.ts"
 import { useKept, useOnBack } from "../offline/useReach.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { phoneStore } from "./phoneStore.ts"
@@ -15,14 +16,14 @@ export function KeepPurchases() {
   const look = useCallback(() => {
     void (async () => {
       for (const purchase of (await phoneStore?.unfinished()) ?? []) await settle(purchase)
-    })().catch(console.warn)
+    })().catch((error) => notice("A purchase was not settled", error))
   }, [settle])
   useEffect(look, [look])
   useOnReturn(look)
   useOnBack(look)
   useEffect(() => {
     const listener = phoneStore?.addListener("onPurchase", (purchase) => {
-      void settle(purchase).catch(console.warn)
+      void settle(purchase).catch((error) => notice("A purchase was not settled", error))
     })
     return () => listener?.remove()
   }, [settle])

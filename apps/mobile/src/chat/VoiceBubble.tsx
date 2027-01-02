@@ -1,6 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio"
 import { useEffect, useRef, useState } from "react"
 import { Pressable, View } from "react-native"
+import { notice } from "../errors/notice.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Pause, Play } from "../ui/icons.tsx"
 import { On } from "../ui/surface.tsx"
@@ -119,7 +120,7 @@ function Sound({
       if (!left) player.play()
     }
     start().catch((error: unknown) => {
-      console.warn("A voice message didn't play", error)
+      notice("A voice message didn't play", error)
       if (!left) latest.current.onEnd()
     })
     return () => {

@@ -12,6 +12,7 @@ import { Atom } from "effect/reactivity"
 import type { Photo } from "react-native-vision-camera"
 import { takeAnswer } from "../ahead.ts"
 import { myProfileAtom, profileAhead, profileAtom, TactApi } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { attest } from "../face/attest.ts"
 import { proveApp } from "../face/proveApp.ts"
 import { sessionAtom } from "../session.ts"
@@ -171,7 +172,7 @@ const compare = (get: Atom.FnContext, looks: ReadonlyArray<string>) => {
   return Effect.tryPromise(
     async () => comparer?.compare(looks, candidates, get(folderAtom).uri) ?? null,
   ).pipe(
-    Effect.tapError((error) => Effect.sync(() => console.warn("Not compared", error))),
+    Effect.tapError((error) => Effect.sync(() => notice("Not compared", error))),
     Effect.orElseSucceed(() => null),
     Effect.map(
       (matches) => matches && candidates.filter((_, at) => matches[at]).map(({ id }) => id),
@@ -222,7 +223,7 @@ function orTrouble<A, E, R>(work: Effect.Effect<A, E, R>, get: Atom.FnContext) {
   return work.pipe(
     Effect.catch((error) =>
       Effect.sync(() => {
-        console.warn("The photos were not loaded", error)
+        notice("The photos were not loaded", error)
         go(get, { at: "trouble", trouble: "notLoaded" })
       }),
     ),
@@ -256,7 +257,7 @@ export const lookAtom = Atom.fnSync<Photo>()((picture, get) => {
   const stored = get(folderAtom)
     .store(picture)
     .catch((error: unknown) => {
-      console.warn("A picture of the face was not kept", error)
+      notice("A picture of the face was not kept", error)
       return null
     })
   get.set(looksAtom, [...get(looksAtom), stored])

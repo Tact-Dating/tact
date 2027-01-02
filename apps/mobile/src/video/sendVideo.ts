@@ -9,6 +9,7 @@ import {
 import { Schema } from "effect"
 import { File, UploadType } from "expo-file-system"
 import { Platform } from "react-native"
+import { notice } from "../errors/notice.ts"
 import { SERVER_URL } from "../server.ts"
 import { blurOfVideo, ifSoon } from "../ui/blurOf.ts"
 
@@ -43,7 +44,7 @@ export const sendFile = async (
     return sendInBrowser(url, body, headers, onSent)
   }
   const file = new File(uri)
-  if (file.size > most) throw new Error(`The file has ${file.size} bytes`)
+  if (file.size > most) throw new Error("The file is too big")
   return file.upload(url, {
     httpMethod: "PUT",
     uploadType: UploadType.BINARY_CONTENT,
@@ -77,6 +78,6 @@ export const forgetFile = (uri: string) => {
   try {
     new File(uri).delete()
   } catch (error) {
-    console.warn("A film was not deleted", error)
+    notice("A film was not deleted", error)
   }
 }

@@ -5,6 +5,7 @@ import { Image } from "expo-image"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
 import { createVideoPlayer, type VideoPlayer } from "expo-video"
 import { Platform } from "react-native"
+import { notice } from "../errors/notice.ts"
 
 const isBlur = Schema.is(Blur)
 
@@ -21,7 +22,7 @@ const orNull = async (work: () => Promise<string>) => {
     setTimeout(() => reject(new Error("It took too long")), PATIENCE),
   )
   const blur = await Promise.race([work(), late]).catch((error: unknown) => {
-    console.warn("A picture has no blur", error)
+    notice("A picture has no blur", error)
     return null
   })
   return isBlur(blur) && !isSeeThrough(blur) ? blur : null

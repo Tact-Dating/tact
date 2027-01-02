@@ -5,6 +5,7 @@ import { useCallback, useState } from "react"
 import { Modal, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { profileAtom } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { tokenAtom } from "../session.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { Clock } from "../ui/Clock.tsx"
@@ -82,7 +83,7 @@ export function MakeVideo({
       setSent(0)
       const refusal = await sendVideo(piece.id, topic, piece.uri, token, setSent).catch(
         (error: unknown) => {
-          console.warn(error)
+          notice("The video was not added", error)
           return "unreachable" as const
         },
       )

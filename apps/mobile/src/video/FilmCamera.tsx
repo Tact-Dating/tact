@@ -9,6 +9,7 @@ import {
   useMicrophonePermission,
   useVideoOutput,
 } from "react-native-vision-camera"
+import { notice } from "../errors/notice.ts"
 
 export type FilmTrouble = "notAllowed" | "broken"
 
@@ -72,7 +73,7 @@ export function FilmCamera({ take, onFilmed, onTrouble }: FilmSourceProps) {
     written.current = written.current
       .then(() => (ended ? null : film()))
       .catch((error: unknown) => {
-        console.warn("Filming failed", error)
+        notice("Filming failed", error)
         return null
       })
       .then((uri) => latest.current.onFilmed(uri, take))
@@ -91,7 +92,7 @@ export function FilmCamera({ take, onFilmed, onTrouble }: FilmSourceProps) {
       outputs={outputs}
       implementationMode="compatible"
       onError={(error) => {
-        console.warn("The camera failed", error)
+        notice("The camera failed", error)
         latest.current.onTrouble("broken")
       }}
     />

@@ -1,7 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import { Option } from "effect"
+import { Cause, Option } from "effect"
 import { AsyncResult, type Atom } from "effect/reactivity"
 import { useEffect, useRef } from "react"
+import { notice } from "./errors/notice.ts"
 import { isOld } from "./isOld.ts"
 import { useAgainOnBack, useReach } from "./offline/useReach.ts"
 
@@ -40,6 +41,12 @@ export const useLoaded = <A, E>(
     ask.current = false
     again()
   }, [again])
+  // No refusal and no lost connection, but something that the app or the server can't cope with.
+  const defect =
+    AsyncResult.isFailure(result) && Cause.hasDies(result.cause) ? result.cause : undefined
+  useEffect(() => {
+    if (defect !== undefined) notice("An answer of the server was no use", Cause.squash(defect))
+  }, [defect])
   return {
     value,
     failed:

@@ -5,13 +5,14 @@ import { useRouter } from "expo-router"
 import { useCallback, useContext, useEffect } from "react"
 import { Platform } from "react-native"
 import { notifyAtom, TactApi } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { nextDate } from "../inbox/news.ts"
 import { useLanguage, useTexts } from "../texts/useTexts.ts"
 import { useOnReturn } from "../useOnReturn.ts"
 import { nameChannel, permissionAtom, phone, readPermission } from "./phone.ts"
 
-const warn = (error: unknown) => console.warn("No notifications", error)
+const warn = (error: unknown) => notice("No notifications", error)
 
 /** iPhones and Android keep what our server sent with the line in different places. */
 const isReminder = ({ notification }: NotificationResponse) => {

@@ -51,6 +51,7 @@ jobs:
       - name: Build
         working-directory: apps/mobile/android
         run: >-
+          EXPO_PUBLIC_BUILD="$(git rev-parse --short=7 HEAD)"
           ./gradlew assembleRelease --console=plain
           -PreactNativeArchitectures=arm64-v8a,x86_64
           -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"

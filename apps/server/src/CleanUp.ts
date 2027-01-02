@@ -5,6 +5,7 @@ import { FaceChecks } from "./accounts/FaceChecks.ts"
 import { ChatCopies } from "./chat/ChatCopies.ts"
 import { ChatsOf } from "./chat/ChatsOf.ts"
 import { Purse } from "./diamonds/Purse.ts"
+import { AppErrors } from "./errors/AppErrors.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Scores } from "./feed/Scores.ts"
@@ -60,6 +61,7 @@ export class CleanUp extends Context.Service<
       const feeds = yield* Feeds
       const invites = yield* Invites
       const scores = yield* Scores
+      const appErrors = yield* AppErrors
 
       return CleanUp.of({
         run: Effect.gen(function* () {
@@ -76,6 +78,7 @@ export class CleanUp extends Context.Service<
             feeds: feeds.cleanUp,
             invites: invites.cleanUp,
             scores: scores.cleanUp,
+            appErrors: appErrors.cleanUp,
           }
           yield* sql`
             UPDATE clean_up SET began_at = ${yield* Clock.currentTimeMillis}, failed = NULL`

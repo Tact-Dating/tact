@@ -1,5 +1,6 @@
 import { useAtom } from "@effect/atom-react"
 import { useCallback } from "react"
+import { notice } from "../errors/notice.ts"
 import { useTexts } from "../texts/useTexts.ts"
 import { askPermission, permissionAtom } from "./phone.ts"
 
@@ -10,7 +11,7 @@ export const usePermission = () => {
   const channel = texts.notifications.channel
   const ask = useCallback(() => {
     askPermission(channel).then(setPermission, (error: unknown) =>
-      console.warn("No question about notifications", error),
+      notice("No question about notifications", error),
     )
   }, [channel, setPermission])
   return { permission, ask }

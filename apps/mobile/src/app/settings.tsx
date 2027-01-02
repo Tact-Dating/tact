@@ -7,6 +7,7 @@ import { DeleteAccount } from "../account/DeleteAccount.tsx"
 import { useLeave } from "../account/useLeave.ts"
 import { loginsAtom, TactApi } from "../api.ts"
 import { ComparingRow } from "../compare/ComparingRow.tsx"
+import { ReportsRow } from "../errors/ReportsRow.tsx"
 import { FaceCheckRow } from "../face/FaceCheckRow.tsx"
 import { SeenByRow } from "../feed/SeenByRow.tsx"
 import { NotifyRow } from "../notifications/NotifyRow.tsx"
@@ -52,6 +53,7 @@ export default function Settings() {
         value={picked === null ? texts.language.asPhone : languageNames[picked]}
         onPress={() => router.push("/language")}
       />
+      <ReportsRow />
       <Row title={texts.pages.how} onPress={() => router.push("/how-it-works")} />
       <Row title={texts.legal.terms} onPress={() => router.push("/terms")} />
       <Row title={texts.legal.privacy} onPress={() => router.push("/privacy")} />

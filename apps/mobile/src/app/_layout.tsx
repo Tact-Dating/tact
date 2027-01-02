@@ -1,3 +1,5 @@
+import "../errors/catchAll.ts"
+
 import { RegistryContext, RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
@@ -17,6 +19,7 @@ import { ScreenCover } from "../capture/ScreenCover.tsx"
 import { KeepChats } from "../chat/KeepChats.tsx"
 import { copyAtom, useCopy } from "../chat/saved.ts"
 import { forgetPictures as forgetCompared } from "../compare/files.ts"
+import { KnowScreen } from "../errors/KnowScreen.tsx"
 import { Invitations } from "../invites/Invitations.tsx"
 import { KeepLoaded } from "../KeepLoaded.tsx"
 import { KeepOutbox } from "../offline/KeepOutbox.tsx"
@@ -64,33 +67,37 @@ function Screens() {
   const closedBy = session !== null && isClosed(session.me) ? session.me.decision : null
   const asksAgain = signedUp && hasToAgreeAgain(session.me)
   const place = asksAgain ? "consent" : signedUp ? "app" : "signUp"
+  const shown = updateNeeded ? "update" : closedBy ? "closed" : place
   return (
-    <Slides order={ORDER} at={updateNeeded ? "update" : closedBy ? "closed" : place}>
-      {updateNeeded ? (
-        <UpdateNeeded />
-      ) : closedBy ? (
-        <ClosedAccount decision={closedBy} />
-      ) : asksAgain ? (
-        <NewConsent />
-      ) : signedUp ? (
-        <>
-          <KeepLoaded />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              statusBarStyle: clock,
-              contentStyle: { backgroundColor: colors.pine },
-              // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
-              animation: Platform.OS === "android" ? "ios_from_right" : "default",
-            }}
-          />
-          <ShowSafetyNews />
-          <Invitations />
-        </>
-      ) : (
-        <SignUp />
-      )}
-    </Slides>
+    <>
+      <KnowScreen place={shown} />
+      <Slides order={ORDER} at={shown}>
+        {updateNeeded ? (
+          <UpdateNeeded />
+        ) : closedBy ? (
+          <ClosedAccount decision={closedBy} />
+        ) : asksAgain ? (
+          <NewConsent />
+        ) : signedUp ? (
+          <>
+            <KeepLoaded />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                statusBarStyle: clock,
+                contentStyle: { backgroundColor: colors.pine },
+                // Android has its own idea of this, and the steps of sign-up look like the iPhone's.
+                animation: Platform.OS === "android" ? "ios_from_right" : "default",
+              }}
+            />
+            <ShowSafetyNews />
+            <Invitations />
+          </>
+        ) : (
+          <SignUp />
+        )}
+      </Slides>
+    </>
   )
 }
 
