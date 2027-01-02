@@ -70,7 +70,6 @@ export default Cloudflare.Worker(
       accessAudience,
       ourApps,
       proofNeeded,
-      comparesPhotos,
       smsapiToken,
       smsapiSender,
     } = yield* releaseConfig
@@ -124,7 +123,7 @@ export default Cloudflare.Worker(
       ),
       Layer.provideMerge(
         Layer.mergeAll(
-          profilesLayer({ comparesPhotos }),
+          profilesLayer,
           chatsOf,
           copies,
           Purse.layer,
