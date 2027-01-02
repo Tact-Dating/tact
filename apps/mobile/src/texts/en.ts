@@ -949,15 +949,15 @@ export const en = {
       title: "Please don't leave people waiting",
       text: (on: string) => `You missed your date on ${on}. This is a warning.`,
       cancel: "If you can't come, cancel before the date starts. That never counts.",
-      next: "If you miss another date within a month, you can't write to anyone for 24 hours.",
+      next: "If you miss another date within 14 days, you can't write to anyone for 24 hours.",
       automatic: "This warning was sent automatically. If you ask, a person looks at it.",
       byPerson: "A person on our team checked it.",
     },
     /** `until` is like in "Open until tomorrow, 19:40". */
     pause: {
       title: (until: string) => `You can't write until ${until}`,
-      twice: "You missed two dates in a month. A person on our team checked it.",
-      often: "You missed more than two dates in a month. A person on our team checked it.",
+      twice: "You missed two dates in 14 days. A person on our team checked it.",
+      often: "You missed more than two dates in 14 days. A person on our team checked it.",
       chats: "Your chats lose no time, and you can still confirm or cancel a date.",
       ifYouAsk: "If you ask, you can write until we've answered.",
     },

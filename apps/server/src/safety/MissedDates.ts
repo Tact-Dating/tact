@@ -48,7 +48,7 @@ const MissedRow = Schema.Struct({
   counts: Schema.NullOr(Schema.BooleanFromBit),
   decision_id: Schema.NullOr(Schema.String),
   waits: Schema.BooleanFromBit,
-  /** How many warnings and pauses they had read before this date, within the month before it. */
+  /** How many warnings and pauses they had read before this date, while those still counted. */
   before: Schema.Int,
 })
 type MissedRow = typeof MissedRow.Type
@@ -56,7 +56,10 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(MissedRow))
 const decodeQuestions = Schema.decodeUnknownEffect(Schema.Array(MissedDate))
 const decodeWaiting = Schema.decodeUnknownEffect(Schema.Array(WaitingMissed))
 
-const MONTH = Duration.toMillis(MISSED_COUNTS_FOR)
+const COUNTS_FOR = Duration.toMillis(MISSED_COUNTS_FOR)
+
+/** Longer than it counts, because an answer or a moderator can come late. */
+const KEPT_FOR = Duration.toMillis(Duration.days(30))
 
 const stepOf = ({ before }: MissedRow): MissedStep =>
   before === 0 ? "warning" : before === 1 ? "day" : "week"
@@ -110,7 +113,7 @@ export class MissedDates extends Context.Service<
         const columns = sql`missed_dates.*, ${waits} AS waits, (
           SELECT COUNT(*) FROM decisions
           WHERE decisions.about_id = missed_dates.about_id AND reversed IS NOT 1
-            AND missed_at > missed_dates.starts_at - ${MONTH}
+            AND missed_at > missed_dates.starts_at - ${COUNTS_FOR}
             AND known_at <= missed_dates.starts_at) AS before`
 
         const rowsOf = (which: Statement.Fragment) =>
@@ -119,13 +122,13 @@ export class MissedDates extends Context.Service<
             Effect.orDie,
           )
 
-        /** Somebody else waited for the same person within a month, before or after. */
+        /** Somebody else waited for the same person within that time, before or after. */
         const waitedForTwice = Effect.fnUntraced(function* (row: MissedRow) {
           const others = yield* sql`
             SELECT 1 FROM missed_dates WHERE about_id = ${row.about_id}
               AND date_id <> ${row.date_id} AND (said_by IS NULL OR said_by IS NOT ${row.said_by})
               AND answer IN ('missed', 'wasThere')
-              AND ABS(starts_at - ${row.starts_at}) < ${MONTH} LIMIT 1`.pipe(Effect.orDie)
+              AND ABS(starts_at - ${row.starts_at}) < ${COUNTS_FOR} LIMIT 1`.pipe(Effect.orDie)
           return others.length > 0
         })
 
@@ -208,11 +211,11 @@ export class MissedDates extends Context.Service<
             ),
           questionsFor: Effect.fn("MissedDates.questionsFor")(function* (me) {
             const now = yield* Clock.currentTimeMillis
-            // Longer ago than a month it couldn't count any more.
+            // Longer ago it couldn't count any more.
             return yield* sql`
               SELECT date_id AS id, starts_at AS startsAt, place FROM missed_dates
               WHERE about_id = ${me} AND answer IS NULL AND starts_at <= ${now - ASKED_AFTER}
-                AND starts_at > ${now - MONTH} ORDER BY starts_at`.pipe(
+                AND starts_at > ${now - COUNTS_FOR} ORDER BY starts_at`.pipe(
               Effect.flatMap(decodeQuestions),
               Effect.orDie,
             )
@@ -248,12 +251,12 @@ export class MissedDates extends Context.Service<
           decide,
           /**
            * What led to a decision stays for six months after they read it, or after it was made if
-           * they never do, and until an appeal is answered. The rest goes after a month, also what
+           * they never do, and until an appeal is answered. The rest goes after 30 days, also what
            * no moderator has decided by then.
            */
           cleanUp: Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis
-            const old = now - MONTH
+            const old = now - KEPT_FOR
             yield* sql`
               DELETE FROM missed_dates WHERE starts_at <= ${old}
                 AND IIF(${waits}, answered_at <= ${old}, decision_id IS NULL)`

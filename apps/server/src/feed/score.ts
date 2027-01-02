@@ -4,6 +4,9 @@ import { Duration } from "effect"
 /** What people did longer ago doesn't count any more, so that everyone can recover. */
 export const SCORE_LOOKS_BACK = Duration.days(30)
 
+/** What takes points away is forgotten sooner. */
+export const SCORE_FORGIVES_AFTER = Duration.days(14)
+
 /** A chat counts as ignored when someone left the last message waiting for at least so long. */
 export const IGNORED_AFTER = Duration.hours(6)
 
@@ -42,7 +45,10 @@ export const FIT = {
 /** So many of each ten come for this reason, at most. The best ones get the rest. */
 export const PICKS = { likers: 3, random: 2 } as const
 
-/** What the database knows about someone, within `SCORE_LOOKS_BACK`. */
+/**
+ * What the database knows about someone, within `SCORE_LOOKS_BACK`, or `SCORE_FORGIVES_AFTER`
+ * for what takes points away.
+ */
 export interface ScoreFacts {
   readonly answered: number
   readonly ignored: number

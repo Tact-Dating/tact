@@ -837,16 +837,16 @@ export const pl: Texts = {
       text: (on) => `${on} nie było cię na randce. To jest ostrzeżenie.`,
       cancel:
         "Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie. To nigdy się nie liczy.",
-      next: "Kolejna opuszczona randka w ciągu miesiąca oznacza, że przez 24 godziny nie możesz do nikogo pisać.",
+      next: "Kolejna opuszczona randka w ciągu 14 dni oznacza, że przez 24 godziny nie możesz do nikogo pisać.",
       automatic:
         "To ostrzeżenie zostało wysłane automatycznie. Jeśli poprosisz, sprawdzi je człowiek.",
       byPerson: "Sprawdził to człowiek z naszego zespołu.",
     },
     pause: {
       title: (until) => `Nie możesz pisać do ${until}`,
-      twice: "Dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+      twice: "Dwie opuszczone randki w ciągu 14 dni. Sprawdził to człowiek z naszego zespołu.",
       often:
-        "Więcej niż dwie opuszczone randki w ciągu miesiąca. Sprawdził to człowiek z naszego zespołu.",
+        "Więcej niż dwie opuszczone randki w ciągu 14 dni. Sprawdził to człowiek z naszego zespołu.",
       chats: "Twoje czaty nie tracą czasu, a randki nadal możesz potwierdzać i odwoływać.",
       ifYouAsk: "Jeśli poprosisz, możesz pisać, dopóki nie odpowiemy.",
     },

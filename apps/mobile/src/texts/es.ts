@@ -836,16 +836,16 @@ export const es: Texts = {
       title: "No dejes a nadie esperando",
       text: (on) => `${on} faltaste a tu cita. Esto es una advertencia.`,
       cancel: "Si no puedes ir, cancela antes de que empiece. Eso nunca cuenta.",
-      next: "Si faltas a otra cita en el plazo de un mes, no podrás escribir a nadie durante 24 horas.",
+      next: "Si faltas a otra cita en el plazo de 14 días, no podrás escribir a nadie durante 24 horas.",
       automatic:
         "Esta advertencia se ha enviado automáticamente. Si pides otra revisión, la mira una persona.",
       byPerson: "Lo ha comprobado una persona de nuestro equipo.",
     },
     pause: {
       title: (until) => `No puedes escribir hasta ${until}`,
-      twice: "Has faltado a dos citas en un mes. Lo ha comprobado una persona de nuestro equipo.",
+      twice: "Has faltado a dos citas en 14 días. Lo ha comprobado una persona de nuestro equipo.",
       often:
-        "Has faltado a más de dos citas en un mes. Lo ha comprobado una persona de nuestro equipo.",
+        "Has faltado a más de dos citas en 14 días. Lo ha comprobado una persona de nuestro equipo.",
       chats: "Tus chats no pierden tiempo, y puedes seguir confirmando o cancelando citas.",
       ifYouAsk: "Si la pides, puedes escribir hasta que respondamos.",
     },

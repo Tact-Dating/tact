@@ -4,8 +4,8 @@ import { DateId } from "./dates.ts"
 /** The day after, when nobody is angry any more and nobody is still on the way. */
 export const MISSED_ASKED_AFTER = Duration.hours(24)
 
-/** A missed date counts for "a month". */
-export const MISSED_COUNTS_FOR = Duration.days(30)
+/** A missed date counts for so long. The texts of the app say it too. */
+export const MISSED_COUNTS_FOR = Duration.days(14)
 
 /** The first missed date is a warning. After the next ones, they can't write for this long. */
 export const PAUSES = { second: Duration.hours(24), later: Duration.days(7) } as const

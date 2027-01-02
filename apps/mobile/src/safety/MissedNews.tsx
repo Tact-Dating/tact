@@ -88,7 +88,7 @@ export function MissedWarning({
   )
 }
 
-/** Another one within a month, or the rest of the pause after somebody looked at it again. */
+/** Another one while the first still counts, or the rest of the pause after somebody looked at it again. */
 export function MissedPause({
   decision: { pause, appeal },
   onNext,

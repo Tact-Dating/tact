@@ -118,10 +118,10 @@ Możesz też złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej (UK
 **Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.** To nigdy nie działa na Twoją niekorzyść. Ta zasada dotyczy tylko randek umówionych w Tact z miejscem na mapie:
 
 - Osoba, która dotarła i ma zaznaczone „Jestem na miejscu”, czekała 20 minut i nadal tam jest, może nam powiedzieć, że Cię nie było. Ma na to trzy godziny od rozpoczęcia randki. Jeśli po rozpoczęciu randki pożegnasz się i opuścisz czat, może to zrobić od razu. Jeśli jednak dotrzesz, zgłoszenie przestaje obowiązywać. Następnego dnia pytamy Cię, co się stało. Jeśli nie odpowiesz, randka się nie liczy.
-- Jeśli powiesz, że Cię nie było, randka się liczy. Jeśli powiesz, że jednak byłeś lub byłaś na miejscu, wierzymy Ci, chyba że w ciągu miesiąca na próżno czekał na Ciebie jeszcze ktoś inny. Wtedy moderator decyduje, czy randka się liczy.
+- Jeśli powiesz, że Cię nie było, randka się liczy. Jeśli powiesz, że jednak byłeś lub byłaś na miejscu, wierzymy Ci, chyba że w ciągu 14 dni na próżno czekał na Ciebie jeszcze ktoś inny. Wtedy moderator decyduje, czy randka się liczy.
 - Jeśli odwołaliście ją razem albo nie czułeś lub nie czułaś się bezpiecznie, nigdy się nie liczy.
-- Za pierwszą opuszczoną randkę dostajesz ostrzeżenie. Jeśli sam lub sama powiesz, że Cię nie było, aplikacja wysyła je automatycznie. Jeśli po przeczytaniu ostrzeżenia opuścisz kolejną randkę w ciągu miesiąca, nie możesz do nikogo pisać przez 24 godziny. Od trzeciej w ciągu miesiąca przez 7 dni. Każde wstrzymanie sprawdza i potwierdza człowiek. Nigdy nie zamykamy konta tylko za opuszczone randki.
-- Opuszczona randka przestaje się liczyć po miesiącu. Wstrzymanie zaczyna się, gdy o nim przeczytasz. W tym czasie czaty nie tracą czasu, a Ty nadal możesz odpowiadać na propozycje randek, potwierdzać i odwoływać randki oraz dotknąć „Jestem na miejscu”, ale nie możesz proponować nowej randki. Zachowujesz diamenty, ale nie możesz ich wysyłać.
+- Za pierwszą opuszczoną randkę dostajesz ostrzeżenie. Jeśli sam lub sama powiesz, że Cię nie było, aplikacja wysyła je automatycznie. Jeśli po przeczytaniu ostrzeżenia opuścisz kolejną randkę w ciągu 14 dni, nie możesz do nikogo pisać przez 24 godziny. Od trzeciej w ciągu 14 dni przez 7 dni. Każde wstrzymanie sprawdza i potwierdza człowiek. Nigdy nie zamykamy konta tylko za opuszczone randki.
+- Opuszczona randka przestaje się liczyć po 14 dniach. Wstrzymanie zaczyna się, gdy o nim przeczytasz. W tym czasie czaty nie tracą czasu, a Ty nadal możesz odpowiadać na propozycje randek, potwierdzać i odwoływać randki oraz dotknąć „Jestem na miejscu”, ale nie możesz proponować nowej randki. Zachowujesz diamenty, ale nie możesz ich wysyłać.
 
 Nie mów, że kogoś nie było, jeśli ta osoba przyszła. To narusza regulamin.
 
@@ -335,10 +335,10 @@ You can also complain to the President of the Office of Electronic Communication
 **If you can’t come, cancel before the date starts.** That never counts against you. This rule is only about dates agreed in Tact with a place on the map:
 
 - Someone who arrived with “I’m here”, waited 20 minutes and is still there can tell us that you didn’t come, until three hours after the start. If you leave the chat with a goodbye after the start, they can tell us at once. If you still arrive, it no longer applies. The next day we ask you what happened. If you don’t answer, it doesn’t count.
-- If you say that you missed it, it counts. If you say that you were there, we believe you, unless a second person waited for you in vain within one month. Then a moderator decides whether it counts.
+- If you say that you missed it, it counts. If you say that you were there, we believe you, unless a second person waited for you in vain within 14 days. Then a moderator decides whether it counts.
 - If you called it off together or didn’t feel safe, it never counts.
-- The first missed date brings a warning. If you say yourself that you missed it, the app sends the warning automatically. If you have read it and miss another date within one month, you can’t write to anyone for 24 hours. From the third within one month, it is 7 days. A person looks at the case and confirms every pause. We never close an account only for missed dates.
-- A missed date stops counting after one month. A pause begins when you read about it. During it your chats lose no time, and you can still answer, confirm and cancel dates and tap “I’m here”, but not ask for a new date. You keep your diamonds, but can’t send them.
+- The first missed date brings a warning. If you say yourself that you missed it, the app sends the warning automatically. If you have read it and miss another date within 14 days, you can’t write to anyone for 24 hours. From the third within 14 days, it is 7 days. A person looks at the case and confirms every pause. We never close an account only for missed dates.
+- A missed date stops counting after 14 days. A pause begins when you read about it. During it your chats lose no time, and you can still answer, confirm and cancel dates and tap “I’m here”, but not ask for a new date. You keep your diamonds, but can’t send them.
 
 Don’t say that someone didn’t come if they did. That breaks these terms.
 
