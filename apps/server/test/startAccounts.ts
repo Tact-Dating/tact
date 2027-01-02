@@ -50,6 +50,7 @@ import { Profiles } from "../src/profiles/Profiles.ts"
 import { TakenDown } from "../src/profiles/TakenDown.ts"
 import { Blocks } from "../src/safety/Blocks.ts"
 import { Decisions } from "../src/safety/Decisions.ts"
+import { EmailedDeletions } from "../src/safety/EmailedDeletions.ts"
 import { KeptCopies } from "../src/safety/KeptCopies.ts"
 import { KnownPeople } from "../src/safety/KnownPeople.ts"
 import { LaterDecisions } from "../src/safety/LaterDecisions.ts"
@@ -254,6 +255,7 @@ export const startAccounts = (
       kept: Context.get(services, KeptCopies),
       count,
       demo: Context.get(services, DemoAccount),
+      emailedDeletions: Context.get(services, EmailedDeletions),
       faceChecks: Context.get(services, FaceChecks),
       feeds: Context.get(services, Feeds),
       lastCode,

@@ -12,6 +12,7 @@ import { Scores } from "./feed/Scores.ts"
 import { Photos } from "./profiles/Photos.ts"
 import { ProfileCopies } from "./profiles/ProfileCopies.ts"
 import { MORE } from "./runAll.ts"
+import { EmailedDeletions } from "./safety/EmailedDeletions.ts"
 import { Moderation } from "./safety/Moderation.ts"
 
 /** One failed hour can be bad luck, and the next one makes up for it. */
@@ -62,6 +63,7 @@ export class CleanUp extends Context.Service<
       const invites = yield* Invites
       const scores = yield* Scores
       const appErrors = yield* AppErrors
+      const emailedDeletions = yield* EmailedDeletions
 
       return CleanUp.of({
         run: Effect.gen(function* () {
@@ -79,6 +81,7 @@ export class CleanUp extends Context.Service<
             invites: invites.cleanUp,
             scores: scores.cleanUp,
             appErrors: appErrors.cleanUp,
+            emailedDeletions: emailedDeletions.cleanUp,
           }
           yield* sql`
             UPDATE clean_up SET began_at = ${yield* Clock.currentTimeMillis}, failed = NULL`
