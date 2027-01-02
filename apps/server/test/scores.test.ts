@@ -77,7 +77,7 @@ describe("a score", () => {
     assert.strictEqual(parts({ liked: 49, skipped: 0 }).likes, 0)
   })
 
-  it.effect("comes from the database once a day, and forgets after 30 days", () =>
+  it.effect("comes from the database once a day, and forgets bad things first", () =>
     Effect.gen(function* () {
       const { feeds, marek, note, partsOf, count, sql, women } = yield* start
       yield* note(marek.id, "answered", 5)
@@ -96,7 +96,12 @@ describe("a score", () => {
       yield* TestClock.adjust("25 hours")
       assert.deepInclude(yield* partsOf(marek.id), { blocks: -10 })
 
-      yield* TestClock.adjust("30 days")
+      yield* TestClock.adjust("14 days")
+      yield* feeds.wasHere(marek.id)
+      assert.deepInclude(yield* partsOf(marek.id), { answers: 30, dates: 10, blocks: 0 })
+      assert.strictEqual(yield* count("score_notes"), 6)
+
+      yield* TestClock.adjust("16 days")
       yield* feeds.wasHere(marek.id)
       assert.deepInclude(yield* partsOf(marek.id), { answers: 20, dates: 5, blocks: 0 })
       assert.strictEqual(yield* count("score_notes"), 0)

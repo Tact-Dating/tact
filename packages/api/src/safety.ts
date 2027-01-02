@@ -72,7 +72,7 @@ export const Measure = Schema.Literals([
   "closed",
   /** For a date that they missed. A warning too, but sent without a moderator the first time. */
   "missedDate",
-  /** For another one within a month. They can't write to anyone for a while. */
+  /** For another one within 14 days. They can't write to anyone for a while. */
   "noMessages",
 ])
 export type Measure = typeof Measure.Type

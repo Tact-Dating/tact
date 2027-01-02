@@ -840,17 +840,16 @@ export const de: Texts = {
       title: "Lass bitte niemanden warten",
       text: (on) => `${on} hast du dein Date verpasst. Das ist eine Verwarnung.`,
       cancel: "Wenn du nicht kannst, sag vor dem Beginn ab. Das zählt nie.",
-      next: "Wenn du innerhalb eines Monats noch ein Date verpasst, kannst du 24 Stunden lang niemandem schreiben.",
+      next: "Wenn du innerhalb von 14 Tagen noch ein Date verpasst, kannst du 24 Stunden lang niemandem schreiben.",
       automatic:
         "Diese Verwarnung wurde automatisch verschickt. Wenn du sie prüfen lässt, sieht ein Mensch sie an.",
       byPerson: "Ein Mensch aus unserem Team hat es geprüft.",
     },
     pause: {
       title: (until) => `Du kannst bis ${until} nicht schreiben`,
-      twice:
-        "Du hast zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+      twice: "Du hast zwei Dates in 14 Tagen verpasst. Ein Mensch aus unserem Team hat es geprüft.",
       often:
-        "Du hast mehr als zwei Dates in einem Monat verpasst. Ein Mensch aus unserem Team hat es geprüft.",
+        "Du hast mehr als zwei Dates in 14 Tagen verpasst. Ein Mensch aus unserem Team hat es geprüft.",
       chats:
         "Deine Chats verlieren keine Zeit, und du kannst Dates weiter bestätigen oder absagen.",
       ifYouAsk: "Wenn du darum bittest, kannst du schreiben, bis wir geantwortet haben.",

@@ -280,7 +280,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   hides anyone, and nobody is told about it.
   - It comes from the last 30 days: who answers in chats, who comes to dates, badges, how complete the profile is, and
     the last visit. Points go down when a moderator confirmed a report, when three people blocked someone, and for liking
-    nearly everyone. How many likes someone gets never helps them.
+    nearly everyone. All that takes points away, also chats left waiting and a missed date, is forgotten after 14 days. How many likes someone gets never helps them.
   - When a chat ends, it notes for each of the two whether they answered (`noteWhoAnswered` in `ChatRoom.ts`). A goodbye,
     a chat without a word, one that stood still, and a note with a diamond that got no answer never count. Neither does
     a chat after which someone blocked or reported the other person. The notes don't say who that was.
@@ -466,11 +466,11 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
     start. Their phone has to be there still. When the other one leaves with a goodbye after the start, they can say
     it at once. If the other one arrives after all, it is taken back.
   - A day later the other one is asked. "We called it off" and "I didn't feel safe" never count. "I was there" is
-    believed, unless a second person waited for them within a month. Then a moderator looks at it. "I missed it" is a
+    believed, unless a second person waited for them within 14 days. Then a moderator looks at it. "I missed it" is a
     warning, sent without a person.
-  - Another one within a month of a warning that they have read goes to a moderator, who can stop them from writing for
-    24 hours, and from the third on for 7 days. It begins when they read it. Meanwhile their chats lose no time,
-    and they can still answer, confirm and cancel dates and say that they are there. While they wait for an answer to
+  - A missed date counts for 14 days. Another one in that time, after they have read the warning, goes to a moderator,
+    who can stop them from writing for 24 hours, and from the third on for 7 days. It begins when they read it.
+    Meanwhile their chats lose no time, and they can still answer, confirm and cancel dates and say that they are there. While they wait for an answer to
     an appeal, they can write.
   - Moderators see the times, the place and the answers, but no messages. What was not decided is deleted after 30
     days, for a moderator 30 days after the answer. The rest goes 6 months after they read the decision, or after it

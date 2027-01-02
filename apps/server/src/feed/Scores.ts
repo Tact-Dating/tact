@@ -3,7 +3,7 @@ import { ScoredPerson } from "@tact/api/moderation"
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect"
 import { SqlClient, type Statement } from "effect/sql"
 import { type More, moreIf, runAll } from "../runAll.ts"
-import { SCORE_LOOKS_BACK, SCORE_SINCE_CONSENT, scoreOf } from "./score.ts"
+import { SCORE_FORGIVES_AFTER, SCORE_LOOKS_BACK, SCORE_SINCE_CONSENT, scoreOf } from "./score.ts"
 
 /** What a chat can say about one of its two people. */
 export const ScoreKind = Schema.Literals(["answered", "ignored", "came"])
@@ -87,10 +87,11 @@ export class Scores extends Context.Service<
       const workOut = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis
         const since = now - Duration.toMillis(SCORE_LOOKS_BACK)
+        const badSince = now - Duration.toMillis(SCORE_FORGIVES_AFTER)
         const me = sql`profiles.user_id`
         const notes = (kind: ScoreKind) => sql`
             SELECT COUNT(*) FROM score_notes AS note
-            WHERE note.user_id = ${me} AND kind = ${kind} AND noted_at > ${since}`
+            WHERE note.user_id = ${me} AND kind = ${kind} AND noted_at > ${kind === "ignored" ? badSince : since}`
         // Nobody has to answer someone who scares them.
         const wasAfraid = sql`EXISTS (
             SELECT 1 FROM ended_chats AS chat WHERE chat.user_id = ${me}
@@ -116,14 +117,14 @@ export class Scores extends Context.Service<
                 AND state IN ('shown', 'blurred')) AS has_video,
               line <> '' AS has_line,
               here_for IS NOT NULL AND json_array_length(tastes) >= 3 AS has_picks,
-              (SELECT COUNT(*) FROM decisions WHERE about_id = ${me} AND decided_at > ${since}
+              (SELECT COUNT(*) FROM decisions WHERE about_id = ${me} AND decided_at > ${badSince}
                 AND measure IN ('warning', 'closed') AND reversed IS NOT 1
                 AND EXISTS (SELECT 1 FROM reports
                   WHERE reports.about_id = ${me} AND decision_id = decisions.id)) AS reports,
               (SELECT COUNT(*) FROM blocks
-                WHERE blocked_id = ${me} AND blocked_at > ${since}) AS blockers,
-              (SELECT COUNT(*) FROM likes WHERE from_id = ${me} AND liked_at > ${since}) AS liked,
-              (SELECT COUNT(*) FROM feed WHERE feed.user_id = ${me} AND skipped_at > ${since}
+                WHERE blocked_id = ${me} AND blocked_at > ${badSince}) AS blockers,
+              (SELECT COUNT(*) FROM likes WHERE from_id = ${me} AND liked_at > ${badSince}) AS liked,
+              (SELECT COUNT(*) FROM feed WHERE feed.user_id = ${me} AND skipped_at > ${badSince}
                 AND NOT EXISTS (SELECT 1 FROM likes
                   WHERE from_id = ${me} AND to_id = shown_id)) AS skipped,
               (SELECT COUNT(*) FROM likes AS theirs WHERE to_id = ${me} AND liked_at > ${since}
@@ -176,11 +177,14 @@ export class Scores extends Context.Service<
           Effect.withSpan("Scores.all"),
         ),
         cleanUp: Effect.gen(function* () {
-          const old = (yield* Clock.currentTimeMillis) - Duration.toMillis(SCORE_LOOKS_BACK)
+          const now = yield* Clock.currentTimeMillis
+          const old = now - Duration.toMillis(SCORE_LOOKS_BACK)
+          const badOld = now - Duration.toMillis(SCORE_FORGIVES_AFTER)
           const mayNot = (table: string) => sql`(NOT ${agreed(sql`${sql(table)}.user_id`)}
               OR user_id IN (SELECT user_id FROM score_objections))`
           return yield* runAll([
-            sql`DELETE FROM score_notes WHERE noted_at <= ${old} OR ${mayNot("score_notes")}`,
+            sql`DELETE FROM score_notes WHERE noted_at <= ${old}
+              OR (kind = 'ignored' AND noted_at <= ${badOld}) OR ${mayNot("score_notes")}`,
             sql`DELETE FROM scores WHERE worked_out_at <= ${old} OR ${mayNot("scores")}`,
             workOut,
           ])

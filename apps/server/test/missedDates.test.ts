@@ -90,7 +90,7 @@ describe("a missed date", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("again within a month means no messages for a day, once a moderator agrees", () =>
+  it.effect("again within 14 days means no messages for a day, once a moderator agrees", () =>
     Effect.gen(function* () {
       const all = yield* start
       const { ania, decide, directory, marek, missesDate, moderation, news, now, ola } = all
@@ -137,7 +137,7 @@ describe("a missed date", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("counts for a month, and only if they were warned before it", () =>
+  it.effect("counts for 14 days, and only if they were warned before it", () =>
     Effect.gen(function* () {
       const { ania, marek, missedDates, missesDate, news, ola, readAll, waitsInVain } = yield* start
       const one = yield* waitsInVain(ania.id)
@@ -148,7 +148,7 @@ describe("a missed date", () => {
       yield* missedDates.answer(marek.id, two, "missed")
       assert.strictEqual((yield* news).decisions[0]?.measure, "missedDate")
       yield* readAll
-      yield* TestClock.adjust("30 days")
+      yield* TestClock.adjust("14 days")
       yield* missesDate(ania.id, "missed")
       assert.strictEqual((yield* news).decisions[0]?.measure, "missedDate")
     }).pipe(Effect.scoped),

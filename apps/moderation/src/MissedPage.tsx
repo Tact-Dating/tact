@@ -27,9 +27,9 @@ export const saysOf = (answer: MissedAnswer) => `“${answers[answer]}”`
 
 const follows: Record<MissedStep, (name: string) => string> = {
   warning: (name) => `If it counts, ${name} reads a warning.`,
-  day: (name) => `It’s the second within a month. If it counts, ${name} can’t write for 24 hours.`,
+  day: (name) => `It’s the second within 14 days. If it counts, ${name} can’t write for 24 hours.`,
   week: (name) =>
-    `It’s at least the third within a month. If it counts, ${name} can’t write for 7 days.`,
+    `It’s at least the third within 14 days. If it counts, ${name} can’t write for 7 days.`,
 }
 const actions: Record<MissedStep, string> = {
   warning: "Send the warning",
