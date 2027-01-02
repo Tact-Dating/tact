@@ -26,7 +26,11 @@ describe("diamonds", () => {
     Effect.gen(function* () {
       const { accounts, count, join, marek, purse } = yield* startFeed
       const ania = yield* join("woman", ["man"])
-      assert.deepStrictEqual(yield* purse.look(marek.id), { balance: 0, shop: "standIn" })
+      assert.deepStrictEqual(yield* purse.look(marek.id), {
+        balance: 0,
+        shop: "standIn",
+        playStore: false,
+      })
       const bought = purchase("diamonds15")
       yield* purse.buy(marek.id, bought)
       assert.strictEqual((yield* purse.buy(marek.id, bought)).balance, 15)

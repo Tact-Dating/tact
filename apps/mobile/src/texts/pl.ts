@@ -544,7 +544,7 @@ export const pl: Texts = {
     testPrices: "Ceny testowe. Nic nie zapłacisz.",
     pending: "Płatność jeszcze trwa. Diamenty pojawią się same, gdy przejdzie.",
     onTheWay: "Diamenty są w drodze. Pojawią się, gdy tylko Tact odzyska połączenie.",
-    notBought: "Zakup w App Store się nie udał. Spróbuj ponownie.",
+    notBought: "Zakup w sklepie się nie udał. Spróbuj ponownie.",
   },
   match: {
     title: (name) => `Ty i ${name} podobacie się\u00a0sobie`,
