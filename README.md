@@ -153,6 +153,12 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   scrambled, for 30 days so they can't open another account, proof of what the person agreed to, for 3
   years, and reports about them. Anything new that is stored about a person has to go with
   the `user` row (`ON DELETE CASCADE`) or be deleted in `Accounts.deleteAccount` or `ChatsOf.leave`.
+- **Deleting an account by email:** the page `/delete-account/` offers that. Anyone can write in someone else's
+  name, so a moderator ("Find", "Delete an account") types in the number or address from the email, and a code goes there
+  (`EmailedDeletions`). To a number it goes as a text, and the moderator never sees it. For an address from Google or
+  Apple, the moderator writes an email with it to exactly that address. Only whoever sends the code back gets the
+  account deleted. It works for 7 days and five tries. The page has the emails ready in six languages
+  (`apps/moderation/src/deletionEmails.ts`). They never tell a stranger whether a number is on Tact.
 - **Withdrawing the consent** keeps the account, but only the settings work until the person agrees
   again. Their chats are paused for both people while the 24 hours go on. After 30 days the answers
   about sex, who to meet and what attracts them are deleted. Whatever shows someone to others must leave out people whose

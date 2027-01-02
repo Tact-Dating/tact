@@ -6,6 +6,7 @@ import { Feeds } from "../feed/Feeds.ts"
 import { Scores } from "../feed/Scores.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
 import { Photos } from "../profiles/Photos.ts"
+import { EmailedDeletions } from "./EmailedDeletions.ts"
 import { KeptCopies } from "./KeptCopies.ts"
 import { KnownPeople } from "./KnownPeople.ts"
 import { LaterDecisions } from "./LaterDecisions.ts"
@@ -17,6 +18,7 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
     const moderation = yield* Moderation
     const kept = yield* KeptCopies
     const later = yield* LaterDecisions
+    const emailedDeletions = yield* EmailedDeletions
     const locked = yield* LockedPeople
     const people = yield* KnownPeople
     const { standIn } = yield* PhotoCheck
@@ -92,6 +94,10 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       ForgetPhoto: ({ decision }) => as((by) => moderation.forgetPhoto(by, decision)),
       FindPeople: ({ who }) => as((by) => moderation.findPeople(by, who)),
       WriteDownAppeal: ({ id, note }) => as((by) => moderation.writeDownAppeal(by, id, note)),
+      SendDeletionCode: ({ login, language }) =>
+        as((by) => emailedDeletions.sendCode(by, login, language)),
+      DeleteAccountFor: ({ login, code }) =>
+        as((by) => emailedDeletions.deleteWith(by, login, code)),
       OpenPhoto: ({ id }) => as((by) => moderation.openPhoto(by, id)),
       DecidePhoto: (decision) =>
         as((by) =>

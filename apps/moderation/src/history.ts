@@ -31,6 +31,9 @@ const missedSteps: Record<string, string> = {
   week: "No messages for 7 days",
 }
 
+/** How the code went to whoever asked to delete their account. */
+const sentBy: Record<string, string> = { phone: "to their phone", email: "to their mailbox" }
+
 /** Something that the moderators' log says, as a sentence and what stands under it. */
 export const deedOf = ({ did, outcome }: LogEntry, name: string): readonly [string, string] => {
   switch (did) {
@@ -74,6 +77,13 @@ export const deedOf = ({ did, outcome }: LogEntry, name: string): readonly [stri
       return [`Let go of the deleted profile of ${name}`, outcome]
     case "forgotPhoto":
       return [`Forgot what a photo of ${name} looked like`, "It can be added again"]
+    case "sentDeletionCode":
+      return [`Made a code to delete the account of ${name}`, `Sent ${sentBy[outcome] ?? ""}`]
+    case "deletedAccount":
+      return [
+        `Deleted the account of ${name}`,
+        `They asked by email. Code sent ${sentBy[outcome] ?? ""}`,
+      ]
   }
 }
 
