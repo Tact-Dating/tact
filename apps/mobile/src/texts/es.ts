@@ -1254,6 +1254,9 @@ export const es: Texts = {
     privacy: "Política de privacidad",
     save: "Guardar o compartir",
     onlyPolishAndEnglish: "Este texto está en polaco y en inglés.",
+    licenses: "Licencias",
+    licensesText:
+      "Tact se basa en trabajo que otras personas comparten gratis. Gracias. Las licencias están en palabras de sus autores.",
   },
   settings: {
     title: "Ajustes",
@@ -1419,7 +1422,7 @@ export const es: Texts = {
   },
   newConsent: {
     title: "Hemos cambiado lo que aceptaste",
-    text: "Novedad: cuando termina un chat, guardamos durante 90 días una copia bloqueada, para poder revisar las denuncias. Si no aceptas, tu perfil estará oculto hasta que lo hagas.",
+    text: "Novedad: lo que buscas, lo que te atrae, si respondes en los chats y si acudes a las citas influyen en a quién ves primero y quién te ve primero a ti. Si no aceptas, tu perfil estará oculto hasta que lo hagas.",
     agree: "Acepto",
     decline: "No acepto",
   },

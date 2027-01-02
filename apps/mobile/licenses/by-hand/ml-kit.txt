@@ -1,0 +1,6 @@
+Google ML Kit
+
+Copyright 2025 Google LLC
+
+Used under the ML Kit Terms of Service:
+https://developers.google.com/ml-kit/terms
