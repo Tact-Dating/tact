@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import {
+  APP_ERRORS_PATH,
   APP_LEVEL,
   APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
@@ -173,6 +174,42 @@ const say = (text: string): ChatCommand => ({
   id: MessageId.make(randomUUID()),
   text,
 })
+
+test(
+  "an app can send errors without saying who it is, and nothing else gets in",
+  Effect.gen(function* () {
+    const { url = "" } = yield* stack
+    const error = {
+      what: "The camera failed",
+      kind: "TypeError",
+      code: null,
+      message: "Cannot read property of undefined",
+      frames: ["save 1:2"],
+      screen: "chat/[id]",
+      version: "0.1.0",
+      build: "",
+      platform: "ios",
+      system: "27.2",
+    }
+    const send = (body: unknown) =>
+      Effect.promise(() =>
+        fetch(url + APP_ERRORS_PATH, { method: "POST", body: JSON.stringify(body) }),
+      ).pipe(Effect.map(({ status }) => status))
+    expect(
+      yield* send([
+        error,
+        { ...error, message: "Cannot find Ola Nowak" },
+        { ...error, screen: "chat/eu_chat_1, Ola" },
+        { ...error, phone: "+48 600 000 000" },
+      ]),
+    ).toBe(204)
+    expect(yield* send("nonsense")).toBe(400)
+    expect(yield* send("x".repeat(40_000))).toBe(413)
+    const seen = yield* (yield* moderatorFor(url, TEST_MODERATOR_KEY)).ListAppErrors()
+    expect(seen.map((each) => each.error)).toEqual([error])
+    expect(seen[0]?.times).toBe(2)
+  }),
+)
 
 test(
   "two people who like each other get one chat, and see each other's photo there",

@@ -12,6 +12,7 @@ it("finds the way back from its own addresses", () => {
   for (const place of [
     { at: "todo" },
     { at: "find" },
+    { at: "errors" },
     { at: "kept" },
     { at: "kept", id: person },
     { at: "scores", id: person },

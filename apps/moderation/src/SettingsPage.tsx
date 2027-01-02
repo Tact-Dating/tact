@@ -33,6 +33,13 @@ export function SettingsPage({ desk }: { desk: Desk }) {
           </Lines>
         </section>
       )}
+      <Lines aria-label="The app">
+        <Line
+          href={addressOf({ at: "errors" })}
+          title="Errors in the app"
+          sub="What went wrong on people’s phones"
+        />
+      </Lines>
       <Text>You are signed in as {moderator}.</Text>
       <Button asChild variant="link" className="self-start text-brick">
         <a href={SIGN_OUT}>Sign out</a>

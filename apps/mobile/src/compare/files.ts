@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto"
 import { Directory, File, Paths } from "expo-file-system"
 import { Platform } from "react-native"
 import type { Photo } from "react-native-vision-camera"
+import { notice } from "../errors/notice.ts"
 import { SERVER_URL } from "../server.ts"
 
 /** Everything of all comparisons lies in here. The phone keeps no backup of its caches. */
@@ -12,7 +13,7 @@ const remove = (folder: Directory) => {
   try {
     if (folder.exists) folder.delete()
   } catch (error) {
-    console.warn("The pictures of a comparison were not deleted", error)
+    notice("The pictures of a comparison were not deleted", error)
   }
 }
 

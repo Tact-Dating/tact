@@ -9,6 +9,7 @@ import {
   useMicrophonePermission,
   useVideoOutput,
 } from "react-native-vision-camera"
+import { notice } from "../errors/notice.ts"
 import { forgetFile } from "../video/sendVideo.ts"
 import type { ClipSourceProps } from "./ClipSource.tsx"
 import { longest } from "./recording.ts"
@@ -63,7 +64,7 @@ export function CircleCamera({
     if (!ready) return
     let left = false
     const fail = (error: unknown) => {
-      console.warn("Filming failed", error)
+      notice("Filming failed", error)
       if (!left) latest.current.onTrouble("broken")
     }
     const start = async () => {
@@ -88,7 +89,7 @@ export function CircleCamera({
   useEffect(() => {
     if (!stop) return
     recorder.current?.stopRecording().catch((error: unknown) => {
-      console.warn("Filming failed", error)
+      notice("Filming failed", error)
       latest.current.onTrouble("broken")
     })
   }, [stop])
@@ -104,7 +105,7 @@ export function CircleCamera({
       {...(device.hasTorch && { torchMode: lamp ? "on" : "off" })}
       onStarted={() => setReady(true)}
       onError={(error) => {
-        console.warn("The camera failed", error)
+        notice("The camera failed", error)
         latest.current.onTrouble("broken")
       }}
     />

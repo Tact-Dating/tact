@@ -1271,6 +1271,15 @@ export const pl: Texts = {
     signOut: "Wyloguj się",
     signOutText: "Profil i czaty zostają, jak są",
   },
+  reports: {
+    title: "Raporty o błędach",
+    on: "Włączone",
+    off: "Wyłączone",
+    question: "Wysyłać raporty o błędach?",
+    text: "Gdy coś w aplikacji nie zadziała, może nam ona przekazać, co poszło nie tak i w którym miejscu, razem z wersją aplikacji i systemu telefonu. Nigdy nie mówi, kim jesteś ani co piszesz. Usuwamy to po 90 dniach. Możesz to zmienić w ustawieniach.",
+    send: "Wysyłaj",
+    dontSend: "Nie wysyłaj",
+  },
   face: {
     title: "Przechodzi to każdy, z kim rozmawiasz",
     why: "Krótki test twarzy, na żywo przed kamerą. Bez dowodu.",

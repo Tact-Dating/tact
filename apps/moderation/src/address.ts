@@ -21,7 +21,7 @@ const caseSteps = [
 export type CaseStep = (typeof caseSteps)[number]
 
 export type Place =
-  | { readonly at: "todo" | "find" | "done" | "settings" | "ai" | "held" | "photos" }
+  | { readonly at: "todo" | "find" | "done" | "settings" | "ai" | "errors" | "held" | "photos" }
   /** Copies of ended chats. With an id, it is clear whose. */
   | { readonly at: "kept"; readonly id?: UserId }
   /** Hidden scores, on a test server. With an id, who comes next in the feed of that person. */
@@ -47,6 +47,7 @@ export const placeOf = (hash: string): Place => {
     case "done":
     case "settings":
     case "ai":
+    case "errors":
     case "held":
     case "photos":
       return { at }

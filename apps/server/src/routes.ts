@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as D1 from "@alchemy.run/cloudflare/D1/SQL"
 import {
   AccountError,
+  APP_ERRORS_PATH,
   APP_LEVEL_HEADER,
   CHAT_SUBPROTOCOL,
   ChatId,
@@ -46,6 +47,7 @@ import { Database } from "./Database.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { APPLE_NEWS_PATH, appleNews } from "./diamonds/storeNews.ts"
+import { appErrorsRoute } from "./errors/appErrorsRoute.ts"
 import { Files } from "./Files.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
@@ -466,6 +468,7 @@ export const makeFetch = (options: {
           if (level < OLDEST_LEVEL) return HttpServerResponse.empty({ status: UPDATE_NEEDED })
           return yield* rpc
         }
+        if (pathname === APP_ERRORS_PATH && request.method === "POST") return yield* appErrorsRoute
         if (pathname === MODERATION_PATH && request.method === "POST") {
           const isFromPage = Effect.map(
             Effect.orDie(HttpServerRequest.toWeb(request)),

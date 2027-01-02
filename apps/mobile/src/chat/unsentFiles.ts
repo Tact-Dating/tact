@@ -1,5 +1,6 @@
 import { File, Paths } from "expo-file-system"
 import { Platform } from "react-native"
+import { notice } from "../errors/notice.ts"
 import { forgetFile } from "../video/sendVideo.ts"
 import { makeInUse } from "./inUse.ts"
 import type { LocalFile } from "./thread.ts"
@@ -24,7 +25,7 @@ export const keepFile = <F extends LocalFile>(file: F): F => {
     return { ...file, uri: moved.uri }
   } catch (error) {
     // It can still be sent from where it is, only not after the app was closed.
-    console.warn("A file was not moved", error)
+    notice("A file was not moved", error)
     return file
   }
 }
@@ -52,6 +53,6 @@ export const forgetLeftovers = (left: ReadonlySet<string>) => {
         .map(({ uri }) => uri),
     )
   } catch (error) {
-    console.warn("Old recordings were not deleted", error)
+    notice("Old recordings were not deleted", error)
   }
 }

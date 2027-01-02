@@ -6,6 +6,7 @@ import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { useEffect } from "react"
 import { profileAtom } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { inboxAtom } from "../inbox/atoms.ts"
 import { notSavedAtom } from "../offline/outbox.ts"
 import { noticeTrouble, reconnectOnBack } from "../offline/watch.ts"
@@ -90,7 +91,10 @@ export const liveChatAtom = Atom.family((chatId: ChatId) =>
           sendChatFile(chatId, id, { ...file, asksPerson }, token, (sent) =>
             get.set(sentAtom(id), sent),
           ),
-        ),
+        ).catch((error: unknown) => {
+          notice("A file was not sent", error)
+          throw error
+        }),
       wordsIn: async ({ uri }) => {
         // No screen may have asked for the profile yet, and guessing would give wrong words.
         const onProfile = await Effect.runPromise(

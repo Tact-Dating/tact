@@ -1272,6 +1272,15 @@ export const de: Texts = {
     signOut: "Abmelden",
     signOutText: "Profil und Chats bleiben, wie sie sind",
   },
+  reports: {
+    title: "Fehlerberichte",
+    on: "An",
+    off: "Aus",
+    question: "Fehlerberichte senden?",
+    text: "Wenn in der App etwas schiefgeht, kann sie uns sagen, was und an welcher Stelle, mit der Version der App und des Systems deines Handys. Nie, wer du bist oder was du schreibst. Wir löschen das nach 90 Tagen. Du kannst das in den Einstellungen ändern.",
+    send: "Senden",
+    dontSend: "Nicht senden",
+  },
   face: {
     title: "Alle, mit denen du schreibst, haben das gemacht",
     why: "Ein kurzer Gesichtscheck, live vor der Kamera. Ganz ohne Ausweis.",

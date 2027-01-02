@@ -7,6 +7,7 @@ import {
   useCameraPermission,
   usePhotoOutput,
 } from "react-native-vision-camera"
+import { notice } from "../errors/notice.ts"
 import type { FilmTrouble } from "../video/FilmCamera.tsx"
 
 export interface Shutter {
@@ -68,7 +69,7 @@ export function PhotoCamera({ ref, facing, lamp, onTrouble }: PhotoSourceProps) 
       implementationMode="compatible"
       {...(device.hasTorch && { torchMode: lamp ? "on" : "off" })}
       onError={(error) => {
-        console.warn("The camera failed", error)
+        notice("The camera failed", error)
         latest.current("broken")
       }}
     />

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { notice } from "./errors/notice.ts"
 import { useTexts } from "./texts/useTexts.ts"
 
 /**
@@ -14,7 +15,7 @@ export const useAsk = () => {
     setWaiting(true)
     setProblem(null)
     const outcome = await work().catch((error: unknown) => {
-      console.warn(error)
+      notice("A button failed", error)
       return texts.problems.unknown
     })
     setProblem(outcome)
