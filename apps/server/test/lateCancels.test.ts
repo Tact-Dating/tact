@@ -107,6 +107,24 @@ describe("cancelling dates again and again", () => {
     }).pipe(Effect.scoped),
   )
 
+  it.effect("forgets which dates counted 6 months after it was read, but not the decision", () =>
+    Effect.gen(function* () {
+      const { cancels, decisions, lateCancels, marek, news, sql } = yield* start
+      for (let times = 0; times < 3; times++) yield* cancels()
+      const id = (yield* news)[0]?.id
+      if (id === undefined) return assert.fail("There is no decision")
+      const kept = sql`SELECT cancelled IS NOT NULL AS dates FROM decisions`
+      yield* TestClock.adjust("10 days")
+      yield* decisions.markRead(marek.id, [id], [])
+      yield* TestClock.adjust("182 days")
+      yield* lateCancels.cleanUp
+      assert.deepStrictEqual(yield* kept, [{ dates: 1 }])
+      yield* TestClock.adjust("1 day")
+      yield* lateCancels.cleanUp
+      assert.deepStrictEqual(yield* kept, [{ dates: 0 }])
+    }).pipe(Effect.scoped),
+  )
+
   it.effect("waits while a moderator looks at it again", () =>
     Effect.gen(function* () {
       const all = yield* start

@@ -1,4 +1,5 @@
 import {
+  APPEAL_WITHIN,
   type DateId,
   LATE_CANCELS_COUNT_FOR,
   NO_DATES_FOR,
@@ -73,10 +74,15 @@ export class LateCancels extends Context.Service<
             GROUP BY decision_id RETURNING id`.pipe(Effect.orDie)
           return begun.length > 0
         }),
-        // The decision has the dates that led to it, for as long as it can be appealed.
+        // The decision has the dates that led to it, but only for as long as it can be appealed.
         cleanUp: Effect.gen(function* () {
-          const old = (yield* Clock.currentTimeMillis) - COUNTS_FOR
-          yield* sql`DELETE FROM late_cancels WHERE cancelled_at <= ${old}`
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`DELETE FROM late_cancels WHERE cancelled_at <= ${now - COUNTS_FOR}`
+          yield* sql`
+            UPDATE decisions SET cancelled = NULL
+            WHERE cancelled IS NOT NULL AND (appealed_at IS NULL OR reversed IS NOT NULL)
+              AND COALESCE(answered_at, read_at, decided_at)
+                <= ${now - Duration.toMillis(APPEAL_WITHIN)}`
         }).pipe(Effect.orDie, Effect.withSpan("LateCancels.cleanUp")),
       })
     }),
