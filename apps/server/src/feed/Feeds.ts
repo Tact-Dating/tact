@@ -159,7 +159,8 @@ export class Feeds extends Context.Service<
         sql`
           SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east, here_for, tastes, languages,
-            ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
+            -- Store reviewers always find the people who like them first, so that they get a match.
+            demo = 0 AND ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>

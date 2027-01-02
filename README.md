@@ -284,6 +284,7 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
     they hope for and what attracts them doesn't change their place for others.
   - People can object. Then add a row to `score_objections`. Their score and notes go within an hour, and they get the same
     middle points as everyone without a score.
+  - The account for store reviewers keeps the order from before, so that whoever likes them comes first.
   - On a test server, "Hidden scores" in Settings on the moderators' page shows everyone's points and who comes next in a feed.
 - **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
   opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to

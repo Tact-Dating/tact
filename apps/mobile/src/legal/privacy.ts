@@ -152,7 +152,7 @@ Możesz:
 - **poprawić** je, w większości samodzielnie w aplikacji,
 - **usunąć** je, na przykład usuwając konto w ustawieniach,
 - **przenieść** je, w pliku, który odczyta inna usługa,
-- **sprzeciwić się**, gdy opieramy się na prawnie uzasadnionym interesie, na przykład przy zablokowanych kopiach zakończonych czatów i usuniętych profili przy zapisie o opuszczonej randce lub przy punktach do kolejności profili. W przypadku punktów zawsze przestajemy, bez względu na nasze powody. W pozostałych przypadkach przestajemy, chyba że mamy ważny, nadrzędny powód,
+- **sprzeciwić się**, gdy opieramy się na prawnie uzasadnionym interesie, na przykład przy zablokowanych kopiach zakończonych czatów i usuniętych profili, przy zapisie o opuszczonej randce lub przy punktach do kolejności profili. W przypadku punktów zawsze przestajemy, bez względu na nasze powody. W pozostałych przypadkach przestajemy, chyba że mamy ważny, nadrzędny powód,
 - **ograniczyć** to, co z nimi robimy, na czas wyjaśniania sprawy,
 - **wycofać zgodę** w każdej chwili: na dane wrażliwe i na porównanie zdjęć w ustawieniach aplikacji, na lokalizację i powiadomienia w ustawieniach telefonu,
 - **poprosić człowieka**, żeby ponownie sprawdził automatyczną decyzję, która Cię dotyczy.
