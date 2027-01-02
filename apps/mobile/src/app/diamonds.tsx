@@ -5,6 +5,7 @@ import { Redirect, useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { DIAMONDS_KEY, diamondsAtom, TactApi } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { sessionAtom } from "../session.ts"
 import { appStore } from "../shop/appStore.ts"
@@ -58,7 +59,7 @@ export default function Shop() {
 
   const buyFromApple = async (store: NonNullable<typeof appStore>) => {
     const outcome = await store.buy(pack, accountToken(me.id)).catch((error: unknown) => {
-      console.warn(error)
+      notice("Buying diamonds failed", error)
       return null
     })
     if (outcome === null) return { problem: texts.diamonds.notBought }

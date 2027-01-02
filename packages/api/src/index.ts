@@ -1,4 +1,5 @@
 export * from "./account.ts"
+export * from "./appErrors.ts"
 export * from "./auth.ts"
 export * from "./badges.ts"
 export * from "./birthDate.ts"

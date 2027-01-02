@@ -1259,6 +1259,15 @@ export const es: Texts = {
     signOut: "Cerrar sesión",
     signOutText: "Tu perfil y tus chats se quedan como están",
   },
+  reports: {
+    title: "Informes de errores",
+    on: "Activados",
+    off: "Desactivados",
+    question: "¿Enviar informes de errores?",
+    text: "Cuando algo falla en la app, puede decirnos qué ha fallado y en qué parte, con la versión de la app y del sistema de tu móvil. Nunca quién eres ni lo que escribes. Lo borramos a los 90 días. Puedes cambiarlo en los ajustes.",
+    send: "Enviar",
+    dontSend: "No enviar",
+  },
   face: {
     title: "Todas las personas con las que hablas han pasado por esto",
     why: "Una breve prueba facial, en directo ante la cámara. Sin DNI.",

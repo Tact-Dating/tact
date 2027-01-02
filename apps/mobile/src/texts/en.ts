@@ -1416,6 +1416,15 @@ export const en = {
     signOut: "Sign out",
     signOutText: "Your profile and chats stay as they are",
   },
+  reports: {
+    title: "Error reports",
+    on: "On",
+    off: "Off",
+    question: "Send error reports?",
+    text: "When something in the app fails, it can tell us what went wrong and where in the app, with the version of the app and of your phone's system. Never who you are or what you wrote. We delete it after 90 days. You can change this in Settings.",
+    send: "Send",
+    dontSend: "Don't send",
+  },
   face: {
     title: "Everyone you talk to has done this",
     why: "A short face check, live on camera. No passport needed.",

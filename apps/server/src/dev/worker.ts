@@ -20,6 +20,7 @@ import { tactChat } from "../chat/TactChat.ts"
 import { DemoAccount } from "../demo/DemoAccount.ts"
 import { Purse } from "../diamonds/Purse.ts"
 import { Store } from "../diamonds/Store.ts"
+import { AppErrors } from "../errors/AppErrors.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Invites } from "../feed/Invites.ts"
 import { Likes } from "../feed/Likes.ts"
@@ -215,6 +216,7 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          AppErrors.layer,
           FaceChecks.layer({
             withoutCode: true,
             ourApps: { ids: [], development: false },

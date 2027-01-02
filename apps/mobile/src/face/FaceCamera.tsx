@@ -9,6 +9,7 @@ import {
   VisionCamera,
 } from "react-native-vision-camera"
 import { createFaceDetectorOutput } from "react-native-vision-camera-face-detector"
+import { notice } from "../errors/notice.ts"
 import { toLook } from "./look.ts"
 import type { Look } from "./moves.ts"
 
@@ -48,7 +49,7 @@ export function FaceCamera({ onLook, onTrouble, shot = null, onPicture }: FaceSo
         performanceMode: "fast",
         runClassifications: true,
         onFacesDetected: (all) => latest.current.onLook(toLook(all, Platform.OS === "ios")),
-        onError: (error) => console.warn("Looking for faces failed", error),
+        onError: (error) => notice("Looking for faces failed", error),
       }),
     [],
   )
@@ -70,7 +71,7 @@ export function FaceCamera({ onLook, onTrouble, shot = null, onPicture }: FaceSo
     if (pictures === null || shot === null) return
     pictures.capturePhoto({ flashMode: "off", enableShutterSound: false }, {}).then(
       (picture) => latest.current.onPicture?.(picture),
-      (error: unknown) => console.warn("The camera took no picture", error),
+      (error: unknown) => notice("The camera took no picture", error),
     )
   }, [pictures, shot])
 
@@ -97,7 +98,7 @@ export function FaceCamera({ onLook, onTrouble, shot = null, onPicture }: FaceSo
       // The other mode ignores the round cut-out on Android.
       implementationMode="compatible"
       onError={(error) => {
-        console.warn("The camera failed", error)
+        notice("The camera failed", error)
         latest.current.onTrouble("broken")
       }}
     />

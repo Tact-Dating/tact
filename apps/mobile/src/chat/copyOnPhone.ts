@@ -1,6 +1,7 @@
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from "expo-crypto"
 import { File, Paths } from "expo-file-system"
 import { Platform } from "react-native"
+import { notice } from "../errors/notice.ts"
 import { storage } from "../storage.ts"
 
 const KEY = "tact-chats-key"
@@ -61,7 +62,7 @@ const newKey = async () => {
 let last: Promise<unknown> = Promise.resolve()
 const inTurn = <A>(what: string, action: () => Promise<A>): Promise<A | null> => {
   const done = last.then(action).catch((error) => {
-    console.warn(`The chats on this phone: could not ${what}`, error)
+    notice(`The copy of the chats, could not ${what}`, error)
     return null
   })
   last = done

@@ -15,6 +15,7 @@ import { tactChat } from "./chat/TactChat.ts"
 import { DemoAccount } from "./demo/DemoAccount.ts"
 import { Purse } from "./diamonds/Purse.ts"
 import { Store } from "./diamonds/Store.ts"
+import { AppErrors } from "./errors/AppErrors.ts"
 import { Feeds } from "./feed/Feeds.ts"
 import { Invites } from "./feed/Invites.ts"
 import { Likes } from "./feed/Likes.ts"
@@ -48,7 +49,12 @@ const pushService = Effect.map(pushConfig, (keys) =>
 /** The server that gets deployed. It must never import from ./dev or @tact/api/dev. */
 export default Cloudflare.Worker(
   "api",
-  { main: import.meta.url },
+  {
+    main: import.meta.url,
+    // Cloudflare would write down each request with the internet address of the phone, also those
+    // that bring errors from apps. What the server itself logs is still there.
+    observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
+  },
   Effect.gen(function* () {
     const {
       secret,
@@ -121,6 +127,7 @@ export default Cloudflare.Worker(
           chatsOf,
           copies,
           Purse.layer,
+          AppErrors.layer,
           // Apps from before the codes are only on the phones of testers.
           FaceChecks.layer({
             withoutCode: testNumbers,

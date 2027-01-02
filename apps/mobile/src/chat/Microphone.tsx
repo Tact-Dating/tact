@@ -8,6 +8,7 @@ import {
   useAudioRecorder,
 } from "expo-audio"
 import { useEffect, useRef } from "react"
+import { notice } from "../errors/notice.ts"
 import { forgetFile } from "../video/sendVideo.ts"
 import type { ClipSourceProps } from "./ClipSource.tsx"
 import { loudnessOf } from "./recording.ts"
@@ -65,7 +66,7 @@ export function Microphone({ stop, onStarted, onLevel, onDone, onTrouble }: Clip
       now.uri = null
     }
     start().catch((error: unknown) => {
-      console.warn("Recording failed", error)
+      notice("Recording failed", error)
       if (!left) latest.current.onTrouble("broken")
     })
     const timer = setInterval(() => {
@@ -78,7 +79,7 @@ export function Microphone({ stop, onStarted, onLevel, onDone, onTrouble }: Clip
       clearInterval(timer)
       // The recorder itself stops because the component is gone.
       throwAway()
-      allowRecording(false).catch((error: unknown) => console.warn("No sound mode", error))
+      allowRecording(false).catch((error: unknown) => notice("No sound mode", error))
     }
   }, [recorder])
 
@@ -92,7 +93,7 @@ export function Microphone({ stop, onStarted, onLevel, onDone, onTrouble }: Clip
       latest.current.onDone(now.uri)
     }
     finish().catch((error: unknown) => {
-      console.warn("Recording failed", error)
+      notice("Recording failed", error)
       latest.current.onTrouble("broken")
     })
   }, [stop, recorder])

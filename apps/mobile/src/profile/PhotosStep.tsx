@@ -10,6 +10,7 @@ import { unmatchedAtom } from "../compare/atoms.ts"
 import { Comparing } from "../compare/Comparing.tsx"
 import { Mark } from "../compare/Mark.tsx"
 import { Note } from "../compare/Note.tsx"
+import { notice } from "../errors/notice.ts"
 import { useNeedsInternet } from "../offline/Notes.tsx"
 import { notSavedAtom, useAllSaved, useSendBehind } from "../offline/outbox.ts"
 import { useAway } from "../offline/useReach.ts"
@@ -125,7 +126,7 @@ export function PhotosStep({
     adding.forget()
     const assets = await pick(instead === undefined ? MAX_PHOTOS - photos.length : 1).catch(
       (error: unknown) => {
-        console.warn(error)
+        notice("The phone handed over no photo", error)
         return "failed" as const
       },
     )

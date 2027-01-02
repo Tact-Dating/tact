@@ -1,6 +1,7 @@
 import * as Location from "expo-location"
 import * as TaskManager from "expo-task-manager"
 import { Platform } from "react-native"
+import { notice } from "../errors/notice.ts"
 import { textsOf } from "../texts/languages.ts"
 import { languageNow } from "../texts/useTexts.ts"
 import { colors } from "../ui/theme.ts"
@@ -50,7 +51,7 @@ const start = async () => {
       })
       return
     } catch (error) {
-      console.warn("Can't notice an arrival in the background", error)
+      notice("Can't notice an arrival in the background", error)
     }
   }
   onScreen ??= await Location.watchPositionAsync(how(), tell)
@@ -69,7 +70,7 @@ const stop = async () => {
 /** One after the other, so that an old stop never ends a new start. */
 let last: Promise<void> = Promise.resolve()
 const next = (step: () => Promise<void>) => {
-  last = last.then(step).catch((error) => console.warn("Can't look where the phone is", error))
+  last = last.then(step).catch((error) => notice("Can't look where the phone is", error))
 }
 
 if (goesOn) {

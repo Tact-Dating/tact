@@ -1,6 +1,7 @@
 import type { UserId } from "@tact/api"
 import { CurrentModerator, HOLD_ASKED_AFTER, ModerationRpcs } from "@tact/api/moderation"
 import { Clock, Duration, Effect } from "effect"
+import { AppErrors } from "../errors/AppErrors.ts"
 import { Feeds } from "../feed/Feeds.ts"
 import { Scores } from "../feed/Scores.ts"
 import { PhotoCheck } from "../profiles/PhotoCheck.ts"
@@ -22,6 +23,7 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
     const photos = yield* Photos
     const feeds = yield* Feeds
     const scores = yield* Scores
+    const appErrors = yield* AppErrors
     // Only a test server has a stand-in. Nobody should look up the score of a real person.
     const hasScores = standIn !== null && scores.isOn
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
@@ -77,6 +79,8 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
       }),
       ListScores: () => (hasScores ? scores.all : Effect.succeed([])),
       ExplainFeed: ({ whose }) => (hasScores ? feeds.explain(whose) : Effect.succeed([])),
+      // Not in the log, because these are about nobody.
+      ListAppErrors: () => appErrors.all,
       OpenCase: ({ about }) => as((by) => moderation.openCase(by, about)),
       DecideCase: ({ id, about, ...answer }) =>
         as((by) => later.decide(by, { id, about, answer: { _tag: "Case", ...answer } })),

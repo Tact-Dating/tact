@@ -1,6 +1,7 @@
 import { SignedIn } from "@tact/api"
 import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
+import { reports } from "./errors/notice.ts"
 import { storage } from "./storage.ts"
 
 export type Session = typeof SignedIn.Type
@@ -18,8 +19,11 @@ const current = Atom.make<Session | null>(Option.getOrNull(decode(storage.read(K
 export const sessionAtom = Atom.writable(
   (get) => get(current),
   (ctx, session: Session | null) => {
-    if (session === null) storage.remove(KEY)
-    else storage.write(KEY, encode(session))
+    if (session === null) {
+      storage.remove(KEY)
+      // Whoever uses this phone next is asked again.
+      reports.answer(null)
+    } else storage.write(KEY, encode(session))
     ctx.set(current, session)
   },
 )

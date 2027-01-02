@@ -1,5 +1,6 @@
 import { SPEECH_FINDER, SPEECH_VERSION, SPEECH_VOICES, speechPath } from "@tact/api"
 import { Directory, File, Paths } from "expo-file-system"
+import { notice } from "../errors/notice.ts"
 import { SERVER_URL } from "../server.ts"
 import { oncePer } from "./oncePer.ts"
 
@@ -17,7 +18,7 @@ const forgetOlder = () => {
     try {
       each.delete()
     } catch (error) {
-      console.warn("An older speech file was not deleted", error)
+      notice("An older speech file was not deleted", error)
     }
   }
 }
@@ -51,7 +52,7 @@ export const forgetSpeechFiles = () => {
   try {
     if (folder().exists) folder().delete()
   } catch (error) {
-    console.warn("The speech files were not deleted", error)
+    notice("The speech files were not deleted", error)
   }
 }
 

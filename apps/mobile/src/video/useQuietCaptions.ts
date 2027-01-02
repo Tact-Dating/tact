@@ -4,6 +4,7 @@ import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useContext } from "react"
 import { PROFILE_KEY, profileAtom, TactApi } from "../api.ts"
+import { notice } from "../errors/notice.ts"
 import { tokenAtom } from "../session.ts"
 import { spokenBy } from "../speech/listen.ts"
 import { writeDown } from "../speech/writeDown.ts"
@@ -28,6 +29,6 @@ export const useQuietCaptions = (spoken: ReadonlyArray<string>) => {
     const video = AsyncResult.getOrElse(registry.get(profileAtom), () => null)?.video
     if (video?.id !== id || video.captions.length > 0) return
     const saved = await save({ payload: { id, captions }, reactivityKeys: [PROFILE_KEY] })
-    if (Exit.isFailure(saved)) console.warn("The captions were not saved", saved.cause)
+    if (Exit.isFailure(saved)) notice("The captions were not saved", saved.cause)
   }
 }

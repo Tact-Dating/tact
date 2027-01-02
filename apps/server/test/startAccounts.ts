@@ -34,6 +34,7 @@ import { isTestToken } from "../src/dev/testProvider.ts"
 import { testSqueeze } from "../src/dev/testSqueeze.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
+import { AppErrors } from "../src/errors/AppErrors.ts"
 import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
@@ -137,6 +138,7 @@ export const startAccounts = (
           Layer.mergeAll(
             profilesLayer,
             Purse.layer,
+            AppErrors.layer,
             FaceChecks.layer({
               withoutCode: false,
               ourApps: { ids: ["ours"], development: false },
@@ -243,6 +245,7 @@ export const startAccounts = (
       )
     return {
       accounts,
+      appErrors: Context.get(services, AppErrors),
       chatsDown,
       cleanUp: Context.get(services, CleanUp),
       blocks: Context.get(services, Blocks),

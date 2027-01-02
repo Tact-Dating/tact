@@ -1,6 +1,7 @@
 import { Language, speechFileOf } from "@tact/api"
 import { Schema } from "effect"
 import { requireOptionalNativeModule } from "expo"
+import { notice } from "../errors/notice.ts"
 import { listen } from "./listen.ts"
 import { oneByOne } from "./oncePer.ts"
 import { forgetSpeechFiles, loadFinder, speechFile } from "./packs.ts"
@@ -46,7 +47,7 @@ const writeAlone = async (
     try {
       heard.push((await write(uri, locales[language])) ?? [])
     } catch (error) {
-      console.warn(`The words were not written down in ${language}`, error)
+      notice("The words were not written down", error)
     }
   }
   return phrasesOf(bestHeard(heard))

@@ -632,6 +632,32 @@ people can pick another language in the settings. English is used when we don't 
 - **A new language:** add it to `packages/api/src/language.ts` and `app.json`. The type errors then
   show everything that is missing.
 
+## Errors in the app
+
+When something goes wrong in the app, we can see it under Settings, "Errors in the app", on the moderators' page
+(`apps/mobile/src/errors`, `apps/server/src/errors`). No other company gets these reports.
+
+- **Only after a yes.** The app asks once, after the first error and when one of the tabs is open, and there is a line
+  for it in the settings. Before the yes, errors are only in memory. A no, signing out and deleting the account
+  delete what waits, and whoever signs in next is asked again. So an error that closes the app for somebody who wasn't
+  asked yet is lost.
+- **Never anything private.** `AppError` in `packages/api/src/appErrors.ts` is all that a report can say. The words of an
+  error can quote a message or an address, so only sentences from `KNOWN_SENTENCE` get through. The server refuses the
+  rest too. Add new sentences there only when they can't hold what somebody typed.
+- **Nobody knows whose phone it was.** Reports go without the sign-in, the server keeps only the day, and the
+  Worker's `observability` keeps Cloudflare from logging requests with their internet addresses. Don't turn that on.
+- **In the code:** `notice("The camera failed", error)` instead of `console.warn`, with a fixed sentence. What nobody
+  caught comes by itself (`catchAll.ts`). A missing connection is no error.
+- **Limits:** an error counts once each time that the app is opened. All phones together can send 1,000 a day, because
+  anyone can call this. Everything is deleted after 90 days.
+- **Not in there:** crashes of native parts and a phone that runs out of memory. Apple and Google show those in App
+  Store Connect and the Play Console.
+- **Which version:** a build knows its commit from `EXPO_PUBLIC_BUILD`, so set it for every build.
+- **From a place to the code:** the names of functions are the ones from the code. For the line, check out the commit,
+  run `pnpm exec expo export --platform ios --source-maps --output-dir /tmp/app` in `apps/mobile` with the same
+  `EXPO_PUBLIC_` values as the build, and then `pnpm exec metro-symbolicate /tmp/app/_expo/static/js/ios/*.map 1 2345`
+  for "1:2345".
+
 ## On Android
 
 After every merge to `main` that changes the app, GitHub builds it for Android and opens it once on an emulator

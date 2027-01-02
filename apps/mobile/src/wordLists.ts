@@ -6,6 +6,7 @@ import { File, Paths } from "expo-file-system"
 import { useCallback, useContext, useEffect } from "react"
 import { Platform } from "react-native"
 import { TactApi } from "./api.ts"
+import { notice } from "./errors/notice.ts"
 import { useOnReturn } from "./useOnReturn.ts"
 
 /** In milliseconds. */
@@ -34,7 +35,7 @@ const write = (kept: Kept) => {
     if (Platform.OS === "web") localStorage.setItem(KEY, text)
     else file().write(text)
   } catch (error) {
-    console.warn("The word lists were not kept", error)
+    notice("The word lists were not kept", error)
   }
 }
 

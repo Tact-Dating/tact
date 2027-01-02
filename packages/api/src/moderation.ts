@@ -1,6 +1,7 @@
 /** Calls for the moderators' page. The app never makes them. */
 import { Context, Duration, Schema } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
+import { AppError } from "./appErrors.ts"
 import { Unauthorized } from "./auth.ts"
 import { Message, MessageId, Person } from "./chat.ts"
 import { ChatDate, DateId, DatePlan } from "./dates.ts"
@@ -464,6 +465,19 @@ export const RankedPerson = Schema.Struct({
 })
 export type RankedPerson = typeof RankedPerson.Type
 
+/** An error in the app, on all the days that it happened. */
+export const SeenError = Schema.Struct({
+  id: Schema.String,
+  /** How often a phone reported it. One phone does that once each time that the app is opened. */
+  times: Schema.Int,
+  /** When those days began, in UTC. */
+  first: Schema.Int,
+  last: Schema.Int,
+  /** As it came the last time. */
+  error: AppError,
+})
+export type SeenError = typeof SeenError.Type
+
 export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("GetQueue", {
     success: Schema.Struct({
@@ -493,6 +507,8 @@ export class ModerationRpcs extends RpcGroup.make(
     payload: { whose: UserId },
     success: Schema.Array(RankedPerson),
   }),
+  /** What went wrong in the app on the phones of people who let us know. */
+  Rpc.make("ListAppErrors", { success: Schema.Array(SeenError) }),
   /** Only for someone with a report or a decision. Opening it is written into the log. */
   Rpc.make("OpenCase", {
     payload: { about: UserId },
