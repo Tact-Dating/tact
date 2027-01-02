@@ -1254,6 +1254,9 @@ export const es: Texts = {
     privacy: "Política de privacidad",
     save: "Guardar o compartir",
     onlyPolishAndEnglish: "Este texto está en polaco y en inglés.",
+    licenses: "Licencias",
+    licensesText:
+      "Tact se basa en trabajo que otras personas comparten gratis. Gracias. Las licencias están en palabras de sus autores.",
   },
   settings: {
     title: "Ajustes",

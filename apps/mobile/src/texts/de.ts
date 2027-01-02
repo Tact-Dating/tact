@@ -1263,6 +1263,9 @@ export const de: Texts = {
     privacy: "Datenschutzerklärung",
     save: "Speichern oder teilen",
     onlyPolishAndEnglish: "Diesen Text gibt es auf Polnisch und Englisch.",
+    licenses: "Lizenzen",
+    licensesText:
+      "Tact baut auf Arbeit auf, die andere kostenlos teilen. Danke. Die Lizenzen stehen hier in den Worten ihrer Autoren.",
   },
   settings: {
     title: "Einstellungen",

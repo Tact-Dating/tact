@@ -1411,6 +1411,9 @@ export const en = {
     privacy: "Privacy policy",
     save: "Save or share",
     onlyPolishAndEnglish: "This text is in Polish and English.",
+    licenses: "Licenses",
+    licensesText:
+      "Tact is built with work that others share for free. Thank you. The licenses are in the words of their authors.",
   },
   settings: {
     title: "Settings",
