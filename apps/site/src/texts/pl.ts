@@ -68,6 +68,8 @@ export const pl: Texts = {
   who: "Kogo chcesz poznać?",
   whoText: "Tact nie jest jeszcze dostępny w App Store ani w Google Play. Zaczynamy od Warszawy.",
   adults: "Tact jest dla dorosłych, od 18 lat.",
+  privacy: "Polityka prywatności",
+  deleteAccount: "Jak usunąć konto",
 
   invited: "Masz zaproszenie do Tact",
   invitedText:

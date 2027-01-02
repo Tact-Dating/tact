@@ -739,19 +739,19 @@ h3 {
   height: auto;
 }
 
-dl div {
+.out dl div {
   padding: 22px 0;
 }
 
-dl div + div {
+.out dl div + div {
   border-top: 1px solid #5a6c94;
 }
 
-dt {
+.out dt {
   font-size: 28px;
 }
 
-dd {
+.out dd {
   margin-top: 6px;
   color: #d5ddee;
 }
@@ -772,6 +772,85 @@ dd {
 footer {
   padding: 64px var(--side) 40px;
   font-size: 15px;
+}
+
+footer p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+footer a {
+  padding: 11px 0;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* The privacy policy, and how to delete an account */
+.legal {
+  --side: max(20px, (100% - 720px) / 2);
+  background: var(--paper);
+}
+
+.legal header {
+  padding: 20px var(--side) 0;
+}
+
+.legal main {
+  padding: 36px var(--side) 0;
+  overflow-wrap: break-word;
+}
+
+.legal h2 {
+  margin-top: 44px;
+  font-size: 28px;
+}
+
+.legal main > p,
+.legal blockquote {
+  margin-top: 14px;
+}
+
+.legal blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--butter);
+}
+
+.legal ul {
+  margin-top: 14px;
+  padding-left: 22px;
+}
+
+.legal li + li {
+  margin-top: 8px;
+}
+
+.legal main a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.legal b {
+  font-weight: 600;
+}
+
+.legal .row {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(23 48 47 / 20%);
+}
+
+.legal .row dl div {
+  margin-top: 10px;
+}
+
+.legal .row dt {
+  color: var(--soft);
+  font:
+    500 15px / 1.4 "Inter Variable",
+    Arial,
+    sans-serif;
+  letter-spacing: 0;
 }
 
 @media (min-width: 720px) {

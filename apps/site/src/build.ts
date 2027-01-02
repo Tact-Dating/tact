@@ -3,12 +3,14 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, extname, join } from "node:path"
 import { SITE_ADDRESS } from "@tact/api"
+import { LEGAL_LANGUAGES, LEGAL_PAGES } from "./legal.ts"
 import {
   DRAWINGS,
   type Drawing,
   folderOf,
   INVITATION,
   invitationPage,
+  legalPage,
   type Made,
   page,
 } from "./page.ts"
@@ -125,6 +127,15 @@ export const build = async (
     const invitation = join(out, folderOf(language), INVITATION)
     await mkdir(invitation, { recursive: true })
     await writeFile(join(invitation, "index.html"), invitationPage(language, texts, made))
+  }
+  for (const language of LEGAL_LANGUAGES) {
+    const texts = languages.get(language)
+    if (!texts) continue
+    for (const at of LEGAL_PAGES) {
+      const folder = join(out, folderOf(language), at)
+      await mkdir(folder, { recursive: true })
+      await writeFile(join(folder, "index.html"), legalPage(at, language, texts, made))
+    }
   }
   const { expo } = JSON.parse(await readFile(join(ROOT, "../mobile/app.json"), "utf8"))
   const known = join(out, ".well-known")
