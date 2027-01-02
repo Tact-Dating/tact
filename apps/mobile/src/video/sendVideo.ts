@@ -44,7 +44,7 @@ export const sendFile = async (
     return sendInBrowser(url, body, headers, onSent)
   }
   const file = new File(uri)
-  if (file.size > most) throw new Error(`The file has ${file.size} bytes`)
+  if (file.size > most) throw new Error("The file is too big")
   return file.upload(url, {
     httpMethod: "PUT",
     uploadType: UploadType.BINARY_CONTENT,

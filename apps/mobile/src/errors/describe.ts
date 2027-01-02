@@ -22,6 +22,13 @@ const partsOf = (error: unknown): Parts =>
   typeof error === "object" && error !== null ? (error as Parts) : {}
 const textOf = (value: unknown) => (typeof value === "string" ? value : "")
 
+/** The name of the property goes: for a list of names or answers, it can be what somebody typed. */
+const withoutProperty = (message: string) =>
+  message.replace(
+    /^(Cannot (?:read|set) propert(?:y|ies)) (?:.* )?(of (?:undefined|null))(?: .*)?$/s,
+    "$1 $2",
+  )
+
 /** "    at save (address at /data/app/index.bundle:1:2345)" becomes "save 1:2345". */
 const frameOf = (line: string) => {
   const [, called = "", place = ""] =
@@ -59,10 +66,11 @@ export const describe = (error: unknown): Described | null => {
   const message = textOf(parts.message)
   if (OUT_OF_REACH.test(kind) || NO_ANSWER.test(message)) return null
   const code = textOf(parts.code)
+  const sentence = withoutProperty(message)
   return {
     kind: /^[\w$.]{1,60}$/.test(kind) ? kind : "Unknown",
     code: /^(ERR|E)_[A-Z_]{1,60}$/.test(code) ? code : null,
-    message: KNOWN_SENTENCE.test(message) ? message : null,
+    message: KNOWN_SENTENCE.test(sentence) ? sentence : null,
     frames: framesOf(parts),
   }
 }

@@ -183,7 +183,7 @@ test(
       what: "The camera failed",
       kind: "TypeError",
       code: null,
-      message: "Cannot read property 'photo' of undefined",
+      message: "Cannot read property of undefined",
       frames: ["save 1:2"],
       screen: "chat/[id]",
       version: "0.1.0",

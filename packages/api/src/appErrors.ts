@@ -15,8 +15,8 @@ export const MOST_APP_ERRORS_BYTES = 32_000
  */
 const NAME = "[A-Za-z_$][\\w$]{0,40}"
 const sentences = [
-  `Cannot (read|set) propert(y|ies) '${NAME}' of (undefined|null)`,
-  `Cannot (read|set) propert(y|ies) of (undefined|null)( \\((reading|setting) '${NAME}'\\))?`,
+  // Without the name of the property, which can be a word that somebody typed.
+  "Cannot (read|set) propert(y|ies) of (undefined|null)",
   `(${NAME}\\.){0,4}${NAME} is not (a function|defined|iterable|a constructor)( \\(it is undefined\\))?`,
   `Property '${NAME}' doesn't exist`,
   "Cannot convert undefined (or null|value) to object",
@@ -25,7 +25,7 @@ const sentences = [
   "Rendered (more|fewer) hooks than (during the previous render|expected)",
   "Minified React error #\\d{1,4}",
   "The server answered \\d{3}",
-  "The file has \\d{1,12} bytes",
+  "The file is too big",
   "It took too long",
   "The video (can't be played|has no pictures)",
 ]

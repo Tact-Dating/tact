@@ -23,7 +23,7 @@ group("what is told about an error", () => {
     expect(describe(error)).toEqual({
       kind: "TypeError",
       code: null,
-      message: "Cannot read property 'photo' of undefined",
+      message: "Cannot read property of undefined",
       frames: ["FeedPage 1:2345", "anonymous 12:3", "forEach", "anonymous 4:5"],
     })
   })
@@ -36,6 +36,8 @@ group("what is told about an error", () => {
         `Cannot read property '${SECRET}' of undefined`,
         "    at save (a:1:2)",
       ),
+      new TypeError("Cannot read property 'Zielona' of undefined"),
+      new TypeError("Cannot read properties of undefined (reading 'Zielona')"),
       withStack("Error", `One\n    at ${SECRET} (a:3:4)\nTwo`, "    at save (a:1:2)"),
       withStack(SECRET, "Oh", "    at save (a:1:2)"),
       Object.assign(new Error("Oh"), { code: SECRET, stack: undefined }),
