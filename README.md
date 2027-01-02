@@ -453,8 +453,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   and Android looks every 30 seconds. Both phones show that it looks. The answer stays on
   the phone. It never begins with the app closed: that needs the permission "Always", which Google Play refuses when a
   feature can do without it.
-- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) are off without
-  `TACT_MISSED_DATES`. Then nobody can say it, and nothing follows.
+- **Missed dates** (`apps/server/src/safety/MissedDates.ts`, limits in `packages/api/src/missed.ts`) have
+  consequences. The terms and the privacy policy describe them, so change them together.
   - Someone who said "I'm here" and has waited for 20 minutes can say "They didn't come", until three hours after the
     start. Their phone has to be there still. When the other one leaves with a goodbye after the start, they can say
     it at once. If the other one arrives after all, it is taken back.
@@ -798,7 +798,6 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
-| `TACT_MISSED_DATES`         | Optional. "yes" lets missed dates count, see "To do"                      |
 | `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"   |
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept     |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
@@ -939,9 +938,7 @@ Decide for each before a release whether it is on. All but the last one can be t
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
-- Turn on `TACT_MISSED_DATES`, or take out the last of the pages for someone new, which says what follows after missed
-  dates. Before that, try it with two phones at a real place, and add it to the terms and the privacy policy: they
-  must name what is stored about missed dates and for how long, and that the first warning comes without a person.
+- Try missed dates with two phones at a real place, from "I'm here" to the question the next day.
 - Before `TACT_FEED_SCORE` goes on for real people, the privacy policy, the terms, the consent at sign-up and the risk
   assessment have to say what goes into the score, how long the notes stay, and that people can object. The new words
   of the consent need the version in `SCORE_SINCE_CONSENT`, and everyone has to be asked again.

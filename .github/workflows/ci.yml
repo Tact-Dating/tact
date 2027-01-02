@@ -91,7 +91,6 @@ jobs:
           TACT_PHOTO_CHECK_STAND_IN: "yes"
           TACT_PHOTO_CHECK_AI: "yes"
           TACT_PURCHASE_STAND_IN: "yes"
-          TACT_MISSED_DATES: "yes"
           TACT_FEED_SCORE: "trial"
           # Our development app on iPhones. The README says how this is made.
           TACT_APP_ATTEST_APPS: "0f359147ba4b383d0c33bce5ea35052bcc7d228c680d739a40df45a41192ee60"

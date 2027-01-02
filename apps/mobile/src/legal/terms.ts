@@ -84,6 +84,7 @@ Odważne zdjęcia bez nagości, na przykład w bieliźnie, są dozwolone. Oznacz
 - odrzucić, rozmyć lub usunąć treść,
 - ostrzec Cię,
 - ograniczyć na pewien czas niektóre funkcje albo poprosić o nowy test twarzy,
+- jeśli nie przyjdziesz na umówioną randkę, wstrzymać Ci pisanie na 24 godziny lub 7 dni (punkt 8),
 - zamknąć Twoje konto.
 
 Bierzemy pod uwagę, jak poważna jest sprawa, czy było to celowe, czy zdarzyło się wcześniej i jaką szkodę może wyrządzić. Takie samo zachowanie traktujemy tak samo, bez względu na to, kto się go dopuścił. W poważnych sprawach, takich jak treści seksualne z udziałem małoletnich, groźby, przemoc lub oszustwo, możemy zamknąć konto od razu, bez ostrzeżenia. Decyzję o zamknięciu konta na stałe zawsze podejmuje lub potwierdza człowiek.
@@ -100,6 +101,8 @@ Bierzemy pod uwagę, jak poważna jest sprawa, czy było to celowe, czy zdarzył
 
 **Odwołać się** możesz, jeśli nie zgadzasz się z decyzją o Twojej treści, koncie lub zgłoszeniu. Zrobisz to w aplikacji lub e-mailem, bezpłatnie, w ciągu sześciu miesięcy. Każde odwołanie czyta człowiek, w miarę możliwości inny niż ten, który podjął pierwszą decyzję. Odpowiadamy w ciągu 14 dni. Jeśli to my popełniliśmy błąd, cofamy decyzję. Jeśli Twoje zdjęcie lub film odrzucił tylko automatyczny system, najpierw poproś, żeby sprawdził je człowiek. Jeśli coś z Twojego profilu odrzucił człowiek, możesz odwołać się raz i napisać nam dlaczego, a druga odpowiedź jest z naszej strony ostateczna. Jeśli dodasz to samo zdjęcie ponownie, obowiązuje wcześniejsza odpowiedź. Jeśli pomyliliśmy dwa zdjęcia, napisz do nas. Jest jeden wyjątek: zdjęcie lub film z czatu, które odrzucił moderator, usuwamy od razu, więc nie możemy sprawdzić ich ponownie. Kopię zachowujemy tylko wtedy, gdy musimy to zrobić dla policji.
 
+**Od ostrzeżenia lub wstrzymania pisania za opuszczoną randkę** możesz odwołać się tak samo. Wstrzymanie kończy się, gdy tylko o to poprosisz, i możesz pisać, dopóki nie odpowiemy. Jeśli odrzucimy odwołanie, wraca pozostała część wstrzymania.
+
 Jeśli ktoś wciąż przesyła zgłoszenia lub odwołania w oczywisty sposób zmyślone, możemy po ostrzeżeniu na pewien czas przestać je rozpatrywać.
 
 Możesz też złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej (UKE), który nadzoruje w Polsce stosowanie aktu o usługach cyfrowych, albo pójść do sądu. Nie musisz najpierw odwoływać się do nas.
@@ -111,6 +114,16 @@ Możesz też złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej (UK
 **Czat kończy się po 24 godzinach** i znika u obu osób, chyba że obie zgodzą się go zachować albo umówią się w aplikacji na randkę. Po umówionej randce czat kończy się 24 godziny po niej, chyba że obie osoby go zachowają. Każda z osób może zakończyć czat wcześniej. Czat od razu znika wtedy u obu, a druga osoba widzi tylko krótkie pożegnanie, najwyżej przez 24 godziny. Kopie zapasowe na naszych serwerach znikają w ciągu kolejnych 30 dni. Aplikacja przechowuje też kopię ostatnich wiadomości na telefonie każdej z osób. Jeśli w chwili zakończenia czatu jest zamknięta lub nie ma połączenia, ta kopia znika, gdy aplikacja znów się otworzy lub połączy. Przez 90 dni przechowujemy zablokowaną kopię zakończonego czatu, razem ze zdjęciami i filmami, żeby móc sprawdzić zgłoszenia. Otwieramy ją tylko w sprawie zgłoszenia lub gdy wymaga tego prawo. Tak samo jest, gdy jedna z osób usunie konto. Jeśli wycofasz zgodę, ale zachowasz konto, usuniemy ją w ciągu 30 dni. Jeśli ktoś zgłosi czat, kopię tego, co jest potrzebne w sprawie, zachowujemy dłużej. Druga osoba może też sama zapisać to, co wysyłasz, na przykład fotografując ekran, i nie możemy temu zapobiec.
 
 **Randki** to sprawa między Tobą a drugą osobą. Nie organizujemy ich, nie wybieramy miejsca i nie bierzemy w nich udziału. Spotkaj się w miejscu publicznym, powiedz o tym komuś bliskiemu i wyjdź, jeśli coś Cię zaniepokoi. Możesz wybrać miejsce na mapie i na miejscu dotknąć „Jestem na miejscu” albo pozwolić, żeby telefon zrobił to za Ciebie. To pokazuje tylko to, co zgłosił telefon danej osoby, więc nie polegaj na tym w sprawach bezpieczeństwa. Mapa pochodzi z OpenFreeMap i powstaje z danych OpenStreetMap. Miejsca w wyszukiwarce pochodzą z Overture Maps. Jedne i drugie dane mogą być błędne lub nieaktualne, więc sprawdź, czy dane miejsce istnieje i jest otwarte.
+
+**Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.** To nigdy nie działa na Twoją niekorzyść. Ta zasada dotyczy tylko randek umówionych w Tact z miejscem na mapie:
+
+- Osoba, która dotarła i ma zaznaczone „Jestem na miejscu”, czekała 20 minut i nadal tam jest, może nam powiedzieć, że Cię nie było. Ma na to trzy godziny od rozpoczęcia randki. Jeśli po rozpoczęciu randki pożegnasz się i opuścisz czat, może to zrobić od razu. Jeśli jednak dotrzesz, zgłoszenie przestaje obowiązywać. Następnego dnia pytamy Cię, co się stało. Jeśli nie odpowiesz, randka się nie liczy.
+- Jeśli powiesz, że Cię nie było, randka się liczy. Jeśli powiesz, że jednak byłeś lub byłaś na miejscu, wierzymy Ci, chyba że w ciągu miesiąca na próżno czekał na Ciebie jeszcze ktoś inny. Wtedy moderator decyduje, czy randka się liczy.
+- Jeśli odwołaliście ją razem albo nie czułeś lub nie czułaś się bezpiecznie, nigdy się nie liczy.
+- Za pierwszą opuszczoną randkę dostajesz ostrzeżenie. Jeśli sam lub sama powiesz, że Cię nie było, aplikacja wysyła je automatycznie. Jeśli po przeczytaniu ostrzeżenia opuścisz kolejną randkę w ciągu miesiąca, nie możesz do nikogo pisać przez 24 godziny. Od trzeciej w ciągu miesiąca przez 7 dni. Każde wstrzymanie sprawdza i potwierdza człowiek. Nigdy nie zamykamy konta tylko za opuszczone randki.
+- Opuszczona randka przestaje się liczyć po miesiącu. Wstrzymanie zaczyna się, gdy o nim przeczytasz. W tym czasie czaty nie tracą czasu, a Ty nadal możesz odpowiadać na propozycje randek, potwierdzać i odwoływać randki oraz dotknąć „Jestem na miejscu”, ale nie możesz proponować nowej randki. Zachowujesz diamenty, ale nie możesz ich wysyłać.
+
+Nie mów, że kogoś nie było, jeśli ta osoba przyszła. To narusza regulamin.
 
 **Odznaki** dostajesz od osób, z którymi spotkasz się na randce umówionej w Tact. Odznaka pojawia się w profilu dopiero wtedy, gdy po randkach z Tobą wybrały ją trzy różne osoby, i możesz ją ukryć. Nigdy nie pokazujemy, kto co wybrał. Nie wymieniaj się odznakami i nie zdobywaj ich nieuczciwie.
 
@@ -288,6 +301,7 @@ Revealing photos without nudity, such as underwear, are allowed. We mark them 18
 - refuse, blur or remove the content,
 - warn you,
 - limit some features for a time, or ask you for a new face check,
+- if you missed a date you had agreed on, pause your writing for 24 hours or 7 days (section 8),
 - close your account.
 
 We look at how serious it was, whether it was on purpose, whether it happened before and what harm it could cause. We treat the same behaviour the same way, whoever does it. For serious cases, such as sexual content with minors, threats, violence or fraud, we can close the account at once, without a warning. A person always makes or confirms the decision to close an account for good.
@@ -304,6 +318,8 @@ We look at how serious it was, whether it was on purpose, whether it happened be
 
 **Appeal** if you disagree with a decision about your content, your account or your report. You can do it in the app or by email, free of charge, within six months. A person reads every appeal and, where possible, not the one who made the first decision. We answer within 14 days. If we were wrong, we undo the decision. If only the automated system refused your photo or video, first ask a person to look at it. If a person refused one on your profile, you can appeal once and tell us why, and the second answer is our final one. If you upload the same photo again, the earlier answer counts. If we mixed up two photos, write to us. There is one exception: a photo or video from a chat that a moderator refused is deleted at once, so we can’t look at it again. We keep a copy only if we must for the police.
 
+**A warning or pause for a missed date** can be appealed the same way. The pause stops as soon as you ask, and you can write until we have answered. If we turn the appeal down, the rest of the pause follows.
+
 Reports and appeals that are clearly made up, sent again and again, may be paused after a warning.
 
 You can also complain to the President of the Office of Electronic Communications (UKE), who supervises the Digital Services Act in Poland, or go to court. You don’t have to appeal to us first.
@@ -315,6 +331,16 @@ You can also complain to the President of the Office of Electronic Communication
 **Chats end after 24 hours** and disappear for both people, unless both agree to keep the chat or agree on a date in the app. After an agreed date, the chat ends 24 hours after the date unless both keep it. Either person can end a chat sooner. It then disappears for both at once, and only a short goodbye stays for the other person, for 24 hours at most. The app also keeps a copy of recent messages on each person’s phone. If the app is closed or offline when the chat ends, that copy goes when it next opens or connects. Our backup copies disappear within a further 30 days. We keep a locked copy of an ended chat for 90 days, with its photos and videos, so that we can check reports. We open it only for a report or when the law requires it. That is the same if one of you deletes the account. If you withdraw your consent and keep the account, it goes within 30 days. If a chat is reported, we keep a copy of what the case needs for longer. The other person can also save what you send, for example by taking a photo of their screen, and we can’t prevent that.
 
 **Dates** are between you and the other person. We don’t organise them, choose the place or come along. Meet in a public place, tell a friend and leave if something feels wrong. You can pick the place on a map and tap “I’m here” when you arrive, or let your phone do it for you. That shows only what the person’s phone reported, so don’t rely on it for your safety. The map comes from OpenFreeMap and is made of OpenStreetMap data. The places you can search for come from Overture Maps. Both can be wrong or out of date, so check that a place exists and is open.
+
+**If you can’t come, cancel before the date starts.** That never counts against you. This rule is only about dates agreed in Tact with a place on the map:
+
+- Someone who arrived with “I’m here”, waited 20 minutes and is still there can tell us that you didn’t come, until three hours after the start. If you leave the chat with a goodbye after the start, they can tell us at once. If you still arrive, it no longer applies. The next day we ask you what happened. If you don’t answer, it doesn’t count.
+- If you say that you missed it, it counts. If you say that you were there, we believe you, unless a second person waited for you in vain within one month. Then a moderator decides whether it counts.
+- If you called it off together or didn’t feel safe, it never counts.
+- The first missed date brings a warning. If you say yourself that you missed it, the app sends the warning automatically. If you have read it and miss another date within one month, you can’t write to anyone for 24 hours. From the third within one month, it is 7 days. A person looks at the case and confirms every pause. We never close an account only for missed dates.
+- A missed date stops counting after one month. A pause begins when you read about it. During it your chats lose no time, and you can still answer, confirm and cancel dates and tap “I’m here”, but not ask for a new date. You keep your diamonds, but can’t send them.
+
+Don’t say that someone didn’t come if they did. That breaks these terms.
 
 **Badges** come from people you met on dates agreed in Tact. A badge appears on your profile only after three different people picked the same one, and you can hide it. We never show who picked what. Don’t trade or fake badges.
 

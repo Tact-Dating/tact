@@ -103,12 +103,8 @@ const soon = (after: Duration.Duration): DateTimes => ({
 
 const questionsAfter = Config.option(Config.Duration("TACT_DEV_DATE_QUESTIONS"))
 
-/** Missed dates count in development. */
 const missedDatesWith = (askedAfter: Option.Option<Duration.Duration>) =>
-  MissedDates.layer({
-    isOn: true,
-    ...(Option.isSome(askedAfter) && { askedAfter: askedAfter.value }),
-  })
+  MissedDates.layer(Option.getOrUndefined(askedAfter))
 
 /** Copies are on in development. This key protects nothing. */
 const DEV_COPY_KEYS = Redacted.make(`1:${btoa("only-for-development-not-secret!")}`)

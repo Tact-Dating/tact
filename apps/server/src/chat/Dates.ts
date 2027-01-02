@@ -137,12 +137,7 @@ const left = (date: ChatDate, leftAt: number): ChatDate => ({
  * The dates of one chat, in the tables of its Durable Object. Whoever calls this
  * has checked that the person is in the chat, and that it is open.
  */
-export const makeDates = (
-  sql: SqlClient.SqlClient,
-  times: DateTimes,
-  /** Whether somebody who waited in vain can say so. */
-  missedCount: boolean,
-) => {
+export const makeDates = (sql: SqlClient.SqlClient, times: DateTimes) => {
   const createTables = Effect.gen(function* () {
     yield* sql`CREATE TABLE IF NOT EXISTS dates (
       nth INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
@@ -209,7 +204,7 @@ export const makeDates = (
       )
     const [first] = here
     const isSaid = yield* sql`SELECT 1 FROM date_missed WHERE date = ${row.id}`
-    const waits = missedCount && row.state === "agreed" && here.length === 1 && isSaid.length === 0
+    const waits = row.state === "agreed" && here.length === 1 && isSaid.length === 0
     const rowOf = (userId: UserId) => people.find(({ person }) => person === userId)
     return {
       date: {
