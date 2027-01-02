@@ -725,15 +725,15 @@ other secrets. Nothing deploys it by itself. Someone starts "Deploy the real ser
 it is approved. It takes only a commit of `main` whose checks passed.
 
 - Alchemy refuses to delete its database, its chats, its photos and the copies of ended chats
-  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers, the stand-ins or the
-  score's "trial", or without `TACT_CHAT_COPY_KEYS`.
+  (`apps/server/src/production.ts`). It also refuses to deploy it with test numbers or the stand-ins, or without
+  `TACT_CHAT_COPY_KEYS`.
 - Before the first time, make the environment `production` in the repository's settings, with a required reviewer and
   only the branch `main`. Its secrets start with `PRODUCTION_` and are all in `.github/workflows/production.yml`.
-  Put them in the environment and not in the repository. They must differ from those of the test server.
+  Put them in the environment and not in the repository. What isn't secret goes there as a variable. They must differ from those of the test server.
 - `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` may be another account than the one of the test server. Then a mistake there can
   never reach real people.
-- The search for places finds nothing there until its own bucket is filled. The workflow "Places" fills only the one of
-  the test server, so it needs a second step for `tact-eu-places-prod` first.
+- The search for places and the writing down of speech need files in buckets of their own. The workflows "Places" and
+  "Speech" fill only those of the test server, so they have to learn about the real one first.
 - How to get lost data back: [docs/restore.md](docs/restore.md).
 
 ## The account for store reviewers

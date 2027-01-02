@@ -54,8 +54,6 @@ it("refuses help for testers where real people are, and a deploy without the key
   }
   expect(await deploys("prod", { TACT_CHAT_COPY_KEYS: KEYS, TACT_TEST_NUMBERS: "yes" })).toBe(false)
   expect(await deploys("prod", { TACT_CHAT_COPY_KEYS: KEYS })).toBe(true)
-  expect(await deploys("prod", { TACT_CHAT_COPY_KEYS: KEYS, TACT_FEED_SCORE: "yes" })).toBe(true)
-  expect(await deploys("prod", { TACT_CHAT_COPY_KEYS: KEYS, TACT_FEED_SCORE: "trial" })).toBe(false)
   expect(await deploys("prod", {})).toBe(false)
   expect(await deploys("test", { TACT_TEST_NUMBERS: "yes" })).toBe(true)
 })

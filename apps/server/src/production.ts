@@ -21,8 +21,6 @@ export const refuseWrongSettings = (env: Readonly<Record<string, string | undefi
   Effect.gen(function* () {
     if (!(yield* isProduction)) return
     const set = ONLY_FOR_TESTS.filter((name) => env[name])
-    // It counts people who never agreed to that.
-    if (env.TACT_FEED_SCORE === "trial") set.push("TACT_FEED_SCORE=trial")
     if (set.length > 0) yield* Effect.die(new Error(`Not where real people are: ${set.join(", ")}`))
     const missing = NEEDED.filter((name) => !env[name]?.trim())
     if (missing.length > 0) yield* Effect.die(new Error(`Real people need: ${missing.join(", ")}`))
