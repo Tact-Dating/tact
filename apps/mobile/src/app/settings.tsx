@@ -53,6 +53,8 @@ export default function Settings() {
         onPress={() => router.push("/language")}
       />
       <Row title={texts.pages.how} onPress={() => router.push("/how-it-works")} />
+      <Row title={texts.legal.terms} onPress={() => router.push("/terms")} />
+      <Row title={texts.legal.privacy} onPress={() => router.push("/privacy")} />
       <Row
         title={texts.settings.signOut}
         value={texts.settings.signOutText}

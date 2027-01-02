@@ -240,7 +240,7 @@ export const en = {
     title: "One person, one\u00a0account",
     text: "It's harder to vanish and come back as someone new.",
     terms:
-      "Nobody in Tact sees your email or number. By continuing you agree to our Terms and Privacy policy.",
+      "Nobody in Tact sees your email or number. By continuing you agree to our [Terms](terms) and [Privacy policy](privacy).",
     with: (provider: Provider) => `Continue with ${providerNames[provider]}`,
     withPhone: "Use my phone number",
   },
@@ -1403,6 +1403,13 @@ export const en = {
       gone: "This chat is over.",
       unreachable: "Not sent.",
     },
+  },
+  /** The texts themselves are in `src/legal`. Sign-in links to them. */
+  legal: {
+    terms: "Terms",
+    privacy: "Privacy policy",
+    save: "Save or share",
+    onlyPolishAndEnglish: "This text is in Polish and English.",
   },
   settings: {
     title: "Settings",

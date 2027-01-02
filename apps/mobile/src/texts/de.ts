@@ -227,7 +227,7 @@ export const de: Texts = {
     title: "Ein Mensch, ein\u00a0Konto",
     text: "So ist es schwerer, zu verschwinden und als jemand Neues zurückzukommen.",
     terms:
-      "Niemand bei Tact sieht deine E-Mail oder Nummer. Wenn du weitermachst, stimmst du unseren Nutzungsbedingungen und der Datenschutzerklärung zu.",
+      "Niemand bei Tact sieht deine E-Mail oder Nummer. Wenn du weitermachst, stimmst du unseren [Nutzungsbedingungen](terms) und der [Datenschutzerklärung](privacy) zu.",
     with: (provider) => `Weiter mit ${providerNames[provider]}`,
     withPhone: "Weiter mit Telefonnummer",
   },
@@ -1256,6 +1256,12 @@ export const de: Texts = {
       gone: "Dieser Chat ist vorbei.",
       unreachable: "Nicht gesendet.",
     },
+  },
+  legal: {
+    terms: "Nutzungsbedingungen",
+    privacy: "Datenschutzerklärung",
+    save: "Speichern oder teilen",
+    onlyPolishAndEnglish: "Diesen Text gibt es auf Polnisch und Englisch.",
   },
   settings: {
     title: "Einstellungen",

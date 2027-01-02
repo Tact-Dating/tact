@@ -18,6 +18,7 @@ import { InvitationStep } from "../invites/InvitationStep.tsx"
 import { keepCode, keptCode } from "../invites/keptCode.ts"
 import { useLinkedCode } from "../invites/linkedCode.ts"
 import { useKeptCode } from "../invites/useKeptCode.ts"
+import { type LegalText, ReadLegal } from "../legal/Legal.tsx"
 import { ProfileSetup } from "../profile/ProfileSetup.tsx"
 import { BannedLogin } from "../safety/BannedLogin.tsx"
 import { sessionAtom } from "../session.ts"
@@ -47,6 +48,7 @@ const BEFORE = [
   "pages",
   "born",
   "signIn",
+  "reading",
   "number",
   "code",
   "banned",
@@ -55,6 +57,7 @@ const AFTER = ["birthDate", "phone", "face", "name", "who", "profile"] as const
 
 type Step =
   | { readonly at: "welcome" | "invitation" | "pages" | "born" | "signIn" | "number" }
+  | { readonly at: "reading"; readonly which: LegalText }
   | { readonly at: "banned"; readonly rule: ReportReason | null }
   | { readonly at: "code"; readonly phone: PhoneNumber }
 
@@ -148,8 +151,9 @@ function BeforeSignIn({
 
   const goBack = {
     welcome: undefined,
-    /** They have their own way back, from page to page. */
+    /** These two have their own way back, from page to page. */
     pages: undefined,
+    reading: undefined,
     invitation: () => setStep({ at: "welcome" }),
     born: toStart,
     signIn: () => setStep({ at: birthDate === null ? "welcome" : "born" }),
@@ -206,7 +210,16 @@ function BeforeSignIn({
           />
         )
       case "signIn":
-        return <SignIn onBack={back} onProof={enter} onPhone={() => setStep({ at: "number" })} />
+        return (
+          <SignIn
+            onBack={back}
+            onProof={enter}
+            onPhone={() => setStep({ at: "number" })}
+            onRead={(which) => setStep({ at: "reading", which })}
+          />
+        )
+      case "reading":
+        return <ReadLegal first={step.which} onClose={() => setStep({ at: "signIn" })} />
       case "number":
         return (
           <NumberStep
