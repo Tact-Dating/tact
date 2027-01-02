@@ -215,7 +215,7 @@ export default Cloudflare.Worker(
       ),
       Layer.provideMerge(
         Layer.mergeAll(
-          profilesLayer({ comparesPhotos: true }),
+          profilesLayer,
           chatsOf,
           copies,
           Purse.layer,

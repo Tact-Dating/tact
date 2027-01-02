@@ -156,7 +156,7 @@ export const MyProfile = Schema.Struct({
   sign: Sign,
   /** All that they have, also the hidden ones. */
   badges: onlyKnown(Badge),
-  /** Null while this server lets nobody compare photos with the face check. */
+  /** Null only from a server that is older than comparing photos with the face check. */
   matches: Schema.NullOr(PhotoMatches).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type MyProfile = typeof MyProfile.Type

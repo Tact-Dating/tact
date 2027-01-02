@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import { COMPARING_CONSENT, PhotoId } from "@tact/api"
 import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { phoneOf, startAccounts } from "./startAccounts.ts"
 import { startFeed } from "./startFeed.ts"
 import { testJpeg } from "./testJpeg.ts"
 
@@ -92,23 +91,6 @@ describe("photos that match the face check", () => {
       yield* photoMatches.agree(ania.id, consent)
       yield* photoMatches.add(ania.id, [first.id], null)
       assert.notInclude(JSON.stringify(yield* photos.filesOf(ania.id)), "match")
-    }).pipe(Effect.scoped),
-  )
-
-  it.effect("don't exist on a server where this is off", () =>
-    Effect.gen(function* () {
-      const { photoMatches, count, signInWith, phoneProof } = yield* startAccounts(
-        undefined,
-        false,
-        undefined,
-        false,
-        false,
-      )
-      const { userId } = yield* signInWith(yield* phoneProof(phoneOf(1)))
-      yield* photoMatches.agree(userId, consent)
-      assert.isNull(yield* photoMatches.mine(userId))
-      // Only the terms.
-      assert.strictEqual(yield* count("consents"), 1)
     }).pipe(Effect.scoped),
   )
 })

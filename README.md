@@ -761,7 +761,7 @@ unchanged, ran on a real iPhone. It says nothing about the face.
 ## Comparing photos with the face
 
 Whoever wants can have the phone check that their photos show them (`apps/mobile/src/compare`). Others then see a
-small mark on the profile. It is off until `TACT_COMPARE_PHOTOS` is "yes".
+small mark on the profile. The terms and the privacy policy describe it, so change them together.
 
 - It runs only after a "yes" to `COMPARING_CONSENT` in `packages/api/src/photoMatches.ts`. A change of its meaning needs
   a new version. Before that yes, nothing may look at a face in a photo.
@@ -806,7 +806,6 @@ a way to sign in is off, and only the secret is required.
 | `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
 | `TACT_APP_ATTEST_APPS`      | Optional. Apps that Apple's proof counts for, see "App Attest"            |
 | `TACT_APP_PROOF_NEEDED`     | Optional. "yes" refuses face checks without it, see "App Attest"          |
-| `TACT_COMPARE_PHOTOS`       | Optional. "yes" lets people compare photos with their face, see above     |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
 | `TACT_SMSAPI_SENDER`        | Optional. A sender name that SMSAPI approved                              |
 | `TACT_APNS_KEY`             | The text of Apple's .p8 key for notifications                             |
@@ -956,8 +955,8 @@ Decide for each before a release whether it is on. All but the last one can be t
 - Set `TACT_APP_ATTEST_APPS` once the app is signed with the paid developer membership, see "App Attest". For Android,
   add Play Integrity as another kind of `AppProof`: `@expo/app-integrity` has it too. Only then can
   `TACT_APP_PROOF_NEEDED` go on, because until then it keeps every Android phone out.
-- Turn on `TACT_COMPARE_PHOTOS` only once the terms and the privacy policy have it. Try it on a real iPhone before, with
-  several people, some of them alike: Apple doesn't say how often it is wrong, or for whom.
+- Try comparing photos on a real iPhone with several people, some of them alike: Apple doesn't say how often it is
+  wrong, or for whom.
 - Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
   of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
   next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt

@@ -25,8 +25,7 @@ const decodeCounts = Schema.decodeUnknownEffect(
 export class PhotoMatches extends Context.Service<
   PhotoMatches,
   {
-    /** Null while it is off. */
-    readonly mine: (id: UserId) => Effect.Effect<Matches | null>
+    readonly mine: (id: UserId) => Effect.Effect<Matches>
     readonly agree: (id: UserId, consent: ComparingConsent) => Effect.Effect<void>
     /** Does nothing without the consent. Matches of other photos stay. */
     readonly add: (
@@ -34,74 +33,70 @@ export class PhotoMatches extends Context.Service<
       photos: ReadonlyArray<PhotoId>,
       appProof: string | null,
     ) => Effect.Effect<void>
-    /** Takes the consent back and deletes the matches. It also works while it is off. */
+    /** Takes the consent back and deletes the matches. */
     readonly stop: (id: UserId) => Effect.Effect<void>
     /** How many photos match that others see. Leaves out people without any. */
     readonly countsOf: (ids: ReadonlyArray<UserId>) => Effect.Effect<ReadonlyMap<UserId, number>>
   }
 >()("@tact/server/PhotoMatches") {
-  static readonly layer = ({ isOn }: { readonly isOn: boolean }) =>
-    Layer.effect(
-      PhotoMatches,
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
+  static readonly layer = Layer.effect(
+    PhotoMatches,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
 
-        const agreed = (id: UserId) => sql`EXISTS (SELECT 1 FROM consents
+      const agreed = (id: UserId) => sql`EXISTS (SELECT 1 FROM consents
           WHERE user_id = ${id} AND about = 'comparing'
             AND version = ${COMPARING_CONSENT.version} AND withdrawn_at IS NULL)`
 
-        return PhotoMatches.of({
-          mine: Effect.fn("PhotoMatches.mine")(function* (id) {
-            if (!isOn) return null
-            const [consent] = yield* sql`SELECT ${agreed(id)} AS agreed`.pipe(
-              Effect.flatMap(decodeAgreed),
-            )
-            const matches = yield* sql`
+      return PhotoMatches.of({
+        mine: Effect.fn("PhotoMatches.mine")(function* (id) {
+          const [consent] = yield* sql`SELECT ${agreed(id)} AS agreed`.pipe(
+            Effect.flatMap(decodeAgreed),
+          )
+          const matches = yield* sql`
               SELECT id, matched_at FROM photos
               WHERE user_id = ${id} AND matched_at IS NOT NULL ORDER BY place`.pipe(
-              Effect.flatMap(decodeMatches),
-            )
-            return {
-              agreed: consent?.agreed === true,
-              photos: matches.map((match) => match.id),
-              at: matches.length === 0 ? null : Math.max(...matches.map((each) => each.matched_at)),
-            }
-          }, Effect.orDie),
-          agree: Effect.fn("PhotoMatches.agree")(function* (id, { version, language }) {
-            if (!isOn) return
-            const now = yield* Clock.currentTimeMillis
-            yield* sql`
+            Effect.flatMap(decodeMatches),
+          )
+          return {
+            agreed: consent?.agreed === true,
+            photos: matches.map((match) => match.id),
+            at: matches.length === 0 ? null : Math.max(...matches.map((each) => each.matched_at)),
+          }
+        }, Effect.orDie),
+        agree: Effect.fn("PhotoMatches.agree")(function* (id, { version, language }) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
               INSERT INTO consents (user_id, about, version, language, given_at)
               SELECT ${id}, 'comparing', ${version}, ${language}, ${now}
               WHERE NOT ${agreed(id)}`
-          }, Effect.orDie),
-          add: Effect.fn("PhotoMatches.add")(function* (id, photos, appProof) {
-            if (!isOn) return
-            const now = yield* Clock.currentTimeMillis
-            yield* sql`
+        }, Effect.orDie),
+        add: Effect.fn("PhotoMatches.add")(function* (id, photos, appProof) {
+          const now = yield* Clock.currentTimeMillis
+          yield* sql`
               UPDATE photos SET matched_at = ${now}, match_proof = ${appProof}
               WHERE user_id = ${id} AND kind = 'photo' AND ${sql.in("id", photos)}
                 AND ${agreed(id)}`
-          }, Effect.orDie),
-          stop: Effect.fn("PhotoMatches.stop")(function* (id) {
-            const now = yield* Clock.currentTimeMillis
-            // The consent first, so that nothing new is stored in between.
-            yield* sql`
+        }, Effect.orDie),
+        stop: Effect.fn("PhotoMatches.stop")(function* (id) {
+          const now = yield* Clock.currentTimeMillis
+          // The consent first, so that nothing new is stored in between.
+          yield* sql`
               UPDATE consents SET withdrawn_at = ${now}
               WHERE user_id = ${id} AND about = 'comparing' AND withdrawn_at IS NULL`
-            yield* sql`
+          yield* sql`
               UPDATE photos SET matched_at = NULL, match_proof = NULL WHERE user_id = ${id}`
-          }, Effect.orDie),
-          countsOf: Effect.fn("PhotoMatches.countsOf")(function* (ids) {
-            if (!isOn || ids.length === 0) return new Map()
-            const rows = yield* sql`
+        }, Effect.orDie),
+        countsOf: Effect.fn("PhotoMatches.countsOf")(function* (ids) {
+          if (ids.length === 0) return new Map()
+          const rows = yield* sql`
               SELECT user_id, COUNT(*) AS count FROM photos
               WHERE user_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
                 AND matched_at IS NOT NULL AND state IN ('shown', 'blurred')
               GROUP BY user_id`.pipe(Effect.flatMap(decodeCounts))
-            return new Map(rows.map(({ user_id, count }) => [user_id, count]))
-          }, Effect.orDie),
-        })
-      }),
-    )
+          return new Map(rows.map(({ user_id, count }) => [user_id, count]))
+        }, Effect.orDie),
+      })
+    }),
+  )
 }

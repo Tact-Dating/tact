@@ -49,7 +49,7 @@ Możesz korzystać z Tact, jeśli spełniasz wszystkie te warunki:
 
 **Test twarzy.** To krótkie sprawdzenie przed przednim aparatem, które szuka oznak, że przed telefonem jest żywa osoba. Działa na Twoim telefonie, a obraz nigdy do nas nie trafia. Możesz je odłożyć, ale do tego czasu możesz tylko obejrzeć kilka profili. Nikt nie widzi Twojego profilu, a Ty nie możesz polubić innych osób, wysłać diamentu ani rozmawiać na czacie. Jeśli pojawią się wątpliwości co do Twojego konta, na przykład po zgłoszeniu, moderator może poprosić Cię o ponowne sprawdzenie. Do tego czasu Twój profil jest ukryty, a Ty możesz tylko oglądać profile.
 
-**Czego ten test nie mówi.** Nie potwierdza niczyjego nazwiska, wieku, zamiarów ani przeszłości. Można go oszukać. Nie sprawdzamy dokumentów tożsamości ani karalności. Zachowaj wobec osób z Tact taką samą ostrożność jak wobec każdej nieznajomej osoby.
+**Czego ten test nie mówi.** Nie potwierdza niczyjego nazwiska, wieku, zamiarów ani przeszłości. Można go oszukać. Nie sprawdzamy dokumentów tożsamości ani karalności. Zachowaj wobec osób z Tact taką samą ostrożność jak wobec każdej nieznajomej osoby. To samo dotyczy znaku, że na zdjęciach jest ta sama twarz co podczas testu twarzy. Porównał je telefon, a telefon może się mylić. Brak znaku nic nie znaczy, bo porównanie zdjęć jest dobrowolne.
 
 **Twoje imię.** Wybierasz imię, które inni widzą na czacie. Nie musi być prawdziwe, ale nie może służyć do podszywania się pod konkretną inną osobę.
 
@@ -253,7 +253,7 @@ You can use Tact if all of these are true:
 
 **Face check.** This is a short check with the front camera that looks for signs of a live person. It runs on your phone, and we never receive the picture. You can postpone it, but until you pass, you can only look at a few profiles. Nobody sees yours, and you can’t like, send a diamond or chat. If there is doubt about your account, for example after a report, a moderator can ask you to pass a new check. Until you do, your profile is hidden and you can only look at profiles.
 
-**What the check does not tell you.** It does not confirm anyone’s name, age, intentions or past. It can be fooled. We do not check identity documents or criminal records. Please be as careful with people from Tact as with any stranger.
+**What the check does not tell you.** It does not confirm anyone’s name, age, intentions or past. It can be fooled. We do not check identity documents or criminal records. Please be as careful with people from Tact as with any stranger. The same goes for the mark that photos show the same face as in the face check. A phone compared them and can be wrong. No mark means nothing, because comparing photos is optional.
 
 **Your name.** You choose the name other people see in a chat. It doesn’t have to be your real one, but it can’t be used to pretend you are a particular other person.
 
