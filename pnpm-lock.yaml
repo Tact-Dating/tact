@@ -528,6 +528,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.2
+      libphonenumber-js:
+        specifier: 1.13.19
+        version: 1.13.19
     devDependencies:
       typescript:
         specifier: 'catalog:'

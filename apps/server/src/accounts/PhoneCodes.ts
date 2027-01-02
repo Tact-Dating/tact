@@ -1,4 +1,10 @@
-import { AccountError, CODE_LENGTH, type Language, type PhoneNumber } from "@tact/api"
+import {
+  AccountError,
+  CODE_LENGTH,
+  callingCodeOf,
+  type Language,
+  type PhoneNumber,
+} from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { SignInSettings } from "./Auth.ts"
@@ -8,12 +14,17 @@ import { Scrambler } from "./Scrambler.ts"
 import { TextMessages } from "./TextMessages.ts"
 import { checkTestCode, isTestNumber } from "./testNumbers.ts"
 
-/** Ours to change. A text costs 0.17 zł, so a full day costs about 43 zł before tax. */
+/**
+ * Ours to change. A text costs 0.17 zł in Poland, 0.35 zł in the rest of the EU, and up to about
+ * 1.70 zł outside it (Serbia, Bosnia, Russia), before tax. So a full day costs 195 zł at the very
+ * most. Texts abroad have their own limit, so that fraud with them can't lock people in Poland out.
+ */
 export const CODE_LIMITS = [
   { each: "phone", codes: 1, within: Duration.minutes(1) },
   { each: "phone", codes: 5, within: Duration.days(1) },
   // Many people can share one address on mobile data.
   { each: "address", codes: 20, within: Duration.hours(1) },
+  { each: "abroad", codes: 100, within: Duration.days(1) },
   { each: "everyone", codes: 250, within: Duration.days(1) },
 ] as const
 
@@ -79,15 +90,18 @@ export class PhoneCodes extends Context.Service<
         readonly id: number
         readonly phone: string
         readonly address: string | null
+        readonly isAbroad: boolean
         readonly now: number
         readonly limits: typeof CODE_LIMITS | typeof REVIEWER_LIMITS
       }) {
         let wait = 0
         for (const { each, codes, within } of request.limits) {
           if (each === "address" && request.address === null) continue
+          if (each === "abroad" && !request.isAbroad) continue
           const same = {
             phone: sql`phone = ${request.phone} AND`,
             address: sql`address = ${request.address} AND`,
+            abroad: sql`is_abroad = 1 AND`,
             everyone: sql``,
           }[each]
           // The oldest earlier request that still counts when the limit is used up.
@@ -98,6 +112,9 @@ export class PhoneCodes extends Context.Service<
           const left = oldest.sent_at + Duration.toMillis(within) - request.now
           if (left > 0 && each === "everyone") {
             yield* Effect.logError("The daily limit on texts is used up. Nobody gets a code.")
+          }
+          if (left > 0 && each === "abroad") {
+            yield* Effect.logError("The daily limit on texts to other countries is used up.")
           }
           wait = Math.max(wait, left)
         }
@@ -110,12 +127,14 @@ export class PhoneCodes extends Context.Service<
           const phone = yield* scramble("phone", number)
           const fixedCode = number === reviewer?.phone ? Redacted.value(reviewer.code) : null
           const address = from === undefined ? null : yield* scramble("address", networkOf(from))
+          const isAbroad = callingCodeOf(number) !== "+48"
           const code = fixedCode ?? newCode()
           // Counted first and checked after. The other way round, many requests at
           // the same moment would all find room.
           const [row] = yield* sql`
-          INSERT INTO phone_codes (phone, address, sent_at, code)
-          VALUES (${phone}, ${address}, ${now}, ${yield* scramble("code", phone + code)})
+          INSERT INTO phone_codes (phone, address, sent_at, code, is_abroad)
+          VALUES (${phone}, ${address}, ${now}, ${yield* scramble("code", phone + code)},
+            ${isAbroad ? 1 : 0})
           RETURNING id`.pipe(Effect.flatMap(decodeIds))
           if (row === undefined) return yield* Effect.die("The code was not stored")
           const forget = sql`DELETE FROM phone_codes WHERE id = ${row.id}`
@@ -124,6 +143,7 @@ export class PhoneCodes extends Context.Service<
             id: row.id,
             phone,
             address,
+            isAbroad,
             now,
             limits: fixedCode === null ? CODE_LIMITS : REVIEWER_LIMITS,
           })

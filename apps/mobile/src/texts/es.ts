@@ -53,7 +53,7 @@ export const es: Texts = {
     some: "Elige al menos una opción para continuar.",
     consent: "Marca esta casilla para continuar.",
     born: "Elige el día, el mes y el año.",
-    number: "Un número polaco tiene nueve cifras después de +48.",
+    number: "Revisa el número. Tiene que ser un móvil, con el prefijo del país, por ejemplo +48.",
     code: "Escribe las seis cifras.",
     invite: "Un código tiene seis letras y números. Míralo otra vez.",
   },
@@ -240,7 +240,8 @@ export const es: Texts = {
     openOther: "Abrir la otra cuenta",
     notNow: "Ahora no podemos enviar SMS. Prueba más tarde.",
     label: "Número de teléfono",
-    onlyPolish: "De momento solo enviamos SMS a números polacos, los que empiezan por +48.",
+    otherCountry:
+      "Solo enviamos SMS a números de la UE, el Reino Unido, los Balcanes, Ucrania, Bielorrusia y Rusia.",
     send: "Enviar código",
   },
   code: {

@@ -233,7 +233,6 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
           Layer.succeed(SqlClient.SqlClient, sql),
           Layer.succeed(ChatCopies, copies),
           Layer.succeed(Scores, {
-            isOn: true,
             agreed: (id) => id,
             note: (note) => Effect.sync(() => void scoreNotes.push(note)),
             all: Effect.succeed([]),
@@ -1244,9 +1243,7 @@ describe("an inbox", () => {
             Layer.succeed(ChatDirectory, directory),
             Layer.succeed(Badges, { pick: nothing, earnedBy: () => Effect.succeed(new Map()) }),
             Layer.succeed(SqlClient.SqlClient, sql),
-            Scores.layer({ isOn: false, sinceConsent: 1 }).pipe(
-              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-            ),
+            Scores.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
             MissedDates.layer().pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
             ChatCopies.layer([]).pipe(
               Layer.provide([

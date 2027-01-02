@@ -382,7 +382,7 @@ export class Feeds extends Context.Service<
         // Nobody asked at the same time, or the two together would add too many.
         const isAlone = sql`${count.sent} = (
           SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})`
-        if (more > 0 && scores.isOn && viewer.agreed_to_score) {
+        if (more > 0 && viewer.agreed_to_score) {
           // Shuffled, so that nobody's place tells why they are here. Only new joiners come first.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
@@ -461,7 +461,6 @@ export class Feeds extends Context.Service<
       return Feeds.of({
         open,
         explain: Effect.fn("Feeds.explain")(function* (id) {
-          if (!scores.isOn) return []
           const known = yield* sql`SELECT 1 FROM profiles WHERE user_id = ${id}`.pipe(Effect.orDie)
           if (known.length === 0) return []
           const viewer = yield* viewerOf(id)
