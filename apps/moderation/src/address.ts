@@ -28,6 +28,8 @@ export type Place =
   | { readonly at: "scores"; readonly id?: UserId }
   | { readonly at: "case"; readonly id: UserId; readonly step?: CaseStep }
   | { readonly at: "missed" | "appeal"; readonly id: UserId; readonly step?: "reads" }
+  /** For who asks by email to delete their account. Later, with the code they sent back. */
+  | { readonly at: "delete"; readonly step?: "code" }
   | { readonly at: "locked"; readonly id: UserId }
   /** A photo that waits, or one that the AI has decided about, to compare. */
   | { readonly at: "photo" | "compare"; readonly id: PhotoId; readonly step?: "why" }
@@ -51,6 +53,8 @@ export const placeOf = (hash: string): Place => {
     case "held":
     case "photos":
       return { at }
+    case "delete":
+      return id === "code" ? { at, step: id } : { at }
     case "kept":
     case "scores":
       return isUserId(id) ? { at, id } : { at }

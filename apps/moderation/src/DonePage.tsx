@@ -150,7 +150,8 @@ const Entry = ({
   const [title, sub] = deedOf(entry, nameOf(person, entry.about))
   return (
     <Line
-      href={addressOf({ at: "case", id: entry.about, step: "all" })}
+      // There is no page about somebody without a case, like who only asked us to delete the account.
+      href={person && addressOf({ at: "case", id: entry.about, step: "all" })}
       title={title}
       sub={[clockTime(entry.at), entry.moderator !== moderator && entry.moderator, sub]
         .filter(Boolean)

@@ -7,7 +7,9 @@ import { Message, MessageId, Person } from "./chat.ts"
 import { ChatDate, DateId, DatePlan } from "./dates.ts"
 import { FaceCheck } from "./faceCheck.ts"
 import { ChatId, DecisionId, ReportId, UserId } from "./ids.ts"
+import { Language } from "./language.ts"
 import { MissedAnswer } from "./missed.ts"
+import { PhoneCode } from "./phone.ts"
 import { PhotoId, PhotoState } from "./photo.ts"
 import { ProfileDetails } from "./profile.ts"
 import {
@@ -294,6 +296,8 @@ export const LogEntry = Schema.Struct({
     "heldProfile",
     "releasedProfile",
     "forgotPhoto",
+    "sentDeletionCode",
+    "deletedAccount",
   ]),
   about: UserId,
   /** What was decided, like "warning" or "refused", or why a kept chat was needed. Empty for
@@ -480,6 +484,25 @@ export const SeenError = Schema.Struct({
 })
 export type SeenError = typeof SeenError.Type
 
+/** The phone number or email address that somebody says they sign in with. */
+const TypedLogin = Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(320))
+
+/** What became of a code that shows whose account it is. */
+export const DeletionCode = Schema.Struct({
+  /**
+   * "texted" went to the phone. "email" has to be sent by hand, to exactly that address. Nobody
+   * gets another one within minutes: "tooSoon".
+   */
+  result: Schema.Literals(["texted", "email", "nobody", "unreadable", "tooSoon", "notSent"]),
+  /** Only for "email". */
+  code: Schema.NullOr(PhoneCode),
+})
+export type DeletionCode = typeof DeletionCode.Type
+
+/** A code is also "codeExpired" after too many wrong ones. */
+export const DeletionAnswer = Schema.Literals(["deleted", "nobody", "wrongCode", "codeExpired"])
+export type DeletionAnswer = typeof DeletionAnswer.Type
+
 export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("GetQueue", {
     success: Schema.Struct({
@@ -556,6 +579,19 @@ export class ModerationRpcs extends RpcGroup.make(
   Rpc.make("FindPeople", {
     payload: { who: Schema.Trim.check(Schema.isMinLength(5), Schema.isMaxLength(320)) },
     success: Schema.Array(KnownPerson),
+  }),
+  /**
+   * Somebody asks by email to delete their account. Anyone can claim that, so a code goes to what
+   * the account signs in with, and only whoever sends it back is its owner.
+   */
+  Rpc.make("SendDeletionCode", {
+    payload: { login: TypedLogin, language: Language },
+    success: DeletionCode,
+  }),
+  /** Deletes the account at once, like its owner would in the app. Nobody can get it back. */
+  Rpc.make("DeleteAccountFor", {
+    payload: { login: TypedLogin, code: PhoneCode },
+    success: DeletionAnswer,
   }),
   /** For whoever can't appeal in the app, like after deleting the account. */
   Rpc.make("WriteDownAppeal", {

@@ -1,15 +1,10 @@
-import {
-  AccountError,
-  CODE_LENGTH,
-  callingCodeOf,
-  type Language,
-  type PhoneNumber,
-} from "@tact/api"
+import { AccountError, callingCodeOf, type Language, type PhoneNumber } from "@tact/api"
 import { Clock, Context, Duration, Effect, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { SignInSettings } from "./Auth.ts"
 import { codeText } from "./codeText.ts"
 import { networkOf } from "./network.ts"
+import { newCode } from "./newCode.ts"
 import { Scrambler } from "./Scrambler.ts"
 import { TextMessages } from "./TextMessages.ts"
 import { checkTestCode, isTestNumber } from "./testNumbers.ts"
@@ -42,15 +37,6 @@ const KEEP_FOR = Duration.days(1)
 
 const failure = (reason: AccountError["reason"], retryAfter: number | null = null) =>
   new AccountError({ reason, retryAfter })
-
-const newCode = (): string => {
-  // 4294000000 is the largest multiple of a million that fits. The rest would
-  // make some codes likelier than others.
-  const [random = 0] = crypto.getRandomValues(new Uint32Array(1))
-  return random < 4_294_000_000
-    ? String(random % 10 ** CODE_LENGTH).padStart(CODE_LENGTH, "0")
-    : newCode()
-}
 
 const decodeSent = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ sent_at: Schema.Int })))
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: Schema.Int })))
