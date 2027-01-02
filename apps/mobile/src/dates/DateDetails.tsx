@@ -11,8 +11,18 @@ import { surfaces } from "../ui/theme.ts"
 import { useNow } from "../useNow.ts"
 import { Answering } from "./Answering.tsx"
 import { byItselfAtom } from "./byItself.ts"
+import { CancelWarning } from "./CancelWarning.tsx"
+import type { Cancels } from "./cancels.ts"
 import { agreedWhen, whenOf } from "./days.ts"
 import { askedTitle } from "./looks.ts"
+
+export interface HowToCancel {
+  /** They want to ask for another day. */
+  readonly another?: boolean
+  readonly notSafe?: boolean
+  /** They have read what follows from one more. */
+  readonly warned?: boolean
+}
 
 /**
  * What both agreed on, or what one of them asked. The way to cancel is here, and nowhere in
@@ -23,6 +33,7 @@ export function DateDetails({
   name,
   kept,
   startsWithCancel,
+  cancels,
   me,
   onAnswer,
   onSuggest,
@@ -38,13 +49,14 @@ export function DateDetails({
   kept: boolean
   /** They already said that they can't make it. */
   startsWithCancel: boolean
+  cancels: Cancels
   me: UserId | null
   /** For a question that waits. */
   onAnswer: (startsAt: number | null) => void
   onSuggest: (() => void) | null
   onChange: () => void
   onTakeBack: () => void
-  onCancel: (another: boolean) => void
+  onCancel: (how: HowToCancel) => void
   /** Shows the place on a map. */
   onMap: () => void
   onClose: () => void
@@ -56,19 +68,7 @@ export function DateDetails({
   const { state } = date
 
   if (cancelling) {
-    return (
-      <BottomSheet close={texts.dates.keepIt} onClose={onClose}>
-        <Text look="step" accessibilityRole="header">
-          {texts.dates.cancelTitle}
-        </Text>
-        <Text color="soft" style={{ marginBottom: 14 }}>
-          {texts.dates.cancelText(name)}
-        </Text>
-        <MainButton label={texts.dates.cancelAndAsk} onPress={() => onCancel(true)} />
-        <SecondButton label={texts.dates.onlyCancel} onPress={() => onCancel(false)} />
-        <BottomLink label={texts.dates.keepIt} onPress={onClose} />
-      </BottomSheet>
-    )
+    return <CancelDate name={name} cancels={cancels} onCancel={onCancel} onClose={onClose} />
   }
 
   const mine = date.askedBy === me
@@ -148,6 +148,59 @@ export function DateDetails({
       )}
       {isAhead(date, now) && (
         <BottomLink color="soft" label={texts.dates.cancel} onPress={() => setCancelling(true)} />
+      )}
+    </BottomSheet>
+  )
+}
+
+function CancelDate({
+  name,
+  cancels,
+  onCancel,
+  onClose,
+}: {
+  name: string
+  cancels: Cancels
+  onCancel: (how: HowToCancel) => void
+  onClose: () => void
+}) {
+  const texts = useTexts()
+  // As it was when this opened, so that nothing changes under someone who is reading.
+  const [means] = useState(cancels)
+  const notSafe = (
+    <BottomLink
+      label={texts.missed.cancelling.notSafe}
+      onPress={() => onCancel({ notSafe: true })}
+    />
+  )
+  return (
+    <BottomSheet close={texts.dates.keepIt} onClose={onClose}>
+      <Text look="step" accessibilityRole="header">
+        {texts.dates.cancelTitle}
+      </Text>
+      <Text color="soft" style={{ marginBottom: 14 }}>
+        {texts.dates.cancelText(name)}
+      </Text>
+      {means === "oneTooMany" ? (
+        <>
+          <CancelWarning style={{ marginBottom: 20 }} />
+          <MainButton label={texts.dates.keepIt} onPress={onClose} />
+          <BottomLink
+            label={texts.missed.cancelling.cancelIt}
+            onPress={() => onCancel({ warned: true })}
+          />
+          {notSafe}
+        </>
+      ) : (
+        <>
+          <MainButton
+            label={texts.dates.cancelAndAsk}
+            onPress={() => onCancel({ another: true })}
+          />
+          <SecondButton label={texts.dates.onlyCancel} onPress={() => onCancel({})} />
+          {means === "late" && notSafe}
+          <BottomLink label={texts.dates.keepIt} onPress={onClose} />
+        </>
       )}
     </BottomSheet>
   )

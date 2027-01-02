@@ -8,7 +8,6 @@ import {
   type ChatId,
   chatSocketPath,
   type DateRefusal,
-  type GoodbyeLine,
   MessageId,
 } from "@tact/api"
 import { Clock, Duration, Effect, Queue, Schema, Stream, SubscriptionRef } from "effect"
@@ -43,6 +42,9 @@ import {
 
 export type DateCommand = Exclude<SaidCommand, { _tag: "Keep" }>
 
+/** The line, and how it is meant when it cancels a date. */
+export type Goodbye = Omit<Extract<ChatCommand, { _tag: "Goodbye" }>, "_tag">
+
 export interface LiveChat {
   readonly thread: SubscriptionRef.SubscriptionRef<Thread>
   readonly send: (text: string) => Effect.Effect<void>
@@ -62,7 +64,7 @@ export interface LiveChat {
   /** Like messages, it waits for a connection. What came of it is in the thread. */
   readonly aboutDate: (command: DateCommand) => Effect.Effect<void>
   /** Ends the chat for both people. Goes out again until the server has done it. */
-  readonly leave: (line: GoodbyeLine) => Effect.Effect<void>
+  readonly leave: (goodbye: Goodbye) => Effect.Effect<void>
   /** The other person's last line was read and closed. Then the server forgets the rest too. */
   readonly closeGoodbye: Effect.Effect<void>
   /** Drops the connection and makes a new one, for when the phone wakes up. */
@@ -209,6 +211,8 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     }
   })
 
+  let goodbye: Goodbye | null = null
+
   /** Runs one connection. Succeeds when the chat ended, fails when it was lost. */
   const connection = Effect.fnUntraced(function* (connected: Effect.Effect<void>) {
     yield* Queue.clear(outgoing)
@@ -222,7 +226,9 @@ export const connectChat = Effect.fnUntraced(function* (options: {
       }
       yield* sendSaid
       const { leaving } = now
-      if (leaving !== null) yield* Queue.offer(outgoing, { _tag: "Goodbye", line: leaving })
+      if (leaving !== null) {
+        yield* Queue.offer(outgoing, { _tag: "Goodbye", ...goodbye, line: leaving })
+      }
     })
 
     const confirmSeen = Effect.fnUntraced(function* (event: ChatEvent, before: Thread) {
@@ -364,9 +370,10 @@ export const connectChat = Effect.fnUntraced(function* (options: {
     addBlur: (id, blur) => whenOpen({ _tag: "Blur", id, blur }),
     setKeep: (keep) => speak({ _tag: "Keep", keep }),
     aboutDate: speak,
-    leave: Effect.fnUntraced(function* (line) {
-      yield* SubscriptionRef.update(thread, (now) => leave(now, line))
-      yield* whenOpen({ _tag: "Goodbye", line })
+    leave: Effect.fnUntraced(function* (said) {
+      goodbye = said
+      yield* SubscriptionRef.update(thread, (now) => leave(now, said.line))
+      yield* whenOpen({ _tag: "Goodbye", ...said })
     }),
     closeGoodbye,
     reconnect,

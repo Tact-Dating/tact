@@ -9,6 +9,11 @@ import {
 import { Duration, Effect, Schema } from "effect"
 import type { SqlConnection, Statement } from "effect/sql"
 
+/** When they would have begun. As the database groups them, they have no order. */
+export const CancelledDates = Schema.NullOr(Schema.fromJsonString(Schema.Array(Schema.Int)))
+export const inOrder = (cancelled: typeof CancelledDates.Type) =>
+  [...(cancelled ?? [])].sort((a, b) => a - b)
+
 const DecisionRow = Schema.Struct({
   id: DecisionId,
   measure: Measure,
@@ -17,6 +22,7 @@ const DecisionRow = Schema.Struct({
   decided_at: Schema.Int,
   decided_by: Schema.String,
   missed_at: Schema.NullOr(Schema.Int),
+  cancelled: CancelledDates,
   pause_lasts: Schema.NullOr(Schema.Int),
   pause_left: Schema.NullOr(Schema.Int),
   paused_until: Schema.NullOr(Schema.Int),
@@ -57,6 +63,7 @@ export const decisionsFrom = (
         appeal: appealOf(row, now),
         automatic: row.decided_by === BY_ITSELF,
         missedAt: row.missed_at,
+        cancelled: inOrder(row.cancelled),
         pause: pauseOf(row, now),
       })),
     ),

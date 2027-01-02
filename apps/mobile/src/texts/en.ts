@@ -876,6 +876,7 @@ export const en = {
       under18: "Being under 18",
       other: "Breaking our rules in another way",
       missedDate: "A missed date",
+      cancelled: "Cancelling dates again and again",
     } satisfies Record<DecisionRule, string>,
     about: "What it was about",
     note: "From the moderator",
@@ -948,7 +949,7 @@ export const en = {
     warning: {
       title: "Please don't leave people waiting",
       text: (on: string) => `You missed your date on ${on}. This is a warning.`,
-      cancel: "If you can't come, cancel before the date starts. That never counts.",
+      cancel: "If you can't come, cancel before the date starts. Then it isn't a missed date.",
       next: "If you miss another date within 14 days, you can't write to anyone for 24 hours.",
       automatic: "This warning was sent automatically. If you ask, a person looks at it.",
       byPerson: "A person on our team checked it.",
@@ -960,6 +961,26 @@ export const en = {
       often: "You missed more than two dates in 14 days. A person on our team checked it.",
       chats: "Your chats lose no time, and you can still confirm or cancel a date.",
       ifYouAsk: "If you ask, you can write until we've answered.",
+    },
+    /** In the sheet for cancelling, and before a goodbye, when it would be one too many. */
+    cancelling: {
+      warning:
+        "It would be your third date in 14 days that you cancel less than a day before. After that, you can't plan new ones for a week.",
+      cancelIt: "Cancel it",
+      notSafe: "I don't feel safe",
+    },
+    /** After that. `until` is like in "Open until tomorrow, 19:40". */
+    noDates: {
+      title: (until: string) => `No new dates until ${until}`,
+      text: "You cancelled three dates in 14 days, each less than a day before.",
+      which: (dates: string) => `The dates: ${dates}.`,
+      stays: "You can still write to everyone, and dates you already agreed on stay.",
+      ifYouAsk:
+        "This happened automatically. If you ask, a person looks at it, and you can plan dates until we've answered.",
+      /** For the other person, in the chat. */
+      theirTitle: (name: string) => `No new dates with ${name} yet`,
+      theirText: (name: string, until: string) =>
+        `${name} isn't planning any until ${until}. You can keep writing.`,
     },
     /** Instead of the field in a chat, and when they want to write to someone new. */
     writeAgain: (until: string) => `You can write again ${until}.`,

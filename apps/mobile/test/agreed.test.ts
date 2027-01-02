@@ -19,6 +19,7 @@ const talk = (...texts: ReadonlyArray<string>): Thread => ({
     keptBy: [],
     paused: false,
     datesGoOn: false,
+    noDates: [],
     waitsFor: null,
     date: null,
   },

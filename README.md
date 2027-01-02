@@ -478,6 +478,16 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   - When the one who waited deletes their account, the missed date still counts, without their id.
   - A block or a deleted account after the start has no consequence. That is a way around all this, but nobody
     should have to think about it when they want to get away from someone.
+- **Dates cancelled again and again** (`apps/server/src/safety/LateCancels.ts`, limits in
+  `packages/api/src/cancels.ts`) have a consequence too. The terms and the privacy policy describe it.
+  - An agreed date counts when someone cancels it less than a day before its start, or leaves the chat with a
+    goodbye instead. "I don't feel safe" never counts and is written down nowhere. A block, a report, a deleted
+    account or a withdrawn consent doesn't count either.
+  - With the third one in 14 days they can't ask for or agree to new dates for 7 days. It begins at once and without a
+    moderator, but only if the app has warned them before it (`warned`). Then the three count no more.
+  - Writing and agreed dates go on. Both people of a chat see until when, and the other one never learns why.
+    Every chat asks the database when somebody opens it, and before each new date.
+  - While they wait for an answer to an appeal, they can plan dates.
 - **Badges** (`apps/server/src/profiles/Badges.ts`) can be picked once after a date that someone liked. One
   shows when three different people have picked it. A pick counts only one to four days later, so that a new
   badge doesn't point to the last date. Nobody ever gets to know a single pick, or how many there are. People

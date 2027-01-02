@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { BLOCKED_KEY, CHATS_KEY, FEED_KEY, INVITED_KEY, TactApi } from "../api.ts"
 import { sayGoodbye } from "../chat/sayGoodbye.ts"
+import { NEWS_KEY } from "../safety/newsAtoms.ts"
 import { tokenAtom } from "../session.ts"
 import type { Action } from "./actions.ts"
 
@@ -68,9 +69,16 @@ const send = Effect.fnUntraced(function* (action: Action, token: string) {
       yield* Reactivity.mutation(client("Report", payload), ABOUT_PEOPLE)
       return {}
     }
-    case "Goodbye":
-      yield* Reactivity.mutation(sayGoodbye(action.chat, action.line, token), [CHATS_KEY])
+    case "Goodbye": {
+      const { _tag, chat, ...goodbye } = action
+      yield* Reactivity.mutation(sayGoodbye(chat, goodbye, token), [CHATS_KEY])
+      if (goodbye.warned && !goodbye.notSafe) {
+        // The chat tells the database right after the goodbye. They should read here what follows.
+        yield* Effect.sleep("2 seconds")
+        yield* Reactivity.invalidate([NEWS_KEY])
+      }
       return {}
+    }
   }
 })
 

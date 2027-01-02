@@ -14,7 +14,7 @@ import { Button } from "./ui/button.tsx"
 import { Foot, Key, Label, Page, Problem, Slip, Text, Title, Top, Two } from "./ui/parts.tsx"
 import { useDecision } from "./useDecision.ts"
 import { useKeys } from "./useKeys.ts"
-import { appealReasons, dayOf, measures, rules } from "./words.ts"
+import { appealReasons, dayOf, measures, rules, timeOf } from "./words.ts"
 
 type Waiting = PastDecision & { readonly appeal: NonNullable<PastDecision["appeal"]> }
 
@@ -65,7 +65,7 @@ const useAnswer = ({ its, decision }: Question) => {
 
 function WereWeRight(question: Question) {
   const { its, name, desk, decision } = question
-  const { measure, rule, note, decidedAt, decidedBy, appeal } = decision
+  const { measure, rule, note, decidedAt, decidedBy, appeal, cancelled } = decision
   const { waiting, problem, send } = useAnswer(question)
   const reads = { at: "appeal", id: its.about, step: "reads" } as const
   useKeys([() => goTo(reads), () => send(true)])
@@ -91,6 +91,12 @@ function WereWeRight(question: Question) {
         <Label>Why {isOwn ? "you" : decidedBy} decided it</Label>
         <Text className="text-ink">{rules[rule]}</Text>
         {note !== "" && <Text>“{note}”</Text>}
+        {cancelled.length > 0 && (
+          <Text>
+            The app counted it by itself. The dates were to begin on{" "}
+            {cancelled.map(timeOf).join("; ")}, and each was cancelled less than a day before.
+          </Text>
+        )}
         {proof.map((report, at) => (
           <details key={report.id}>
             <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium underline underline-offset-4">

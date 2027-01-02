@@ -209,6 +209,8 @@ export const PastDecision = Schema.Struct({
   canAppeal: Schema.Boolean,
   /** Whether the same photo is refused when somebody adds it again. */
   isRemembered: Schema.Boolean,
+  /** With "noDates": when the cancelled dates would have begun, the earliest first. */
+  cancelled: Schema.Array(Schema.Int),
   appeal: Schema.NullOr(
     Schema.Struct({
       reason: AppealReason,

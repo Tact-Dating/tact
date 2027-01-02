@@ -423,7 +423,8 @@ function Chat({ id }: { id: ChatId }) {
         {leaving && !goes && (
           <SayGoodbye
             name={name ?? ""}
-            onSend={(line) => void send({ _tag: "Goodbye", chat: id, line })}
+            cancels={dates.cancels}
+            onSend={(goodbye) => void send({ _tag: "Goodbye", chat: id, ...goodbye })}
             onClose={() => setLeaving(false)}
           />
         )}

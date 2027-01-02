@@ -1,10 +1,10 @@
-import type { ChatId, GoodbyeLine } from "@tact/api"
+import type { ChatId } from "@tact/api"
 import { Data, Effect, Stream, SubscriptionRef } from "effect"
 import * as Socket from "effect/socket/Socket"
 import * as Crypto from "expo-crypto"
 import { noticeTrouble } from "../offline/watch.ts"
 import { SOCKET_URL } from "../server.ts"
-import { connectChat } from "./liveChat.ts"
+import { connectChat, type Goodbye } from "./liveChat.ts"
 import { emptyThread } from "./thread.ts"
 
 /** The server didn't say that the chat is over. */
@@ -14,7 +14,7 @@ const TAKES = "15 seconds"
 
 /** Connects to a chat that is on no screen any more, only to end it for both people. */
 export const sayGoodbye = Effect.fnUntraced(
-  function* (chatId: ChatId, line: GoodbyeLine, token: string) {
+  function* (chatId: ChatId, goodbye: Goodbye, token: string) {
     const live = yield* connectChat({
       serverUrl: SOCKET_URL,
       chatId,
@@ -27,7 +27,7 @@ export const sayGoodbye = Effect.fnUntraced(
       holdFile: () => () => undefined,
       forgetFile: () => undefined,
     })
-    yield* live.leave(line)
+    yield* live.leave(goodbye)
     yield* SubscriptionRef.changes(live.thread).pipe(
       // The other person can have been faster.
       Stream.filter(({ phase }) => phase === "ended" || phase === "goodbye"),

@@ -770,6 +770,7 @@ export const es: Texts = {
       under18: "Ser menor de 18 años",
       other: "Otra infracción de las normas",
       missedDate: "Una cita a la que faltaste",
+      cancelled: "Cancelar citas una y otra vez",
     },
     about: "De qué se trata",
     note: "De moderación",
@@ -835,7 +836,8 @@ export const es: Texts = {
     warning: {
       title: "No dejes a nadie esperando",
       text: (on) => `${on} faltaste a tu cita. Esto es una advertencia.`,
-      cancel: "Si no puedes ir, cancela antes de que empiece. Eso nunca cuenta.",
+      cancel:
+        "Si no puedes ir, cancela antes de que empiece. Así no cuenta como cita a la que faltaste.",
       next: "Si faltas a otra cita en el plazo de 14 días, no podrás escribir a nadie durante 24 horas.",
       automatic:
         "Esta advertencia se ha enviado automáticamente. Si pides otra revisión, la mira una persona.",
@@ -848,6 +850,23 @@ export const es: Texts = {
         "Has faltado a más de dos citas en 14 días. Lo ha comprobado una persona de nuestro equipo.",
       chats: "Tus chats no pierden tiempo, y puedes seguir confirmando o cancelando citas.",
       ifYouAsk: "Si la pides, puedes escribir hasta que respondamos.",
+    },
+    cancelling: {
+      warning:
+        "Sería tu tercera cita en 14 días que cancelas con menos de un día de antelación. Después no podrás planear otras durante una semana.",
+      cancelIt: "Cancelarla",
+      notSafe: "No me siento a salvo",
+    },
+    noDates: {
+      title: (until) => `Sin citas nuevas hasta ${until}`,
+      text: "Has cancelado tres citas en 14 días, cada una con menos de un día de antelación.",
+      which: (dates) => `Las citas: ${dates}.`,
+      stays: "Puedes seguir escribiendo a todos, y las citas ya acordadas siguen en pie.",
+      ifYouAsk:
+        "Ha ocurrido automáticamente. Si pides otra revisión, la mira una persona, y puedes planear citas hasta que respondamos.",
+      theirTitle: (name) => `Por ahora, sin citas nuevas con ${name}`,
+      theirText: (name, until) =>
+        `${name} no planea ninguna hasta ${until}. Podéis seguir escribiendo.`,
     },
     writeAgain: (until) => `No puedes escribir hasta ${until}.`,
   },

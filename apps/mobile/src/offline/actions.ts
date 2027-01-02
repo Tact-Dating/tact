@@ -47,7 +47,12 @@ export const Action = Schema.Union([
     note: ReportNote,
     page: Schema.optionalKey(ReportedPage),
   }),
-  Schema.TaggedStruct("Goodbye", { chat: ChatId, line: GoodbyeLine }),
+  Schema.TaggedStruct("Goodbye", {
+    chat: ChatId,
+    line: GoodbyeLine,
+    notSafe: Schema.optionalKey(Schema.Boolean),
+    warned: Schema.optionalKey(Schema.Boolean),
+  }),
 ])
 export type Action = typeof Action.Type
 

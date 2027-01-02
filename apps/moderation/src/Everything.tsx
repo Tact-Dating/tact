@@ -153,7 +153,12 @@ const eventsOf = ({ about, reports, decisions, missed, now }: Case, name: string
       key: decision.id,
       at: decision.decidedAt,
       title: `${measures[decision.measure]}: ${rules[decision.rule]}`,
-      sub: [`By ${decision.decidedBy}`, decision.note && `“${decision.note}”`, answerOf(decision)]
+      sub: [
+        `By ${decision.decidedBy}`,
+        decision.cancelled.length > 0 && `Dates on ${decision.cancelled.map(timeOf).join("; ")}`,
+        decision.note && `“${decision.note}”`,
+        answerOf(decision),
+      ]
         .filter(Boolean)
         .join(". "),
       more: decision.isRemembered

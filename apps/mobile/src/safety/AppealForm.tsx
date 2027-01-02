@@ -30,7 +30,9 @@ export function AppealForm({
   const appeal = useAtomSet(TactApi.mutation("Appeal"), { mode: "promiseExit" })
   const { waiting, problem, ask } = useAsk()
   const { blocked, note: needs } = useNeedsInternet()
-  const [reason, setReason] = useState<AppealReason | null>(null)
+  const [reason, setReason] = useState<AppealReason | null>(
+    reasons.length === 1 ? (reasons[0] ?? null) : null,
+  )
   const [note, setNote] = useState("")
   useBack(onClose)
 
@@ -46,18 +48,20 @@ export function AppealForm({
         <Text look="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
           {texts.appeal.title}
         </Text>
-        <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-          {reasons.map((each) => (
-            <Choice
-              key={each}
-              one
-              wide
-              label={texts.appeal.reasons[each]}
-              picked={reason === each}
-              onPress={() => setReason(each)}
-            />
-          ))}
-        </View>
+        {reasons.length > 1 && (
+          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+            {reasons.map((each) => (
+              <Choice
+                key={each}
+                one
+                wide
+                label={texts.appeal.reasons[each]}
+                picked={reason === each}
+                onPress={() => setReason(each)}
+              />
+            ))}
+          </View>
+        )}
         <NoteField
           label={texts.appeal.note}
           value={note}

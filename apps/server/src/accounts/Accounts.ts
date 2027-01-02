@@ -11,6 +11,7 @@ import {
   type FaceCheckResult,
   hasWithdrawn,
   isClosed,
+  LATE_CANCELS_COUNT_FOR,
   type Language,
   type LoginProof,
   MATCHING_CONSENT,
@@ -53,6 +54,7 @@ const ProfileRow = Schema.Struct({
   given_at: Schema.NullOr(Schema.Int),
   withdrawn_at: Schema.NullOr(Schema.Int),
   quiet_until: Schema.NullOr(Schema.Int),
+  late_cancels: Schema.Int,
 })
 const decodeProfiles = Schema.decodeUnknownEffect(Schema.Array(ProfileRow))
 
@@ -145,7 +147,11 @@ export class Accounts extends Context.Service<
             set_up_at, closed_by, EXISTS (SELECT 1 FROM "account"
               WHERE "userId" = profiles.user_id AND "providerId" = 'phone') AS has_phone,
             (SELECT MAX(paused_until) FROM decisions
-              WHERE about_id = profiles.user_id AND paused_until > ${now}) AS quiet_until
+              WHERE about_id = profiles.user_id AND measure = 'noMessages'
+                AND paused_until > ${now}) AS quiet_until,
+            (SELECT COUNT(*) FROM late_cancels
+              WHERE late_cancels.user_id = profiles.user_id AND decision_id IS NULL
+                AND cancelled_at > ${now - Duration.toMillis(LATE_CANCELS_COUNT_FOR)}) AS late_cancels
           FROM profiles
           LEFT JOIN consents ON consents.user_id = profiles.user_id AND about = 'matching'
           LEFT JOIN face_checks ON face_checks.user_id = profiles.user_id
@@ -192,6 +198,7 @@ export class Accounts extends Context.Service<
           hasProfile,
           decision,
           quietUntil: profile.quiet_until,
+          lateCancels: profile.late_cancels,
         } satisfies Me
       })
 

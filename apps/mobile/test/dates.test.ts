@@ -2,6 +2,7 @@ import { type ChatDate, DATE_DAYS, DateId, MessageId, UserId } from "@tact/api"
 import { describe, expect, it } from "vitest"
 import { withSaid } from "../src/chat/said.ts"
 import { emptyThread, receive, type Thread } from "../src/chat/thread.ts"
+import { cancelsNow } from "../src/dates/cancels.ts"
 import {
   askTitle,
   DAY_PARTS,
@@ -56,8 +57,30 @@ const chat = (its: ChatDate | null, messages: Thread["messages"] = []): Thread =
   ...emptyThread,
   phase: "open",
   me,
-  status: { endsAt: 5000, keptBy: [], paused: false, datesGoOn: false, waitsFor: null, date: its },
+  status: {
+    endsAt: 5000,
+    keptBy: [],
+    paused: false,
+    datesGoOn: false,
+    noDates: [],
+    waitsFor: null,
+    date: its,
+  },
   messages,
+})
+
+describe("cancelling a date", () => {
+  const hour = 3_600_000
+  const its = date({ state: "agreed", startsAt: 48 * hour })
+
+  it("counts within the last day, and warns before the third", () => {
+    expect(cancelsNow(its, 2, 24 * hour)).toBe("fine")
+    expect(cancelsNow(its, 1, 24 * hour + 1)).toBe("late")
+    expect(cancelsNow(its, 2, 24 * hour + 1)).toBe("oneTooMany")
+    expect(cancelsNow(its, 2, 48 * hour)).toBe("fine")
+    expect(cancelsNow({ ...its, state: "asked" }, 2, 47 * hour)).toBe("fine")
+    expect(cancelsNow(null, 2, 0)).toBe("fine")
+  })
 })
 
 describe("picking a time", () => {
@@ -171,6 +194,7 @@ describe("a date in the chat", () => {
       keptBy: [],
       paused: false,
       datesGoOn: false,
+      noDates: [],
       waitsFor: null,
       date: date({ bothLiked: true }),
     }

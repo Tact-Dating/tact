@@ -97,6 +97,10 @@ export const afterAppeal = (measure: Measure, rule: DecisionRule, texts: Texts):
     const { title, chats } = texts.missed.pause
     return { title: title("…"), lines: [safetyNews.warningStays.text, chats], canAsk: false }
   }
+  if (measure === "noDates") {
+    const { title, stays } = texts.missed.noDates
+    return { title: title("…"), lines: [safetyNews.warningStays.text, stays], canAsk: false }
+  }
   const { title, text } = measure === "faceCheck" ? safetyNews.checkStays : safetyNews.warningStays
   return { title, lines: [text], rule, canAsk: false }
 }

@@ -7,6 +7,7 @@ import {
   type ChatEvent,
   ChatId,
   type ChatNews,
+  type ChatStatus,
   CLIPS_A_DAY,
   DATES_A_DAY,
   DateId,
@@ -41,6 +42,7 @@ import { readCopyKeys, seal, unseal } from "../src/chat/copyKeys.ts"
 import { type ScoreNote, Scores } from "../src/feed/Scores.ts"
 import type { DateNews } from "../src/notifications/dateNews.ts"
 import { Badges } from "../src/profiles/Badges.ts"
+import { type LateCancel, LateCancels } from "../src/safety/LateCancels.ts"
 import { MissedDates, type SaidMissed } from "../src/safety/MissedDates.ts"
 import { copyFilesInMemory, TEST_COPY_KEYS } from "./copyFilesInMemory.ts"
 import { TEST_BLUR } from "./testJpeg.ts"
@@ -70,6 +72,7 @@ const TABLES = [
   ...["chat", "keeps", "messages", "photos", "clips", "reads", "arrivals", "goodbye"],
   ...["stop", "note", "told", "dates", "date_people", "date_badges", "blurs", "reviews"],
   ...["date_spots", "date_times", "date_instead", "date_arrivals", "date_missed", "quiet"],
+  ...["no_dates", "date_late_cancels"],
   ...["date_reminders", "date_for_phones"],
   ...["ended", "to_copy", "score_notes"],
 ]
@@ -133,6 +136,9 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
   const sentTo = yield* Ref.make<ReadonlyArray<readonly [UserId, ChatEvent]>>([])
   /** What the database knows about missed dates. */
   const missed = new Map<DateId, SaidMissed>()
+  const lateCancels: Array<LateCancel> = []
+  /** Who can't plan new dates, as the database says. */
+  const noDates = yield* Ref.make<ChatStatus["noDates"]>([])
   /** What the chat said about how the two behaved. */
   const scoreNotes: Array<ScoreNote> = []
   const inboxes = new Map<UserId, ChatNews>()
@@ -243,6 +249,15 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
               Ref.update(picks, (all) => [...all, [by, about, badges] as const]),
             earnedBy: () => Effect.succeed(new Map()),
           }),
+          Layer.succeed(LateCancels, {
+            note: (cancel) =>
+              Effect.gen(function* () {
+                if (yield* Ref.get(listDown)) return yield* Effect.die("the database is down")
+                lateCancels.push(cancel)
+                return (yield* Ref.get(noDates)).length > 0
+              }),
+            cleanUp: Effect.void,
+          }),
           Layer.effect(
             MissedDates,
             Effect.map(MissedDates, (real) => ({
@@ -265,6 +280,7 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
                   Effect.forEach(asks, (ask) => ask(message), { discard: true }),
                 ),
               ),
+            noDatesFor: () => Ref.get(noDates),
             standingOf: () =>
               Effect.gen(function* () {
                 if (yield* Ref.get(listDown)) return yield* Effect.die("chat list is down")
@@ -323,6 +339,8 @@ const startWith = Effect.fnUntraced(function* (chat: NewChat, withCopies = false
     inboxes,
     missed,
     scoreNotes,
+    lateCancels,
+    noDates,
     phones,
     quietly,
     inboxesDown,
@@ -901,6 +919,7 @@ describe("after 24 hours", () => {
           datesGoOn: false,
           waitsFor: null,
           date: null,
+          noDates: [],
         },
       })
       yield* room.handle(ania.id, keep(false))
@@ -1026,6 +1045,7 @@ describe("when one of the two can't chat", () => {
         datesGoOn: false,
         waitsFor: null,
         date: null,
+        noDates: [],
       }
       assert.deepStrictEqual((yield* Ref.get(events)).slice(1), [
         { _tag: "StatusChanged", status: paused },
@@ -1245,6 +1265,7 @@ describe("an inbox", () => {
             Layer.succeed(SqlClient.SqlClient, sql),
             Scores.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
             MissedDates.layer().pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
+            LateCancels.layer.pipe(Layer.provide(Layer.succeed(SqlClient.SqlClient, sql))),
             ChatCopies.layer([]).pipe(
               Layer.provide([
                 Layer.succeed(CopyFiles, copyFilesInMemory().service),
@@ -1650,6 +1671,68 @@ describe("a date", () => {
       yield* asked.room.handle(ania.id, ask)
       yield* asked.room.handle(ania.id, { _tag: "CancelDate", id: ask.id })
       assert.deepStrictEqual(asked.phones, [])
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("counts when it is cancelled less than a day before, also by a goodbye", () =>
+    Effect.gen(function* () {
+      const early = yield* agreeAt(40 * HOUR)
+      const late = yield* agreeAt(40 * HOUR)
+      const unsafe = yield* agreeAt(40 * HOUR)
+      const left = yield* agreeAt(40 * HOUR)
+      const blocked = yield* agreeAt(40 * HOUR)
+      yield* TestClock.adjust("16 hours")
+      yield* early.room.handle(marek.id, { _tag: "CancelDate", id: early.id })
+      yield* TestClock.adjust("1 minute")
+      const cancel = { _tag: "CancelDate", id: late.id, warned: true } as const
+      yield* Ref.set(late.listDown, true)
+      yield* late.room.handle(marek.id, cancel)
+      assert.deepStrictEqual(late.lateCancels, [])
+      yield* Ref.set(late.listDown, false)
+      yield* TestClock.adjust("1 minute")
+      yield* late.room.handle(marek.id, cancel)
+      yield* unsafe.room.handle(marek.id, { ...cancel, id: unsafe.id, notSafe: true })
+      yield* left.room.handle(ania.id, { _tag: "Goodbye", line: "noMatch" })
+      yield* Ref.set(blocked.standing, "gone")
+      yield* blocked.room.lookAgain
+
+      const startsAt = 40 * HOUR
+      const byMarek = { date: late.id, by: marek.id, other: ania.id, startsAt, warned: true }
+      assert.deepStrictEqual(late.lateCancels, [{ ...byMarek, cancelledAt: 16 * HOUR + MINUTE }])
+      assert.lengthOf(left.lateCancels, 1)
+      assert.deepInclude(left.lateCancels[0], { by: ania.id, other: marek.id, warned: false })
+      for (const { lateCancels } of [early, unsafe, blocked]) {
+        assert.deepStrictEqual(lateCancels, [])
+      }
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("can't be new while one of the two cancelled too many, but an agreed one stays", () =>
+    Effect.gen(function* () {
+      const { room, noDates, sentTo } = yield* startChat
+      const ask = askOut()
+      yield* room.handle(ania.id, ask)
+      const until = 10 * HOUR
+      // It happened in another chat, and nobody told this one.
+      yield* Ref.set(noDates, [{ by: marek.id, until }])
+      const yes = { _tag: "AnswerDate", id: ask.id, yes: true, startsAt: null } as const
+      yield* room.handle(marek.id, yes)
+      const opened = yield* room.enter(ania.id)
+      assert.nestedPropertyVal(opened, "status.date.state", "asked")
+      assert.deepNestedPropertyVal(opened, "status.noDates", [{ by: marek.id, until }])
+      const other = askOut({ insteadOf: ask.id })
+      yield* room.handle(ania.id, other)
+      assert.deepStrictEqual((yield* Ref.get(sentTo)).at(-1), [
+        ania.id,
+        { _tag: "DateRefused", id: other.id, reason: "taken" },
+      ])
+      yield* room.handle(marek.id, say("Sorry"))
+      yield* Ref.set(noDates, [])
+      yield* room.handle(marek.id, yes)
+      yield* Ref.set(noDates, [{ by: marek.id, until }])
+      const after = yield* room.enter(ania.id)
+      assert.nestedPropertyVal(after, "status.date.state", "agreed")
+      assert.nestedPropertyVal(after, "status.paused", false)
     }).pipe(Effect.scoped),
   )
 

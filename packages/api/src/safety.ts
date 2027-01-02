@@ -74,11 +74,13 @@ export const Measure = Schema.Literals([
   "missedDate",
   /** For another one within 14 days. They can't write to anyone for a while. */
   "noMessages",
+  /** For cancelling agreed dates again and again. They can't plan new ones for a while. */
+  "noDates",
 ])
 export type Measure = typeof Measure.Type
 
-/** What a decision can be about. Nobody can report a missed date, so it is no `ReportReason`. */
-export const DecisionRule = Schema.Literals([...ReportReason.literals, "missedDate"])
+/** What a decision can be about. Nobody can report the last two, so they are no `ReportReason`. */
+export const DecisionRule = Schema.Literals([...ReportReason.literals, "missedDate", "cancelled"])
 export type DecisionRule = typeof DecisionRule.Type
 
 export const MAX_DECISION_NOTE = 500
@@ -115,9 +117,11 @@ export const Decision = Schema.Struct({
   automatic: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /** When the date began that they missed. */
   missedAt: Schema.NullOr(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** With "noDates": when the dates would have begun that they cancelled, the earliest first. */
+  cancelled: Schema.Array(Schema.Int).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /**
-   * With "noMessages", in milliseconds. It begins when they read the decision, and stands still
-   * while they wait for an answer to an appeal.
+   * With "noMessages" and "noDates", in milliseconds. The first begins when they read the decision,
+   * the second at once. Both stand still while they wait for an answer to an appeal.
    */
   pause: Schema.NullOr(
     Schema.Struct({

@@ -39,6 +39,7 @@ const status = {
   keptBy: [],
   paused: false,
   datesGoOn: false,
+  noDates: [],
   waitsFor: null,
   date: null,
 }

@@ -85,6 +85,7 @@ Odważne zdjęcia bez nagości, na przykład w bieliźnie, są dozwolone. Oznacz
 - ostrzec Cię,
 - ograniczyć na pewien czas niektóre funkcje albo poprosić o nowy test twarzy,
 - jeśli nie przyjdziesz na umówioną randkę, wstrzymać Ci pisanie na 24 godziny lub 7 dni (punkt 8),
+- jeśli odwołasz kilka umówionych randek krótko przed ich rozpoczęciem, wstrzymać Ci umawianie nowych na 7 dni (punkt 8),
 - zamknąć Twoje konto.
 
 Bierzemy pod uwagę, jak poważna jest sprawa, czy było to celowe, czy zdarzyło się wcześniej i jaką szkodę może wyrządzić. Takie samo zachowanie traktujemy tak samo, bez względu na to, kto się go dopuścił. W poważnych sprawach, takich jak treści seksualne z udziałem małoletnich, groźby, przemoc lub oszustwo, możemy zamknąć konto od razu, bez ostrzeżenia. Decyzję o zamknięciu konta na stałe zawsze podejmuje lub potwierdza człowiek.
@@ -101,7 +102,7 @@ Bierzemy pod uwagę, jak poważna jest sprawa, czy było to celowe, czy zdarzył
 
 **Odwołać się** możesz, jeśli nie zgadzasz się z decyzją o Twojej treści, koncie lub zgłoszeniu. Zrobisz to w aplikacji lub e-mailem, bezpłatnie, w ciągu sześciu miesięcy. Każde odwołanie czyta człowiek, w miarę możliwości inny niż ten, który podjął pierwszą decyzję. Odpowiadamy w ciągu 14 dni. Jeśli to my popełniliśmy błąd, cofamy decyzję. Jeśli Twoje zdjęcie lub film odrzucił tylko automatyczny system, najpierw poproś, żeby sprawdził je człowiek. Jeśli coś z Twojego profilu odrzucił człowiek, możesz odwołać się raz i napisać nam dlaczego, a druga odpowiedź jest z naszej strony ostateczna. Jeśli dodasz to samo zdjęcie ponownie, obowiązuje wcześniejsza odpowiedź. Jeśli pomyliliśmy dwa zdjęcia, napisz do nas. Jest jeden wyjątek: zdjęcie lub film z czatu, które odrzucił moderator, usuwamy od razu, więc nie możemy sprawdzić ich ponownie. Kopię zachowujemy tylko wtedy, gdy musimy to zrobić dla policji.
 
-**Od ostrzeżenia lub wstrzymania pisania za opuszczoną randkę** możesz odwołać się tak samo. Wstrzymanie kończy się, gdy tylko o to poprosisz, i możesz pisać, dopóki nie odpowiemy. Jeśli odrzucimy odwołanie, wraca pozostała część wstrzymania.
+**Od ostrzeżenia lub wstrzymania pisania za opuszczoną randkę** możesz odwołać się tak samo. Wstrzymanie kończy się, gdy tylko o to poprosisz, i możesz pisać, dopóki nie odpowiemy. Jeśli odrzucimy odwołanie, wraca pozostała część wstrzymania. Tak samo jest z 7 dniami bez nowych randek: dopóki nie odpowiemy, możesz umawiać się na randki.
 
 Jeśli ktoś wciąż przesyła zgłoszenia lub odwołania w oczywisty sposób zmyślone, możemy po ostrzeżeniu na pewien czas przestać je rozpatrywać.
 
@@ -115,13 +116,21 @@ Możesz też złożyć skargę do Prezesa Urzędu Komunikacji Elektronicznej (UK
 
 **Randki** to sprawa między Tobą a drugą osobą. Nie organizujemy ich, nie wybieramy miejsca i nie bierzemy w nich udziału. Spotkaj się w miejscu publicznym, powiedz o tym komuś bliskiemu i wyjdź, jeśli coś Cię zaniepokoi. Możesz wybrać miejsce na mapie i na miejscu dotknąć „Jestem na miejscu” albo pozwolić, żeby telefon zrobił to za Ciebie. To pokazuje tylko to, co zgłosił telefon danej osoby, więc nie polegaj na tym w sprawach bezpieczeństwa. Mapa pochodzi z OpenFreeMap i powstaje z danych OpenStreetMap. Miejsca w wyszukiwarce pochodzą z Overture Maps. Jedne i drugie dane mogą być błędne lub nieaktualne, więc sprawdź, czy dane miejsce istnieje i jest otwarte.
 
-**Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.** To nigdy nie działa na Twoją niekorzyść. Ta zasada dotyczy tylko randek umówionych w Tact z miejscem na mapie:
+**Jeśli nie możesz przyjść, odwołaj randkę, zanim się zacznie.** To nigdy nie liczy się jako opuszczona randka. Tylko jeśli w ciągu 14 dni odwołasz trzy umówione randki, każdą mniej niż dobę przed jej rozpoczęciem, przez 7 dni nie możesz proponować ani przyjmować nowych (patrz niżej). Zasada o opuszczonych randkach dotyczy tylko randek umówionych w Tact z miejscem na mapie:
 
 - Osoba, która dotarła i ma zaznaczone „Jestem na miejscu”, czekała 20 minut i nadal tam jest, może nam powiedzieć, że Cię nie było. Ma na to trzy godziny od rozpoczęcia randki. Jeśli po rozpoczęciu randki pożegnasz się i opuścisz czat, może to zrobić od razu. Jeśli jednak dotrzesz, zgłoszenie przestaje obowiązywać. Następnego dnia pytamy Cię, co się stało. Jeśli nie odpowiesz, randka się nie liczy.
 - Jeśli powiesz, że Cię nie było, randka się liczy. Jeśli powiesz, że jednak byłeś lub byłaś na miejscu, wierzymy Ci, chyba że w ciągu 14 dni na próżno czekał na Ciebie jeszcze ktoś inny. Wtedy moderator decyduje, czy randka się liczy.
 - Jeśli odwołaliście ją razem albo nie czułeś lub nie czułaś się bezpiecznie, nigdy się nie liczy.
 - Za pierwszą opuszczoną randkę dostajesz ostrzeżenie. Jeśli sam lub sama powiesz, że Cię nie było, aplikacja wysyła je automatycznie. Jeśli po przeczytaniu ostrzeżenia opuścisz kolejną randkę w ciągu 14 dni, nie możesz do nikogo pisać przez 24 godziny. Od trzeciej w ciągu 14 dni przez 7 dni. Każde wstrzymanie sprawdza i potwierdza człowiek. Nigdy nie zamykamy konta tylko za opuszczone randki.
 - Opuszczona randka przestaje się liczyć po 14 dniach. Wstrzymanie zaczyna się, gdy o nim przeczytasz. W tym czasie czaty nie tracą czasu, a Ty nadal możesz odpowiadać na propozycje randek, potwierdzać i odwoływać randki oraz dotknąć „Jestem na miejscu”, ale nie możesz proponować nowej randki. Zachowujesz diamenty, ale nie możesz ich wysyłać.
+
+**Trzy randki odwołane krótko przed czasem.** Jeśli w ciągu 14 dni odwołasz trzy umówione randki, każdą mniej niż dobę przed jej rozpoczęciem, przez 7 dni nie możesz proponować ani przyjmować nowych:
+
+- Pożegnanie i opuszczenie czatu przed randką liczy się jak jej odwołanie.
+- Jeśli przy odwoływaniu wybierzesz „Nie czuję się bezpiecznie”, randka nigdy się nie liczy, a drugiej osobie o tym nie mówimy. Nie liczy się też, jeśli zamiast tego zablokujesz lub zgłosisz tę osobę, usuniesz konto albo wycofasz zgodę, ani jeśli randkę odwoła druga osoba.
+- Przed trzecią aplikacja Cię ostrzega. 7 dni zaczyna się wtedy automatycznie i od razu, bez decyzji człowieka. Podajemy Ci, które randki się liczyły, i możesz poprosić, żeby sprawdził to człowiek.
+- Nadal możesz pisać do wszystkich, a umówione już randki zostają. W waszych czatach druga osoba widzi, do kiedy nie planujesz nowych randek, ale nie dlaczego.
+- Odwołana randka przestaje się liczyć po 14 dniach albo gdy doprowadzi do tych 7 dni.
 
 Nie mów, że kogoś nie było, jeśli ta osoba przyszła. To narusza regulamin.
 
@@ -302,6 +311,7 @@ Revealing photos without nudity, such as underwear, are allowed. We mark them 18
 - warn you,
 - limit some features for a time, or ask you for a new face check,
 - if you missed a date you had agreed on, pause your writing for 24 hours or 7 days (section 8),
+- if you cancelled several agreed dates shortly before they began, stop you from planning new ones for 7 days (section 8),
 - close your account.
 
 We look at how serious it was, whether it was on purpose, whether it happened before and what harm it could cause. We treat the same behaviour the same way, whoever does it. For serious cases, such as sexual content with minors, threats, violence or fraud, we can close the account at once, without a warning. A person always makes or confirms the decision to close an account for good.
@@ -318,7 +328,7 @@ We look at how serious it was, whether it was on purpose, whether it happened be
 
 **Appeal** if you disagree with a decision about your content, your account or your report. You can do it in the app or by email, free of charge, within six months. A person reads every appeal and, where possible, not the one who made the first decision. We answer within 14 days. If we were wrong, we undo the decision. If only the automated system refused your photo or video, first ask a person to look at it. If a person refused one on your profile, you can appeal once and tell us why, and the second answer is our final one. If you upload the same photo again, the earlier answer counts. If we mixed up two photos, write to us. There is one exception: a photo or video from a chat that a moderator refused is deleted at once, so we can’t look at it again. We keep a copy only if we must for the police.
 
-**A warning or pause for a missed date** can be appealed the same way. The pause stops as soon as you ask, and you can write until we have answered. If we turn the appeal down, the rest of the pause follows.
+**A warning or pause for a missed date** can be appealed the same way. The pause stops as soon as you ask, and you can write until we have answered. If we turn the appeal down, the rest of the pause follows. The same goes for the 7 days without new dates: you can plan dates until we have answered.
 
 Reports and appeals that are clearly made up, sent again and again, may be paused after a warning.
 
@@ -332,13 +342,21 @@ You can also complain to the President of the Office of Electronic Communication
 
 **Dates** are between you and the other person. We don’t organise them, choose the place or come along. Meet in a public place, tell a friend and leave if something feels wrong. You can pick the place on a map and tap “I’m here” when you arrive, or let your phone do it for you. That shows only what the person’s phone reported, so don’t rely on it for your safety. The map comes from OpenFreeMap and is made of OpenStreetMap data. The places you can search for come from Overture Maps. Both can be wrong or out of date, so check that a place exists and is open.
 
-**If you can’t come, cancel before the date starts.** That never counts against you. This rule is only about dates agreed in Tact with a place on the map:
+**If you can’t come, cancel before the date starts.** That never counts as a missed date. Only if you cancel three agreed dates within 14 days, each less than a day before its start, you can’t ask for or agree to new dates for 7 days (see below). This rule about missed dates is only about dates agreed in Tact with a place on the map:
 
 - Someone who arrived with “I’m here”, waited 20 minutes and is still there can tell us that you didn’t come, until three hours after the start. If you leave the chat with a goodbye after the start, they can tell us at once. If you still arrive, it no longer applies. The next day we ask you what happened. If you don’t answer, it doesn’t count.
 - If you say that you missed it, it counts. If you say that you were there, we believe you, unless a second person waited for you in vain within 14 days. Then a moderator decides whether it counts.
 - If you called it off together or didn’t feel safe, it never counts.
 - The first missed date brings a warning. If you say yourself that you missed it, the app sends the warning automatically. If you have read it and miss another date within 14 days, you can’t write to anyone for 24 hours. From the third within 14 days, it is 7 days. A person looks at the case and confirms every pause. We never close an account only for missed dates.
 - A missed date stops counting after 14 days. A pause begins when you read about it. During it your chats lose no time, and you can still answer, confirm and cancel dates and tap “I’m here”, but not ask for a new date. You keep your diamonds, but can’t send them.
+
+**Three dates cancelled shortly before.** If you cancel three agreed dates within 14 days, each less than a day before its start, you can’t ask for or agree to new dates for 7 days:
+
+- Leaving the chat with a goodbye before the date counts as cancelling it.
+- If you choose “I don’t feel safe” when you cancel, it never counts, and we don’t tell the other person. It also doesn’t count if you block or report the person instead, if you delete your account or withdraw your consent, or if the other person cancels.
+- The app warns you before the third one. The 7 days then begin automatically and at once, without a person deciding. We tell you which dates counted, and you can ask a person to look at it.
+- You can still write to everyone, and dates you already agreed on stay. In your chats, the other person sees until when you aren’t planning new dates, but not why.
+- A cancelled date stops counting after 14 days, or once it has led to the 7 days.
 
 Don’t say that someone didn’t come if they did. That breaks these terms.
 

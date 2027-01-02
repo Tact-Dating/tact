@@ -1,6 +1,7 @@
 import {
   type ChatCommand,
   ChatId,
+  ChatStatus,
   type ChatSummary,
   ENDED_CHATS_STAY,
   type EndedChat,
@@ -50,6 +51,7 @@ const ChatRow = Schema.Struct({
 })
 
 const decodeIds = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ChatId })))
+const decodeNoDates = Schema.decodeUnknownEffect(ChatStatus.fields.noDates)
 const decodeAgreeing = Schema.decodeUnknownEffect(
   Schema.Array(
     Schema.Struct({
@@ -102,6 +104,8 @@ export class ChatDirectory extends Context.Service<
     /** All of their chats, or only those with one person. */
     readonly idsFor: (userId: UserId, only?: UserId) => Effect.Effect<ReadonlyArray<ChatId>>
     readonly standingOf: (people: readonly [Person, Person]) => Effect.Effect<Standing>
+    /** Who of the two can't plan new dates, after cancelling too many. */
+    readonly noDatesFor: (people: readonly [Person, Person]) => Effect.Effect<ChatStatus["noDates"]>
     /** Chats that are still listed although their standing is "gone", at most `LEFT_AT_ONCE`. */
     readonly leftBehind: Effect.Effect<ReadonlyArray<ChatId>>
   }
@@ -285,7 +289,8 @@ export class ChatDirectory extends Context.Service<
               EXISTS (SELECT 1 FROM face_checks WHERE face_checks.user_id = profiles.user_id
                 AND asked_again_at IS NOT NULL) AS is_asked,
               (SELECT MAX(paused_until) FROM decisions
-                WHERE about_id = profiles.user_id AND paused_until > ${now}) AS quiet_until
+                WHERE about_id = profiles.user_id AND measure = 'noMessages'
+                  AND paused_until > ${now}) AS quiet_until
             FROM profiles WHERE user_id IN (${a.id}, ${b.id}) AND closed_by IS NULL AND NOT EXISTS (
               SELECT 1 FROM blocks WHERE (blocks.user_id = ${a.id} AND blocked_id = ${b.id})
                 OR (blocks.user_id = ${b.id} AND blocked_id = ${a.id}))`.pipe(
@@ -297,6 +302,14 @@ export class ChatDirectory extends Context.Service<
           if (!people.every((person) => person.agrees)) return "paused"
           const quietUntil = Math.max(...people.map((person) => person.quiet_until ?? 0))
           return quietUntil > 0 ? { quietUntil } : "open"
+        }),
+
+        noDatesFor: Effect.fn("ChatDirectory.noDatesFor")(function* ([a, b]) {
+          const now = yield* Clock.currentTimeMillis
+          return yield* sql`
+            SELECT about_id AS "by", MAX(paused_until) AS until FROM decisions
+            WHERE about_id IN (${a.id}, ${b.id}) AND measure = 'noDates' AND paused_until > ${now}
+            GROUP BY about_id ORDER BY about_id`.pipe(Effect.flatMap(decodeNoDates), Effect.orDie)
         }),
 
         leftBehind: sql`
