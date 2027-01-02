@@ -1,11 +1,12 @@
 import type { Pack } from "@tact/api"
 import { type NativeModule, requireOptionalNativeModule } from "expo"
 
-/** Something that was paid for. Apple keeps it until it is finished. */
+/** Something that was paid for. The store keeps it until it is finished. */
 export interface StorePurchase {
+  /** On Android this is what Google calls the purchase, and all that the server needs. */
   readonly id: string
-  /** Apple's own record, for the server. */
-  readonly signed: string
+  /** Apple's own record, for the server. Only iPhones have it. */
+  readonly signed?: string
 }
 
 declare class TactStoreModule extends NativeModule<{
@@ -25,5 +26,5 @@ declare class TactStoreModule extends NativeModule<{
   finish(id: string): Promise<void>
 }
 
-/** Our own small native part, in modules/store. Only iPhones have it. */
-export const appStore = requireOptionalNativeModule<TactStoreModule>("TactStore")
+/** The App Store or Google Play. Our own small native part, in modules/store. */
+export const phoneStore = requireOptionalNativeModule<TactStoreModule>("TactStore")

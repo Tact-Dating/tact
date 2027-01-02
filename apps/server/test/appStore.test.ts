@@ -1,9 +1,10 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 import { assert, describe, it } from "@effect/vitest"
 import { accountToken, type PurchaseRefused, type UserId } from "@tact/api"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { readSignedByApple } from "../src/diamonds/appleSignature.ts"
+import { appStore } from "../src/diamonds/appStore.ts"
 import { Purse } from "../src/diamonds/Purse.ts"
 import { Store } from "../src/diamonds/Store.ts"
 import { APPLE_NEWS_PATH, appleNews } from "../src/diamonds/storeNews.ts"
@@ -13,7 +14,7 @@ import { phoneOf, startAccounts } from "./startAccounts.ts"
 
 const APP = "app.under.test"
 const apple = madeUpApple()
-const store = Store.appStore(APP, apple.root)
+const store = Layer.succeed(Store, Store.selling({ appStore: appStore(APP, apple.root) }))
 
 /** What Apple writes about a pack of seven that `buyer` paid for. */
 const bought = (buyer: UserId, over: object = {}) => ({

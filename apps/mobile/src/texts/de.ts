@@ -546,7 +546,7 @@ export const de: Texts = {
     testPrices: "Testpreise. Es wird nichts abgebucht.",
     pending: "Die Zahlung läuft noch. Die Diamanten kommen danach von selbst.",
     onTheWay: "Deine Diamanten sind unterwegs. Sie kommen, sobald Tact wieder Verbindung hat.",
-    notBought: "Der Kauf im App Store hat nicht geklappt. Versuch es noch mal.",
+    notBought: "Der Kauf hat nicht geklappt. Versuch es noch mal.",
   },
   match: {
     title: (name) => `Du und ${name} mögt\u00a0euch`,

@@ -1,4 +1,5 @@
 {
-  "platforms": ["apple"],
-  "apple": { "modules": ["TactStoreModule"] }
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["TactStoreModule"] },
+  "android": { "modules": ["dating.tact.store.TactStoreModule"] }
 }

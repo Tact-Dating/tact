@@ -11,9 +11,9 @@ const Body = Schema.Struct({ signedPayload: Schema.String })
 /** Apple sends it again for three days, until the answer is that we have it. */
 export const appleNews = Effect.gen(function* () {
   const store = yield* Store
-  if (store.shop !== "appStore") return HttpServerResponse.empty({ status: 404 })
+  if (store.appStore === null) return HttpServerResponse.empty({ status: 404 })
   const { signedPayload } = yield* HttpServerRequest.schemaBodyJson(Body)
-  const news = yield* store.readNews(signedPayload)
+  const news = yield* store.appStore.readNews(signedPayload)
   if (news !== null) yield* (yield* Purse).hear(news)
   return HttpServerResponse.empty({ status: 200 })
 }).pipe(

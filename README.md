@@ -370,10 +370,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   every note, and the balance is their sum, so nothing ever sets a balance. The phone sends which purchase it
   made, never a number of diamonds. The packs are in `packages/api/src/diamonds.ts`. The app must not say how many
   are left while someone writes a note, only on their own profile.
-- **A purchase** in the App Store carries the id of the account that paid (`accountToken`), and that account gets the
-  diamonds, whoever is signed in. Apple keeps the purchase as unfinished until the server has it (`settle` in
+- **A purchase** in a store carries the id of the account that paid (`accountToken`), and that account gets the
+  diamonds, whoever is signed in. The store keeps the purchase as unfinished until the server has it (`settle` in
   `apps/mobile/src/shop`), and the app sends unfinished ones again when it opens, comes back or gets through again.
-  Apple also tells the server by itself. All of these may come twice, and count once. After a refund the server takes
+  Apple also tells the server by itself, and Google is asked about refunds every hour. All of these may come twice, and count once. After a refund the server takes
   back what is left of the pack, and never more than someone has.
 - **A note** costs one diamond and opens a chat without a match (`sendNote` in `apps/server/src/feed/Likes.ts`).
   Its id belongs to the diamond, so sending it again costs nothing. If no chat opens, the diamond comes back, at
@@ -803,6 +803,8 @@ a way to sign in is off, and only the secret is required.
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
 | `TACT_APPSTORE_BUNDLE_ID`   | The app's bundle id. Sells diamonds through Apple, see "Selling diamonds" |
+| `TACT_PLAY_PACKAGE`         | The app's package name. Sells diamonds through Google Play                |
+| `TACT_PLAY_KEY`             | The JSON key of the service account for that, see "Selling diamonds"      |
 | `TACT_APP_ATTEST_APPS`      | Optional. Apps that Apple's proof counts for, see "App Attest"            |
 | `TACT_APP_PROOF_NEEDED`     | Optional. "yes" refuses face checks without it, see "App Attest"          |
 | `TACT_SMSAPI_TOKEN`         | A token from SMSAPI that may send texts                                   |
@@ -854,9 +856,12 @@ four `TACT_APNS_` settings for iPhones, and `TACT_FIREBASE_KEY` for Android.
 
 ### Selling diamonds
 
-Diamonds are sold only by a server with `TACT_APPSTORE_BUNDLE_ID`, and only on iPhones. Everywhere else the app
-offers none: no shop, no button that leads to it, and the diamond next to the heart only for people who have some.
-The server needs no key from Apple. Everything about a purchase comes signed, and `appleSignature.ts` checks that.
+Diamonds are sold on iPhones by a server with `TACT_APPSTORE_BUNDLE_ID`, and on Android phones by one with
+`TACT_PLAY_PACKAGE` and `TACT_PLAY_KEY`. One works without the other. Everywhere else the app offers none: no shop, no
+button that leads to it, and the diamond next to the heart only for people who have some. The id of the account goes
+with every purchase, so the right person gets the diamonds, and nobody can use a receipt again with a new account.
+
+**Apple.** The server needs no key. Everything about a purchase comes signed, and `appleSignature.ts` checks that.
 
 In App Store Connect, for the same bundle id:
 
@@ -869,6 +874,28 @@ In App Store Connect, for the same bundle id:
 
 TestFlight and Apple's reviewers pay nothing: Apple marks their purchases as "Sandbox", and they count like real ones.
 Whoever tests through TestFlight on the server for real people gets diamonds for free there.
+
+**Google Play.** The phone sends only the name of a purchase, and the server asks Google about it (`playStore.ts`).
+Once the diamonds are there, the server tells Google so. Google gives the money back after three days for a purchase
+that nobody finished, which is also what happens when the account that paid is gone. Every hour the server asks for
+refunds of the last 30 days (`Purse.askForRefunds`), so nothing has to be set up for Google's own notifications. Nobody
+has tried it with a real purchase yet.
+
+In the Play Console, for the app with the same package name:
+
+1. Set up a payments profile, and upload a build that has the store in it, at least for internal testing. Before that,
+   the console lets nobody make products.
+2. Make three one-time products with the ids `diamonds3`, `diamonds7` and `diamonds15`, each with a name in every
+   language and a price for one "Buy" option. Leave "multi-quantity" off, because the server refuses such purchases.
+3. In Google Cloud, switch on the Google Play Android Developer API, and make a service account with a JSON key. Invite
+   its address under Users and permissions in the Play Console, with "View financial data, orders, and cancellation
+   survey responses" and "Manage orders and subscriptions" for this app. The key goes into `TACT_PLAY_KEY`. It may take
+   a day until Google accepts it.
+4. Add testers under License testing. They pay nothing, and what they buy counts like the rest.
+
+Whoever gives money back in the Play Console has to choose "Remove entitlement" too. Without it the server never hears
+of the refund, and the diamonds stay. Google also doesn't say when a refund was taken back, so those diamonds don't
+return by themselves.
 
 ### The map
 
@@ -954,10 +981,8 @@ Decide for each before a release whether it is on. All but the last one can be t
   `TACT_APP_PROOF_NEEDED` go on, because until then it keeps every Android phone out.
 - Try comparing photos on a real iPhone with several people, some of them alike: Apple doesn't say how often it is
   wrong, or for whom.
-- Turn on purchases on iPhones, see "Selling diamonds". For Android, write the same for Google Play: a `Purchase`
-  of its own in `packages/api/src/diamonds.ts`, its check in `apps/server/src/diamonds/Store.ts`, and a native part
-  next to `apps/mobile/modules/store`. The id of the account has to go with the purchase there too, so that a receipt
-  can't be used again after the account is deleted.
+- Turn on purchases in both stores, see "Selling diamonds", and buy, refund and interrupt one on a real phone of each
+  kind. Neither store was ever tried with a real purchase.
 - For Android, sign the app with a key of our own that is not in the repository. Pass the face check on a real Android
   phone first: emulators have no face to show, and which side counts as left was never confirmed there.
 - Fill in what stands in [BRACKETS] in `apps/mobile/src/legal`, in both languages: who runs Tact, the date the texts start
