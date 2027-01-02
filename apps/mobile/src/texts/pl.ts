@@ -1262,6 +1262,9 @@ export const pl: Texts = {
     privacy: "Polityka prywatności",
     save: "Zapisz lub wyślij",
     onlyPolishAndEnglish: "Ten tekst jest po polsku i po angielsku.",
+    licenses: "Licencje",
+    licensesText:
+      "Tact korzysta z pracy, którą inni udostępniają za darmo. Dziękujemy. Licencje są w brzmieniu nadanym przez autorów.",
   },
   settings: {
     title: "Ustawienia",
@@ -1438,7 +1441,7 @@ export const pl: Texts = {
   },
   newConsent: {
     title: "Zmieniliśmy treść zgody",
-    text: "Nowość: po zakończeniu czatu przechowujemy przez 90 dni zablokowaną kopię, żeby można było sprawdzić zgłoszenia. Bez tej zgody twój profil będzie ukryty.",
+    text: "Nowość: to, czego szukasz, co cię pociąga, czy odpowiadasz na czatach i czy przychodzisz na randki, wpływa na to, kogo widzisz najpierw i kto najpierw widzi ciebie. Bez tej zgody twój profil będzie ukryty.",
     agree: "Zgadzam się",
     decline: "Nie zgadzam się",
   },

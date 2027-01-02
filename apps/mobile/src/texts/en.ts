@@ -1411,6 +1411,9 @@ export const en = {
     privacy: "Privacy policy",
     save: "Save or share",
     onlyPolishAndEnglish: "This text is in Polish and English.",
+    licenses: "Licenses",
+    licensesText:
+      "Tact is built with work that others share for free. Thank you. The licenses are in the words of their authors.",
   },
   settings: {
     title: "Settings",
@@ -1589,7 +1592,7 @@ export const en = {
   /** Instead of the app, until someone has answered to the new words of the consent. */
   newConsent: {
     title: "We changed what you agreed to",
-    text: "New: after a chat ends, we keep a locked copy for 90 days, so that reports can be checked. If you don't agree, your profile is hidden until you do.",
+    text: "New: what you're hoping for, what attracts you, whether you answer in chats and whether you come to dates help choose whom you see first and who sees you first. If you don't agree, your profile is hidden until you do.",
     agree: "I agree",
     decline: "I don't agree",
   },

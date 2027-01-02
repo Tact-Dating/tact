@@ -987,7 +987,8 @@ Decide for each before a release whether it is on. All but the last one can be t
 ### To do
 
 - Go through "What costs money" and decide what is on.
-- Show the licenses of what the app is made of somewhere in it. TinyASR (Apache 2.0) and others ask for that.
+- Before the Android release, add the licenses of its native libraries to `apps/mobile/licenses/by-hand`. Gradle
+  adds them, so the script doesn't see them. The iPhone's are there.
 - For "I'm here" by itself, declare in the Play Console that Tact uses a foreground service for the location, with
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
