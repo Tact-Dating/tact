@@ -6,7 +6,7 @@ import { testJpeg } from "./testJpeg.ts"
 
 /** Marek, and a way to add others who are ready to be seen. */
 const startWith = Effect.fnUntraced(function* (withScores: boolean) {
-  const all = yield* startAccounts(undefined, withScores)
+  const all = yield* startAccounts()
   const { accounts, phoneProof, photos, profiles, feeds, signInWith, sql } = all
   let last = 0
   /** Someone who is ready to be seen, unless a step is left out. */
@@ -22,9 +22,8 @@ const startWith = Effect.fnUntraced(function* (withScores: boolean) {
     yield* accounts.setName(me, name)
     const consent = { version: MATCHING_CONSENT.version, language: "en" } as const
     const signedUp = yield* accounts.setMatching(me, { sex, wantsToMeet, consent })
-    // The words that people agree to today don't name the order yet.
-    if (withScores) {
-      yield* sql`UPDATE consents SET version = ${SCORE_SINCE_CONSENT}
+    if (!withScores) {
+      yield* sql`UPDATE consents SET version = ${SCORE_SINCE_CONSENT - 1}
         WHERE user_id = ${id} AND about = 'matching'`
     }
     if (over.face !== false) yield* accounts.passFaceCheck(signedUp, { _tag: "OnPhone" })
@@ -43,6 +42,7 @@ const startWith = Effect.fnUntraced(function* (withScores: boolean) {
   return { ...all, join, seenIn, women, marek: yield* join("man", ["woman"]) }
 })
 
+/** They agreed to older words that don't name the order, so there is no hidden score. */
 export const startFeed = startWith(false)
 /** The same with the hidden score, which changes the order. */
 export const startFeedWithScores = startWith(true)

@@ -582,7 +582,6 @@ export class ChatRoom extends Context.Service<
           kind: ScoreKind | "nothing",
           at: number,
         ) {
-          if (!scores.isOn) return
           for (const person of people) {
             yield* sql`INSERT INTO score_notes (about, person, id, kind, at)
               VALUES (${about}, ${person}, ${crypto.randomUUID()}, ${kind}, ${at})
@@ -595,7 +594,7 @@ export class ChatRoom extends Context.Service<
           // Not after a goodbye, or when the two couldn't write all the time. A note with a
           // diamond that got no answer was no chat that both wanted.
           const isFair = chat.left_by === null && chat.would_end_at === null && !chat.paused
-          if (!scores.isOn || !isFair || waitsFor(chat) !== null) return
+          if (!isFair || waitsFor(chat) !== null) return
           const wrote = yield* sql`
             SELECT sender, MAX(sent_at) AS sent_at FROM messages
             GROUP BY sender ORDER BY MAX(seq) DESC`.pipe(Effect.flatMap(decodeWrote))
@@ -612,7 +611,7 @@ export class ChatRoom extends Context.Service<
 
         /** What is good about a chat that goes on: both keep it, or both came to their date. */
         const noteGood = Effect.fnUntraced(function* (chat: ChatRow, stored: StoredDate | null) {
-          if (!scores.isOn || chat.left_by !== null) return
+          if (chat.left_by !== null) return
           const now = yield* Clock.currentTimeMillis
           const both = chat.people.map(({ id }) => id)
           const met =
@@ -627,7 +626,6 @@ export class ChatRoom extends Context.Service<
         })
 
         const sendNotes = Effect.gen(function* () {
-          if (!scores.isOn) return
           const notes = yield* sql`
             SELECT id, person, kind, at FROM score_notes
             WHERE sent = 0 AND kind <> 'nothing'`.pipe(Effect.flatMap(decodeNotes))
