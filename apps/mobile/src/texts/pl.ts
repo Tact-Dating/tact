@@ -49,7 +49,7 @@ export const pl: Texts = {
     some: "Wybierz co najmniej jedną odpowiedź, żeby przejść dalej.",
     consent: "Zaznacz to pole, żeby przejść dalej.",
     born: "Wybierz dzień, miesiąc i rok.",
-    number: "Polski numer ma dziewięć cyfr po +48.",
+    number: "Sprawdź numer. Musi to być komórka, z numerem kierunkowym kraju, na przykład +48.",
     code: "Wpisz wszystkie sześć cyfr.",
     invite: "Kod ma sześć liter i cyfr. Sprawdź go jeszcze raz.",
   },
@@ -239,7 +239,8 @@ export const pl: Texts = {
     openOther: "Otwórz tamto konto",
     notNow: "Nie możemy teraz wysyłać SMS-ów. Spróbuj później.",
     label: "Numer telefonu",
-    onlyPolish: "Na razie wysyłamy SMS-y tylko na polskie numery, te z +48.",
+    otherCountry:
+      "Wysyłamy SMS-y tylko na numery z UE, Wielkiej Brytanii, Bałkanów, Ukrainy, Białorusi i Rosji.",
     send: "Wyślij kod",
   },
   code: {

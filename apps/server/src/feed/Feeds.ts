@@ -159,7 +159,8 @@ export class Feeds extends Context.Service<
         sql`
           SELECT sex, wants_to_meet, min_age, max_age, seen_by, demo,
             max_distance, square_north, square_east, here_for, tastes, languages,
-            ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
+            -- Store reviewers always find the people who like them first, so that they get a match.
+            demo = 0 AND ${scores.agreed(sql`profiles.user_id`)} AS agreed_to_score
           FROM profiles WHERE user_id = ${id}`.pipe(
           Effect.flatMap(decodeViewers),
           Effect.flatMap(([viewer]) =>
@@ -382,7 +383,7 @@ export class Feeds extends Context.Service<
         // Nobody asked at the same time, or the two together would add too many.
         const isAlone = sql`${count.sent} = (
           SELECT COUNT(*) FROM feed WHERE user_id = ${id} AND added_at > ${today})`
-        if (more > 0 && scores.isOn && viewer.agreed_to_score) {
+        if (more > 0 && viewer.agreed_to_score) {
           // Shuffled, so that nobody's place tells why they are here. Only new joiners come first.
           yield* sql`
             INSERT INTO feed (user_id, shown_id, added_at, place)
@@ -461,7 +462,6 @@ export class Feeds extends Context.Service<
       return Feeds.of({
         open,
         explain: Effect.fn("Feeds.explain")(function* (id) {
-          if (!scores.isOn) return []
           const known = yield* sql`SELECT 1 FROM profiles WHERE user_id = ${id}`.pipe(Effect.orDie)
           if (known.length === 0) return []
           const viewer = yield* viewerOf(id)

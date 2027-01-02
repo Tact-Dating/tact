@@ -5,23 +5,53 @@ import {
   Line,
   lineProblem,
   nameProblem,
+  PhoneNumber,
   ProfileChange,
   readPhoneNumber,
   signOf,
 } from "@tact/api"
 import { Schema } from "effect"
 import { expect, it } from "vitest"
+import { phoneLabel } from "../src/accounts/labels.ts"
 
-it("reads Polish numbers however they are typed", () => {
+it("reads phone numbers however they are typed", () => {
   for (const typed of ["512345678", "+48 512 345 678", "0048 512-345-678", "+48512345678"]) {
     expect(readPhoneNumber(typed)).toBe("+48512345678")
   }
   for (const typed of ["", "+", "+4", "+48 ", "512 345", "+48 5123456789"]) {
     expect(readPhoneNumber(typed)).toBe("unfinished")
   }
-  for (const typed of ["+49 151", "+1 202 555 0100", "0044 7700 900123"]) {
-    expect(readPhoneNumber(typed)).toBe("foreign")
+  for (const typed of ["+3", "+49 151", "+380 50 123", "+49 30 123456", "+7"]) {
+    expect(readPhoneNumber(typed), typed).toBe("unfinished")
   }
+  // The last three are from Kazakhstan, Jersey and Switzerland.
+  for (const typed of ["+1 202 555 0100", "+90", "+7 701 123 4567", "+44 7797 712345", "+41 78"]) {
+    expect(readPhoneNumber(typed), typed).toBe("foreign")
+  }
+})
+
+it("takes mobile numbers from the EU, the UK, the Balkans, Ukraine, Belarus and Russia", () => {
+  for (const [typed, number, label] of [
+    ["+49 1512 3456789", "+4915123456789", "+49 ••• ••• 789"],
+    ["0044 7400 123456", "+447400123456", "+44 ••• ••• 456"],
+    ["+44 07400 123456", "+447400123456", "+44 ••• ••• 456"],
+    ["+39 312 345 6789", "+393123456789", "+39 ••• ••• 789"],
+    ["+355 67 212 3456", "+355672123456", "+355 ••• ••• 456"],
+    ["+387 61 123 456", "+38761123456", "+387 ••• ••• 456"],
+    ["+383 44 123 456", "+38344123456", "+383 ••• ••• 456"],
+    ["+381 60 1234567", "+381601234567", "+381 ••• ••• 567"],
+    ["+382 67 622 901", "+38267622901", "+382 ••• ••• 901"],
+    ["+389 72 345 678", "+38972345678", "+389 ••• ••• 678"],
+    ["+375 29 123-45-67", "+375291234567", "+375 ••• ••• 567"],
+    ["+7 916 123-45-67", "+79161234567", "+7 ••• ••• 567"],
+    ["+380 50 123 4567", "+380501234567", "+380 ••• ••• 567"],
+  ] as const) {
+    const phone = readPhoneNumber(typed)
+    expect(phone).toBe(number)
+    expect(phoneLabel(PhoneNumber.make(phone))).toBe(label)
+  }
+  // The same phone, written in a second way, could open a second account.
+  expect(Schema.is(PhoneNumber)("+4407400123456")).toBe(false)
 })
 
 it("counts whole years, also around a birthday and on 29 February", () => {

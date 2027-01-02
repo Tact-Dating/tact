@@ -11,7 +11,7 @@ import {
   type ScoreFacts,
   scoreOf,
 } from "../src/feed/score.ts"
-import { startFeed, startFeedWithScores } from "./startFeed.ts"
+import { startFeedWithScores } from "./startFeed.ts"
 
 const newPerson: ScoreFacts = {
   answered: 0,
@@ -170,19 +170,6 @@ describe("a score", () => {
       yield* agreedBefore(marek.id)
       assert.lengthOf(yield* feeds.explain(marek.id), 0)
       assert.deepStrictEqual(yield* seenIn(marek.id), [ania.id])
-    }).pipe(Effect.scoped),
-  )
-
-  it.effect("is not there without the switch", () =>
-    Effect.gen(function* () {
-      const { count, feeds, marek, scores, women } = yield* startFeed
-      yield* women(2)
-      const at = yield* Clock.currentTimeMillis
-      yield* scores.note({ id: "note", person: marek.id, kind: "answered", at })
-      yield* scores.cleanUp
-      assert.strictEqual(yield* count("score_notes"), 0)
-      assert.strictEqual(yield* count("scores"), 0)
-      assert.lengthOf(yield* feeds.explain(marek.id), 0)
     }).pipe(Effect.scoped),
   )
 })

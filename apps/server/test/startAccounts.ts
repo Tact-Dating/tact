@@ -39,7 +39,6 @@ import { Feeds } from "../src/feed/Feeds.ts"
 import { Invites } from "../src/feed/Invites.ts"
 import { Likes } from "../src/feed/Likes.ts"
 import { Scores } from "../src/feed/Scores.ts"
-import { SCORE_SINCE_CONSENT } from "../src/feed/score.ts"
 import { Badges } from "../src/profiles/Badges.ts"
 import { profilesLayer } from "../src/profiles/layer.ts"
 import { PhotoCheck } from "../src/profiles/PhotoCheck.ts"
@@ -75,7 +74,6 @@ export const startAccounts = (
     clientIds: { google: ["test"], apple: ["test"] },
     isTestToken,
   },
-  withScores = false,
   store = Store.standIn,
   proofNeeded = false,
 ) =>
@@ -145,7 +143,7 @@ export const startAccounts = (
               proofNeeded,
             }),
             MissedDates.layer(),
-            Scores.layer({ isOn: withScores, sinceConsent: SCORE_SINCE_CONSENT }),
+            Scores.layer,
             ChatCopies.layer(copyKeys),
             ProfileCopies.layer(copyKeys),
           ),

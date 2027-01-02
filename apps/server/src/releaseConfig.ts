@@ -1,7 +1,6 @@
 import { PhoneNumber } from "@tact/api"
 import { Config, Redacted, Schema } from "effect"
 import type { ReviewerLogin } from "./accounts/Auth.ts"
-import { SCORE_SINCE_CONSENT } from "./feed/score.ts"
 import { GoogleKey } from "./notifications/PushService.ts"
 
 const list = (text: string) =>
@@ -65,19 +64,6 @@ export const releaseConfig = Config.all({
 /** What both the chats and the server read. Without any, ended chats leave no copy. */
 export const copyKeysConfig = Config.Redacted("TACT_CHAT_COPY_KEYS").pipe(
   Config.withDefault(Redacted.make("")),
-)
-
-/**
- * What both read. When it is on, chats note who answers, and a hidden score changes the order of
- * the feed. "yes" counts only people who agreed to that. "trial" counts everyone, for a test server.
- * See "The hidden score" in the README for what has to be done before.
- */
-export const feedScoreConfig = Config.Literals(["no", "yes", "trial"], "TACT_FEED_SCORE").pipe(
-  Config.withDefault("no" as const),
-  Config.map((value) => ({
-    isOn: value !== "no",
-    sinceConsent: value === "trial" ? 1 : SCORE_SINCE_CONSENT,
-  })),
 )
 
 /** What the chats read to tell phones about messages. Without these, they tell nobody. */

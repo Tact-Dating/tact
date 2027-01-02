@@ -42,7 +42,7 @@ export const en = {
     some: "Pick at least one to go on.",
     consent: "Tick this box to go on.",
     born: "Choose the day, month and year.",
-    number: "A Polish number has nine digits after +48.",
+    number: "Check the number. It has to be a mobile one, with its country code, like +48.",
     code: "Type all six digits.",
     invite: "A code has six letters and numbers. Check this one again.",
   },
@@ -258,7 +258,8 @@ export const en = {
     openOther: "Open that account",
     notNow: "We can't send texts right now. Try again later.",
     label: "Phone number",
-    onlyPolish: "For now we can only text Polish numbers, the ones that start with +48.",
+    otherCountry:
+      "We can only text numbers from the EU, the UK, the Balkans, Ukraine, Belarus and Russia.",
     send: "Send code",
   },
   code: {

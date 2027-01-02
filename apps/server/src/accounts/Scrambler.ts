@@ -5,7 +5,7 @@ const hex = (bytes: ArrayBuffer) =>
 
 /**
  * Turns a phone number or a login into something we can compare but not read.
- * A plain hash would not do: every Polish number can be tried in minutes.
+ * A plain hash would not do: every phone number can be tried in hours.
  */
 export class Scrambler extends Context.Service<
   Scrambler,

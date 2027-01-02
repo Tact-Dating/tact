@@ -52,7 +52,7 @@ export const de: Texts = {
     some: "Wähl mindestens eine Antwort, um weiterzumachen.",
     consent: "Setz hier das Häkchen, um weiterzumachen.",
     born: "Wähl Tag, Monat und Jahr.",
-    number: "Eine polnische Nummer hat neun Ziffern nach +48.",
+    number: "Prüf die Nummer. Es muss eine Handynummer mit Ländervorwahl sein, zum Beispiel +48.",
     code: "Gib alle sechs Ziffern ein.",
     invite: "Ein Code hat sechs Buchstaben und Zahlen. Schau noch einmal nach.",
   },
@@ -242,7 +242,8 @@ export const de: Texts = {
     openOther: "Das andere Konto öffnen",
     notNow: "Wir können gerade keine SMS schicken. Versuch es später noch mal.",
     label: "Telefonnummer",
-    onlyPolish: "Im Moment können wir nur an polnische Nummern SMS schicken, also die mit +48.",
+    otherCountry:
+      "Wir können nur an Nummern aus der EU, Großbritannien, dem Balkan, der Ukraine, Belarus und Russland SMS schicken.",
     send: "Code schicken",
   },
   code: {

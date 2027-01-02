@@ -25,7 +25,7 @@ export const ModerationHandlers = ModerationRpcs.toLayer(
     const scores = yield* Scores
     const appErrors = yield* AppErrors
     // Only a test server has a stand-in. Nobody should look up the score of a real person.
-    const hasScores = standIn !== null && scores.isOn
+    const hasScores = standIn !== null
     const as = <A, E>(work: (name: string) => Effect.Effect<A, E>) =>
       Effect.flatMap(CurrentModerator, ({ name }) => work(name))
 

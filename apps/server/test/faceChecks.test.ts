@@ -6,7 +6,7 @@ import { CODE_WORKS_FOR, pickMoves } from "../src/accounts/FaceChecks.ts"
 import { phoneOf, startAccounts } from "./startAccounts.ts"
 
 const startWith = Effect.fn(function* (proofNeeded: boolean) {
-  const started = yield* startAccounts(undefined, false, undefined, proofNeeded)
+  const started = yield* startAccounts(undefined, undefined, proofNeeded)
   const join = (n: number) =>
     Effect.flatMap(started.phoneProof(phoneOf(n)), (proof) => started.signInWith(proof))
   return { ...started, ania: yield* join(1), marek: yield* join(2) }
