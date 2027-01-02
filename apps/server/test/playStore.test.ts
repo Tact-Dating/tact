@@ -107,11 +107,7 @@ const start = Effect.gen(function* () {
     Effect.provideService(HttpClient.HttpClient, http),
     Effect.provideService(SqlClient.SqlClient, passesSql),
   )
-  const all = yield* startAccounts(
-    undefined,
-    false,
-    Layer.succeed(Store, Store.selling({ google })),
-  )
+  const all = yield* startAccounts(undefined, Layer.succeed(Store, Store.selling({ google })))
   const { phoneProof, purse, signInWith } = all
   const marek = (yield* signInWith(yield* phoneProof(phoneOf(1)))).me
   const ania = (yield* signInWith(yield* phoneProof(phoneOf(2)))).me

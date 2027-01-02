@@ -294,7 +294,7 @@ describe("phone codes", () => {
   it.effect("have a limit for everyone together, so a bill can't run away", () =>
     Effect.gen(function* () {
       const { codes, texts } = yield* startAccounts()
-      const { codes: most } = CODE_LIMITS[3]
+      const { codes: most } = CODE_LIMITS[4]
       for (let n = 0; n < most; n++) yield* codes.send(phoneOf(n), "en", undefined)
       assert.strictEqual(
         yield* reasonOf(codes.send(phoneOf(most), "en", undefined)),
@@ -303,6 +303,18 @@ describe("phone codes", () => {
       assert.strictEqual((yield* Ref.get(texts)).length, most)
       yield* TestClock.adjust("1 day")
       yield* codes.send(phoneOf(most), "en", undefined)
+    }).pipe(Effect.scoped),
+  )
+
+  it.effect("have a limit for other countries, which leaves Poland alone", () =>
+    Effect.gen(function* () {
+      const { codes, texts } = yield* startAccounts()
+      const { codes: most } = CODE_LIMITS[3]
+      const abroad = (n: number) => PhoneNumber.make(`+380${500_000_000 + n}`)
+      for (let n = 0; n < most; n++) yield* codes.send(abroad(n), "uk", undefined)
+      assert.strictEqual(yield* reasonOf(codes.send(abroad(most), "uk", undefined)), "tooManyCodes")
+      yield* codes.send(phoneOf(1), "pl", undefined)
+      assert.strictEqual((yield* Ref.get(texts)).length, most + 1)
     }).pipe(Effect.scoped),
   )
 

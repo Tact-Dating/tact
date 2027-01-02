@@ -28,7 +28,8 @@ gives them the photos in that folder, `ola-1.jpg` and so on. Photos of faces nev
 
 A browser has no map: a drawn one with made-up places stands in for it.
 
-Development sends no texts and never talks to Google or Apple. Any Polish number works, and a button
+Development sends no texts and never talks to Google or Apple. Any mobile number from a country in
+`packages/api/src/phone.ts` works, and a button
 marked "Test" fills in its code. Google and Apple open a stand-in page that believes any email. Diamonds in
 the shop cost nothing.
 
@@ -267,8 +268,8 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   yet, in a random order. The app tells the server whom someone went
   past without a like (`Skip`). Those come last, so they are back only when nobody else is left. The app never says
   who liked them, never says how many people fit the filters, and never says how long someone has been away.
-- **The hidden score** (`apps/server/src/feed/score.ts` has the numbers) is off without `TACT_FEED_SCORE`. With it, the
-  order of each ten is another one: up to three new joiners on top, then, shuffled, up to three who liked that person,
+- **The hidden score** (`apps/server/src/feed/score.ts` has the numbers) changes
+  the order of each ten: up to three new joiners on top, then, shuffled, up to three who liked that person,
   two by chance, and the best ones. The best are 60% how well the two fit and 40% their score. The score never
   hides anyone, and nobody is told about it.
   - It comes from the last 30 days: who answers in chats, who comes to dates, badges, how complete the profile is, and
@@ -280,10 +281,10 @@ public: `apps/server/src/accounts` decides who may open an account, and sends an
   - The hourly clean-up works out each score once a day (`apps/server/src/feed/Scores.ts`).
   - Only people who agreed to a consent that says what decides the order (`SCORE_SINCE_CONSENT`) get notes and a score.
     When someone withdraws it, both go within an hour. Without it, they see the feed in the order from before, and what
-    they hope for and what attracts them doesn't change their place for others. `TACT_FEED_SCORE` "trial" is for a test
-    server and is content with any version.
+    they hope for and what attracts them doesn't change their place for others.
   - People can object. Then add a row to `score_objections`. Their score and notes go within an hour, and they get the same
     middle points as everyone without a score.
+  - The account for store reviewers keeps the order from before, so that whoever likes them comes first.
   - On a test server, "Hidden scores" in Settings on the moderators' page shows everyone's points and who comes next in a feed.
 - **Invitations:** everyone has one link to send with other apps. It says nothing about who sent it. Whoever
   opens it and has passed the face check sees that person once and says hello, which counts as a like, or keeps it to
@@ -798,7 +799,6 @@ a way to sign in is off, and only the secret is required.
 | `TACT_TEST_NUMBERS`         | Optional. "yes" lets test numbers in. Never where real people are         |
 | `TACT_PHOTO_CHECK_STAND_IN` | Optional. "yes" shows every photo unchecked. Never where real people are  |
 | `TACT_PHOTO_CHECK_AI`       | Optional. "yes" lets Cloudflare's AI decide clear cases                   |
-| `TACT_FEED_SCORE`           | Optional. "yes" or "trial" uses the hidden score, see above and "To do"   |
 | `TACT_CHAT_COPY_KEYS`       | Keys for copies of ended chats, see above. Without one, none are kept     |
 | `TACT_REVIEWER_LOGIN`       | The number and code for store reviewers, see above                        |
 | `TACT_PURCHASE_STAND_IN`    | Optional. "yes" gives diamonds for free. Never where real people are      |
@@ -966,9 +966,6 @@ Decide for each before a release whether it is on. All but the last one can be t
   [a short video](https://support.google.com/googleplay/android-developer/answer/13392821) of someone who says yes to
   it. Tell Apple's reviewers why the app looks in the background: only on the way to a date, and only after a yes.
 - Try missed dates with two phones at a real place, from "I'm here" to the question the next day.
-- Before `TACT_FEED_SCORE` goes on for real people, the privacy policy, the terms, the consent at sign-up and the risk
-  assessment have to say what goes into the score, how long the notes stay, and that people can object. The new words
-  of the consent need the version in `SCORE_SINCE_CONSENT`, and everyone has to be asked again.
 - Decide who takes over when a moderator locks material for the police, and how the police are told.
 - At Google and for Apple's Services ID, enter `https://<server>/signin/return` as the return address.
 - In `apps/mobile/app.json`, replace `dating.tact.development` with the real id of the app, for both

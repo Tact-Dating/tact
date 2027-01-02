@@ -29,7 +29,11 @@ export function NumberStep({
   const number = readPhoneNumber(typed)
   const isNumber = number !== "foreign" && number !== "unfinished"
   const { isReady, gapOf } = useMissing({
-    number: isNumber ? null : number === "foreign" ? texts.number.onlyPolish : texts.missing.number,
+    number: isNumber
+      ? null
+      : number === "foreign"
+        ? texts.number.otherCountry
+        : texts.missing.number,
   })
   const send = () => {
     if (!blocked && isReady() && isNumber) void ask(() => onDone(number))
@@ -45,7 +49,7 @@ export function NumberStep({
         </Text>
         <Missing
           gap={gapOf("number")}
-          otherwise={<Problem text={number === "foreign" ? texts.number.onlyPolish : problem} />}
+          otherwise={<Problem text={number === "foreign" ? texts.number.otherCountry : problem} />}
         >
           <Field
             label={texts.number.label}

@@ -30,7 +30,7 @@ import { cloudflareImages } from "./profiles/cloudflareImages.ts"
 import { profilesLayer } from "./profiles/layer.ts"
 import { PhotoCheck } from "./profiles/PhotoCheck.ts"
 import { TakenDown } from "./profiles/TakenDown.ts"
-import { copyKeysConfig, feedScoreConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
+import { copyKeysConfig, pushConfig, releaseConfig } from "./releaseConfig.ts"
 import {
   carryOutDecisions,
   cleanUpEveryHour,
@@ -76,7 +76,7 @@ export default Cloudflare.Worker(
     })
     const copyKeys = yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys))
     const missedDates = MissedDates.layer()
-    const scores = Scores.layer(yield* feedScoreConfig)
+    const scores = Scores.layer
     const { copies, chatsOf, database, fetch, photoFiles, placeFiles, places } = yield* makeFetch({
       isReturnUrl: (url) => url === APP_RETURN_URL,
       moderationThroughPage: true,
@@ -170,7 +170,7 @@ export default Cloudflare.Worker(
             yield* pushService,
             yield* Effect.orDie(Effect.flatMap(copyKeysConfig, readCopyKeys)),
             MissedDates.layer(),
-            Scores.layer(yield* feedScoreConfig),
+            Scores.layer,
           )
         }),
       ),

@@ -33,7 +33,7 @@ type Bought = ReturnType<typeof bought>
 const purchase = (record: object) => ({ _tag: "AppStore", signed: apple.sign(record) }) as const
 
 const start = Effect.gen(function* () {
-  const all = yield* startAccounts(undefined, false, store)
+  const all = yield* startAccounts(undefined, store)
   const { phoneProof, purse, signInWith } = all
   const marek = (yield* signInWith(yield* phoneProof(phoneOf(1)))).me
   const ania = (yield* signInWith(yield* phoneProof(phoneOf(2)))).me
